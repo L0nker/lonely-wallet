@@ -2550,7 +2550,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" title="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" title="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav"><button class="active" data-page="resumo">◉ Resumo</button><button data-page="proventos">▤ Proventos</button><button data-page="patrimonio">◒ Patrimônio</button><button data-page="lancamentos">☷ Lançamentos</button><button data-page="distribuicao">◔ Distribuição</button><button data-page="apis">⌘ APIs</button><button data-page="seguranca">⚙ Configurações</button></nav>
+<nav class="nav" id="nav"><button class="active" data-page="resumo">◉ Resumo</button><button data-page="proventos">▤ Proventos</button><button data-page="patrimonio">◒ Patrimônio</button><button data-page="lancamentos">☷ Lançamentos</button><button data-page="distribuicao">◔ Distribuição</button><button data-page="acoes">↗ Ações</button><button data-page="apis">⌘ APIs</button><button data-page="seguranca">⚙ Configurações</button></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -2637,7 +2637,64 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 </section>
-<div id="goalRows" class="hidden"></div><section id="page-apis" class="page hidden"><div class="pagehead"><div><h1>Integrações e APIs</h1><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></section>
+<div id="goalRows" class="hidden"></div><section id="page-acoes" class="page hidden">
+<div class="pagehead">
+ <div><h1>Consulta de ações</h1><div class="sub">Cotações, histórico, indicadores fundamentalistas, proventos e informações das empresas listadas na B3.</div></div>
+ <span class="mini">Dados de mercado · brapi</span>
+</div>
+<div class="panel stock-search-panel">
+ <div class="panelhead"><div><h2>Pesquisar ativo</h2><div class="mini">Digite o ticker ou selecione uma sugestão para consultar os dados disponíveis.</div></div></div>
+ <div class="stock-search-row">
+  <div class="stock-search-control">
+   <input id="stockSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Digite um ticker, por exemplo PETR4, VALE3 ou ITUB4" aria-label="Pesquisar ação por ticker ou nome">
+   <button id="stockSearchButton" class="primary" type="button">⌕ Consultar</button>
+  </div>
+  <div id="stockSearchSuggestions" class="stock-search-suggestions hidden" role="listbox" aria-label="Sugestões de ações"></div>
+ </div>
+ <div class="stock-search-examples"><span class="mini">Exemplos:</span><button type="button" class="stock-example" data-stock-example="PETR4">PETR4</button><button type="button" class="stock-example" data-stock-example="VALE3">VALE3</button><button type="button" class="stock-example" data-stock-example="ITUB4">ITUB4</button></div>
+</div>
+<div id="stockDetailState" class="panel stock-detail-state">
+ <div class="stock-empty-icon">↗</div><h2>Consulte uma ação da B3</h2>
+ <p>Pesquise pelo ticker para visualizar cotação, histórico de preços, indicadores fundamentalistas, dividendos e informações cadastrais da empresa.</p>
+ <small>Os dados dependem da cobertura e do plano da fonte configurada em APIs. Indicadores indisponíveis não serão estimados.</small>
+</div>
+<div id="stockDetailView" class="hidden">
+ <div class="panel stock-company-heading">
+  <div class="stock-company-identity"><div class="stock-company-symbol" id="stockCompanySymbol">PETR4</div><div><h2 id="stockCompanyName">Empresa</h2><div class="mini" id="stockCompanyMeta"></div></div></div>
+  <div class="stock-company-price"><strong id="stockCurrentPrice">—</strong><span id="stockCurrentChange" class="mini"></span><small id="stockQuoteUpdated" class="mini"></small></div>
+ </div>
+ <div id="stockQuoteStats" class="grid stats stock-quote-stats"></div>
+ <div class="panel stock-history-panel">
+  <div class="panelhead"><div><h2>Histórico de cotação</h2><div id="stockHistoryCaption" class="mini">Fechamento diário</div></div>
+   <div class="stock-range-tabs" role="group" aria-label="Período do gráfico">
+    <button type="button" data-stock-range="1mo">1M</button><button type="button" data-stock-range="3mo">3M</button><button type="button" data-stock-range="6mo">6M</button><button type="button" class="active" data-stock-range="1y">1A</button><button type="button" data-stock-range="5y">5A</button><button type="button" data-stock-range="max">Máx.</button>
+   </div>
+  </div>
+  <div class="chartbox stock-history-chart"><canvas id="stockHistoryChart" aria-label="Gráfico histórico de preços"></canvas></div>
+  <div class="chart-footnote" id="stockHistoryFootnote">Série histórica fornecida pela brapi. Fechamentos ajustados são utilizados quando disponíveis.</div>
+ </div>
+ <div class="stock-detail-layout">
+  <section class="panel">
+   <div class="panelhead"><div><h2>Indicadores fundamentalistas</h2><div class="mini">Valores publicados pela fonte, sem projeções próprias.</div></div></div>
+   <div id="stockIndicators" class="stock-indicators-grid"></div>
+  </section>
+  <section class="panel">
+   <div class="panelhead"><h2>Sobre a empresa</h2></div>
+   <div id="stockProfile" class="stock-profile-content"></div>
+   <div class="stock-panel-divider"></div>
+   <div class="panelhead"><h2>Dados financeiros</h2></div>
+   <div id="stockFinancials" class="stock-financial-grid"></div>
+  </section>
+ </div>
+ <section class="panel stock-dividends-panel">
+  <div class="panelhead"><div><h2>Histórico de dividendos e JCP</h2><div class="mini">Data-com, data ex e pagamento, conforme disponibilidade da fonte.</div></div><span id="stockDividendCount" class="mini"></span></div>
+  <div class="tablewrap"><table class="data stock-dividends-table"><thead><tr><th>Tipo</th><th>Data-com</th><th>Data ex</th><th>Pagamento / evento</th><th class="right">Valor por ação</th></tr></thead><tbody id="stockDividendsBody"><tr><td colspan="5" class="empty">Selecione uma ação para consultar.</td></tr></tbody></table></div>
+ </section>
+ <div id="stockWarnings" class="stock-data-disclaimer"></div>
+ <div class="stock-source-note">Fonte: brapi.dev. Os dados podem ter atraso, lacunas ou restrições de plano. Esta página é informativa e não constitui recomendação de investimento.</div>
+</div>
+</section>
+<section id="page-apis" class="page hidden"><div class="pagehead"><div><h1>Integrações e APIs</h1><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></section>
 <section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
 <div id="securityUsersPanel" class="security-users-panel" hidden><div class="security-divider"></div><div class="panelhead"><div><h2>Gerenciar usuários</h2></div><button class="ghost" type="button" onclick="loadManagedUsers()">↻ Atualizar</button></div><div id="securityUsersList" class="security-users-list"><div class="mini">Carregando usuários…</div></div><div id="securityUsersMessage" class="mini" role="status" aria-live="polite"></div></div>
 {% endif %}<div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2><span id="securityPinStatus" class="badge ok">Obrigatório</span></div><p class="mini" id="securityPinDescription">O PIN é obrigatório para entrar na sua conta.</p><div id="securityPinActions" class="formgrid" style="max-width:720px"><div class="field"><label for="securityCurrentPin">PIN atual</label><input id="securityCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="Digite seu PIN atual"></div><div class="field"><label for="securityNewPin">Novo PIN (6 a 12 números)</label><input id="securityNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Novo PIN"></div><div class="field"><label for="securityConfirmPin">Confirmar novo PIN</label><input id="securityConfirmPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Repita o novo PIN"></div><div class="toolbar full"><button class="primary" type="button" id="securitySavePin" onclick="saveSecurityPin()">Alterar PIN</button></div></div><div id="securityPinMessage" class="mini" role="status" style="margin-top:12px"></div><div class="notice" style="margin-top:18px"><b>Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN. A sessão é encerrada após 30 minutos sem atividade. Ao reiniciar o Docker, os acessos anteriores são invalidados e será necessário entrar novamente.</div><div class="security-delete-zone" id="securityDeleteAccountPanel"><div class="security-divider"></div><div class="panelhead"><h2 id="securityDeleteAccountTitle">{% if current_user_role == 'master' %}Excluir instalação{% else %}Excluir minha conta{% endif %}</h2><span class="badge danger-badge" id="securityDeleteAccountBadge">{% if current_user_role == 'master' %}Master · Ação irreversível{% else %}Sua conta · Ação irreversível{% endif %}</span></div><p class="mini" id="securityDeleteAccountDescription">{% if current_user_role == 'master' %}Você pode apagar sua própria conta a qualquer momento. Se houver outras contas, a conta mais antiga restante será promovida automaticamente a Master; somente seus dados serão removidos. Se você for o único usuário, a instalação será reiniciada para o primeiro acesso. Backups antigos não são alterados automaticamente.{% else %}Você pode apagar sua própria conta a qualquer momento. Isso exclui somente seu usuário, todas as suas carteiras, dados financeiros, conexões bancárias Pluggy, tokens de API compartilhados entre suas carteiras e caches. Todos os outros usuários e seus dados permanecem preservados. Backups antigos não são alterados automaticamente.{% endif %}</p><button class="danger" type="button" id="securityDeleteAccountButton" onclick="deleteOwnAccount()">Excluir minha conta</button><div class="mini" id="securityDeleteAccountMessage" role="status" aria-live="polite" style="margin-top:10px"></div></div></div></div></section>
@@ -6817,6 +6874,270 @@ if(walletEditorForm){
 initWalletPickerPortal();
 refreshWalletPicker();
 
+
+// Consulta pública de ações B3: usa somente dados disponibilizados pelo provedor configurado.
+let stockSearchTimer=null,stockSearchController=null,stockCurrentTicker='',stockCurrentRange='1y',stockCurrentData=null;
+function stockNum(value){
+ if(value===null||value===undefined||value==='')return null;
+ if(value&&typeof value==='object')value=value.raw??value.value??value.fmt;
+ if(value===null||value===undefined||value==='')return null;
+ if(typeof value==='string'){
+  let text=value.trim().replace(/\s/g,'').replace(/[^0-9,\.\-+]/g,'');
+  if(!text)return null;
+  const comma=text.lastIndexOf(','),dot=text.lastIndexOf('.');
+  if(comma>=0&&dot>=0){
+   if(comma>dot)text=text.replace(/\./g,'').replace(',','.');
+   else text=text.replace(/,/g,'');
+  }else if(comma>=0){
+   text=text.replace(',','.');
+  }
+  value=text;
+ }
+ const number=Number(value);
+ return Number.isFinite(number)?number:null;
+}
+function stockFmtMoney(value){
+ const number=stockNum(value);
+ return number===null?'—':number.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:2});
+}
+function stockFmtNumber(value,digits=2){
+ const number=stockNum(value);
+ return number===null?'—':number.toLocaleString('pt-BR',{maximumFractionDigits:digits});
+}
+function stockFmtPercent(value){
+ let number=stockNum(value);
+ if(number===null)return '—';
+ if(Math.abs(number)<=1.5)number*=100;
+ return number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+}
+function stockFmtDate(value){
+ if(!value)return '—';
+ const text=String(value);
+ const d=/^\d{4}-\d{2}-\d{2}$/.test(text)?new Date(text+'T12:00:00'):new Date(text);
+ return Number.isNaN(d.getTime())?text.slice(0,10):d.toLocaleDateString('pt-BR');
+}
+function closeStockSuggestions(){
+ const host=document.getElementById('stockSearchSuggestions');
+ if(host){host.classList.add('hidden');host.innerHTML='';}
+}
+async function searchStockSuggestions(){
+ const input=document.getElementById('stockSearchInput'),host=document.getElementById('stockSearchSuggestions');
+ if(!input||!host)return;
+ const term=input.value.trim();
+ if(term.length<2){closeStockSuggestions();return;}
+ if(stockSearchController)stockSearchController.abort();
+ stockSearchController=new AbortController();
+ host.classList.remove('hidden');
+ host.innerHTML='<div class="stock-suggestion-message">Buscando ações…</div>';
+ try{
+  const data=await api('/api/ativos/busca?q='+encodeURIComponent(term)+'&tipo=acao',{
+   signal:stockSearchController.signal,timeoutMs:14000,skipAutoRefresh:true
+  });
+  const items=(data.itens||[]).slice(0,10);
+  if(!items.length){
+   host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(data.mensagem||'Nenhuma ação encontrada. Você pode informar o ticker diretamente.')+'</div>';
+   return;
+  }
+  host.innerHTML=items.map(item=>`<button type="button" class="stock-suggestion-item" data-stock-ticker="${escapeHTML(item.ticker)}"><strong>${escapeHTML(item.ticker)}</strong><span>${escapeHTML(item.nome||item.ticker)}</span><small>${item.preco?stockFmtMoney(item.preco):'Cotação indisponível'}</small></button>`).join('');
+ }catch(error){
+  if(error.name==='AbortError')return;
+  host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(error.message||'Não foi possível pesquisar ações agora.')+'</div>';
+ }
+}
+function stockQuoteValue(quote,...keys){
+ for(const key of keys){const value=stockNum(quote?.[key]);if(value!==null)return value;}
+ return null;
+}
+function stockRenderStats(data){
+ const q=data.quote||{},change=stockQuoteValue(q,'regularMarketChangePercent','changePercent');
+ const price=stockQuoteValue(q,'regularMarketPrice','close','price');
+ const marketCap=stockQuoteValue(q,'marketCap');
+ const volume=stockQuoteValue(q,'regularMarketVolume','volume');
+ const high=stockQuoteValue(q,'fiftyTwoWeekHigh'),low=stockQuoteValue(q,'fiftyTwoWeekLow');
+ const items=[
+  ['Variação do dia',change===null?'—':stockFmtNumber(change,2)+'%',change===null?'':change>=0?'green':'red'],
+  ['Valor de mercado',marketCap===null?'—':stockFmtMoney(marketCap),''],
+  ['Volume negociado',volume===null?'—':stockFmtNumber(volume,0),''],
+  ['Faixa de 52 semanas',(low!==null&&high!==null)?`${stockFmtMoney(low)} – ${stockFmtMoney(high)}`:'—','']
+ ];
+ document.getElementById('stockQuoteStats').innerHTML=items.map(([label,value,color])=>`<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div></div>`).join('');
+ document.getElementById('stockCurrentPrice').textContent=price===null?'Cotação indisponível':stockFmtMoney(price);
+ const changeNode=document.getElementById('stockCurrentChange');
+ changeNode.textContent=change===null?'Variação não informada':`${change>=0?'▲':'▼'} ${stockFmtNumber(change,2)}%`;
+ changeNode.className='mini '+(change===null?'muted':change>=0?'green':'red');
+ const updated=data.updated_at?stockFmtDate(data.updated_at)+' · '+new Date(data.updated_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Data de cotação não informada';
+ document.getElementById('stockQuoteUpdated').textContent=(data.stale?'Cotação em cache · ':'Atualizado em ')+updated;
+}
+function stockRenderIndicators(data){
+ const q=data.quote||{},s=data.statistics||{},f=data.financial||{};
+ const pick=(...values)=>values.find(value=>stockNum(value)!==null);
+ const groups=[
+  ['Valuation',[
+   ['P/L',pick(s.priceEarnings,s.trailingPE,q.priceEarnings),'multiple'],
+   ['P/VP',pick(s.priceToBook,s.priceToBookRatio,q.priceToBook),'multiple'],
+   ['P/Receita (PSR)',pick(s.priceToSalesTrailing12Months,s.priceToSales,q.priceToSales),'multiple'],
+   ['EV / EBITDA',pick(s.enterpriseToEbitda,s.enterpriseToEbitdaRatio),'multiple'],
+   ['EV / Receita',pick(s.enterpriseToRevenue),'multiple'],
+   ['LPA',pick(s.earningsPerShare,s.trailingEps,q.earningsPerShare),'money'],
+   ['VPA',pick(s.bookValue,q.bookValue),'money']
+  ]],
+  ['Eficiência',[
+   ['Margem bruta',pick(f.grossMargins,f.grossMargin),'percent'],
+   ['Margem EBITDA',pick(f.ebitdaMargins,f.ebitdaMargin),'percent'],
+   ['Margem operacional',pick(f.operatingMargins,f.operatingMargin),'percent'],
+   ['Margem líquida',pick(f.profitMargins,s.profitMargins),'percent'],
+   ['Giro de ativos',pick(f.assetTurnover,s.assetTurnover),'multiple']
+  ]],
+  ['Rentabilidade',[
+   ['ROE',pick(f.returnOnEquity,s.returnOnEquity),'percent'],
+   ['ROA',pick(f.returnOnAssets,s.returnOnAssets),'percent'],
+   ['ROIC',pick(f.returnOnCapital,f.returnOnInvestedCapital,s.returnOnCapital),'percent'],
+   ['ROCE',pick(f.returnOnCapitalEmployed,s.returnOnCapitalEmployed),'percent']
+  ]],
+  ['Dividendos',[
+   ['Dividend Yield',pick(s.dividendYield,s.trailingAnnualDividendYield,q.dividendYield),'percent'],
+   ['Payout',pick(s.payoutRatio,f.payoutRatio),'percent']
+  ]],
+  ['Endividamento',[
+   ['Liquidez corrente',pick(f.currentRatio,s.currentRatio),'multiple'],
+   ['Liquidez rápida',pick(f.quickRatio,s.quickRatio),'multiple'],
+   ['Dívida / patrimônio',pick(f.debtToEquity,s.debtToEquity),'multiple']
+  ]],
+  ['Crescimento',[
+   ['Crescimento da receita',pick(f.revenueGrowth,s.revenueGrowth),'percent'],
+   ['Crescimento do lucro trimestral',pick(s.earningsQuarterlyGrowth,f.earningsGrowth),'percent']
+  ]]
+ ];
+ document.getElementById('stockIndicators').innerHTML=groups.map(([title,items])=>{
+  const cards=items.map(([label,value,format])=>{
+   const n=stockNum(value);
+   const shown=n===null?'—':format==='money'?stockFmtMoney(n):format==='percent'?stockFmtPercent(n):stockFmtNumber(n,2)+(format==='multiple'?'x':'');
+   return `<div class="stock-indicator"><span>${label}</span><strong>${shown}</strong></div>`;
+  }).join('');
+  return `<div class="stock-indicator-group-title">${title}</div>${cards}`;
+ }).join('');
+}
+function stockRenderProfile(data){
+ const p=data.profile||{},q=data.quote||{};
+ const name=p.longName||p.name||q.longName||q.shortName||data.ticker;
+ const sector=p.sectorDisp||p.sector||'';
+ const industry=p.industryDisp||p.industry||'';
+ document.getElementById('stockCompanySymbol').textContent=data.ticker||'';
+ document.getElementById('stockCompanyName').textContent=name;
+ document.getElementById('stockCompanyMeta').textContent=[sector,industry].filter(Boolean).join(' · ')||'Informações cadastrais não disponíveis';
+ const fields=[
+  ['CNPJ',p.cnpj],['Segmento de listagem',p.listingSegment],['Fundação',p.startDate?stockFmtDate(p.startDate):''],['Funcionários',p.fullTimeEmployees?stockFmtNumber(p.fullTimeEmployees,0):''],['Cidade',p.city],['Estado',p.state],['País',p.country],['Site',p.website]
+ ].filter(([,v])=>v!==null&&v!==undefined&&String(v).trim()!=='');
+ const summary=p.longBusinessSummary||p.description||'A fonte não disponibilizou uma descrição cadastral para esta empresa.';
+ document.getElementById('stockProfile').innerHTML=`<p class="stock-company-summary">${escapeHTML(summary)}</p><dl class="stock-profile-list">${fields.map(([label,value])=>`<div><dt>${label}</dt><dd>${label==='Site'&&/^https?:\/\//i.test(String(value))?`<a href="${escapeHTML(value)}" target="_blank" rel="noopener noreferrer">${escapeHTML(value.replace(/^https?:\/\//i,''))}</a>`:escapeHTML(value)}</dd></div>`).join('')}</dl>`;
+}
+function stockRenderFinancials(data){
+ const f=data.financial||{};
+ const items=[
+  ['Receita total',f.totalRevenue,'money'],['EBITDA',f.ebitda,'money'],['Caixa total',f.totalCash,'money'],
+  ['Dívida total',f.totalDebt,'money'],['Fluxo de caixa livre',f.freeCashflow,'money'],
+  ['Crescimento da receita',f.revenueGrowth,'percent']
+ ];
+ const available=items.filter(([,value])=>stockNum(value)!==null);
+ document.getElementById('stockFinancials').innerHTML=available.length?available.map(([label,value,format])=>`<div class="stock-financial-item"><span>${label}</span><strong>${format==='percent'?stockFmtPercent(value):stockFmtMoney(value)}</strong></div>`).join(''):'<div class="mini">Dados financeiros detalhados não disponíveis para este ativo ou plano.</div>';
+}
+function stockRenderDividends(data){
+ const rows=data.dividends||[],host=document.getElementById('stockDividendsBody');
+ document.getElementById('stockDividendCount').textContent=rows.length?`${rows.length} evento(s)`:'';
+ if(!rows.length){host.innerHTML='<tr><td colspan="5" class="empty">Histórico de proventos não disponível para este ativo.</td></tr>';return;}
+ host.innerHTML=rows.slice(0,30).map(row=>{
+  const value=stockNum(row.value);
+  const amount=value===null?'—':row.currency?stockFmtMoney(value):stockFmtNumber(value,4);
+  return `<tr><td>${escapeHTML(row.type||'Provento')}</td><td>${escapeHTML(stockFmtDate(row.record_date))}</td><td>${escapeHTML(stockFmtDate(row.ex_date))}</td><td>${escapeHTML(stockFmtDate(row.date))}${row.remarks?' · '+escapeHTML(row.remarks):''}</td><td class="right">${amount}</td></tr>`;
+ }).join('');
+}
+function stockRenderChart(data){
+ const history=data.history||[];
+ if(!history.length){
+  if(charts.stockHistoryChart){charts.stockHistoryChart.destroy();delete charts.stockHistoryChart;}
+  document.getElementById('stockHistoryFootnote').textContent='A fonte não disponibilizou série histórica para este período.';
+  return;
+ }
+ const labels=history.map(row=>stockFmtDate(row.date)),values=history.map(row=>row.close);
+ chart('stockHistoryChart','line',{labels,datasets:[{label:'Fechamento ajustado',data:values,borderColor:'#2cb67d',backgroundColor:'rgba(44,183,125,.12)',fill:true,borderWidth:2,pointRadius:0,pointHitRadius:8,tension:.18}]},{
+  plugins:{legend:{display:false},tooltip:{callbacks:{label:context=>' '+stockFmtMoney(context.parsed.y)}}},
+  interaction:{mode:'index',intersect:false},
+  scales:{
+   x:{ticks:{color:'#8f99a8',maxTicksLimit:8,maxRotation:0},grid:{display:false}},
+   y:{ticks:{color:'#8f99a8',callback:value=>stockFmtMoney(value)},grid:{color:'rgba(130,145,165,.15)'}}
+  }
+ });
+ document.getElementById('stockHistoryFootnote').textContent='Série de '+history.length+' pregões. Fechamento ajustado utilizado quando fornecido pela fonte.';
+}
+function stockRenderWarnings(data){
+ const warnings=(data.warnings||[]);
+ document.getElementById('stockWarnings').innerHTML=warnings.length?'<strong>Disponibilidade dos dados</strong><ul>'+warnings.map(w=>`<li>${escapeHTML(w)}</li>`).join('')+'</ul>':'';
+}
+async function loadStockDetail(ticker,range=stockCurrentRange){
+ const symbol=String(ticker||'').trim().toUpperCase();
+ if(!/^[A-Z0-9]{4,10}$/.test(symbol)){showStockState('Informe um ticker válido da B3, como PETR4.');return;}
+ stockCurrentTicker=symbol;stockCurrentRange=range;
+ const stateNode=document.getElementById('stockDetailState'),view=document.getElementById('stockDetailView');
+ stateNode.classList.remove('hidden');stateNode.classList.add('loading');
+ stateNode.innerHTML='<div class="stock-loading-spinner"></div><h2>Consultando '+escapeHTML(symbol)+'…</h2><p>Buscando cotação, histórico e fundamentos disponíveis.</p>';
+ view.classList.add('hidden');
+ document.querySelectorAll('[data-stock-range]').forEach(button=>button.classList.toggle('active',button.dataset.stockRange===range));
+ try{
+  const data=await api('/api/acoes/'+encodeURIComponent(symbol)+'?range='+encodeURIComponent(range),{timeoutMs:45000,skipAutoRefresh:true});
+  stockCurrentData=data;
+  stockRenderProfile(data);stockRenderStats(data);stockRenderIndicators(data);stockRenderFinancials(data);stockRenderDividends(data);stockRenderChart(data);stockRenderWarnings(data);
+  const caption=document.getElementById('stockHistoryCaption');
+  if(caption)caption.textContent='Fechamento diário · '+({ '1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
+  stateNode.classList.add('hidden');stateNode.classList.remove('loading');view.classList.remove('hidden');
+ }catch(error){
+  showStockState(error.message||'Não foi possível consultar os dados desta ação.');
+ }
+}
+function showStockState(message){
+ const node=document.getElementById('stockDetailState');
+ if(!node)return;
+ node.classList.remove('hidden','loading');
+ node.innerHTML='<div class="stock-empty-icon">!</div><h2>Consulta indisponível</h2><p>'+escapeHTML(message)+'</p><small>Confira o ticker e a configuração da brapi na página APIs.</small>';
+ document.getElementById('stockDetailView')?.classList.add('hidden');
+}
+function submitStockSearch(){
+ const input=document.getElementById('stockSearchInput');
+ if(!input)return;
+ const symbol=input.value.trim().toUpperCase();
+ if(!/^[A-Z0-9]{4,10}$/.test(symbol)){showStockState('Digite um ticker válido ou selecione uma sugestão da lista.');return;}
+ closeStockSuggestions();
+ loadStockDetail(symbol,stockCurrentRange);
+}
+function initStockResearchUi(){
+ const input=document.getElementById('stockSearchInput'),button=document.getElementById('stockSearchButton'),suggestions=document.getElementById('stockSearchSuggestions');
+ if(!input||input.dataset.bound==='1')return;
+ input.dataset.bound='1';
+ input.addEventListener('input',()=>{
+  if(stockSearchTimer)clearTimeout(stockSearchTimer);
+  stockSearchTimer=setTimeout(searchStockSuggestions,320);
+ });
+ input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submitStockSearch();}if(event.key==='Escape')closeStockSuggestions();});
+ button?.addEventListener('click',submitStockSearch);
+ suggestions?.addEventListener('click',event=>{
+  const item=event.target.closest('[data-stock-ticker]');
+  if(!item)return;
+  input.value=item.dataset.stockTicker;
+  closeStockSuggestions();
+  loadStockDetail(item.dataset.stockTicker,stockCurrentRange);
+ });
+ document.querySelectorAll('[data-stock-example]').forEach(item=>item.addEventListener('click',()=>{
+  input.value=item.dataset.stockExample;closeStockSuggestions();loadStockDetail(item.dataset.stockExample,stockCurrentRange);
+ }));
+ document.querySelectorAll('[data-stock-range]').forEach(item=>item.addEventListener('click',()=>{
+  if(!stockCurrentTicker)return;
+  stockCurrentRange=item.dataset.stockRange;loadStockDetail(stockCurrentTicker,stockCurrentRange);
+ }));
+ document.addEventListener('click',event=>{
+  if(!event.target.closest('.stock-search-row'))closeStockSuggestions();
+ });
+}
+initStockResearchUi();
+
 </script>
 
 <style>
@@ -7673,6 +7994,92 @@ body.light-theme #page-seguranca .security-delete-zone{background:var(--panel2);
 body.light-theme #page-seguranca .security-delete-zone .danger-badge{background:#ffe1e7;color:#92243d;border-color:#e9a4b2}
 body.light-theme #page-seguranca .security-delete-zone button.danger{background:#b42340;border-color:#9f1d36;color:#fff}
 @media(max-width:620px){ #page-seguranca .security-delete-zone{padding:14px}#page-seguranca .security-delete-zone button.danger{width:100%;white-space:normal}}
+
+/* Consulta de ações: navegação, pesquisa, fundamentos e histórico. */
+.stock-search-panel{margin-bottom:16px}
+.stock-search-row{position:relative}
+.stock-search-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.stock-search-control input{min-width:0;width:100%;height:44px;padding:10px 13px;background:var(--panel2,var(--bg));border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit}
+.stock-search-control input:focus{outline:2px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.stock-search-control button{min-height:44px;white-space:nowrap}
+.stock-search-suggestions{position:absolute;z-index:120;top:calc(100% + 5px);left:0;right:0;max-height:320px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 34px #0003}
+.stock-suggestion-item{display:grid;grid-template-columns:90px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:11px 14px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--text);cursor:pointer}
+.stock-suggestion-item:last-child{border-bottom:0}
+.stock-suggestion-item:hover,.stock-suggestion-item:focus-visible{background:var(--panel2)}
+.stock-suggestion-item strong{color:var(--blue)}
+.stock-suggestion-item span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stock-suggestion-item small,.stock-suggestion-message{color:var(--muted);font-size:11px}
+.stock-suggestion-message{padding:13px 14px}
+.stock-search-examples{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:11px}
+.stock-example{padding:5px 10px;border:1px solid var(--line);border-radius:20px;background:var(--panel2);color:var(--text);font-size:11px;cursor:pointer}
+.stock-example:hover{border-color:var(--blue)}
+.stock-detail-state{min-height:190px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:30px 18px}
+.stock-detail-state h2{font-size:17px;margin:0}
+.stock-detail-state p{max-width:620px;color:var(--muted);font-size:13px;line-height:1.55;margin:0}
+.stock-detail-state small{max-width:700px;color:var(--muted);font-size:11px;line-height:1.5}
+.stock-empty-icon{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--panel2);color:var(--blue);font-size:23px;font-weight:700}
+.stock-detail-state.loading .stock-empty-icon{display:none}
+.stock-loading-spinner{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
+.stock-company-heading{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px}
+.stock-company-identity{display:flex;align-items:center;gap:13px;min-width:0}
+.stock-company-symbol{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:var(--blue);font-size:15px;font-weight:800}
+.stock-company-identity h2{margin:0;font-size:20px;overflow-wrap:anywhere}
+.stock-company-price{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.stock-company-price strong{font-size:24px;white-space:nowrap}
+.stock-company-price small{font-size:10px;color:var(--muted)}
+.stock-quote-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}
+.stock-quote-stats .stat{min-height:96px}
+.stock-quote-stats .statvalue{font-size:18px;overflow-wrap:anywhere}
+.stock-history-panel{margin-bottom:14px}
+.stock-history-chart{height:320px}
+.stock-range-tabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.stock-range-tabs button{padding:7px 10px;border:1px solid var(--line);background:var(--panel2);border-radius:7px;color:var(--muted);font-size:11px;cursor:pointer}
+.stock-range-tabs button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+.stock-detail-layout{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:14px;margin-bottom:14px;align-items:start}
+.stock-indicators-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stock-indicator-group-title{grid-column:1/-1;margin:10px 0 1px;padding:0 2px 6px;border-bottom:1px solid var(--line);font-size:12px;font-weight:750;color:var(--text)}
+.stock-indicator-group-title:first-child{margin-top:0}
+.stock-indicator,.stock-financial-item{display:flex;flex-direction:column;justify-content:space-between;gap:9px;min-width:0;padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+.stock-indicator span,.stock-financial-item span{font-size:11px;color:var(--muted)}
+.stock-indicator strong,.stock-financial-item strong{font-size:15px;overflow-wrap:anywhere}
+.stock-profile-content{min-width:0}
+.stock-company-summary{font-size:12px;line-height:1.6;color:var(--muted);white-space:pre-line;margin:0 0 13px}
+.stock-profile-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;margin:0}
+.stock-profile-list div{min-width:0}
+.stock-profile-list dt{font-size:10px;color:var(--muted);margin-bottom:3px}
+.stock-profile-list dd{font-size:12px;margin:0;overflow-wrap:anywhere}
+.stock-profile-list a{color:var(--blue);text-decoration:none}
+.stock-panel-divider{height:1px;background:var(--line);margin:16px 0}
+.stock-financial-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stock-dividends-panel{margin-bottom:12px}
+.stock-dividends-table{min-width:700px}
+.stock-data-disclaimer{font-size:11px;color:var(--muted);line-height:1.5;margin:10px 2px}
+.stock-data-disclaimer ul{margin:5px 0 0;padding-left:18px}
+.stock-source-note{font-size:10px;color:var(--muted);line-height:1.5;margin:8px 2px 18px}
+@media(max-width:900px){
+ .stock-detail-layout{grid-template-columns:minmax(0,1fr)}
+ .stock-quote-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px){
+ .stock-search-control{grid-template-columns:minmax(0,1fr)}
+ .stock-search-control button{width:100%}
+ .stock-suggestion-item{grid-template-columns:70px minmax(0,1fr);gap:7px}
+ .stock-suggestion-item small{grid-column:2}
+ .stock-company-heading{align-items:flex-start;flex-direction:column;gap:10px}
+ .stock-company-price{align-items:flex-start;text-align:left}
+ .stock-company-price strong{font-size:22px}
+ .stock-quote-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stock-quote-stats .stat{padding:12px;min-height:82px}
+ .stock-quote-stats .statvalue{font-size:16px}
+ .stock-history-panel .panelhead{align-items:flex-start;flex-direction:column;gap:10px}
+ .stock-range-tabs{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+ .stock-range-tabs button{padding:7px 3px}
+ .stock-history-chart{height:245px}
+ .stock-indicators-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stock-profile-list{grid-template-columns:1fr 1fr}
+ .stock-financial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 </style>
 
 

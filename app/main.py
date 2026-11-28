@@ -10,6 +10,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session, redirect, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
+from app.stock_data import normalize_stock_payload
 
 app = Flask(__name__)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '0').lower() in ('1', 'true', 'yes'), PERMANENT_SESSION_LIFETIME=timedelta(minutes=30), MAX_CONTENT_LENGTH=(16 * 1024 * 1024) + (256 * 1024), MAX_FORM_MEMORY_SIZE=500_000, MAX_FORM_PARTS=100)
@@ -10388,6 +10389,130 @@ def busca_ativos():
         return jsonify(itens=itens)
     except requests.RequestException:
         return jsonify(itens=[], mensagem='Não foi possível consultar a lista de ativos agora.'), 502
+
+
+
+@app.route('/api/acoes/<ticker>')
+def consulta_dados_acao(ticker):
+    """Consulta cotação, histórico, indicadores, perfil e proventos de uma ação B3."""
+    symbol = str(ticker or '').strip().upper()
+    if not re.fullmatch(r'[A-Z0-9]{4,10}', symbol):
+        return jsonify(ok=False, error='Informe um ticker válido, como PETR4 ou VALE3.'), 400
+    period = str(request.args.get('range') or '1y').strip().lower()
+    allowed_periods = {'1mo', '3mo', '6mo', '1y', '2y', '5y', '10y', 'ytd', 'max'}
+    if period not in allowed_periods:
+        period = '1y'
+
+    token = _brapi_token()
+    headers = {'Authorization': f'Bearer {token}'} if token else {}
+    endpoint = f'https://brapi.dev/api/quote/{symbol}'
+    cache_ttl = _brapi_market_cache_ttl()
+    payload = None
+    stale_response = False
+    provider_error = ''
+
+    # A brapi documenta o endpoint combinado para cotação, histórico, proventos
+    # e módulos de perfil/fundamentos. Se o plano não liberar algum módulo,
+    # repetimos a chamada sem módulos para preservar cotação, série e dividendos.
+    try:
+        response = _brapi_get(
+            endpoint,
+            params={
+                'range': period,
+                'interval': '1d',
+                'dividends': 'true',
+                'modules': 'summaryProfile,defaultKeyStatistics,financialData',
+            },
+            headers=headers,
+            timeout=16,
+            cache_ttl=cache_ttl,
+            stale_ttl=30 * 86400,
+        )
+        if response.status_code >= 400:
+            provider_error = f'HTTP {response.status_code}'
+            response = _brapi_get(
+                endpoint,
+                params={
+                    'range': period,
+                    'interval': '1d',
+                    'dividends': 'true',
+                    'fundamental': 'true',
+                },
+                headers=headers,
+                timeout=16,
+                cache_ttl=cache_ttl,
+                stale_ttl=30 * 86400,
+            )
+        response.raise_for_status()
+        payload = response.json()
+        stale_response = response.headers.get('X-LonelyWallet-Cache') == 'stale'
+    except (requests.RequestException, ValueError, TypeError) as exc:
+        provider_error = provider_error or safe_error_text(exc, 140)
+
+    if payload:
+        normalized = normalize_stock_payload(payload)
+    else:
+        normalized = {
+            'symbol': symbol, 'quote': {}, 'profile': {}, 'statistics': {},
+            'financial': {}, 'history': [], 'dividends': [],
+        }
+
+    quote = normalized.get('quote') or {}
+    price = _first_positive_price(
+        quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+    )
+    # Sem acesso ao endpoint detalhado, reutiliza a última cotação validada
+    # (ou o fluxo de cotação padrão), identificando claramente a fonte.
+    if price <= 0:
+        fallback_quote = cotacao_cacheada(symbol)
+        if not fallback_quote:
+            fallback_quote = cotacao(symbol)
+        if fallback_quote:
+            for key, value in fallback_quote.items():
+                if key not in quote or quote.get(key) in (None, ''):
+                    quote[key] = value
+            price = _first_positive_price(
+                quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+            )
+
+    if price <= 0 and not normalized.get('history') and not normalized.get('dividends'):
+        message = 'Não foi possível consultar este ticker. Confira o símbolo e as credenciais/cobertura da brapi.'
+        if provider_error:
+            app.logger.info('Consulta de ação %s sem dados detalhados: %s', symbol, provider_error)
+        return jsonify(ok=False, error=message, ticker=symbol), 502
+
+    quote['regularMarketPrice'] = price if price > 0 else quote.get('regularMarketPrice')
+    updated_at = _quote_updated_at(quote) or quote.get('quoteLastUpdated')
+    is_stale = bool(stale_response or quote.get('quoteIsStale'))
+    warnings = []
+    if not normalized.get('profile'):
+        warnings.append('Perfil cadastral não retornado para este ativo ou plano da API.')
+    if not normalized.get('statistics'):
+        warnings.append('Indicadores fundamentalistas detalhados não retornados; alguns múltiplos podem ficar indisponíveis.')
+    if not normalized.get('financial'):
+        warnings.append('Dados financeiros complementares não disponíveis para esta consulta.')
+    if not normalized.get('history'):
+        warnings.append('Histórico de preços não disponível para o período selecionado.')
+    if not normalized.get('dividends'):
+        warnings.append('Histórico de proventos não retornado para este ativo.')
+    if is_stale:
+        warnings.append('A fonte retornou dados em cache de contingência; confira a data da última cotação.')
+    return jsonify(
+        ok=True,
+        ticker=symbol,
+        quote=quote,
+        profile=normalized.get('profile') or {},
+        statistics=normalized.get('statistics') or {},
+        financial=normalized.get('financial') or {},
+        history=normalized.get('history') or [],
+        dividends=normalized.get('dividends') or [],
+        range=period,
+        provider=quote.get('quoteProvider') or 'brapi',
+        updated_at=updated_at,
+        requested_at=datetime.now(TZ).isoformat(timespec='seconds'),
+        stale=is_stale,
+        warnings=warnings,
+    )
 
 
 @app.route('/api/distribuicao', methods=['GET', 'PUT'])

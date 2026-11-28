@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.18</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.19</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -28,8 +28,9 @@
   - [Lançamentos](#4-lançamentos)
   - [Importação da B3](#5-importação-da-b3)
   - [Distribuição da carteira](#6-distribuição-da-carteira)
-  - [Integrações e APIs](#7-integrações-e-apis)
-  - [Segurança](#8-segurança)
+  - [Consulta de ações](#7-consulta-de-ações)
+  - [Integrações e APIs](#8-integrações-e-apis)
+  - [Segurança](#9-segurança)
 - [Configuração da Pluggy](#configuração-da-pluggy)
 - [Provedores de dados](#provedores-de-dados)
 - [Configurações do container](#configurações-do-container)
@@ -51,7 +52,7 @@ A interface web é responsiva e pode ser aberta pelo navegador do celular ou tab
 
 ### Navegação
 
-- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, APIs e Segurança.
+- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, Ações, APIs e Segurança.
 - O cabeçalho reduz o tamanho do logotipo e organiza os atalhos de privacidade, tema, importação B3 e novo lançamento em controles adequados ao toque.
 - Os painéis e indicadores passam para uma ou duas colunas conforme a largura disponível.
 
@@ -94,6 +95,15 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.19
+- Adicionada a página **Ações** na navegação principal, imediatamente à esquerda de **APIs**.
+- Criada uma área de consulta de ações da B3 por ticker, com autocomplete, cotação, variação, volume, valor de mercado e faixa de 52 semanas.
+- Incluído gráfico de histórico com períodos selecionáveis (1 mês, 3 meses, 6 meses, 1 ano, 5 anos e máximo).
+- Incluídas seções de indicadores fundamentalistas agrupados em Valuation, Eficiência, Rentabilidade, Dividendos, Endividamento e Crescimento, além de dados financeiros, perfil cadastral e histórico de dividendos/JCP, conforme os campos retornados pela brapi.
+- A consulta usa o token brapi já configurado em **APIs** e o cache de respostas do servidor; nenhuma credencial é enviada ao navegador.
+- Respostas parciais são aceitas: quando a fonte ou o plano não fornece um módulo, a interface mostra os dados disponíveis e identifica os blocos indisponíveis, sem inventar valores.
+- A nova consulta é informativa e independente dos lançamentos, saldos e posições da carteira. Não cria nem altera operações.
 
 ### Destaques da versão 6.1.18
 - Corrigida a sobreposição do modal **Adicionar lançamento** com a navegação fixa em dispositivos móveis: o backdrop agora utiliza uma camada global superior à navegação sticky e cobre a barra durante a edição.
@@ -172,6 +182,7 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 | **Lançamentos** | Cadastro, edição, exclusão e exportação de compras e vendas. |
 | **Importação B3** | Prévia, importação e gerenciamento de lotes de planilhas `.xlsx` exportadas pela B3. |
 | **Distribuição** | Definição de percentuais-alvo e comparação com a composição atual. |
+| **Ações** | Consulta por ticker de cotações, histórico de preços, indicadores fundamentalistas, dados financeiros, perfil da empresa e dividendos/JCP, conforme cobertura da brapi. |
 | **Integrações e APIs** | Configuração de credenciais, provedores de mercado e conexões Pluggy. |
 | **Segurança** | Usuários com username + PIN, cadastro controlado de contas, alteração de usuário/PIN e bloqueio da sessão. |
 | **Carteiras personalizadas** | Até três carteiras por usuário, com dados financeiros e conexões bancárias Pluggy independentes; credenciais de API compartilhadas entre carteiras do mesmo usuário. |
@@ -180,7 +191,7 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 
 O cadastro de operações reconhece as seguintes classes: Ações, FIIs, ETFs, BDRs, ETFs Internacionais, Stocks, REITs, Criptomoedas, Renda Fixa, Tesouro Direto, Fundos de Investimentos e Outros.
 
-A disponibilidade de cotação, histórico, indicadores e cálculo de saldo varia conforme a classe e os dados disponibilizados pelas fontes configuradas. A página **Proventos** é destinada a ativos com eventos de proventos elegíveis; títulos de renda fixa e Tesouro não são apresentados nessa página na versão 6.1.14.
+A disponibilidade de cotação, histórico, indicadores e cálculo de saldo varia conforme a classe e os dados disponibilizados pelas fontes configuradas. A página **Proventos** é destinada a ativos com eventos de proventos elegíveis; títulos de renda fixa e Tesouro não são apresentados nessa página na versão atual.
 
 ## Como os dados são obtidos
 
@@ -190,7 +201,8 @@ O aplicativo combina dados informados pelo usuário com informações fornecidas
 2. **Planilha B3:** operações e proventos identificados em uma planilha de movimentações exportada pelo investidor.
 3. **Pluggy:** posições e movimentações de investimento retornadas pelas conexões autorizadas.
 4. **Provedores de mercado:** cotações, séries históricas, eventos anunciados e indicadores, conforme a cobertura de cada serviço.
-5. **Fontes públicas:** séries econômicas oficiais e dados abertos utilizados pelos cálculos que possuem integração implementada.
+5. **Consulta de ações:** usa a integração brapi configurada em APIs para consultar cotação, histórico, indicadores, perfil e proventos de ações da B3; a disponibilidade dos módulos depende do ticker e do plano da fonte.
+6. **Fontes públicas:** séries econômicas oficiais e dados abertos utilizados pelos cálculos que possuem integração implementada.
 
 O aplicativo mantém cache de respostas e dados históricos para reduzir chamadas repetidas e melhorar o tempo de carregamento. Cache não transforma uma cotação antiga em cotação atual; confira a data de referência apresentada pela interface.
 
@@ -539,11 +551,41 @@ Na página **Distribuição**, defina o percentual ideal para cada classe. O apl
 - Salve as alterações para persistir a configuração.
 - Alterar uma meta não compra, vende ou movimenta ativos.
 
-### 7. Integrações e APIs
+### 7. Consulta de ações
+
+A página **Ações**, posicionada imediatamente à esquerda de **APIs** na navegação principal, permite pesquisar ações da B3 pelo ticker ou nome da empresa.
+
+#### Como consultar
+
+1. Abra **Ações**.
+2. Digite pelo menos dois caracteres para receber sugestões de tickers.
+3. Selecione uma sugestão ou informe diretamente um código, como `PETR4`, `VALE3` ou `ITUB4`.
+4. Aguarde o carregamento da cotação e dos módulos disponibilizados pela fonte.
+5. Use os botões de período para consultar o histórico de 1 mês, 3 meses, 6 meses, 1 ano, 5 anos ou todo o histórico.
+
+#### Informações exibidas
+
+- Cotação, variação, volume, valor de mercado e faixa de 52 semanas, quando fornecidos.
+- Gráfico diário de preços, utilizando fechamento ajustado quando disponível.
+- Indicadores fundamentalistas organizados em Valuation, Eficiência, Rentabilidade, Dividendos, Endividamento e Crescimento, incluindo P/L, P/VP, PSR, EV/EBITDA, LPA, VPA, DY, payout, ROE, ROA, ROIC e margens, conforme cobertura.
+- Dados financeiros como receita, EBITDA, caixa, dívida e fluxo de caixa livre, quando disponíveis.
+- Perfil cadastral da empresa, setor, indústria, CNPJ, site, segmento de listagem e descrição, quando fornecidos.
+- Histórico de dividendos, JCP e eventos em ações, conforme retorno da API.
+
+#### Fonte, cache e limitações
+
+- A consulta usa a credencial brapi já configurada na página **APIs**. Sem token, somente os tickers e módulos liberados publicamente pela fonte estarão disponíveis.
+- As respostas passam pelo cache do servidor para reduzir chamadas repetidas e respeitar limites do provedor. A página pode exibir dados em cache; confira sempre a data da última cotação apresentada.
+- A brapi documenta que o endpoint combinado permite solicitar histórico por `range`/`interval`, proventos por `dividends=true` e módulos como perfil, estatísticas e dados financeiros. A aceitação de períodos e módulos depende do plano contratado.
+- Se um módulo não estiver disponível para o ticker ou plano, o restante da consulta continua sendo exibido e a página informa os blocos indisponíveis.
+- A ausência de um indicador é exibida como indisponível; o Lonely Wallet não estima ou calcula indicadores fundamentalistas que a fonte não tenha retornado.
+- Os valores são informativos e não constituem recomendação de compra ou venda.
+
+### 8. Integrações e APIs
 
 A página **Integrações e APIs** contém a Pluggy e os provedores de mercado/indicadores.
 
-Na versão 6.1.14, permanece removido o painel visual de **Consumo das APIs** para simplificar a interface. O backend continua mantendo cache, intervalos, pausas e mecanismos de controle de requisições. A remoção do painel não desativa os provedores.
+Na versão 6.1.19, permanece removido o painel visual de **Consumo das APIs** para simplificar a interface. O backend continua mantendo cache, intervalos, pausas e mecanismos de controle de requisições. A remoção do painel não desativa os provedores.
 
 Para provedores que exigem credencial:
 
@@ -555,7 +597,7 @@ Para provedores que exigem credencial:
 
 Não informe senha da corretora, senha bancária, código de autenticação ou código temporário nesta página. A Pluggy utiliza Client ID e Client Secret de API, não a senha do banco.
 
-### 8. Segurança
+### 9. Segurança
 
 Na página **Segurança** é possível:
 
