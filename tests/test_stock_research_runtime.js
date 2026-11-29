@@ -39,5 +39,11 @@ assert.equal(context.investidor10AssetUrl('PLD','reit'),'https://investidor10.co
 assert.equal(context.investidor10AssetUrl('BOVA11','etf'),'https://investidor10.com.br/etfs/bova11/');
 assert.equal(context.investidor10AssetUrl('AAPL34','bdr'),'https://investidor10.com.br/bdrs/aapl34/');
 assert.equal(context.investidor10AssetUrl('BTC','cripto'),'https://investidor10.com.br/criptomoedas/bitcoin/');
+
+assert.match(html, /loadStockPerformance\(assetType,symbol,data\.quote\|\|\{\},data\.updated_at\|\|''\)/);
+assert.match(html, /params\.set\('current_price',String\(currentPrice\)\)/);
+assert.match(html, /params\.set\('quote_date',String\(quoteDate\)\)/);
+assert.match(html, /data\.updated_at\|\|''/);
+assert.match(html, /field==='real'\?\(item\.real_reason\|\|item\.reason\)/);
 console.log('Consulta de ativos: parsing, rentabilidade, períodos do gráfico e links Investidor10 aprovados.');
 

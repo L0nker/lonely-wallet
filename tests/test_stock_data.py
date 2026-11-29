@@ -32,7 +32,10 @@ class StockDataNormalizationTests(unittest.TestCase):
         normalized = normalize_stock_history(rows)
         self.assertEqual(len(normalized), 2)
         self.assertEqual(normalized[0]["close"], 44.0)
+        self.assertEqual(normalized[0]["raw_close"], 43.0)
+        self.assertEqual(normalized[0]["adjusted_close"], 44.0)
         self.assertEqual(normalized[-1]["close"], 42.0)
+        self.assertEqual(normalized[-1]["raw_close"], 42.0)
         self.assertEqual(normalized[-1]["volume"], 1200.0)
 
     def test_dividends_support_cash_and_stock_events(self):
@@ -230,11 +233,13 @@ class StockDataNormalizationTests(unittest.TestCase):
         payload = {"chart": {"result": [{
             "meta": {"symbol": "HGLG11.SA", "currency": "BRL", "regularMarketPrice": 147.2},
             "timestamp": [1794009600],
-            "indicators": {"quote": [{"close": [147.2]}]},
+            "indicators": {"quote": [{"close": [146.0]}], "adjclose": [{"adjclose": [147.2]}]},
             "events": {"dividends": {"1794009600": {"date": 1794009600, "amount": 1.10}}}
         }]}}
         normalized = normalize_yahoo_chart(payload, "HGLG11.SA")
         self.assertEqual(normalized["quote"]["regularMarketPrice"], 147.2)
+        self.assertEqual(normalized["history"][0]["close"], 147.2)
+        self.assertEqual(normalized["history"][0]["raw_close"], 146.0)
         self.assertEqual(len(normalized["dividends"]), 1)
         self.assertEqual(normalized["dividends"][0]["value"], 1.10)
         self.assertEqual(normalized["dividends"][0]["type"], "Rendimento")

@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.27</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.28</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -95,6 +95,16 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.28
+- Corrigido o cálculo da tabela **Rentabilidade**: cada período compara a cotação atual/de referência com o último preço negociado na data-alvo ou no pregão imediatamente anterior ao início daquele período (1, 3, 12, 24, 60 e 120 meses).
+- A data final da rentabilidade passa a ser a data da última cotação disponível, usando a cotação atual recebida pela ficha quando disponível. A última competência publicada do IPCA/CPI não desloca mais a data final do preço para um mês anterior.
+- Preservados separadamente o fechamento negociado (`raw_close`) e o fechamento ajustado (`adjusted_close`). A rentabilidade nominal usa o preço negociado, sem incorporar dividendos/JCP na variação do preço; o gráfico mantém a série ajustada disponibilizada pela fonte.
+- A pesquisa do preço histórico usa a observação de negociação mais próxima da data-alvo, incluindo fins de semana e feriados, com tolerância máxima de sete dias. Períodos sem histórico suficiente permanecem indisponíveis, sem extrapolação.
+- A rentabilidade real aplica os índices mensais oficiais disponíveis (IPCA para BRL e CPI-U para USD) sobre os meses completos alinhados ao período. Ausências na série de inflação continuam identificadas, sem preenchimento artificial.
+- A tabela exibe no tooltip de cada período o preço inicial, a data correspondente e a cotação final utilizada no cálculo, facilitando a conferência dos resultados.
+- A rota de rentabilidade recebe a cotação atual e a data de referência já carregadas na ficha, evitando usar automaticamente o último dia de competência da inflação como se fosse o último pregão.
+- Incluídos testes de regressão para confirmar que o preço negociado é usado em vez do fechamento ajustado e que a data final permanece na data da última cotação mesmo quando o IPCA está defasado.
 
 ### Destaques da versão 6.1.27
 - Corrigido o erro `RuntimeError: Working outside of application context` nas consultas paralelas dos módulos brapi v2. O token e os cabeçalhos são resolvidos na thread da requisição Flask antes da abertura do pool; os workers recebem cabeçalhos imutáveis e apenas o contexto isolado da carteira, sem copiar `flask.g`.
@@ -1220,11 +1230,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.27 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.28 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.27</strong><br>
+  <strong>Lonely Wallet v6.1.28</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

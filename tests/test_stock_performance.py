@@ -53,7 +53,7 @@ class AssetPerformanceTests(unittest.TestCase):
         ten_year = result["periods"][-1]
         self.assertIsNotNone(ten_year["nominal"])
         self.assertIsNone(ten_year["real"])
-        self.assertIn("incompleta", ten_year["reason"])
+        self.assertIn("incompleta", ten_year["real_reason"])
 
     def test_history_shorter_than_period_does_not_extrapolate(self):
         history = self._history(2025, 1, 2026, 10)
@@ -63,6 +63,53 @@ class AssetPerformanceTests(unittest.TestCase):
         self.assertIsNotNone(result["periods"][0]["nominal"])
         self.assertIsNone(result["periods"][-1]["nominal"])
         self.assertIn("Histórico insuficiente", result["periods"][-1]["reason"])
+
+    def test_performance_uses_latest_quote_date_and_raw_traded_close(self):
+        history = [
+            {"date": "2025-11-27", "close": 80.0, "raw_close": 100.0},
+            {"date": "2026-08-27", "close": 100.0, "raw_close": 130.0},
+            {"date": "2026-10-27", "close": 110.0, "raw_close": 150.0},
+            {"date": "2026-11-27", "close": 90.0, "raw_close": 125.0},
+        ]
+        rates = self._ipca("202512", "202610", rate=0.0)
+        result = calculate_asset_performance(
+            history, rates, currency="BRL", end_date="2026-11-27", current_price=165.0,
+            inflation_source="IBGE/SIDRA · IPCA"
+        )
+        self.assertEqual(result["reference_date"], "2026-11-27")
+        self.assertEqual(result["reference_price"], 165.0)
+        one_month = result["periods"][0]
+        self.assertEqual(one_month["start_date"], "2026-10-27")
+        self.assertEqual(one_month["start_price"], 150.0)
+        self.assertAlmostEqual(one_month["nominal"], 10.0, places=4)
+        # The adjusted close (110) is deliberately different and must not be used.
+        self.assertNotAlmostEqual(one_month["nominal"], ((165.0 / 110.0) - 1) * 100, places=2)
+
+    def test_performance_does_not_move_end_date_back_to_last_inflation_month(self):
+        history = [
+            {"date": "2026-10-27", "close": 50.0, "raw_close": 50.0},
+            {"date": "2026-11-27", "close": 60.0, "raw_close": 60.0},
+        ]
+        rates = {"202610": 0.2}
+        result = calculate_asset_performance(
+            history, rates, currency="BRL", end_date="2026-11-27", current_price=60.0,
+            inflation_source="IBGE/SIDRA · IPCA"
+        )
+        self.assertEqual(result["reference_date"], "2026-11-27")
+        self.assertAlmostEqual(result["periods"][0]["nominal"], 20.0, places=4)
+
+    def test_historical_price_uses_last_trading_day_before_target_not_future_close(self):
+        history = [
+            {"date": "2026-10-28", "close": 50.0, "raw_close": 50.0},
+            {"date": "2026-10-30", "close": 60.0, "raw_close": 60.0},
+            {"date": "2026-11-27", "close": 70.0, "raw_close": 70.0},
+        ]
+        result = calculate_asset_performance(
+            history, {}, currency="USD", end_date="2026-11-29", current_price=70.0
+        )
+        self.assertEqual(result["periods"][0]["start_date"], "2026-10-28")
+        self.assertEqual(result["periods"][0]["start_price"], 50.0)
+        self.assertAlmostEqual(result["periods"][0]["nominal"], 40.0, places=4)
 
     def test_usd_requires_cpi_u_source_for_real_returns(self):
         result = calculate_asset_performance(

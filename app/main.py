@@ -11086,9 +11086,11 @@ def _us_cpi_monthly():
         return {}, False, safe_error_text(exc, 160)
 
 
-def _calculate_asset_performance(history, inflation_rates, currency='BRL', end_date=None, inflation_source=None):
+def _calculate_asset_performance(history, inflation_rates, currency='BRL', end_date=None,
+                                 inflation_source=None, current_price=None):
     return calculate_asset_performance(history, inflation_rates, currency=currency,
-                                       end_date=end_date, inflation_source=inflation_source)
+                                       end_date=end_date, inflation_source=inflation_source,
+                                       current_price=current_price)
 
 
 @app.route('/api/consulta-ativos/<tipo>/<ticker>/rentabilidade')
@@ -11099,7 +11101,7 @@ def consulta_ativo_rentabilidade(tipo, ticker):
         return jsonify(ok=False, error=error), 400
     history, currency, provider, stale, history_error = _variable_long_history(tipo, symbol)
     if not history:
-        return jsonify(ok=False, error='Não foi possível obter histórico ajustado para calcular a rentabilidade.',
+        return jsonify(ok=False, error='Não foi possível obter histórico de preços para calcular a rentabilidade.',
                        detail=history_error or 'Histórico indisponível.'), 502
     inflation_rates, inflation_stale, inflation_error, inflation_source = ({}, False, '', None)
     currency_key = str(currency or '').upper()
@@ -11109,8 +11111,12 @@ def consulta_ativo_rentabilidade(tipo, ticker):
     elif currency_key in ('USD', 'US$'):
         inflation_rates, inflation_stale, inflation_error = _us_cpi_monthly()
         inflation_source = 'U.S. Bureau of Labor Statistics · CPI-U mensal (CUUR0000SA0)'
-    performance = _calculate_asset_performance(history, inflation_rates, currency=currency,
-                                                inflation_source=inflation_source)
+    current_price = finite_number(request.args.get('current_price'))
+    current_quote_date = normalize_stock_date(request.args.get('quote_date') or '')
+    performance = _calculate_asset_performance(
+        history, inflation_rates, currency=currency, end_date=current_quote_date or None,
+        inflation_source=inflation_source, current_price=current_price,
+    )
     warnings = []
     if inflation_error and currency_key in ('BRL', 'R$', 'USD', 'US$'):
         warnings.append('Rentabilidade real indisponível: ' + inflation_error + '.')

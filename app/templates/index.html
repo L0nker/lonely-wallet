@@ -2729,13 +2729,13 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
    <div class="chart-footnote" id="stockHistoryFootnote">A troca de período atualiza somente este gráfico.</div>
   </div>
   <section class="panel stock-performance-panel" id="stockPerformancePanel">
-   <div class="panelhead"><div><h2>Rentabilidade</h2><div class="mini" id="stockPerformanceCaption">Retorno acumulado com preços ajustados, quando disponibilizados pela fonte.</div></div><span class="mini" id="stockPerformanceSource">Carregando histórico…</span></div>
+   <div class="panelhead"><div><h2>Rentabilidade</h2><div class="mini" id="stockPerformanceCaption">Variação da cotação atual em relação ao preço histórico de cada período, sem proventos.</div></div><span class="mini" id="stockPerformanceSource">Carregando histórico…</span></div>
    <div class="stock-performance-table-wrap">
     <table class="data stock-performance-table"><thead><tr><th></th><th>1 mês</th><th>3 meses</th><th>1 ano</th><th>2 anos</th><th>5 anos</th><th>10 anos</th></tr></thead>
      <tbody><tr><th scope="row">Rentabilidade</th><td colspan="6" id="stockPerformanceNominalLoading">Carregando histórico de preços…</td></tr><tr><th scope="row">Rentabilidade Real<small>Rentabilidade menos inflação</small></th><td colspan="6" id="stockPerformanceRealLoading">Aguardando dados do índice de inflação…</td></tr></tbody>
     </table>
    </div>
-   <div class="mini stock-performance-footnote" id="stockPerformanceFootnote">Os retornos são calculados a partir de preços ajustados, sem estimar períodos sem histórico.</div>
+   <div class="mini stock-performance-footnote" id="stockPerformanceFootnote">A rentabilidade compara o preço atual com a cotação histórica de cada período; dividendos e JCP não entram no cálculo.</div>
   </section>
   <section id="stockBazinSection" class="panel stock-bazin-panel hidden">
    <div class="panelhead"><div><h2>Método Bazin</h2><div class="mini">Preço-teto calculado a partir dos dividendos e JCP em dinheiro por ação.</div></div><span class="badge">Ações</span></div>
@@ -7347,18 +7347,19 @@ function stockRenderPerformance(payload){
  const labels=['1 mês','3 meses','1 ano','2 anos','5 anos','10 anos'];
  const cell=(value,reason='')=>{if(value===null||value===undefined)return `<td title="${escapeHTML(reason||'Período sem histórico suficiente')}">—</td>`;const cls=Number(value)>=0?'green':'red';return `<td class="${cls}" title="${escapeHTML(reason||'Retorno acumulado')}">${Number(value).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</td>`;};
  const rows=labels.map((label,index)=>periods[index]||null);
- const makeRow=(field)=>rows.map(item=>item?cell(item[field],item.reason):'<td>—</td>').join('');
+ const makeRow=(field)=>rows.map(item=>{if(!item)return '<td>—</td>';const detail=(item.start_price!==null&&item.end_price!==null)?`Preço em ${stockFmtDate(item.start_date)}: ${stockFmtMoney(item.start_price,performance.currency)} · preço de referência em ${stockFmtDate(item.end_date)}: ${stockFmtMoney(item.end_price,performance.currency)}.`:'';const reason=field==='real'?(item.real_reason||item.reason):item.reason;return cell(item[field],[detail,reason].filter(Boolean).join(' '));}).join('');
  if(nominal){const row=nominal.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade</th>'+makeRow('nominal');}
  if(real){const row=real.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade Real<small>Rentabilidade descontada da inflação</small></th>'+makeRow('real');}
- const reference=document.getElementById('stockPerformanceCaption');if(reference)reference.textContent=performance.reference_date?'Retornos acumulados até '+stockFmtDate(performance.reference_date)+'.': 'Retorno acumulado com preços ajustados, quando disponibilizados pela fonte.';
+ const reference=document.getElementById('stockPerformanceCaption');if(reference)reference.textContent=performance.reference_date?'Variação da cotação até '+stockFmtDate(performance.reference_date)+' em comparação com o preço de cada período.': 'Variação da cotação atual em relação ao preço histórico de cada período.';
  const source=document.getElementById('stockPerformanceSource');if(source)source.textContent=payload.history_provider||'Fonte histórica';
- const foot=document.getElementById('stockPerformanceFootnote');if(foot){const inflation=performance.inflation_source?(performance.inflation_source+(performance.inflation_reference?' · competência '+performance.inflation_reference.slice(4,6)+'/'+performance.inflation_reference.slice(0,4):'')):'';const warnings=(payload.warnings||[]).join(' ');foot.textContent=[performance.message||'Os retornos usam preços ajustados, quando fornecidos pela fonte.',inflation,warnings].filter(Boolean).join(' ');}
+ const foot=document.getElementById('stockPerformanceFootnote');if(foot){const inflation=performance.inflation_source?(performance.inflation_source+(performance.inflation_reference?' · última competência publicada '+performance.inflation_reference.slice(4,6)+'/'+performance.inflation_reference.slice(0,4):'')):'';const warnings=(payload.warnings||[]).join(' ');foot.textContent=[performance.message||'Rentabilidade calculada pela variação entre a cotação atual e o preço histórico; não inclui proventos.',inflation,warnings].filter(Boolean).join(' ');}
 }
-async function loadStockPerformance(type,ticker){
+async function loadStockPerformance(type,ticker,quote={},quoteDateFallback=''){
  const requestId=++stockPerformanceRequestId,nominal=document.getElementById('stockPerformanceNominalLoading'),real=document.getElementById('stockPerformanceRealLoading');
  if(nominal)nominal.textContent='Carregando histórico de preços…';if(real)real.textContent='Aguardando dados do índice de inflação…';
  const source=document.getElementById('stockPerformanceSource');if(source)source.textContent='Consultando até 10 anos…';
- try{const data=await api('/api/consulta-ativos/'+encodeURIComponent(type)+'/'+encodeURIComponent(ticker)+'/rentabilidade',{timeoutMs:60000,skipAutoRefresh:true});if(requestId!==stockPerformanceRequestId)return;if(!data.ok)throw new Error(data.error||'Rentabilidade indisponível.');stockRenderPerformance(data);}
+ const params=new URLSearchParams();const currentPrice=stockNum(quote?.regularMarketPrice??quote?.price??quote?.close);if(currentPrice!==null&&currentPrice>0)params.set('current_price',String(currentPrice));const quoteDate=quote?.quoteLastUpdated||quote?.regularMarketTime||quote?.updated_at||quoteDateFallback||'';if(quoteDate)params.set('quote_date',String(quoteDate));
+ try{const suffix=params.toString()?'?'+params.toString():'';const data=await api('/api/consulta-ativos/'+encodeURIComponent(type)+'/'+encodeURIComponent(ticker)+'/rentabilidade'+suffix,{timeoutMs:60000,skipAutoRefresh:true});if(requestId!==stockPerformanceRequestId)return;if(!data.ok)throw new Error(data.error||'Rentabilidade indisponível.');stockRenderPerformance(data);}
  catch(error){if(requestId!==stockPerformanceRequestId)return;if(nominal){const row=nominal.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade</th><td colspan="6">Histórico de preços indisponível para calcular os períodos.</td>'; }if(real){const row=real.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade Real<small>Rentabilidade descontada da inflação</small></th><td colspan="6">Índice de inflação ou histórico indisponível.</td>'; }if(source)source.textContent='Dados indisponíveis';const foot=document.getElementById('stockPerformanceFootnote');if(foot)foot.textContent=error.message||'Não foi possível calcular a rentabilidade.';}
 }
 async function loadStockDetail(ticker,type=stockCurrentType,range=stockCurrentRange){
@@ -7375,7 +7376,7 @@ async function loadStockDetail(ticker,type=stockCurrentType,range=stockCurrentRa
  try{
   const data=await api('/api/consulta-ativos/'+encodeURIComponent(assetType)+'/'+encodeURIComponent(symbol)+'?range='+encodeURIComponent(range),{timeoutMs:65000,skipAutoRefresh:true});
   if(!data.ok)throw new Error(data.error||'Não foi possível consultar este ativo.');
-  stockCurrentData=data;stockRenderProfile(data);stockRenderStats(data);stockRenderChart(data);stockRenderBazin(data);loadStockPerformance(assetType,symbol);
+  stockCurrentData=data;stockRenderProfile(data);stockRenderStats(data);stockRenderChart(data);stockRenderBazin(data);loadStockPerformance(assetType,symbol,data.quote||{},data.updated_at||'');
   const caption=document.getElementById('stockHistoryCaption');if(caption)caption.textContent='Fechamento diário · '+({'1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
   stateNode.classList.add('hidden');stateNode.classList.remove('loading');view.classList.remove('hidden');document.getElementById('stockBackToRanking')?.classList.remove('hidden');
  }catch(error){showStockState(error.message||'Não foi possível consultar os dados deste ativo.');}
