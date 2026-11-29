@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.29</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.30</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -28,9 +28,8 @@
   - [Lançamentos](#4-lançamentos)
   - [Importação da B3](#5-importação-da-b3)
   - [Distribuição da carteira](#6-distribuição-da-carteira)
-  - [Consulta de ativos](#7-consulta-de-ativos)
-  - [Integrações e APIs](#8-integrações-e-apis)
-  - [Segurança](#9-segurança)
+  - [Integrações e APIs](#7-integrações-e-apis)
+  - [Segurança](#8-segurança)
 - [Configuração da Pluggy](#configuração-da-pluggy)
 - [Provedores de dados](#provedores-de-dados)
 - [Configurações do container](#configurações-do-container)
@@ -52,7 +51,7 @@ A interface web é responsiva e pode ser aberta pelo navegador do celular ou tab
 
 ### Navegação
 
-- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, Consulta de ativos, APIs e Segurança.
+- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, APIs e Configurações. O atalho Investidor10 fica ao lado do seletor de carteira.
 - O cabeçalho reduz o tamanho do logotipo e organiza os atalhos de privacidade, tema, importação B3 e novo lançamento em controles adequados ao toque.
 - Os painéis e indicadores passam para uma ou duas colunas conforme a largura disponível.
 
@@ -95,6 +94,13 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.30
+- Removida a página **Consulta de ativos** e sua entrada da navegação principal. A interface deixa de oferecer pesquisa, ranking ou ficha interna de mercado.
+- Adicionado o botão **Investidor10** ao lado do seletor **Minha Carteira**, abrindo `https://investidor10.com.br/` em uma nova aba.
+- Mantida a navegação da carteira na aba atual; o atalho externo não interfere nas páginas Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, APIs e Configurações.
+- Preservados os links individuais do Investidor10 nos ativos e proventos, bem como a compatibilidade dos registros e bancos existentes.
+- Mantidos os endpoints internos de consulta no backend nesta versão para evitar remoção desnecessária de código e facilitar compatibilidade; eles não são mais acessíveis pela navegação da interface.
 
 ### Destaques da versão 6.1.29
 - Reformulada a ficha da **Consulta de ativos** para acompanhar os cards de mercado do Investidor10: ações exibem Cotação, Variação (12M), P/L, P/VP e DY; FIIs exibem Cotação, DY (12M), P/VP, Liquidez diária e Variação (12M).
@@ -254,7 +260,7 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 | **Lançamentos** | Cadastro, edição, exclusão e exportação de compras e vendas. |
 | **Importação B3** | Prévia, importação e gerenciamento de lotes de planilhas `.xlsx` exportadas pela B3. |
 | **Distribuição** | Definição de percentuais-alvo e comparação com a composição atual. |
-| **Consulta de ativos** | Consulta de renda variável: Ações, FIIs, ETFs, ETFs internacionais B3, BDRs, Stocks, REITs e Criptomoedas. Inclui ranking, ficha compacta, cotação, quatro indicadores de mercado, gráfico histórico, rentabilidade nominal/real e método Bazin para ações. |
+| **Atalho Investidor10** | Acesso direto ao site oficial do Investidor10 em nova aba, ao lado do seletor Minha Carteira. |
 | **Integrações e APIs** | Configuração de credenciais, provedores de mercado e conexões Pluggy. |
 | **Segurança** | Usuários com username + PIN, cadastro controlado de contas, alteração de usuário/PIN e bloqueio da sessão. |
 | **Carteiras personalizadas** | Até três carteiras por usuário, com dados financeiros e conexões bancárias Pluggy independentes; credenciais de API compartilhadas entre carteiras do mesmo usuário. |
@@ -273,8 +279,7 @@ O aplicativo combina dados informados pelo usuário com informações fornecidas
 2. **Planilha B3:** operações e proventos identificados em uma planilha de movimentações exportada pelo investidor.
 3. **Pluggy:** posições e movimentações de investimento retornadas pelas conexões autorizadas.
 4. **Provedores de mercado:** cotações, séries históricas, eventos anunciados e indicadores, conforme a cobertura de cada serviço.
-5. **Consulta de ativos:** usa a brapi para ativos B3 e FIIs, a rota própria da brapi para Criptomoedas e Yahoo Finance como fonte complementar para Stocks, REITs e cotação/histórico de FIIs quando necessário. A cobertura varia conforme ticker e plano.
-6. **Fontes públicas:** séries econômicas oficiais e dados abertos utilizados pelos cálculos que possuem integração implementada.
+5. **Fontes públicas:** séries econômicas oficiais e dados abertos utilizados pelos cálculos que possuem integração implementada.
 
 O aplicativo mantém cache de respostas e dados históricos para reduzir chamadas repetidas e melhorar o tempo de carregamento. Cache não transforma uma cotação antiga em cotação atual; confira a data de referência apresentada pela interface.
 
@@ -623,81 +628,7 @@ Na página **Distribuição**, defina o percentual ideal para cada classe. O apl
 - Salve as alterações para persistir a configuração.
 - Alterar uma meta não compra, vende ou movimenta ativos.
 
-### 7. Consulta de ativos
-
-A página **Consulta de ativos**, posicionada imediatamente à esquerda de **APIs** na navegação principal, oferece pesquisa e análise informativa de classes de renda variável.
-
-#### Classes incluídas
-
-- **Ações** negociadas na B3.
-- **FIIs** (fundos imobiliários).
-- **ETFs** listados na B3.
-- **ETFs internacionais** listados na B3, incluindo BDRs de ETFs quando classificados pela fonte.
-- **BDRs**.
-- **Stocks** negociadas no exterior.
-- **REITs** negociados no exterior.
-- **Criptomoedas**.
-
-A página não inclui Renda Fixa, Tesouro Direto nem fundos genéricos.
-
-#### Ranking e pesquisa
-
-- Ao abrir a página, o ranking/destaques é exibido antes de pesquisar um ativo.
-- O filtro permite visualizar todas as classes ou uma classe específica.
-- Ao digitar no campo de pesquisa, o ranking desaparece e são mostradas sugestões da classe selecionada.
-- Ao limpar a pesquisa ou voltar ao ranking, os destaques são carregados novamente.
-- Quando a fonte de uma classe não fornece ranking em tempo real, a interface identifica a lista como destaques ou lista de referência, sem apresentá-la como classificação quantitativa por volume.
-
-#### Ficha e informações por classe
-
-**Ações:** Cotação, Variação (12M), P/L, P/VP e DY. Inclui histórico de preços, rentabilidade total/real, Preço Justo de Graham e Método Bazin. Graham aparece somente quando LPA e VPA positivos estão disponíveis; Bazin usa o histórico de proventos em dinheiro.
-
-**Outras classes de renda variável:** mantêm os indicadores de mercado compatíveis com a classe, além do gráfico histórico e da rentabilidade conforme a cobertura do provedor.
-
-**FIIs:** Cotação, DY (12M), P/VP, Liquidez diária e Variação (12M), além da grade cadastral/patrimonial de 15 informações (razão social, CNPJ, público-alvo, mandato, segmento, tipo, prazo, gestão, taxa, vacância, cotistas, cotas, valor patrimonial por cota, patrimônio e último rendimento). Abaixo permanecem o histórico de cotação e a rentabilidade. Os campos não retornados são marcados como indisponíveis.
-
-Se o P/VP não vier diretamente da fonte, mas houver cotação e valor patrimonial por cota, o Lonely Wallet pode calculá-lo como preço dividido pelo valor patrimonial por cota e identifica o resultado como **calculado**.
-
-**Stocks e REITs:** cotação e histórico via Yahoo Finance. O endpoint utilizado não é uma API pública oficial e pode sofrer mudanças ou limites. Indicadores fundamentalistas completos não são estimados quando não são retornados.
-
-**Criptomoedas:** cotação e histórico via endpoint próprio da brapi, conforme moedas e pares disponibilizados.
-
-#### Método Bazin
-
-O painel **Método Bazin** aparece para ações. O DY mínimo é editável e começa em 6%. O preço-teto é calculado pela média anual de dividendos/JCP em dinheiro por ação dos cinco últimos anos-calendário completos, dividida pelo DY mínimo escolhido.
-
-- A tela mostra os valores recebidos pela fonte em cada ano.
-- Amortizações, bonificações, desdobramentos, grupamentos, subscrições e eventos não monetários são excluídos.
-- Se faltarem eventos em um ou mais anos, a cobertura é indicada como parcial e o preço-teto é sinalizado como provisório.
-- O método é educativo e não constitui recomendação de compra ou venda.
-
-#### Rentabilidade nominal e real
-
-A ficha apresenta retorno para 1 mês, 3 meses, 1 ano, 2 anos, 5 anos e 10 anos. A tabela de rentabilidade representa retorno total: compara a cotação atual com a série histórica ajustada por proventos e eventos societários quando o provedor disponibiliza o ajuste. Para ações e FIIs da B3, a brapi é a fonte principal; quando a série não contém fechamento ajustado completo, o sistema tenta usar `adjclose` do Yahoo Finance como complemento. Se não houver série ajustada, o resultado é identificado como variação de preço, e não é apresentado como retorno total.
-
-A **Variação (12M)** exibida nos cards é um indicador diferente: compara preço negociado atual com preço negociado aproximadamente 12 meses antes, sem incluir proventos. Para ativos em reais, a rentabilidade real usa IPCA mensal do IBGE/SIDRA; para ativos em dólares, usa CPI-U mensal do U.S. Bureau of Labor Statistics. A inflação é acumulada no mesmo intervalo sem alterar a data final da cotação. Se o histórico ajustado ou a série de inflação estiver incompleta, o campo correspondente é identificado como indisponível, sem interpolação ou estimativa.
-
-#### Histórico e troca de período
-
-O gráfico oferece períodos como 1 mês, 3 meses, 6 meses, 1 ano, 2 anos, 5 anos, 10 anos, ano atual e máximo, conforme o provedor. Cada alteração de período solicita uma série específica ao backend e atualiza somente o gráfico. 1M, 3M, 6M, 1A e 5A consultam suas respectivas janelas; Máx. solicita o maior histórico disponível. Quando a série brapi vier vazia ou curta, o Yahoo Finance é utilizado como contingência. A ficha, cotação e tabela de rentabilidade permanecem na tela.
-
-#### Acesso a partir da carteira
-
-Os tickers de renda variável na tabela **Meus ativos** e no resumo de posições abrem a página correspondente do **Investidor10** em uma nova aba. A página **Consulta de ativos** permanece separada, acessível pela navegação principal e pelos rankings internos.
-
-#### Fonte, cache e limitações
-
-- Para ativos B3 e módulos FII, a página usa a brapi e o token salvo em **APIs**. A credencial permanece no servidor.
-- Para Stocks, REITs e fallback de pesquisa, cotação, histórico e rendimentos de FIIs, usa Yahoo Finance como fonte complementar; o endpoint não é oficial e pode mudar ou limitar consultas. O Yahoo não substitui informes oficiais, composição de carteira ou indicadores FII Pro da brapi/CVM.
-- Respostas passam pelo cache do servidor para reduzir chamadas repetidas. Confira a data de atualização e os avisos da fonte.
-- A disponibilidade de indicadores, informes, histórico e proventos varia conforme o ativo, provedor e plano contratado.
-- O backend continua preservando os dados brutos recebidos para normalização e diagnóstico, mas a ficha de consulta exibe somente os cards e campos definidos para cada classe, evitando longas tabelas de payload.
-- Nos FIIs, a ficha exibe somente os 15 campos cadastrais/patrimoniais definidos na interface. Os demais módulos continuam disponíveis internamente para alimentar esses campos, histórico e rentabilidade; a ausência de imóveis físicos não é tratada como falha para FIIs de papel.
-- Informações não retornadas são exibidas como indisponíveis; o Lonely Wallet não inventa valores nem preenche indicadores com estimativas. A aplicação consegue preservar e exibir tudo o que o provedor retornar, mas não pode obrigar uma API a fornecer campos que não estejam disponíveis no plano, no documento ou para aquele ativo.
-- A consulta é independente das posições e lançamentos pessoais. Não compra, vende ou altera operações da carteira.
-- Os dados são informativos e não constituem recomendação de investimento.
-
-### 8. Integrações e APIs
+### 7. Integrações e APIs
 
 A página **Integrações e APIs** contém a Pluggy e os provedores de mercado/indicadores.
 
@@ -713,7 +644,7 @@ Para provedores que exigem credencial:
 
 Não informe senha da corretora, senha bancária, código de autenticação ou código temporário nesta página. A Pluggy utiliza Client ID e Client Secret de API, não a senha do banco.
 
-### 9. Segurança
+### 8. Segurança
 
 Na página **Segurança** é possível:
 
@@ -1246,11 +1177,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.29 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.30 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.29</strong><br>
+  <strong>Lonely Wallet v6.1.30</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>
