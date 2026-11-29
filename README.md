@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.26</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.27</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -96,7 +96,7 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
-### Destaques da versão 6.1.26
+### Destaques da versão 6.1.27
 - Corrigido o erro `RuntimeError: Working outside of application context` nas consultas paralelas dos módulos brapi v2. O token e os cabeçalhos são resolvidos na thread da requisição Flask antes da abertura do pool; os workers recebem cabeçalhos imutáveis e apenas o contexto isolado da carteira, sem copiar `flask.g`.
 - Padronizada a propagação do contexto de carteira nas tarefas paralelas de consulta de FIIs, ações, módulos Yahoo Finance e complementos de mercado. O cache de cada tarefa continua associado ao banco da carteira correta.
 - Corrigida a normalização do histórico de criptomoedas para aceitar campos de preço `price` e `value`, além de `close`, e datas em `date`, `datetime` ou `timestamp`. O volume também reconhece `totalVolume`.
@@ -104,6 +104,10 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 - O campo de credencial CoinGecko utiliza o cabeçalho `x-cg-demo-api-key`; a credencial não é enviada ao navegador nem registrada em texto claro no cache.
 - O histórico CoinGecko Demo é limitado a 365 dias por solicitação. Para períodos de 2, 5 ou 10 anos e máximo, a interface recebe um aviso explícito de cobertura limitada, preservando um histórico mais longo de outra fonte quando disponível.
 - Incluídos detalhes cripto específicos para capitalização, volume de 24 horas, ranking, variação percentual e oferta, sem preencher capitalização com o valor zero de placeholder informado pela brapi.
+- Restaurados os links dos tickers de renda variável na tabela **Meus ativos** e no resumo de posições para abrir a página correspondente do Investidor10 em nova aba.
+- Reduzida a ficha de **Consulta de ativos** aos dados de identificação/cotação, quatro indicadores de mercado, gráfico histórico, rentabilidade nominal/real e Método Bazin para ações. Os painéis de fundamentos, dados cadastrais extensos, relatórios, proventos e payloads deixaram de aparecer nessa ficha.
+- Cada clique em 1M, 3M, 6M, 1A, 5A ou Máx. agora solicita ao backend a janela exata e atualiza somente o gráfico. A série é ordenada por data antes de ser desenhada.
+- Ampliado o fallback de histórico para Yahoo Finance quando a brapi, os módulos de FIIs ou as fontes cripto entregarem uma série vazia ou curta para o período pedido.
 - Adicionado teste de regressão para histórico cripto com `price`, `value`, `timestamp` e `totalVolume`.
 
 **Configuração opcional de criptomoedas:** crie uma chave gratuita CoinGecko Demo no portal oficial e cadastre-a em **APIs → CoinGecko**. Sem essa chave, preço e histórico ainda podem ser obtidos pelas fontes alternativas quando disponíveis; dados de capitalização, oferta e ranking podem permanecer indisponíveis.
@@ -138,7 +142,7 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 - Adicionada ficha específica para FIIs, com P/VP, DY, valor patrimonial por cota, cotistas, patrimônio, informes, composição, imóveis e vacância quando a fonte disponibiliza esses dados.
 - A consulta de FIIs usa os endpoints próprios da brapi. Se o plano não liberar os módulos FII Pro, a página informa a limitação. Cotação, histórico e rendimentos podem ser complementados pelo Yahoo Finance (`.SA`), com aviso de que se trata de uma fonte não oficial e sem substituir os informes da CVM.
 - Incluído o **método Bazin** para ações, com DY mínimo editável (padrão 6%), média anual de dividendos/JCP em dinheiro dos cinco últimos anos-calendário completos e indicação explícita de cobertura parcial. Amortizações e eventos não monetários são excluídos.
-- Os tickers nas tabelas da carteira abrem a ficha correspondente dentro do Lonely Wallet; não há redirecionamento para o Investidor10.
+- Os tickers nas tabelas da carteira foram posteriormente restaurados para abrir a página correspondente do Investidor10 em nova aba (v6.1.27).
 - O tooltip da coluna Ativo utiliza somente o componente personalizado do projeto, evitando a duplicação com o tooltip nativo do navegador.
 - A mudança de período do gráfico consulta somente o histórico e redesenha o gráfico, sem recarregar a ficha do ativo ou a página.
 - Ajustado o contraste do seletor Minha carteira no tema claro e alinhamento vertical do campo de username na área de Segurança.
@@ -228,7 +232,7 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 | **Lançamentos** | Cadastro, edição, exclusão e exportação de compras e vendas. |
 | **Importação B3** | Prévia, importação e gerenciamento de lotes de planilhas `.xlsx` exportadas pela B3. |
 | **Distribuição** | Definição de percentuais-alvo e comparação com a composição atual. |
-| **Consulta de ativos** | Consulta de renda variável: Ações, FIIs, ETFs, ETFs internacionais B3, BDRs, Stocks, REITs e Criptomoedas. Inclui ranking, ficha, cotação, histórico, proventos e indicadores conforme classe e fonte. |
+| **Consulta de ativos** | Consulta de renda variável: Ações, FIIs, ETFs, ETFs internacionais B3, BDRs, Stocks, REITs e Criptomoedas. Inclui ranking, ficha compacta, cotação, quatro indicadores de mercado, gráfico histórico, rentabilidade nominal/real e método Bazin para ações. |
 | **Integrações e APIs** | Configuração de credenciais, provedores de mercado e conexões Pluggy. |
 | **Segurança** | Usuários com username + PIN, cadastro controlado de contas, alteração de usuário/PIN e bloqueio da sessão. |
 | **Carteiras personalizadas** | Até três carteiras por usuário, com dados financeiros e conexões bancárias Pluggy independentes; credenciais de API compartilhadas entre carteiras do mesmo usuário. |
@@ -624,9 +628,9 @@ A página não inclui Renda Fixa, Tesouro Direto nem fundos genéricos.
 
 #### Ficha e informações por classe
 
-**Ações, ETFs e BDRs:** cotação, variação diária, volume, valor de mercado, faixa de 52 semanas, histórico de preços, indicadores fundamentalistas, dados financeiros, perfil e dividendos/JCP, conforme retorno da brapi.
+**Todas as classes:** a ficha compacta apresenta nome e símbolo, cotação atual, variação diária, valor de mercado, volume negociado, faixa de 52 semanas, histórico de preços e rentabilidade nominal/real. O método Bazin aparece exclusivamente para ações.
 
-**FIIs:** ficha específica do fundo, cotação, P/VP, DY, valor patrimonial por cota, cotistas, cotas emitidas, patrimônio líquido, ativo total, segmento, informes mensais e anuais, demonstrações financeiras auditadas, histórico mensal de indicadores, histórico trimestral de composição patrimonial, histórico de vacância, carteira, imóveis, terrenos e direitos. A consulta percorre as páginas de relatórios retornadas pela API, apresenta todos os registros recebidos e mantém o payload integral disponível para inspeção. Os módulos detalhados dependem da cobertura FII Pro da brapi. A documentação da brapi limita a consulta sem token dos módulos detalhados a HGLG11 e MXRF11. Se um token configurado receber 401/403 nesses dois tickers, o Lonely Wallet tenta novamente os módulos pela rota pública sem token. Para outros FIIs, configure um token/plano com cobertura FII Pro; módulos não liberados permanecem identificados como indisponíveis.
+**FIIs:** cotação, variação diária, valor de mercado, volume, faixa de 52 semanas, histórico e rentabilidade nominal/real, conforme dados retornados. Indicadores detalhados e relatórios não são exibidos nesta ficha compacta.
 
 Se o P/VP não vier diretamente da fonte, mas houver cotação e valor patrimonial por cota, o Lonely Wallet pode calculá-lo como preço dividido pelo valor patrimonial por cota e identifica o resultado como **calculado**.
 
@@ -649,11 +653,11 @@ A ficha do ativo também apresenta uma tabela de rentabilidade para 1 mês, 3 me
 
 #### Histórico e troca de período
 
-O gráfico oferece períodos como 1 mês, 3 meses, 6 meses, 1 ano, 2 anos, 5 anos, 10 anos, ano atual e máximo, conforme o provedor. A troca de período consulta uma rota exclusiva de histórico e atualiza somente o gráfico; a ficha, indicadores, dados cadastrais e demais blocos permanecem na tela.
+O gráfico oferece períodos como 1 mês, 3 meses, 6 meses, 1 ano, 2 anos, 5 anos, 10 anos, ano atual e máximo, conforme o provedor. Cada alteração de período solicita uma série específica ao backend e atualiza somente o gráfico. 1M, 3M, 6M, 1A e 5A consultam suas respectivas janelas; Máx. solicita o maior histórico disponível. Quando a série brapi vier vazia ou curta, o Yahoo Finance é utilizado como contingência. A ficha, cotação e tabela de rentabilidade permanecem na tela.
 
 #### Acesso a partir da carteira
 
-Os tickers de renda variável nas tabelas de ativos são clicáveis. O clique abre a página **Consulta de ativos** já com a classe e o ticker correspondentes, sem redirecionar para o Investidor10.
+Os tickers de renda variável na tabela **Meus ativos** e no resumo de posições abrem a página correspondente do **Investidor10** em uma nova aba. A página **Consulta de ativos** permanece separada, acessível pela navegação principal e pelos rankings internos.
 
 #### Fonte, cache e limitações
 
@@ -1216,11 +1220,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.26 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.27 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.26</strong><br>
+  <strong>Lonely Wallet v6.1.27</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

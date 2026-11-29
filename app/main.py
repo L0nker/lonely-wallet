@@ -11160,7 +11160,7 @@ def _fii_detail(symbol, period):
         'reports': (base + 'reports', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'limit': 100, 'page': 1, 'sortBy': 'referenceDate', 'sortOrder': 'desc'}, 12 * 3600, 30 * 86400),
         'portfolio': (base + 'portfolio', {'symbols': symbol}, 24 * 3600, 30 * 86400),
         'dividends': (base + 'dividends', {'symbols': symbol, 'startDate': '2000-01-01', 'endDate': end_iso, 'sortBy': 'paymentDate', 'sortOrder': 'desc'}, 12 * 3600, 30 * 86400),
-        'historical': (base + 'historical', {'symbols': symbol, 'startDate': _variable_period_dates(period)[0], 'endDate': end_iso, 'sortOrder': 'asc'}, 24 * 3600, 30 * 86400),
+        'historical': (base + 'historical', {'symbols': symbol, 'startDate': _variable_period_dates('5y')[0], 'endDate': end_iso, 'sortOrder': 'asc'}, 24 * 3600, 30 * 86400),
         'indicators_history': (base + 'indicators/history', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'sortBy': 'referenceDate', 'sortOrder': 'asc'}, 24 * 3600, 60 * 86400),
         'properties_history': (base + 'properties/history', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'sortBy': 'referenceDate', 'sortOrder': 'asc'}, 24 * 3600, 60 * 86400),
         'portfolio_history': (base + 'portfolio/history', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'sortBy': 'referenceDate', 'sortOrder': 'asc'}, 24 * 3600, 60 * 86400),
@@ -11763,7 +11763,7 @@ def _stock_market_detail(tipo, symbol, period):
     endpoint = _variable_brapi_url(f'quote/{symbol}')
     cache_ttl = _brapi_market_cache_ttl()
     today = datetime.now(TZ).date()
-    params = {'range': period, 'interval': '1d', 'dividends': 'true'}
+    params = {'range': '5y', 'interval': '1d', 'dividends': 'true', 'sortOrder': 'asc'}
     if tipo == 'acao':
         params.pop('range', None)
         params['startDate'] = date(today.year - 5, 1, 1).isoformat()
@@ -12029,7 +12029,7 @@ def _stock_market_detail(tipo, symbol, period):
 def _yahoo_market_detail(tipo, symbol, period):
     url = f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(symbol, safe="")}'
     payload, stale, error = _variable_market_response(
-        'yahoo', url, params={'range': period, 'interval': '1d', 'events': 'div,splits'},
+        'yahoo', url, params={'range': '5y', 'interval': '1d', 'events': 'div,splits'},
         headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'}, timeout=15,
         cache_ttl=30 * 60, stale_ttl=3 * 86400)
     normalized = normalize_yahoo_chart(payload or {}, symbol)
@@ -12272,6 +12272,32 @@ def _crypto_market_detail(symbol, period):
     }
 
 
+def _variable_history_span_days(history):
+    dates = []
+    for row in history if isinstance(history, list) else []:
+        if not isinstance(row, dict):
+            continue
+        value = row.get('date') or row.get('datetime') or row.get('timestamp')
+        normalized = normalize_stock_date(value)
+        if normalized:
+            try:
+                dates.append(date.fromisoformat(normalized))
+            except ValueError:
+                pass
+    return (max(dates) - min(dates)).days if len(dates) >= 2 else 0
+
+
+def _variable_history_needs_long_fallback(history, period):
+    if not history:
+        return True
+    span = _variable_history_span_days(history)
+    expected = {'1mo': 31, '3mo': 93, '6mo': 186, '1y': 366, '2y': 731, '5y': 1827, '10y': 3653}
+    if period == 'max':
+        # If the provider's "max" only returned a recent slice, try Yahoo's wider chart history.
+        return span < 1827
+    return period in expected and span < expected[period] * 0.65
+
+
 @app.route('/api/consulta-ativos/<tipo>/<ticker>/historico')
 def consulta_ativo_historico(tipo, ticker):
     tipo = str(tipo or '').strip().lower()
@@ -12284,18 +12310,19 @@ def consulta_ativo_historico(tipo, ticker):
     if tipo == 'fii':
         history, stale, provider_error = _fii_period_history(symbol, period, _variable_brapi_headers())
         provider = 'brapi'
-        if not history:
+        if _variable_history_needs_long_fallback(history, period):
             yahoo_symbol = symbol if symbol.endswith('.SA') else symbol + '.SA'
             yahoo_payload, yahoo_stale, yahoo_error = _variable_market_response(
                 'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
                 params={'range': period, 'interval': '1d', 'events': 'div,splits'},
                 headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
-                timeout=15, cache_ttl=30 * 60, stale_ttl=3 * 86400)
-            history = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol).get('history') or []
+                timeout=18, cache_ttl=30 * 60, stale_ttl=3 * 86400)
+            yahoo_history = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol).get('history') or []
+            if yahoo_history and (not history or _variable_history_span_days(yahoo_history) > _variable_history_span_days(history)):
+                history = yahoo_history
+                provider = 'Yahoo Finance (complementar)'
             stale = stale or yahoo_stale
             provider_error = yahoo_error or provider_error
-            if history:
-                provider = 'Yahoo Finance (complementar)'
     elif tipo in ('stocks', 'reit'):
         payload, stale, provider_error = _variable_market_response(
             'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}',
@@ -12310,13 +12337,39 @@ def consulta_ativo_historico(tipo, ticker):
         stale = bool(crypto_data.get('stale'))
         provider_error = '; '.join(crypto_data.get('warnings') or [])
         provider = crypto_data.get('provider') or 'Fontes de criptomoedas'
+        if _variable_history_needs_long_fallback(history, period):
+            yahoo_symbol = symbol if symbol.endswith('-USD') else symbol + '-USD'
+            yahoo_payload, yahoo_stale, yahoo_error = _variable_market_response(
+                'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
+                params={'range': period, 'interval': '1d'},
+                headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+                timeout=18, cache_ttl=30 * 60, stale_ttl=3 * 86400)
+            yahoo_history = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol).get('history') or []
+            if yahoo_history and (not history or _variable_history_span_days(yahoo_history) > _variable_history_span_days(history)):
+                history = yahoo_history
+                provider = 'Yahoo Finance (complementar)'
+            stale = stale or yahoo_stale
+            provider_error = yahoo_error or provider_error
     else:
         payload, stale, provider_error = _variable_market_response(
             'brapi', _variable_brapi_url(f'quote/{symbol}'),
-            params={'range': period, 'interval': '1d'}, headers=_variable_brapi_headers(),
-            timeout=15, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=30 * 86400)
+            params={'range': period, 'interval': '1d', 'sortOrder': 'asc'}, headers=_variable_brapi_headers(),
+            timeout=18, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=30 * 86400)
         history = normalize_stock_payload(payload or {}).get('history') or []
         provider = 'brapi'
+        if _variable_history_needs_long_fallback(history, period):
+            yahoo_symbol = symbol if symbol.endswith('.SA') else symbol + '.SA'
+            yahoo_payload, yahoo_stale, yahoo_error = _variable_market_response(
+                'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
+                params={'range': period, 'interval': '1d', 'events': 'div,splits'},
+                headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+                timeout=18, cache_ttl=30 * 60, stale_ttl=3 * 86400)
+            yahoo_history = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol).get('history') or []
+            if yahoo_history and (not history or _variable_history_span_days(yahoo_history) > _variable_history_span_days(history)):
+                history = yahoo_history
+                provider = 'Yahoo Finance (complementar)'
+            stale = stale or yahoo_stale
+            provider_error = yahoo_error or provider_error
     if not history and provider_error:
         return jsonify(ok=False, ticker=symbol, tipo=tipo, error='Não foi possível atualizar o histórico: ' + provider_error), 502
     return jsonify(ok=True, ticker=symbol, tipo=tipo, range=period, history=history,
@@ -12334,13 +12387,13 @@ def consulta_ativo_variavel(tipo, ticker):
         period = '1y'
     try:
         if tipo == 'fii':
-            result = _fii_detail(symbol, period)
+            result = _fii_detail(symbol, '5y')
         elif tipo in ('stocks', 'reit'):
-            result = _yahoo_market_detail(tipo, symbol, period)
+            result = _yahoo_market_detail(tipo, symbol, '5y')
         elif tipo == 'cripto':
             result = _crypto_market_detail(symbol, period)
         else:
-            result = _stock_market_detail(tipo, symbol, period)
+            result = _stock_market_detail(tipo, symbol, '5y')
     except Exception as exc:
         app.logger.exception('Falha na consulta do ativo %s (%s).', symbol, tipo)
         return jsonify(ok=False, ticker=symbol, tipo=tipo,

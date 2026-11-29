@@ -27,13 +27,16 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn("if(hasQuery){stockCurrentTicker='';stockCurrentData=null", HTML)
         self.assertIn('function returnToStockRanking()', HTML)
 
-    def test_fii_modules_are_separate_and_have_dedicated_details(self):
+    def test_fii_backend_modules_remain_available_but_detail_page_is_compact(self):
         self.assertIn("_variable_brapi_url('v2/fii/list')", MAIN)
         for endpoint in ("'indicators': (base + 'indicators'", "'properties': (base + 'properties'", "'reports': (base + 'reports'", "'portfolio': (base + 'portfolio'", "'dividends': (base + 'dividends'", "'historical': (base + 'historical'"):
             self.assertIn(endpoint, MAIN)
-        self.assertIn('id="stockFiiSections"', HTML)
-        for label in ('P/VP', 'Dividend Yield', 'Cotistas', 'Vacância', 'Composição da carteira'):
-            self.assertIn(label, HTML)
+        detail = HTML[HTML.index('id="stockDetailView"'):HTML.index('</div>\n</section>', HTML.index('id="stockDetailView"'))]
+        self.assertIn('id="stockQuoteStats"', detail)
+        self.assertIn('id="stockHistoryChart"', detail)
+        self.assertIn('id="stockPerformancePanel"', detail)
+        self.assertIn('id="stockBazinSection"', detail)
+        self.assertNotIn('id="stockFiiSections"', detail)
 
     def test_fii_queries_extended_history_annual_and_audited_financial_modules(self):
         for endpoint in ("'indicators_history': (base + 'indicators/history'", "'properties_history': (base + 'properties/history'", "'portfolio_history': (base + 'portfolio/history'", "'annual_reports': (base + 'annual-reports'", "'financials': (base + 'financials'" ):
@@ -49,16 +52,16 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn("'Sem token · cobertura pública'", MAIN)
         self.assertIn("quote_auth_fallback = 'Sem token · cobertura pública'", MAIN)
 
-    def test_fii_frontend_displays_all_modules_and_raw_provider_payload(self):
-        for element_id in ('stockFiiMonthlyReports', 'stockFiiIndicatorsHistory', 'stockFiiPropertiesHistory', 'stockFiiPortfolioHistory', 'stockFiiAnnualReports', 'stockFiiFinancials', 'stockFiiModuleStatus', 'stockSourceDataContent'):
-            self.assertIn(f'id="{element_id}"', HTML)
-        self.assertIn('function stockDynamicTable(', HTML)
-        self.assertIn('function stockRenderSourceData(', HTML)
-        self.assertIn('Exibir payload integral de todas as fontes', HTML)
-        self.assertIn("stockRenderSourceData(data)", HTML)
-        self.assertNotIn('rows.slice(0,40)', HTML)
-        self.assertNotIn('rows.slice(0,30)', HTML)
-        self.assertNotIn('financialAssets,...fundHoldings].slice', HTML)
+    def test_consulta_detail_contains_only_quote_chart_performance_and_bazin(self):
+        start = HTML.index('id="stockDetailView"')
+        end = HTML.index('</div>\n</section>', start)
+        detail = HTML[start:end]
+        for element_id in ('stockCompanyName', 'stockQuoteStats', 'stockHistoryChart', 'stockPerformancePanel', 'stockBazinSection'):
+            self.assertIn(f'id="{element_id}"', detail)
+        for element_id in ('stockIndicators', 'stockFiiSections', 'stockDividendsPanel', 'stockSourceDataPanel', 'stockExtraFieldsPanel', 'stockWarnings'):
+            self.assertNotIn(f'id="{element_id}"', detail)
+        self.assertIn('function stockRenderChart(data)', HTML)
+        self.assertIn('function stockRenderBazin(data)', HTML)
 
     def test_fii_has_yahoo_quote_history_and_dividend_fallback_when_brapi_is_limited(self):
         self.assertIn("symbol + '.SA'", MAIN)
@@ -86,19 +89,34 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn("const average=stockNum(base.average_annual_dividend)", HTML)
         self.assertIn('paymentDate', (ROOT / 'app' / 'stock_data.py').read_text(encoding='utf-8'))
 
-    def test_chart_period_change_only_fetches_history_endpoint(self):
-        fn = HTML[HTML.index('async function updateStockHistoryOnly'):HTML.index('function submitStockSearch', HTML.index('async function updateStockHistoryOnly'))]
+    def test_chart_period_change_fetches_selected_range_and_updates_only_chart(self):
+        fn = HTML[HTML.index('async function updateStockHistoryOnly'):HTML.index('async function submitStockSearch', HTML.index('async function updateStockHistoryOnly'))]
         self.assertIn('/historico?range=', fn)
+        self.assertIn('encodeURIComponent(range)', fn)
         self.assertIn('stockRenderChart(stockCurrentData)', fn)
         self.assertNotIn('location.reload', fn)
         self.assertNotIn('loadStockDetail(', fn)
+        self.assertNotIn('stockHistoryCoversRange', fn)
+        for value in ('1mo', '3mo', '6mo', '1y', '5y', 'max'):
+            self.assertIn(f'data-stock-range=\"{value}\"', HTML)
+        self.assertIn('def _variable_history_needs_long_fallback', MAIN)
+        history_route = MAIN[MAIN.index("@app.route('/api/consulta-ativos/<tipo>/<ticker>/historico')"):MAIN.index("@app.route('/api/consulta-ativos/<tipo>/<ticker>')", MAIN.index("@app.route('/api/consulta-ativos/<tipo>/<ticker>/historico')"))]
+        self.assertGreaterEqual(history_route.count('_variable_history_needs_long_fallback(history, period)'), 3)
+        self.assertIn("symbol + '-USD'", history_route)
+        self.assertIn("'events': 'div,splits'", MAIN)
 
-    def test_portfolio_ticker_has_custom_tooltip_and_internal_navigation(self):
-        self.assertIn('openAssetResearch(${jsArg(i.ticker)},${jsArg(i.tipo)})', HTML)
-        self.assertIn('data-hint="Abrir Consulta de ativos', HTML)
-        self.assertNotIn('investidor10.com.br', HTML)
+    def test_portfolio_ticker_opens_investidor10(self):
+        self.assertIn('investidor10AssetUrl(i.ticker,i.tipo)', HTML)
+        self.assertIn('investidor10AssetUrl(item.ticker,item.tipo)', HTML)
+        self.assertIn('target=\"_blank\" rel=\"noopener noreferrer\"', HTML)
+        self.assertIn('data-hint=\"Abrir no Investidor10', HTML)
+        self.assertIn('function investidor10AssetUrl(ticker,type)', HTML)
+        for route in ('acoes', 'fiis', 'etfs', 'bdrs', 'stocks', 'reits', 'criptomoedas'):
+            self.assertIn(route, HTML)
         self.assertIn("if(action==='fundamentals')", HTML)
-        self.assertNotIn('window.open(investor10Url', HTML)
+        action = HTML[HTML.index("if(action==='fundamentals')"):HTML.index("if(action==='delete')", HTML.index("if(action==='fundamentals')"))]
+        self.assertIn("window.open(url,'_blank','noopener,noreferrer')", action)
+        self.assertNotIn('openAssetResearch(ticker,item.tipo)', action)
 
     def test_wallet_light_theme_and_username_alignment_regressions_remain(self):
         self.assertIn('body.light-theme .wallet-picker-trigger', HTML)
@@ -158,10 +176,10 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn('data.source_status?.yahoo_modules', HTML)
 
     def test_version_is_consistent(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.26')
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.27')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "6.1.26"', compose)
-        self.assertIn('v=6.1.26', compose)
+        self.assertIn('version: "6.1.27"', compose)
+        self.assertIn('v=6.1.27', compose)
 
 
 if __name__ == '__main__':
