@@ -647,6 +647,7 @@ def normalize_fii_list(payload):
             'dy12m': finite_number(row.get('dividendYield12m') if row.get('dividendYield12m') is not None else row.get('dividendYield') if row.get('dividendYield') is not None else row.get('dividend_yield_12m') if row.get('dividend_yield_12m') is not None else row.get('dy12m')),
             'nav_per_share': finite_number(row.get('navPerShare') if row.get('navPerShare') is not None else row.get('netAssetValuePerShare') if row.get('netAssetValuePerShare') is not None else row.get('nav_per_share')),
             'cotistas': finite_number(row.get('totalInvestors') if row.get('totalInvestors') is not None else row.get('investors') if row.get('investors') is not None else row.get('total_investors') if row.get('total_investors') is not None else row.get('cotistas')),
+            'liquidez_diaria': finite_number(row.get('dailyLiquidity') if row.get('dailyLiquidity') is not None else row.get('liquidezDiaria') if row.get('liquidezDiaria') is not None else row.get('averageDailyVolume') if row.get('averageDailyVolume') is not None else row.get('liquidez_diaria')),
             'segmento': str(row.get('segmentType') or row.get('segment') or row.get('segmentoAtuacao') or ''),
             'administrador': str(row.get('administratorName') or row.get('administrator') or ''),
             'cnpj': str(row.get('cnpj') or ''),

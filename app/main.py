@@ -1160,7 +1160,7 @@ def security_headers(response):
     response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
     response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
     response.headers.setdefault('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
-    response.headers.setdefault('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: blob: https://icons.brapi.dev; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data:")
+    response.headers.setdefault('Content-Security-Policy', "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; img-src 'self' data: blob: https://icons.brapi.dev https://assets.coingecko.com https://coin-images.coingecko.com https://s.yimg.com; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; font-src 'self' data:")
     return response
 
 
@@ -1548,6 +1548,19 @@ def init_db():
       percentual REAL NOT NULL DEFAULT 0,
       ordem INTEGER NOT NULL DEFAULT 0
     );
+    CREATE TABLE IF NOT EXISTS favoritos_ativos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tipo TEXT NOT NULL,
+      ticker TEXT NOT NULL,
+      nome TEXT NOT NULL DEFAULT '',
+      logo TEXT NOT NULL DEFAULT '',
+      moeda TEXT NOT NULL DEFAULT 'BRL',
+      provider TEXT NOT NULL DEFAULT '',
+      dados_json TEXT NOT NULL DEFAULT '{}',
+      adicionado_em TEXT NOT NULL,
+      UNIQUE(tipo,ticker)
+    );
+    CREATE INDEX IF NOT EXISTS idx_favoritos_ativos_tipo_ticker ON favoritos_ativos(tipo,ticker);
     CREATE TABLE IF NOT EXISTS irpf_lancamentos (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       grupo TEXT NOT NULL CHECK(grupo IN ('isento','exclusiva')),
@@ -10628,11 +10641,20 @@ def _variable_quote_list(tipo, query='', limit=10):
             'tipo': tipo,
             'provider': 'brapi',
             'logo': row.get('logourl') or row.get('logo') or row.get('logoUrl') or row.get('logoURL') or '',
-            'setor': row.get('sector') or '',
-            'subsetor': row.get('subsector') or '',
+            'setor': row.get('sector') or row.get('name_sector') or '',
+            'subsetor': row.get('subsector') or row.get('industry') or '',
             'moeda': row.get('currency') or 'BRL',
             'exchange': row.get('exchange') or row.get('exchangeName') or 'B3',
             'subtipo': row.get('subType') or subtype,
+            'p_l': finite_number(row.get('p_l') if row.get('p_l') is not None else row.get('priceEarnings') if row.get('priceEarnings') is not None else row.get('trailingPE') if row.get('trailingPE') is not None else row.get('peRatio')),
+            'p_vp': finite_number(row.get('p_vp') if row.get('p_vp') is not None else row.get('priceToBook') if row.get('priceToBook') is not None else row.get('priceToNav')),
+            'margem_liquida': finite_number(row.get('margem_liquida') if row.get('margem_liquida') is not None else row.get('netMargin') if row.get('netMargin') is not None else row.get('profitMargins')),
+            'dy': finite_number(row.get('dy') if row.get('dy') is not None else row.get('dividendYield') if row.get('dividendYield') is not None else row.get('dividendYield12m')),
+            'dy12m': finite_number(row.get('dy12m') if row.get('dy12m') is not None else row.get('dividendYield12m') if row.get('dividendYield12m') is not None else row.get('dividendYield')),
+            'liquidez_diaria': finite_number(row.get('liquidez_diaria') if row.get('liquidez_diaria') is not None else row.get('dailyLiquidity') if row.get('dailyLiquidity') is not None else row.get('averageDailyVolume')),
+            'cotistas': finite_number(row.get('cotistas') if row.get('cotistas') is not None else row.get('totalInvestors')),
+            'segmento': row.get('segmento') or row.get('segmentType') or row.get('segment') or '',
+            'rank': finite_number(row.get('rank') if row.get('rank') is not None else row.get('marketCapRank')),
         }
         if tipo != 'internacional' or _is_international_b3_etf(normalized):
             items.append(normalized)
@@ -10698,6 +10720,8 @@ def _variable_yahoo_search(tipo, query):
             'tipo': tipo, 'provider': 'Yahoo Finance (complementar)',
             'exchange': exchange,
             'moeda': str(row.get('currency') or ('BRL' if tipo in b3_types else 'USD')),
+            'logo': row.get('logoUrl') or row.get('logo') or '',
+            'setor': row.get('sector') or '',
         })
     # Evita duplicidade e mantém a ordem de relevância fornecida pelo Yahoo.
     seen = set()
@@ -10784,7 +10808,12 @@ def _variable_crypto_search(query):
                 continue
             cg_items.append({'ticker': ticker, 'nome': name,
                              'preco': finite_number(row.get('current_price')),
-                             'moeda': 'BRL', 'tipo': 'cripto', 'provider': 'CoinGecko'})
+                             'moeda': 'BRL', 'tipo': 'cripto', 'provider': 'CoinGecko',
+                             'valor_mercado': finite_number(row.get('market_cap')),
+                             'volume': finite_number(row.get('total_volume')),
+                             'variacao': finite_number(row.get('price_change_percentage_24h')),
+                             'logo': row.get('image') or '',
+                             'rank': finite_number(row.get('market_cap_rank'))})
         if cg_items:
             return cg_items[:10]
     return local[:10]
@@ -10839,6 +10868,148 @@ def busca_ativos():
         message = error or 'Nenhum ativo correspondente foi retornado pela fonte. Tente o ticker ou confira a classe selecionada.'
     return jsonify(itens=items[:12], tipo=tipo, provider=VARIABLE_ASSET_TYPES[tipo]['source'], stale=stale,
                    mensagem=message)
+
+
+def _favorite_text(value, limit=160):
+    text = unicodedata.normalize('NFKC', str(value or '')).strip()
+    return ''.join(ch for ch in text if ord(ch) >= 32)[:limit]
+
+
+def _favorite_logo(value):
+    logo = str(value or '').strip()
+    if len(logo) > 600:
+        return ''
+    # Only well-known provider image hosts are persisted; arbitrary URLs are ignored.
+    if re.match(r"^https://(?:icons\.brapi\.dev|assets\.coingecko\.com|coin-images\.coingecko\.com|s\.yimg\.com)/[^\s<>\"']+$", logo, re.I):
+        return logo
+    return ''
+
+
+def _favorite_market_data(value):
+    source = value if isinstance(value, dict) else {}
+    numeric_aliases = {
+        'preco': ('preco', 'price', 'regularMarketPrice'),
+        'variacao': ('variacao', 'changePercent', 'regularMarketChangePercent', 'price_change_percentage_24h'),
+        'volume': ('volume', 'regularMarketVolume', 'total_volume'),
+        'valor_mercado': ('valor_mercado', 'marketCap', 'market_cap'),
+        'p_l': ('p_l', 'pl', 'priceEarnings', 'trailingPE', 'peRatio'),
+        'p_vp': ('p_vp', 'pvp', 'priceToBook', 'priceToNav'),
+        'margem_liquida': ('margem_liquida', 'netMargin', 'profitMargins'),
+        'dy': ('dy', 'dividendYield', 'dividendYield12m'),
+        'dy12m': ('dy12m', 'dividendYield12m', 'dividendYield'),
+        'liquidez_diaria': ('liquidez_diaria', 'dailyLiquidity', 'averageDailyVolume'),
+        'cotistas': ('cotistas', 'totalInvestors', 'investors'),
+        'nav_per_share': ('nav_per_share', 'navPerShare'),
+        'rank': ('rank', 'marketCapRank', 'market_cap_rank'),
+    }
+    result = {}
+    for target, aliases in numeric_aliases.items():
+        raw = next((source.get(key) for key in aliases if source.get(key) not in (None, '')), None)
+        number = finite_number(raw)
+        if number is not None:
+            result[target] = number
+    text_aliases = {
+        'setor': ('setor', 'sector', 'name_sector'),
+        'subsetor': ('subsetor', 'subsector', 'industry'),
+        'segmento': ('segmento', 'segmentType', 'segment'),
+        'exchange': ('exchange', 'exchangeName'),
+        'moeda': ('moeda', 'currency'),
+        'provider': ('provider',),
+    }
+    for target, aliases in text_aliases.items():
+        raw = next((source.get(key) for key in aliases if source.get(key) not in (None, '')), None)
+        text = _favorite_text(raw, 90)
+        if text:
+            result[target] = text
+    logo = _favorite_logo(source.get('logo') or source.get('logo_url') or source.get('coinImageUrl'))
+    if logo:
+        result['logo'] = logo
+    return result
+
+
+@app.route('/api/favoritos', methods=['GET', 'POST'])
+def favoritos_collection():
+    connection = db()
+    allowed_types = set(VARIABLE_ASSET_TYPES)
+    if request.method == 'GET':
+        tipo = str(request.args.get('tipo') or '').strip().lower()
+        if tipo and tipo not in allowed_types:
+            return jsonify(ok=False, error='Classe de ativo inválida.'), 400
+        if tipo:
+            rows = connection.execute(
+                'SELECT id,tipo,ticker,nome,logo,moeda,provider,dados_json,adicionado_em FROM favoritos_ativos WHERE tipo=? ORDER BY nome COLLATE NOCASE,ticker',
+                (tipo,)
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                'SELECT id,tipo,ticker,nome,logo,moeda,provider,dados_json,adicionado_em FROM favoritos_ativos ORDER BY tipo,nome COLLATE NOCASE,ticker'
+            ).fetchall()
+        items = []
+        for row in rows:
+            try:
+                market_data = json.loads(row['dados_json'] or '{}')
+                if not isinstance(market_data, dict):
+                    market_data = {}
+            except (TypeError, ValueError, json.JSONDecodeError):
+                market_data = {}
+            # Use only a quote already present in the local cache; listing favorites never
+            # triggers a burst of external API requests or changes portfolio records.
+            cached_quote = cotacao_cacheada(row['ticker']) or {}
+            cached_price = _first_positive_price(cached_quote.get('regularMarketPrice'), cached_quote.get('close'), cached_quote.get('price'))
+            if cached_price > 0:
+                market_data['preco'] = cached_price
+                market_data['cotacao_atualizada_em'] = _quote_updated_at(cached_quote) or ''
+            items.append({
+                'id': int(row['id']), 'tipo': str(row['tipo']), 'ticker': str(row['ticker']),
+                'nome': str(row['nome'] or row['ticker']), 'logo': str(row['logo'] or market_data.get('logo') or ''),
+                'moeda': str(row['moeda'] or market_data.get('moeda') or 'BRL'),
+                'provider': str(row['provider'] or market_data.get('provider') or ''),
+                'dados': market_data, 'adicionado_em': str(row['adicionado_em'] or ''),
+            })
+        return jsonify(ok=True, itens=items, total=len(items), tipo=tipo or 'todos')
+
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify(ok=False, error='Informe os dados do ativo em formato JSON válido.'), 400
+    tipo = str(payload.get('tipo') or '').strip().lower()
+    ticker, symbol_error = _variable_asset_symbol(tipo, payload.get('ticker'))
+    if tipo not in allowed_types or symbol_error:
+        return jsonify(ok=False, error=symbol_error or 'Classe de ativo inválida.'), 400
+    nome = _favorite_text(payload.get('nome') or ticker, 160) or ticker
+    data = _favorite_market_data(payload.get('dados'))
+    logo = _favorite_logo(payload.get('logo') or data.get('logo'))
+    moeda = _favorite_text(payload.get('moeda') or data.get('moeda') or ('USD' if tipo in ('stocks', 'reit') else 'BRL'), 8).upper()
+    provider = _favorite_text(payload.get('provider') or data.get('provider') or '', 80)
+    if logo:
+        data['logo'] = logo
+    if moeda:
+        data['moeda'] = moeda
+    if provider:
+        data['provider'] = provider
+    total = int(connection.execute('SELECT COUNT(*) FROM favoritos_ativos').fetchone()[0])
+    existing = connection.execute('SELECT id FROM favoritos_ativos WHERE tipo=? AND ticker=?', (tipo, ticker)).fetchone()
+    if not existing and total >= 300:
+        return jsonify(ok=False, error='Sua lista já possui 300 favoritos. Remova um ativo antes de adicionar outro.'), 409
+    created_at = datetime.now(TZ).isoformat(timespec='seconds')
+    connection.execute('''INSERT INTO favoritos_ativos(tipo,ticker,nome,logo,moeda,provider,dados_json,adicionado_em)
+        VALUES(?,?,?,?,?,?,?,?)
+        ON CONFLICT(tipo,ticker) DO UPDATE SET
+          nome=excluded.nome, logo=CASE WHEN excluded.logo<>'' THEN excluded.logo ELSE favoritos_ativos.logo END,
+          moeda=excluded.moeda, provider=excluded.provider, dados_json=excluded.dados_json''',
+        (tipo, ticker, nome, logo, moeda, provider, json.dumps(data, ensure_ascii=False, separators=(',', ':')), created_at))
+    connection.commit()
+    saved = connection.execute('SELECT id FROM favoritos_ativos WHERE tipo=? AND ticker=?', (tipo, ticker)).fetchone()
+    return jsonify(ok=True, created=not bool(existing), id=int(saved['id']), tipo=tipo, ticker=ticker,
+                   message='Ativo adicionado aos favoritos.' if not existing else 'Dados do favorito atualizados.')
+
+
+@app.route('/api/favoritos/<int:favorite_id>', methods=['DELETE'])
+def favorito_remove(favorite_id):
+    cursor = db().execute('DELETE FROM favoritos_ativos WHERE id=?', (int(favorite_id),))
+    db().commit()
+    if cursor.rowcount != 1:
+        return jsonify(ok=False, error='Favorito não encontrado.'), 404
+    return jsonify(ok=True, message='Ativo removido dos favoritos.')
 
 
 @app.route('/api/consulta-ativos/ranking')
