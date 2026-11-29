@@ -2659,7 +2659,52 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
  </div>
  <section id="stockRankingPanel" class="panel stock-ranking-panel">
   <div class="panelhead"><div><h2>Ranking de ativos</h2><div class="mini">Ativos de renda variável em destaque. Ações, FIIs, ETFs e BDRs usam listas da B3; mercados internacionais e cripto usam fontes complementares.</div></div><select id="stockRankingTypeFilter" aria-label="Filtrar ranking"><option value="todos">Todas as classes</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option></select></div>
-  <div id="stockRankingGroups" class="stock-ranking-groups"><div class="mini">Carregando destaques do mercado…</div></div>
+  <div id="stockRankingGroups" class="stock-ranking-groups">
+   <section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>Ações</h3><span>Destaques para consulta</span><button type="button" class="ghost" data-stock-ranking-more="acao">Ver classe</button></div><div class="stock-ranking-items">
+    <button type="button" class="stock-ranking-item" data-stock-ticker="PETR4" data-stock-type="acao"><span class="stock-ranking-position">1</span><span class="stock-ranking-identity"><strong>PETR4</strong><small>Petrobras</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="VALE3" data-stock-type="acao"><span class="stock-ranking-position">2</span><span class="stock-ranking-identity"><strong>VALE3</strong><small>Vale</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="ITUB4" data-stock-type="acao"><span class="stock-ranking-position">3</span><span class="stock-ranking-identity"><strong>ITUB4</strong><small>Itaú Unibanco</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="BBAS3" data-stock-type="acao"><span class="stock-ranking-position">4</span><span class="stock-ranking-identity"><strong>BBAS3</strong><small>Banco do Brasil</small></span><span class="stock-ranking-price">Consultar</span></button>
+   </div></section>
+   <section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>Fundos imobiliários</h3><span>Destaques para consulta</span><button type="button" class="ghost" data-stock-ranking-more="fii">Ver classe</button></div><div class="stock-ranking-items">
+    <button type="button" class="stock-ranking-item" data-stock-ticker="HGLG11" data-stock-type="fii"><span class="stock-ranking-position">1</span><span class="stock-ranking-identity"><strong>HGLG11</strong><small>Pátria Log</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="MXRF11" data-stock-type="fii"><span class="stock-ranking-position">2</span><span class="stock-ranking-identity"><strong>MXRF11</strong><small>Maxi Renda</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="KNRI11" data-stock-type="fii"><span class="stock-ranking-position">3</span><span class="stock-ranking-identity"><strong>KNRI11</strong><small>Kinea Renda Imobiliária</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="XPLG11" data-stock-type="fii"><span class="stock-ranking-position">4</span><span class="stock-ranking-identity"><strong>XPLG11</strong><small>XP Log</small></span><span class="stock-ranking-price">Consultar</span></button>
+   </div></section>
+   <section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>ETFs</h3><span>Destaques para consulta</span><button type="button" class="ghost" data-stock-ranking-more="etf">Ver classe</button></div><div class="stock-ranking-items">
+    <button type="button" class="stock-ranking-item" data-stock-ticker="BOVA11" data-stock-type="etf"><span class="stock-ranking-position">1</span><span class="stock-ranking-identity"><strong>BOVA11</strong><small>iShares Ibovespa</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="SMAL11" data-stock-type="etf"><span class="stock-ranking-position">2</span><span class="stock-ranking-identity"><strong>SMAL11</strong><small>iShares Small Cap</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="IVVB11" data-stock-type="etf"><span class="stock-ranking-position">3</span><span class="stock-ranking-identity"><strong>IVVB11</strong><small>iShares S&amp;P 500</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="DIVO11" data-stock-type="etf"><span class="stock-ranking-position">4</span><span class="stock-ranking-identity"><strong>DIVO11</strong><small>It Now IDIV</small></span><span class="stock-ranking-price">Consultar</span></button>
+   </div></section>
+   <section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>ETFs internacionais</h3><span>Destaques para consulta</span><button type="button" class="ghost" data-stock-ranking-more="internacional">Ver classe</button></div><div class="stock-ranking-items">
+    <button type="button" class="stock-ranking-item" data-stock-ticker="IVVB11" data-stock-type="internacional"><span class="stock-ranking-position">1</span><span class="stock-ranking-identity"><strong>IVVB11</strong><small>iShares S&amp;P 500</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="NASD11" data-stock-type="internacional"><span class="stock-ranking-position">2</span><span class="stock-ranking-identity"><strong>NASD11</strong><small>Trend Nasdaq 100</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="WRLD11" data-stock-type="internacional"><span class="stock-ranking-position">3</span><span class="stock-ranking-identity"><strong>WRLD11</strong><small>Investo FTSE Global</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="ACWI11" data-stock-type="internacional"><span class="stock-ranking-position">4</span><span class="stock-ranking-identity"><strong>ACWI11</strong><small>MSCI ACWI</small></span><span class="stock-ranking-price">Consultar</span></button>
+   </div></section>
+   <section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>BDRs</h3><span>Destaques para consulta</span><button type="button" class="ghost" data-stock-ranking-more="bdr">Ver classe</button></div><div class="stock-ranking-items">
+    <button type="button" class="stock-ranking-item" data-stock-ticker="AAPL34" data-stock-type="bdr"><span class="stock-ranking-position">1</span><span class="stock-ranking-identity"><strong>AAPL34</strong><small>Apple</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="MSFT34" data-stock-type="bdr"><span class="stock-ranking-position">2</span><span class="stock-ranking-identity"><strong>MSFT34</strong><small>Microsoft</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="GOGL34" data-stock-type="bdr"><span class="stock-ranking-position">3</span><span class="stock-ranking-identity"><strong>GOGL34</strong><small>Alphabet</small></span><span class="stock-ranking-price">Consultar</span></button>
+   </div></section>
+   <section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>Stocks</h3><span>Destaques para consulta</span><button type="button" class="ghost" data-stock-ranking-more="stocks">Ver classe</button></div><div class="stock-ranking-items">
+    <button type="button" class="stock-ranking-item" data-stock-ticker="AAPL" data-stock-type="stocks"><span class="stock-ranking-position">1</span><span class="stock-ranking-identity"><strong>AAPL</strong><small>Apple</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="MSFT" data-stock-type="stocks"><span class="stock-ranking-position">2</span><span class="stock-ranking-identity"><strong>MSFT</strong><small>Microsoft</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="NVDA" data-stock-type="stocks"><span class="stock-ranking-position">3</span><span class="stock-ranking-identity"><strong>NVDA</strong><small>NVIDIA</small></span><span class="stock-ranking-price">Consultar</span></button>
+   </div></section>
+   <section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>REITs</h3><span>Destaques para consulta</span><button type="button" class="ghost" data-stock-ranking-more="reit">Ver classe</button></div><div class="stock-ranking-items">
+    <button type="button" class="stock-ranking-item" data-stock-ticker="O" data-stock-type="reit"><span class="stock-ranking-position">1</span><span class="stock-ranking-identity"><strong>O</strong><small>Realty Income</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="PLD" data-stock-type="reit"><span class="stock-ranking-position">2</span><span class="stock-ranking-identity"><strong>PLD</strong><small>Prologis</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="VICI" data-stock-type="reit"><span class="stock-ranking-position">3</span><span class="stock-ranking-identity"><strong>VICI</strong><small>VICI Properties</small></span><span class="stock-ranking-price">Consultar</span></button>
+   </div></section>
+   <section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>Criptomoedas</h3><span>Destaques para consulta</span><button type="button" class="ghost" data-stock-ranking-more="cripto">Ver classe</button></div><div class="stock-ranking-items">
+    <button type="button" class="stock-ranking-item" data-stock-ticker="BTC" data-stock-type="cripto"><span class="stock-ranking-position">1</span><span class="stock-ranking-identity"><strong>BTC</strong><small>Bitcoin</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="ETH" data-stock-type="cripto"><span class="stock-ranking-position">2</span><span class="stock-ranking-identity"><strong>ETH</strong><small>Ethereum</small></span><span class="stock-ranking-price">Consultar</span></button>
+    <button type="button" class="stock-ranking-item" data-stock-ticker="USDT" data-stock-type="cripto"><span class="stock-ranking-position">3</span><span class="stock-ranking-identity"><strong>USDT</strong><small>Tether</small></span><span class="stock-ranking-price">Consultar</span></button>
+   </div></section>
+  </div>
   <div id="stockRankingUpdated" class="mini stock-ranking-footnote">Os dados de ranking dependem da disponibilidade do provedor.</div>
  </section>
  <div id="stockDetailState" class="panel stock-detail-state hidden">
@@ -2683,6 +2728,15 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
    <div class="chartbox stock-history-chart"><canvas id="stockHistoryChart" aria-label="Gráfico histórico de preços"></canvas></div>
    <div class="chart-footnote" id="stockHistoryFootnote">A troca de período atualiza somente este gráfico.</div>
   </div>
+  <section class="panel stock-performance-panel" id="stockPerformancePanel">
+   <div class="panelhead"><div><h2>Rentabilidade</h2><div class="mini" id="stockPerformanceCaption">Retorno acumulado com preços ajustados, quando disponibilizados pela fonte.</div></div><span class="mini" id="stockPerformanceSource">Carregando histórico…</span></div>
+   <div class="stock-performance-table-wrap">
+    <table class="data stock-performance-table"><thead><tr><th></th><th>1 mês</th><th>3 meses</th><th>1 ano</th><th>2 anos</th><th>5 anos</th><th>10 anos</th></tr></thead>
+     <tbody><tr><th scope="row">Rentabilidade</th><td colspan="6" id="stockPerformanceNominalLoading">Carregando histórico de preços…</td></tr><tr><th scope="row">Rentabilidade Real<small>Rentabilidade menos inflação</small></th><td colspan="6" id="stockPerformanceRealLoading">Aguardando dados do índice de inflação…</td></tr></tbody>
+    </table>
+   </div>
+   <div class="mini stock-performance-footnote" id="stockPerformanceFootnote">Os retornos são calculados a partir de preços ajustados, sem estimar períodos sem histórico.</div>
+  </section>
   <div class="stock-detail-layout">
    <section class="panel"><div class="panelhead"><div><h2 id="stockIndicatorsTitle">Indicadores</h2><div class="mini">Valores publicados pela fonte, sem projeções próprias.</div></div></div><div id="stockIndicators" class="stock-indicators-grid"></div></section>
    <section class="panel"><div class="panelhead"><h2 id="stockProfileTitle">Informações do ativo</h2></div><div id="stockProfile" class="stock-profile-content"></div><div class="stock-panel-divider"></div><div class="panelhead"><h2 id="stockFinancialsTitle">Dados financeiros</h2></div><div id="stockFinancials" class="stock-financial-grid"></div></section>
@@ -6897,7 +6951,17 @@ refreshWalletPicker();
 
 
 // Consulta de ativos de renda variável: cada classe utiliza a fonte adequada.
-let stockSearchTimer=null,stockSearchController=null,stockCurrentTicker='',stockCurrentType='acao',stockCurrentRange='1y',stockCurrentData=null,stockHistoryRequestId=0,stockRankingLoaded=false,stockRankingController=null;
+let stockSearchTimer=null,stockSearchController=null,stockSearchAbortTimer=null,stockCurrentTicker='',stockCurrentType='acao',stockCurrentRange='1y',stockCurrentData=null,stockHistoryRequestId=0,stockPerformanceRequestId=0,stockRankingLoaded=false,stockRankingController=null,stockRankingAbortTimer=null;
+const STOCK_RANKING_DEFAULTS={
+ acao:[['PETR4','Petrobras'],['VALE3','Vale'],['ITUB4','Itaú Unibanco'],['BBAS3','Banco do Brasil'],['WEGE3','WEG'],['BBDC4','Bradesco']],
+ fii:[['HGLG11','Pátria Log'],['MXRF11','Maxi Renda'],['KNRI11','Kinea Renda Imobiliária'],['XPLG11','XP Log'],['VISC11','Vinci Shopping Centers'],['XPML11','XP Malls']],
+ etf:[['BOVA11','iShares Ibovespa'],['SMAL11','iShares Small Cap'],['IVVB11','iShares S&P 500'],['DIVO11','It Now IDIV'],['B5P211','It Now IMA-B5+'],['GOLD11','Trend Ouro']],
+ internacional:[['IVVB11','iShares S&P 500'],['NASD11','Trend Nasdaq 100'],['WRLD11','Investo FTSE Global'],['ACWI11','MSCI ACWI'],['BIVB39','iShares S&P 500 BDR'],['BQQQ39','Invesco Nasdaq 100 BDR']],
+ bdr:[['AAPL34','Apple'],['MSFT34','Microsoft'],['GOGL34','Alphabet'],['AMZO34','Amazon'],['NVDC34','NVIDIA'],['TSLA34','Tesla']],
+ stocks:[['AAPL','Apple'],['MSFT','Microsoft'],['NVDA','NVIDIA'],['AMZN','Amazon'],['GOOGL','Alphabet'],['META','Meta Platforms']],
+ reit:[['O','Realty Income'],['PLD','Prologis'],['VICI','VICI Properties'],['WELL','Welltower'],['SPG','Simon Property'],['AVB','AvalonBay Communities']],
+ cripto:[['BTC','Bitcoin'],['ETH','Ethereum'],['USDT','Tether'],['BNB','BNB'],['XRP','XRP'],['SOL','Solana']]
+};
 function stockNum(value){
  if(value===null||value===undefined||value==='')return null;
  if(value&&typeof value==='object')value=value.raw??value.value??value.fmt;
@@ -6923,31 +6987,63 @@ function stockFmtDate(value){if(!value)return '—';const text=String(value);con
 function stockTypeLabel(type){return ({acao:'Ações',fii:'FIIs',etf:'ETFs',internacional:'ETFs Internacionais',bdr:'BDRs',stocks:'Stocks',reit:'REITs',cripto:'Criptomoedas'})[type]||'Ativo';}
 function closeStockSuggestions(){const host=document.getElementById('stockSearchSuggestions');if(host){host.classList.add('hidden');host.innerHTML='';}}
 function setStockRankingVisible(visible,showBackButton=!visible){const panel=document.getElementById('stockRankingPanel'),back=document.getElementById('stockBackToRanking'),stateNode=document.getElementById('stockDetailState');panel?.classList.toggle('hidden',!visible);back?.classList.toggle('hidden',!showBackButton);if(visible){stateNode?.classList.add('hidden');}else if(stockCurrentTicker){stateNode?.classList.add('hidden');}}
+function stockRankingReferenceGroups(type='todos'){
+ const keys=type==='todos'?Object.keys(STOCK_RANKING_DEFAULTS):[type];
+ return keys.filter(key=>STOCK_RANKING_DEFAULTS[key]).map(key=>({
+  tipo:key,label:stockTypeLabel(key),ranking:'destaques',
+  source_note:'Seleção de ativos populares para consulta; não representa classificação por rentabilidade.',
+  items:STOCK_RANKING_DEFAULTS[key].map(([ticker,nome])=>({ticker,nome,tipo:key,preco:null,provider:'Lista de referência'}))
+ }));
+}
+function stockRenderRankingGroups(groups){
+ const host=document.getElementById('stockRankingGroups');if(!host)return;
+ host.innerHTML=(groups||[]).map(group=>`<section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>${escapeHTML(group.label||stockTypeLabel(group.tipo))}</h3><span>${group.ranking==='volume'?'Mais negociados por volume':group.ranking==='investors'?'Maior número de cotistas':'Destaques para consulta'}</span><button type="button" class="ghost" data-stock-ranking-more="${escapeHTML(group.tipo)}">Ver classe</button></div><div class="stock-ranking-items">${(group.items||[]).slice(0,8).map((item,index)=>`<button type="button" class="stock-ranking-item" data-stock-ticker="${escapeHTML(item.ticker)}" data-stock-type="${escapeHTML(item.tipo||group.tipo)}" title="Consultar ${escapeHTML(item.nome||item.ticker)}"><span class="stock-ranking-position">${index+1}</span><span class="stock-ranking-identity"><strong>${escapeHTML(item.ticker)}</strong><small>${escapeHTML(item.nome||item.ticker)}</small></span><span class="stock-ranking-price">${item.preco!==null&&item.preco!==undefined?stockFmtMoney(item.preco,item.moeda||'BRL'):'Consultar'}${item.pvp!=null?`<small>P/VP ${stockFmtNumber(item.pvp,2)}x</small>`:''}${item.dy12m!=null?`<small>DY ${stockFmtPercent(item.dy12m)}</small>`:''}</span></button>`).join('')}</div></section>`).join('');
+}
 async function loadStockRanking(type='todos',force=false){
  const host=document.getElementById('stockRankingGroups');if(!host)return;
  if(stockRankingController)stockRankingController.abort();
- stockRankingController=new AbortController();
- host.innerHTML='<div class="mini">Carregando ranking de ativos…</div>';
+ if(stockRankingAbortTimer)clearTimeout(stockRankingAbortTimer);
+ const controller=new AbortController();stockRankingController=controller;
+ const fallback=stockRankingReferenceGroups(type);
+ // A área nunca fica vazia esperando APIs externas: mostra destaques úteis
+ // imediatamente e os substitui pelos rankings retornados pela fonte.
+ stockRenderRankingGroups(fallback);
+ const status=document.getElementById('stockRankingUpdated');
+ if(status)status.textContent='Exibindo destaques de referência enquanto consultamos os rankings disponíveis nas fontes.';
+ stockRankingAbortTimer=setTimeout(()=>controller.abort(),16000);
  try{
-  const data=await api('/api/consulta-ativos/ranking?tipo='+encodeURIComponent(type),{signal:stockRankingController.signal,timeoutMs:30000,skipAutoRefresh:true});
-  const groups=data.groups||[];
-  if(!groups.length){host.innerHTML='<div class="mini">Não há ranking disponível para esta seleção. Você pode pesquisar um ticker acima.</div>';return;}
-  host.innerHTML=groups.map(group=>`<section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>${escapeHTML(group.label||stockTypeLabel(group.tipo))}</h3><span>${group.ranking==='volume'?'Mais negociados por volume':group.ranking==='investors'?'Maior número de cotistas':'Destaques para consulta'}</span><button type="button" class="ghost" data-stock-ranking-more="${escapeHTML(group.tipo)}">Ver classe</button></div><div class="stock-ranking-items">${(group.items||[]).slice(0,8).map((item,index)=>`<button type="button" class="stock-ranking-item" data-stock-ticker="${escapeHTML(item.ticker)}" data-stock-type="${escapeHTML(item.tipo||group.tipo)}" title="Consultar ${escapeHTML(item.nome||item.ticker)}"><span class="stock-ranking-position">${index+1}</span><span class="stock-ranking-identity"><strong>${escapeHTML(item.ticker)}</strong><small>${escapeHTML(item.nome||item.ticker)}</small></span><span class="stock-ranking-price">${item.preco?stockFmtMoney(item.preco):'Consultar'}${item.pvp!=null?`<small>P/VP ${stockFmtNumber(item.pvp,2)}x</small>`:''}${item.dy12m!=null?`<small>DY ${stockFmtPercent(item.dy12m)}</small>`:''}</span></button>`).join('')}</div></section>`).join('');
-  document.getElementById('stockRankingUpdated').textContent='Consultado em '+stockFmtDate(data.requested_at)+' · Listas por volume quando disponíveis; demais classes mostram destaques de mercado.';
- }catch(error){if(error.name==='AbortError')return;host.innerHTML='<div class="mini">Não foi possível carregar os destaques agora. A pesquisa por ticker continua disponível.</div>';}
+  const data=await api('/api/consulta-ativos/ranking?tipo='+encodeURIComponent(type),{signal:controller.signal,skipAutoRefresh:true});
+  if(controller!==stockRankingController)return;
+  const groups=(data.groups||[]).filter(group=>Array.isArray(group.items)&&group.items.length);
+  if(groups.length)stockRenderRankingGroups(groups);
+  if(status){
+   const hasReference=groups.some(group=>(group.items||[]).some(item=>item.provider==='Lista de referência'));
+   status.textContent='Consultado em '+stockFmtDate(data.requested_at)+' · '+(hasReference?'Algumas classes usam destaques de referência quando a fonte não oferece ranking.':'Classificação conforme o critério indicado em cada classe.');
+  }
+ }catch(error){
+  if(controller!==stockRankingController)return;
+  if(status)status.textContent='Não foi possível atualizar o ranking agora. Os destaques de referência continuam disponíveis para consulta.';
+ }
+ finally{if(controller===stockRankingController&&stockRankingAbortTimer){clearTimeout(stockRankingAbortTimer);stockRankingAbortTimer=null;}}
 }
+
 async function searchStockSuggestions(){
  const input=document.getElementById('stockSearchInput'),host=document.getElementById('stockSearchSuggestions'),type=document.getElementById('stockAssetType')?.value||'acao';
  if(!input||!host)return;const term=input.value.trim();
  if(term.length<(type==='stocks'||type==='reit'||type==='cripto'?1:2)){closeStockSuggestions();return;}
- if(stockSearchController)stockSearchController.abort();stockSearchController=new AbortController();
+ if(stockSearchController)stockSearchController.abort();
+ if(stockSearchAbortTimer)clearTimeout(stockSearchAbortTimer);
+ const controller=new AbortController();stockSearchController=controller;
  host.classList.remove('hidden');host.innerHTML='<div class="stock-suggestion-message">Buscando '+escapeHTML(stockTypeLabel(type).toLowerCase())+'…</div>';
+ stockSearchAbortTimer=setTimeout(()=>controller.abort(),14000);
  try{
-  const data=await api('/api/consulta-ativos/busca?q='+encodeURIComponent(term)+'&tipo='+encodeURIComponent(type),{signal:stockSearchController.signal,timeoutMs:18000,skipAutoRefresh:true});
+  const data=await api('/api/consulta-ativos/busca?q='+encodeURIComponent(term)+'&tipo='+encodeURIComponent(type),{signal:controller.signal,skipAutoRefresh:true});
+  if(controller!==stockSearchController)return;
   const items=(data.itens||[]).slice(0,10);
   if(!items.length){host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(data.mensagem||'Nenhuma sugestão encontrada. Você ainda pode consultar o ticker digitando-o por completo.')+'</div>';return;}
-  host.innerHTML=items.map(item=>`<button type="button" class="stock-suggestion-item" data-stock-ticker="${escapeHTML(item.ticker)}" data-stock-type="${escapeHTML(item.tipo||type)}"><strong>${escapeHTML(item.ticker)}</strong><span>${escapeHTML(item.nome||item.ticker)}</span><small>${item.preco?stockFmtMoney(item.preco):escapeHTML(item.provider||'Consultar')}</small></button>`).join('');
- }catch(error){if(error.name==='AbortError')return;host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(error.message||'Não foi possível pesquisar agora.')+'</div>';}
+  host.innerHTML=items.map(item=>`<button type="button" class="stock-suggestion-item" data-stock-ticker="${escapeHTML(item.ticker)}" data-stock-type="${escapeHTML(item.tipo||type)}"><strong>${escapeHTML(item.ticker)}</strong><span>${escapeHTML(item.nome||item.ticker)}</span><small>${item.preco!==null&&item.preco!==undefined?stockFmtMoney(item.preco,item.moeda||'BRL'):escapeHTML(item.provider||'Consultar')}</small></button>`).join('');
+ }catch(error){if(controller!==stockSearchController)return;host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(error.message||'Não foi possível pesquisar agora.')+'</div>';}
+ finally{if(controller===stockSearchController&&stockSearchAbortTimer){clearTimeout(stockSearchAbortTimer);stockSearchAbortTimer=null;}}
 }
 function stockQuoteValue(quote,...keys){for(const key of keys){const value=stockNum(quote?.[key]);if(value!==null)return value;}return null;}
 function stockRenderStats(data){
@@ -7172,6 +7268,26 @@ function stockRenderBazin(data){
  document.getElementById('stockBazinNote').textContent=`${note} ${coverage} Fórmula: média anual dos dividendos/JCP em dinheiro por ação dos cinco últimos anos completos ÷ ${stockFmtNumber(target,2)}% de DY mínimo. ${eventCount} evento(s) considerados. Amortizações e eventos em ações não entram no cálculo. Método educativo, não é recomendação de compra ou venda.`;
 }
 function stockRenderWarnings(data){const warnings=(data.warnings||[]);document.getElementById('stockWarnings').innerHTML=warnings.length?'<strong>Disponibilidade e referência dos dados</strong><ul>'+warnings.map(w=>`<li>${escapeHTML(w)}</li>`).join('')+'</ul>':'';document.getElementById('stockSourceNote').textContent='Fonte: '+(data.provider||'provedor configurado')+'. As informações podem ter atraso, lacunas ou restrições de plano. Consulta informativa; não constitui recomendação de investimento.';}
+function stockRenderPerformance(payload){
+ const performance=payload?.performance||{},periods=Array.isArray(performance.periods)?performance.periods:[];
+ const nominal=document.getElementById('stockPerformanceNominalLoading'),real=document.getElementById('stockPerformanceRealLoading');
+ const labels=['1 mês','3 meses','1 ano','2 anos','5 anos','10 anos'];
+ const cell=(value,reason='')=>{if(value===null||value===undefined)return `<td title="${escapeHTML(reason||'Período sem histórico suficiente')}">—</td>`;const cls=Number(value)>=0?'green':'red';return `<td class="${cls}" title="${escapeHTML(reason||'Retorno acumulado')}">${Number(value).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</td>`;};
+ const rows=labels.map((label,index)=>periods[index]||null);
+ const makeRow=(field)=>rows.map(item=>item?cell(item[field],item.reason):'<td>—</td>').join('');
+ if(nominal){const row=nominal.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade</th>'+makeRow('nominal');}
+ if(real){const row=real.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade Real<small>Rentabilidade descontada da inflação</small></th>'+makeRow('real');}
+ const reference=document.getElementById('stockPerformanceCaption');if(reference)reference.textContent=performance.reference_date?'Retornos acumulados até '+stockFmtDate(performance.reference_date)+'.': 'Retorno acumulado com preços ajustados, quando disponibilizados pela fonte.';
+ const source=document.getElementById('stockPerformanceSource');if(source)source.textContent=payload.history_provider||'Fonte histórica';
+ const foot=document.getElementById('stockPerformanceFootnote');if(foot){const inflation=performance.inflation_source?(performance.inflation_source+(performance.inflation_reference?' · competência '+performance.inflation_reference.slice(4,6)+'/'+performance.inflation_reference.slice(0,4):'')):'';const warnings=(payload.warnings||[]).join(' ');foot.textContent=[performance.message||'Os retornos usam preços ajustados, quando fornecidos pela fonte.',inflation,warnings].filter(Boolean).join(' ');}
+}
+async function loadStockPerformance(type,ticker){
+ const requestId=++stockPerformanceRequestId,nominal=document.getElementById('stockPerformanceNominalLoading'),real=document.getElementById('stockPerformanceRealLoading');
+ if(nominal)nominal.textContent='Carregando histórico de preços…';if(real)real.textContent='Aguardando dados do índice de inflação…';
+ const source=document.getElementById('stockPerformanceSource');if(source)source.textContent='Consultando até 10 anos…';
+ try{const data=await api('/api/consulta-ativos/'+encodeURIComponent(type)+'/'+encodeURIComponent(ticker)+'/rentabilidade',{timeoutMs:60000,skipAutoRefresh:true});if(requestId!==stockPerformanceRequestId)return;if(!data.ok)throw new Error(data.error||'Rentabilidade indisponível.');stockRenderPerformance(data);}
+ catch(error){if(requestId!==stockPerformanceRequestId)return;if(nominal){const row=nominal.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade</th><td colspan="6">Histórico de preços indisponível para calcular os períodos.</td>'; }if(real){const row=real.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade Real<small>Rentabilidade descontada da inflação</small></th><td colspan="6">Índice de inflação ou histórico indisponível.</td>'; }if(source)source.textContent='Dados indisponíveis';const foot=document.getElementById('stockPerformanceFootnote');if(foot)foot.textContent=error.message||'Não foi possível calcular a rentabilidade.';}
+}
 async function loadStockDetail(ticker,type=stockCurrentType,range=stockCurrentRange){
  const symbol=String(ticker||'').trim().toUpperCase(),assetType=String(type||'acao').toLowerCase();
  const valid=assetType==='stocks'||assetType==='reit'?/^[A-Z0-9][A-Z0-9.^=_-]{0,19}$/.test(symbol):assetType==='cripto'?/^[A-Z0-9]{2,12}$/.test(symbol):/^[A-Z0-9]{4,12}$/.test(symbol);
@@ -7186,7 +7302,7 @@ async function loadStockDetail(ticker,type=stockCurrentType,range=stockCurrentRa
  try{
   const data=await api('/api/consulta-ativos/'+encodeURIComponent(assetType)+'/'+encodeURIComponent(symbol)+'?range='+encodeURIComponent(range),{timeoutMs:65000,skipAutoRefresh:true});
   if(!data.ok)throw new Error(data.error||'Não foi possível consultar este ativo.');
-  stockCurrentData=data;stockRenderProfile(data);stockRenderStats(data);stockRenderIndicators(data);stockRenderFinancials(data);stockRenderFiiSections(data);stockRenderDividends(data);stockRenderChart(data);stockRenderBazin(data);stockRenderSourceData(data);stockRenderWarnings(data);
+  stockCurrentData=data;stockRenderProfile(data);stockRenderStats(data);stockRenderIndicators(data);stockRenderFinancials(data);stockRenderFiiSections(data);stockRenderDividends(data);stockRenderChart(data);stockRenderBazin(data);stockRenderSourceData(data);stockRenderWarnings(data);loadStockPerformance(assetType,symbol);
   const caption=document.getElementById('stockHistoryCaption');if(caption)caption.textContent='Fechamento diário · '+({'1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
   stateNode.classList.add('hidden');stateNode.classList.remove('loading');view.classList.remove('hidden');document.getElementById('stockBackToRanking')?.classList.remove('hidden');
  }catch(error){showStockState(error.message||'Não foi possível consultar os dados deste ativo.');}
@@ -7208,7 +7324,20 @@ async function updateStockHistoryOnly(range){
   if(caption)caption.textContent='Fechamento diário · '+({'1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
  }catch(error){if(requestId!==stockHistoryRequestId)return;if(foot)foot.textContent='Não foi possível atualizar o gráfico: '+(error.message||'erro de consulta')+'. Os outros dados continuam disponíveis.';}
 }
-function submitStockSearch(){const input=document.getElementById('stockSearchInput'),type=document.getElementById('stockAssetType')?.value||'acao';if(!input)return;const symbol=input.value.trim().toUpperCase();closeStockSuggestions();loadStockDetail(symbol,type,stockCurrentRange);}
+async function submitStockSearch(){
+ const input=document.getElementById('stockSearchInput'),type=document.getElementById('stockAssetType')?.value||'acao';if(!input)return;
+ const term=input.value.trim();if(!term)return;closeStockSuggestions();
+ try{
+  const data=await api('/api/consulta-ativos/busca?q='+encodeURIComponent(term)+'&tipo='+encodeURIComponent(type),{timeoutMs:20000,skipAutoRefresh:true});
+  const items=Array.isArray(data.itens)?data.itens:[],upper=term.toUpperCase();
+  const exact=items.find(item=>String(item.ticker||'').toUpperCase()===upper);
+  const selected=exact||items[0];
+  if(selected){loadStockDetail(selected.ticker,selected.tipo||type,stockCurrentRange);return;}
+  const pattern=(type==='stocks'||type==='reit')?/^[A-Z0-9][A-Z0-9.^=_-]{0,19}$/:type==='cripto'?/^[A-Z0-9]{2,12}$/:/^[A-Z0-9]{4,12}$/;
+  if(pattern.test(upper)){loadStockDetail(upper,type,stockCurrentRange);return;}
+  showStockState(data.mensagem||'Não foi encontrado um ativo com esse nome. Confira a classe selecionada ou tente o ticker.');
+ }catch(error){showStockState(error.message||'Não foi possível pesquisar o ativo.');}
+}
 function openAssetResearch(ticker,type){
  const allowed=VARIABLE_ASSET_TYPES_FRONTEND.has(String(type||'').toLowerCase())?String(type).toLowerCase():'acao';
  showPage('consulta-ativos');
@@ -7217,18 +7346,18 @@ function openAssetResearch(ticker,type){
  loadStockDetail(ticker,allowed,stockCurrentRange);
 }
 const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional','bdr','stocks','reit','cripto']);
-function returnToStockRanking(){stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;document.getElementById('stockSearchInput').value='';document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(true,false);loadStockRanking(document.getElementById('stockRankingTypeFilter')?.value||'todos',true);}
+function returnToStockRanking(){stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;stockPerformanceRequestId++;document.getElementById('stockSearchInput').value='';document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(true,false);loadStockRanking(document.getElementById('stockRankingTypeFilter')?.value||'todos',true);}
 function initStockResearchUi(){
  const input=document.getElementById('stockSearchInput'),button=document.getElementById('stockSearchButton'),suggestions=document.getElementById('stockSearchSuggestions'),typeSelect=document.getElementById('stockAssetType');
  if(!input||input.dataset.bound==='1')return;input.dataset.bound='1';
  input.addEventListener('input',()=>{
   const hasQuery=Boolean(input.value.trim());
-  if(hasQuery){stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(false,false);}
-  else{stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(true,false);loadStockRanking(typeSelect?.value||'todos');}
+  if(hasQuery){stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;stockPerformanceRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(false,false);}
+  else{stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;stockPerformanceRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(true,false);loadStockRanking(typeSelect?.value||'todos');}
   if(stockSearchTimer)clearTimeout(stockSearchTimer);stockSearchTimer=setTimeout(searchStockSuggestions,280);
  });
  input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submitStockSearch();}if(event.key==='Escape')closeStockSuggestions();});
- typeSelect?.addEventListener('change',()=>{closeStockSuggestions();stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');if(input.value.trim().length>=1){setStockRankingVisible(false,false);searchStockSuggestions();}else{setStockRankingVisible(true,false);loadStockRanking(typeSelect.value,true);}});
+ typeSelect?.addEventListener('change',()=>{closeStockSuggestions();stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;stockPerformanceRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');if(input.value.trim().length>=1){setStockRankingVisible(false,false);searchStockSuggestions();}else{setStockRankingVisible(true,false);loadStockRanking(typeSelect.value,true);}});
  button?.addEventListener('click',submitStockSearch);
  suggestions?.addEventListener('click',event=>{const item=event.target.closest('[data-stock-ticker]');if(!item)return;loadStockDetail(item.dataset.stockTicker,item.dataset.stockType||typeSelect?.value||'acao',stockCurrentRange);});
  document.querySelectorAll('[data-stock-example]').forEach(item=>item.addEventListener('click',()=>{const type=item.dataset.stockType||'acao';if(typeSelect)typeSelect.value=type;input.value=item.dataset.stockExample;loadStockDetail(item.dataset.stockExample,type,stockCurrentRange);}));
@@ -8152,7 +8281,18 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 .stock-quote-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}
 .stock-quote-stats .stat{min-height:96px}
 .stock-quote-stats .statvalue{font-size:18px;overflow-wrap:anywhere}
-.stock-history-panel{margin-bottom:14px}
+ .stock-history-panel{margin-bottom:14px}
+.stock-performance-panel{margin-bottom:14px}
+.stock-performance-table-wrap{width:100%;overflow-x:auto}
+.stock-performance-table{width:100%;min-width:720px;border-collapse:collapse;text-align:center}
+.stock-performance-table th,.stock-performance-table td{padding:14px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+.stock-performance-table thead th{color:var(--muted);font-size:12px;font-weight:600}
+.stock-performance-table tbody th{min-width:180px;text-align:left;font-size:14px;font-weight:650;white-space:normal}
+.stock-performance-table tbody th small{display:block;color:var(--muted);font-size:11px;font-weight:400;margin-top:3px}
+.stock-performance-table tbody td{font-size:16px;font-weight:650}
+.stock-performance-table .green{color:var(--green)}
+.stock-performance-table .red{color:var(--red)}
+.stock-performance-footnote{display:block;margin-top:10px;line-height:1.5}
 .stock-history-chart{height:320px}
 .stock-range-tabs{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
 .stock-range-tabs button{padding:7px 10px;border:1px solid var(--line);background:var(--panel2);border-radius:7px;color:var(--muted);font-size:11px;cursor:pointer}

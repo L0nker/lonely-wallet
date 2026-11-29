@@ -62,8 +62,8 @@ class VariableAssetResearchContractTests(unittest.TestCase):
 
     def test_fii_has_yahoo_quote_history_and_dividend_fallback_when_brapi_is_limited(self):
         self.assertIn("symbol + '.SA'", MAIN)
-        self.assertIn("_variable_yahoo_search('fii', termo)", MAIN)
-        self.assertIn("if not ticker.endswith('.SA'):", MAIN)
+        self.assertIn('_variable_yahoo_search(tipo, termo)', MAIN)
+        self.assertIn("if not ticker.endswith('.SA') or quote_type not in", MAIN)
         self.assertIn("events': 'div,splits'", MAIN)
         self.assertIn("normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol)", MAIN)
         self.assertIn("'provider': 'brapi + Yahoo Finance' if yahoo_fallback_used else 'brapi'", MAIN)
@@ -71,14 +71,17 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn('P/VP (calculado)', HTML)
 
     def test_fii_ranking_has_curated_fallback_without_claiming_volume_rank(self):
-        self.assertIn("('HGLG11', 'Pátria Log')", MAIN)
+        self.assertIn("('HGLG11','Pátria Log')", MAIN)
         self.assertIn("'provider': 'Lista de referência'", MAIN)
-        self.assertIn("ranking_kind = ('investors' if key == 'fii' else 'volume')", MAIN)
+        self.assertIn("ranking_kind = 'destaques'", MAIN)
+        self.assertIn("ranking_kind = 'investors'", MAIN)
+        self.assertIn("ranking_kind = 'volume'", MAIN)
         self.assertIn("group.ranking==='investors'?'Maior número de cotistas'", HTML)
-        self.assertIn("if key == 'internacional' or any(item.get('provider') == 'Lista de referência' for item in items)", MAIN)
+        self.assertIn("if key == 'etf' and 'internacional' in b3_groups", MAIN)
+        self.assertIn("if ranking_kind == 'destaques' and any(item.get('provider') == 'Lista de referência' for item in items)", MAIN)
 
     def test_bazin_is_action_only_and_uses_server_calculation(self):
-        self.assertIn('calculate_bazin(normalized.get(\'dividends\')', MAIN)
+        self.assertIn('calculate_bazin(dividends or []', MAIN)
         self.assertIn('MÉTODO BAZIN', HTML.upper())
         self.assertIn("const average=stockNum(base.average_annual_dividend)", HTML)
         self.assertIn('paymentDate', (ROOT / 'app' / 'stock_data.py').read_text(encoding='utf-8'))
@@ -108,11 +111,43 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn('FIIs', README)
         self.assertIn('não inclui Renda Fixa, Tesouro Direto nem fundos genéricos', README)
 
+    def test_b3_search_uses_name_search_endpoint_and_fallbacks(self):
+        self.assertIn("_variable_brapi_url('quote/list')", MAIN)
+        self.assertIn("params['search'] = str(query)[:80]", MAIN)
+        self.assertIn("_variable_yahoo_search(tipo, termo)", MAIN)
+        self.assertIn("finite_number", MAIN.split('from app.stock_data import (', 1)[1].split(')', 1)[0])
+        self.assertIn("r'[A-Z0-9]{4,6}\\d{1,2}'", MAIN)
+        self.assertIn("r'[A-Z0-9]{4,6}\\d{2}'", MAIN)
+
+    def test_ranking_has_static_visible_fallback_for_provider_outage(self):
+        panel = HTML[HTML.index('id="stockRankingGroups"'):HTML.index('id="stockRankingUpdated"')]
+        for ticker in ('PETR4', 'HGLG11', 'IVVB11', 'AAPL34', 'AAPL', 'O', 'BTC'):
+            self.assertIn(f'data-stock-ticker="{ticker}"', panel)
+        self.assertIn("stockRenderRankingGroups(fallback)", HTML)
+        self.assertIn('Lista de referência', HTML)
+
+    def test_performance_table_and_inflation_sources_are_included(self):
+        performance = (ROOT / 'app' / 'stock_performance.py').read_text(encoding='utf-8')
+        for label in ('1 mês', '3 meses', '1 ano', '2 anos', '5 anos', '10 anos'):
+            self.assertIn(label, HTML)
+        self.assertIn('Rentabilidade Real', HTML)
+        self.assertIn("/rentabilidade", MAIN)
+        self.assertIn("_sidra_ipca_monthly()", MAIN)
+        self.assertIn("_us_cpi_monthly()", MAIN)
+        self.assertIn('IPCA mensal', performance)
+        self.assertIn('Missing observations are not interpolated', performance)
+
+    def test_login_username_input_is_centered_like_pin(self):
+        auth = (ROOT / 'app' / 'templates' / 'auth.html').read_text(encoding='utf-8')
+        self.assertIn('.field input#username,.field input[name="username"],.field input.pin{text-align:center!important', auth)
+        self.assertIn('id="username" name="username"', auth)
+        self.assertIn('text-align:center;text-align-last:center;direction:ltr', auth)
+
     def test_version_is_consistent(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.21')
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.22')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "6.1.21"', compose)
-        self.assertIn('v=6.1.21', compose)
+        self.assertIn('version: "6.1.22"', compose)
+        self.assertIn('v=6.1.22', compose)
 
 
 if __name__ == '__main__':

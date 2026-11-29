@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.21</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.22</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -96,7 +96,17 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
-### Destaques da versão 6.1.20
+### Destaques da versão 6.1.22
+- Corrigida a falha de backend que impedia a transformação dos resultados do ranking e da busca em ativos exibíveis (`finite_number` ausente na importação).
+- A pesquisa por nome ou ticker na B3 utiliza o endpoint público `/api/quote/list`, com filtros por classe e subtipo; FIIs também consultam a lista dedicada quando há cobertura FII Pro.
+- Busca complementar pelo Yahoo Finance para nomes/tickers sem correspondência na brapi, aceitando apenas listagens `.SA` nas classes brasileiras e reconhecendo tickers com números como B3SA3 e B5P211.
+- O ranking mostra destaques de referência imediatamente, inclusive quando os provedores estão indisponíveis, e substitui a lista pelos dados da fonte quando a consulta retorna resultados. Listas de referência são identificadas como destaques, não como ranking quantitativo.
+- Adicionada a tabela **Rentabilidade** com retornos nominais e reais para 1 mês, 3 meses, 1 ano, 2 anos, 5 anos e 10 anos, usando preços ajustados e IPCA do IBGE/SIDRA para ativos em reais ou CPI-U do BLS para ativos em dólares. Períodos sem histórico/inflação completa permanecem indisponíveis.
+- O painel de rentabilidade consulta até 10 anos de histórico e informa a fonte dos preços e do índice de inflação.
+- Ajustada a complementação de cotação, histórico e proventos pelo Yahoo Finance sem permitir que campos vazios da fonte principal apaguem dados válidos da fonte complementar.
+- Reforçado o alinhamento central do nome de usuário na tela de login, seguindo o mesmo padrão do campo PIN.
+
+### Destaques da versão 6.1.21
 - Ampliada a página de consulta de ações para **Consulta de ativos**, restrita às classes de renda variável: Ações, FIIs, ETFs, ETFs internacionais listados na B3, BDRs, Stocks, REITs e Criptomoedas. Renda Fixa, Tesouro Direto e fundos genéricos não entram nesta página.
 - O ranking de destaques é carregado por padrão antes de qualquer pesquisa. Ao digitar uma consulta, o ranking desaparece; ao limpar a pesquisa ou voltar, ele reaparece.
 - Adicionada ficha específica para FIIs, com P/VP, DY, valor patrimonial por cota, cotistas, patrimônio, informes, composição, imóveis e vacância quando a fonte disponibiliza esses dados.
@@ -606,6 +616,10 @@ O painel **Método Bazin** aparece para ações. O DY mínimo é editável e com
 - Amortizações, bonificações, desdobramentos, grupamentos, subscrições e eventos não monetários são excluídos.
 - Se faltarem eventos em um ou mais anos, a cobertura é indicada como parcial e o preço-teto é sinalizado como provisório.
 - O método é educativo e não constitui recomendação de compra ou venda.
+
+#### Rentabilidade nominal e real
+
+A ficha do ativo também apresenta uma tabela de rentabilidade para 1 mês, 3 meses, 1 ano, 2 anos, 5 anos e 10 anos. Os retornos são calculados com preços ajustados quando a fonte os disponibiliza. Para ativos em reais, a rentabilidade real utiliza o IPCA mensal do IBGE/SIDRA; para ativos em dólares, utiliza o CPI-U mensal do U.S. Bureau of Labor Statistics. A data de referência considera a última competência de inflação publicada para manter os retornos nominal e real comparáveis. Se o histórico de preços ou a série de inflação estiver incompleta no intervalo, o valor correspondente permanece indisponível, sem interpolação ou estimativa.
 
 #### Histórico e troca de período
 
@@ -1176,11 +1190,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.21 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.22 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.21</strong><br>
+  <strong>Lonely Wallet v6.1.22</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

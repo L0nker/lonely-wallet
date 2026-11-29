@@ -315,7 +315,9 @@ def normalize_fii_dividends(payload, symbol=''):
 def normalize_fii_history(payload, symbol=''):
     rows = _first_list(payload, 'fiis', 'results', 'data', 'items')
     row = _match_symbol_row(rows, symbol)
-    history = row.get('historicalDataPrice') or row.get('historicalData') or row.get('history') or row.get('prices') or []
+    nested = row.get('data') if isinstance(row.get('data'), dict) else {}
+    history = (row.get('historicalDataPrice') or row.get('historicalData') or row.get('history') or row.get('prices')
+               or nested.get('historicalDataPrice') or nested.get('historicalData') or nested.get('history') or nested.get('prices') or [])
     if not history and isinstance(payload, dict):
         # Some versions return a flat series under `historicalDataPrice`.
         history = payload.get('historicalDataPrice') or payload.get('history') or []
