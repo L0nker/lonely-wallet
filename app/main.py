@@ -11018,6 +11018,26 @@ def _variable_long_history(tipo, symbol):
             if history:
                 provider = 'Yahoo Finance (complementar)'
     history = sorted([row for row in history if isinstance(row, dict) and row.get('date') and finite_number(row.get('close')) and finite_number(row.get('close')) > 0], key=lambda row: row['date'])
+    # For Brazilian shares and FIIs, prefer a complete adjusted-close series
+    # when the primary provider only returns raw closes. Yahoo's adjclose
+    # accounts for cash distributions and split-like corporate actions.
+    needs_total_return_series = tipo in ('acao', 'fii', 'etf', 'internacional', 'bdr') and not (
+        history and all(bool(row.get('adjusted_close_available')) for row in history)
+    )
+    if needs_total_return_series:
+        yahoo_symbol = symbol + '.SA'
+        yahoo_payload, yahoo_stale, yahoo_error = _variable_market_response(
+            'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
+            params={'range': '10y', 'interval': '1d', 'events': 'div,splits'},
+            headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+            timeout=18, cache_ttl=24 * 3600, stale_ttl=30 * 86400)
+        yahoo_history = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol).get('history') or []
+        if yahoo_history and all(bool(row.get('adjusted_close_available')) for row in yahoo_history):
+            history = yahoo_history
+            stale = stale or yahoo_stale
+            provider = 'Yahoo Finance · histórico ajustado para retorno total'
+        elif yahoo_error and not history:
+            error = yahoo_error or error
     return history, currency, provider, stale, error
 
 
@@ -11117,6 +11137,9 @@ def consulta_ativo_rentabilidade(tipo, ticker):
         history, inflation_rates, currency=currency, end_date=current_quote_date or None,
         inflation_source=inflation_source, current_price=current_price,
     )
+    if tipo == 'cripto':
+        performance['return_basis'] = 'crypto_price_return'
+        performance['message'] = 'Para criptomoedas, o retorno é calculado pela variação da cotação no período. Não há ajuste de dividendos/JCP ou eventos societários de ações.'
     warnings = []
     if inflation_error and currency_key in ('BRL', 'R$', 'USD', 'US$'):
         warnings.append('Rentabilidade real indisponível: ' + inflation_error + '.')

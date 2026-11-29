@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.28</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.29</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -96,10 +96,22 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
+### Destaques da versão 6.1.29
+- Reformulada a ficha da **Consulta de ativos** para acompanhar os cards de mercado do Investidor10: ações exibem Cotação, Variação (12M), P/L, P/VP e DY; FIIs exibem Cotação, DY (12M), P/VP, Liquidez diária e Variação (12M).
+- Para FIIs, adicionada a grade cadastral/patrimonial com Razão Social, CNPJ, Público-alvo, Mandato, Segmento, Tipo de fundo, Prazo de duração, Tipo de gestão, Taxa de administração, Vacância, número de cotistas, cotas emitidas, valor patrimonial por cota, patrimônio e último rendimento. Campos ausentes continuam como indisponíveis, sem estimativas.
+- Adicionado o **Preço Justo de Graham** para ações, pela fórmula √(22,5 × LPA × VPA), com preço atual, preço justo, upside e aviso quando LPA/VPA não forem positivos ou estiverem ausentes. O Método Bazin continua disponível para ações.
+- Corrigida a tabela **Rentabilidade** para buscar retorno total a partir de séries históricas com fechamento ajustado por dividendos/proventos e eventos societários, quando o provedor fornece essa série. Para ações e FIIs brasileiros sem ajuste completo na brapi, a rotina tenta obter `adjclose` do Yahoo Finance como fonte complementar. A falta de série ajustada é identificada como fallback de variação de preço, sem apresentar esse resultado como retorno total.
+- Mantida separada a **Variação (12M)** dos cards: esse indicador compara o preço efetivamente negociado atual com o preço negociado de 12 meses atrás e não incorpora proventos. A rentabilidade da tabela, por outro lado, usa preços ajustados e representa retorno total quando a fonte fornece a série.
+- A rentabilidade real usa IPCA (BRL) ou CPI-U (USD) no intervalo, sem preencher competências ausentes. A defasagem de publicação do índice não desloca a data final da cotação.
+- Os tickers na tabela **Meus proventos** agora abrem a página do ativo no Investidor10 em nova aba, preservando a tela da carteira na aba atual.
+- A navegação principal foi convertida em links reais com `href` e restauração do estado por `?page=`. Clique normal continua na aplicação; botão do meio, Ctrl/Cmd+clique e abrir link em nova guia usam o comportamento nativo do navegador.
+- Os tickers da tabela **Meus proventos** abrem o Investidor10 em nova aba, sem fechar ou navegar a aba do Lonely Wallet.
+- Os itens da navegação principal são links reais: clique normal mantém a navegação interna, enquanto clique do meio/scroll, Ctrl/Cmd+clique e abrir em nova guia funcionam nativamente.
+- Incluídos testes para os cards por classe, painel FII, fórmula de Graham, retorno ajustado, fallback de séries incompletas, links de proventos e navegação em nova aba.
+
 ### Destaques da versão 6.1.28
-- Corrigido o cálculo da tabela **Rentabilidade**: cada período compara a cotação atual/de referência com o último preço negociado na data-alvo ou no pregão imediatamente anterior ao início daquele período (1, 3, 12, 24, 60 e 120 meses).
-- A data final da rentabilidade passa a ser a data da última cotação disponível, usando a cotação atual recebida pela ficha quando disponível. A última competência publicada do IPCA/CPI não desloca mais a data final do preço para um mês anterior.
-- Preservados separadamente o fechamento negociado (`raw_close`) e o fechamento ajustado (`adjusted_close`). A rentabilidade nominal usa o preço negociado, sem incorporar dividendos/JCP na variação do preço; o gráfico mantém a série ajustada disponibilizada pela fonte.
+- Corrigido o cálculo inicial da tabela **Rentabilidade**: a data final passou a usar a última cotação disponível, sem ser deslocada pela competência do IPCA/CPI. Na v6.1.29, a metodologia evoluiu para retorno total com preços ajustados quando fornecidos pela fonte.
+- Preservados separadamente o fechamento negociado (`raw_close`) e o fechamento ajustado (`adjusted_close`), pois a variação de preço dos cards e a rentabilidade total da tabela têm conceitos diferentes.
 - A pesquisa do preço histórico usa a observação de negociação mais próxima da data-alvo, incluindo fins de semana e feriados, com tolerância máxima de sete dias. Períodos sem histórico suficiente permanecem indisponíveis, sem extrapolação.
 - A rentabilidade real aplica os índices mensais oficiais disponíveis (IPCA para BRL e CPI-U para USD) sobre os meses completos alinhados ao período. Ausências na série de inflação continuam identificadas, sem preenchimento artificial.
 - A tabela exibe no tooltip de cada período o preço inicial, a data correspondente e a cotação final utilizada no cálculo, facilitando a conferência dos resultados.
@@ -638,9 +650,11 @@ A página não inclui Renda Fixa, Tesouro Direto nem fundos genéricos.
 
 #### Ficha e informações por classe
 
-**Todas as classes:** a ficha compacta apresenta nome e símbolo, cotação atual, variação diária, valor de mercado, volume negociado, faixa de 52 semanas, histórico de preços e rentabilidade nominal/real. O método Bazin aparece exclusivamente para ações.
+**Ações:** Cotação, Variação (12M), P/L, P/VP e DY. Inclui histórico de preços, rentabilidade total/real, Preço Justo de Graham e Método Bazin. Graham aparece somente quando LPA e VPA positivos estão disponíveis; Bazin usa o histórico de proventos em dinheiro.
 
-**FIIs:** cotação, variação diária, valor de mercado, volume, faixa de 52 semanas, histórico e rentabilidade nominal/real, conforme dados retornados. Indicadores detalhados e relatórios não são exibidos nesta ficha compacta.
+**Outras classes de renda variável:** mantêm os indicadores de mercado compatíveis com a classe, além do gráfico histórico e da rentabilidade conforme a cobertura do provedor.
+
+**FIIs:** Cotação, DY (12M), P/VP, Liquidez diária e Variação (12M), além da grade cadastral/patrimonial de 15 informações (razão social, CNPJ, público-alvo, mandato, segmento, tipo, prazo, gestão, taxa, vacância, cotistas, cotas, valor patrimonial por cota, patrimônio e último rendimento). Abaixo permanecem o histórico de cotação e a rentabilidade. Os campos não retornados são marcados como indisponíveis.
 
 Se o P/VP não vier diretamente da fonte, mas houver cotação e valor patrimonial por cota, o Lonely Wallet pode calculá-lo como preço dividido pelo valor patrimonial por cota e identifica o resultado como **calculado**.
 
@@ -659,7 +673,9 @@ O painel **Método Bazin** aparece para ações. O DY mínimo é editável e com
 
 #### Rentabilidade nominal e real
 
-A ficha do ativo também apresenta uma tabela de rentabilidade para 1 mês, 3 meses, 1 ano, 2 anos, 5 anos e 10 anos. Os retornos são calculados com preços ajustados quando a fonte os disponibiliza. Para ativos em reais, a rentabilidade real utiliza o IPCA mensal do IBGE/SIDRA; para ativos em dólares, utiliza o CPI-U mensal do U.S. Bureau of Labor Statistics. A data de referência considera a última competência de inflação publicada para manter os retornos nominal e real comparáveis. Se o histórico de preços ou a série de inflação estiver incompleta no intervalo, o valor correspondente permanece indisponível, sem interpolação ou estimativa.
+A ficha apresenta retorno para 1 mês, 3 meses, 1 ano, 2 anos, 5 anos e 10 anos. A tabela de rentabilidade representa retorno total: compara a cotação atual com a série histórica ajustada por proventos e eventos societários quando o provedor disponibiliza o ajuste. Para ações e FIIs da B3, a brapi é a fonte principal; quando a série não contém fechamento ajustado completo, o sistema tenta usar `adjclose` do Yahoo Finance como complemento. Se não houver série ajustada, o resultado é identificado como variação de preço, e não é apresentado como retorno total.
+
+A **Variação (12M)** exibida nos cards é um indicador diferente: compara preço negociado atual com preço negociado aproximadamente 12 meses antes, sem incluir proventos. Para ativos em reais, a rentabilidade real usa IPCA mensal do IBGE/SIDRA; para ativos em dólares, usa CPI-U mensal do U.S. Bureau of Labor Statistics. A inflação é acumulada no mesmo intervalo sem alterar a data final da cotação. Se o histórico ajustado ou a série de inflação estiver incompleta, o campo correspondente é identificado como indisponível, sem interpolação ou estimativa.
 
 #### Histórico e troca de período
 
@@ -675,8 +691,8 @@ Os tickers de renda variável na tabela **Meus ativos** e no resumo de posiçõe
 - Para Stocks, REITs e fallback de pesquisa, cotação, histórico e rendimentos de FIIs, usa Yahoo Finance como fonte complementar; o endpoint não é oficial e pode mudar ou limitar consultas. O Yahoo não substitui informes oficiais, composição de carteira ou indicadores FII Pro da brapi/CVM.
 - Respostas passam pelo cache do servidor para reduzir chamadas repetidas. Confira a data de atualização e os avisos da fonte.
 - A disponibilidade de indicadores, informes, histórico e proventos varia conforme o ativo, provedor e plano contratado.
-- A seção **Campos completos retornados pelas fontes** mantém o payload original expansível; tabelas dinâmicas também exibem colunas novas sem exigir atualização manual do layout.
-- Nos FIIs, cada módulo mostra estado, fonte, uso de cache e falha/restrição quando aplicável. A ausência de imóveis físicos não é tratada como falha para FIIs de papel.
+- O backend continua preservando os dados brutos recebidos para normalização e diagnóstico, mas a ficha de consulta exibe somente os cards e campos definidos para cada classe, evitando longas tabelas de payload.
+- Nos FIIs, a ficha exibe somente os 15 campos cadastrais/patrimoniais definidos na interface. Os demais módulos continuam disponíveis internamente para alimentar esses campos, histórico e rentabilidade; a ausência de imóveis físicos não é tratada como falha para FIIs de papel.
 - Informações não retornadas são exibidas como indisponíveis; o Lonely Wallet não inventa valores nem preenche indicadores com estimativas. A aplicação consegue preservar e exibir tudo o que o provedor retornar, mas não pode obrigar uma API a fornecer campos que não estejam disponíveis no plano, no documento ou para aquele ativo.
 - A consulta é independente das posições e lançamentos pessoais. Não compra, vende ou altera operações da carteira.
 - Os dados são informativos e não constituem recomendação de investimento.
@@ -1230,11 +1246,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.28 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.29 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.28</strong><br>
+  <strong>Lonely Wallet v6.1.29</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

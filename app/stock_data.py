@@ -66,8 +66,8 @@ def normalize_stock_history(rows):
         day = normalize_stock_date(row.get("date") or row.get("datetime") or row.get("timestamp"))
         raw_close = finite_number(row.get("close"))
         adjusted_close = finite_number(row.get("adjustedClose"))
-        # Keep both series: charts may use adjusted close, while price-only
-        # performance must compare the traded share price and exclude cash dividends.
+        # Preserve the traded close and identify whether the provider actually
+        # supplied an adjusted close for total-return calculations.
         close = adjusted_close if adjusted_close is not None and adjusted_close > 0 else raw_close
         if raw_close is None or raw_close <= 0:
             raw_close = close
@@ -78,6 +78,7 @@ def normalize_stock_history(rows):
             "close": close,
             "raw_close": raw_close,
             "adjusted_close": adjusted_close if adjusted_close is not None and adjusted_close > 0 else close,
+            "adjusted_close_available": adjusted_close is not None and adjusted_close > 0,
             "volume": finite_number(row.get("volume")),
             "open": finite_number(row.get("open")),
             "high": finite_number(row.get("high")),
@@ -362,6 +363,7 @@ def normalize_yahoo_chart(payload, symbol=''):
         history.append({
             'date': normalize_stock_date(stamp), 'close': value,
             'raw_close': close, 'adjusted_close': value,
+            'adjusted_close_available': adj is not None and adj > 0,
             'volume': finite_number(quote.get('volume', [])[idx]) if idx < len(quote.get('volume') or []) else None,
             'open': finite_number(quote.get('open', [])[idx]) if idx < len(quote.get('open') or []) else None,
             'high': finite_number(quote.get('high', [])[idx]) if idx < len(quote.get('high') or []) else None,

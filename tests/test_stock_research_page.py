@@ -36,6 +36,8 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn('id="stockHistoryChart"', detail)
         self.assertIn('id="stockPerformancePanel"', detail)
         self.assertIn('id="stockBazinSection"', detail)
+        self.assertIn('id="stockGrahamSection"', detail)
+        self.assertIn('id="stockFiiInfoSection"', detail)
         self.assertNotIn('id="stockFiiSections"', detail)
 
     def test_fii_queries_extended_history_annual_and_audited_financial_modules(self):
@@ -56,12 +58,17 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         start = HTML.index('id="stockDetailView"')
         end = HTML.index('</div>\n</section>', start)
         detail = HTML[start:end]
-        for element_id in ('stockCompanyName', 'stockQuoteStats', 'stockHistoryChart', 'stockPerformancePanel', 'stockBazinSection'):
+        for element_id in ('stockCompanyName', 'stockQuoteStats', 'stockHistoryChart', 'stockPerformancePanel', 'stockBazinSection', 'stockGrahamSection', 'stockFiiInfoSection'):
             self.assertIn(f'id="{element_id}"', detail)
         for element_id in ('stockIndicators', 'stockFiiSections', 'stockDividendsPanel', 'stockSourceDataPanel', 'stockExtraFieldsPanel', 'stockWarnings'):
             self.assertNotIn(f'id="{element_id}"', detail)
         self.assertIn('function stockRenderChart(data)', HTML)
         self.assertIn('function stockRenderBazin(data)', HTML)
+        self.assertIn('function stockRenderGraham(data)', HTML)
+        self.assertIn('Math.sqrt(22.5*eps*vpa)', HTML)
+        self.assertIn('function stockRenderFiiInfo(data)', HTML)
+        for label in ('Razão Social','Público-alvo','Mandato','Vacância','Número de cotistas','Cotas emitidas','Valor patrimonial p/ cota','Último rendimento'):
+            self.assertIn(label, HTML)
 
     def test_fii_has_yahoo_quote_history_and_dividend_fallback_when_brapi_is_limited(self):
         self.assertIn("symbol + '.SA'", MAIN)
@@ -117,6 +124,33 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         action = HTML[HTML.index("if(action==='fundamentals')"):HTML.index("if(action==='delete')", HTML.index("if(action==='fundamentals')"))]
         self.assertIn("window.open(url,'_blank','noopener,noreferrer')", action)
         self.assertNotIn('openAssetResearch(ticker,item.tipo)', action)
+
+    def test_main_navigation_uses_real_links_for_middle_click_and_new_tabs(self):
+        nav = HTML[HTML.index('<nav class="nav"'):HTML.index('</nav>', HTML.index('<nav class="nav"')) + 6]
+        self.assertIn('<a class="active" href="/?page=resumo"', nav)
+        self.assertEqual(nav.count('<a '), 8)
+        self.assertIn("if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;", HTML)
+        self.assertIn("window.addEventListener('popstate'", HTML)
+        self.assertIn("new URLSearchParams(window.location.search).get('page')", HTML)
+        self.assertNotIn('<button data-page=', nav)
+
+    def test_my_proventos_ticker_opens_market_page_in_another_tab(self):
+        section = HTML[HTML.index('function renderProventosDashboard'):HTML.index('let myProvPeriod=', HTML.index('function renderProventosDashboard'))]
+        self.assertIn('investidor10AssetUrl(ticker,assetType)', section)
+        self.assertIn('target="_blank" rel="noopener noreferrer"', section)
+
+    def test_investidor10_style_cards_and_adjusted_total_return_are_used(self):
+        self.assertIn("['Cotação'", HTML)
+        self.assertIn("['Variação (12M)'", HTML)
+        self.assertIn("['P/L'", HTML)
+        self.assertIn("['P/VP'", HTML)
+        self.assertIn("['DY (12M)'", HTML)
+        self.assertIn("Liquidez diária estimada", HTML)
+        performance = (ROOT / 'app' / 'stock_performance.py').read_text(encoding='utf-8')
+        self.assertIn('total_return_adjusted', performance)
+        self.assertIn('adjusted_close_available', performance)
+        self.assertIn('proventos e eventos societários', performance)
+        self.assertIn("'price-only-v3'", MAIN)
 
     def test_wallet_light_theme_and_username_alignment_regressions_remain(self):
         self.assertIn('body.light-theme .wallet-picker-trigger', HTML)
@@ -176,10 +210,10 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn('data.source_status?.yahoo_modules', HTML)
 
     def test_version_is_consistent(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.27')
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.29')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "6.1.27"', compose)
-        self.assertIn('v=6.1.27', compose)
+        self.assertIn('version: "6.1.29"', compose)
+        self.assertIn('v=6.1.29', compose)
 
 
 if __name__ == '__main__':

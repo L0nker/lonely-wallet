@@ -34,6 +34,8 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertEqual(normalized[0]["close"], 44.0)
         self.assertEqual(normalized[0]["raw_close"], 43.0)
         self.assertEqual(normalized[0]["adjusted_close"], 44.0)
+        self.assertTrue(normalized[0]["adjusted_close_available"])
+        self.assertFalse(normalized[-1]["adjusted_close_available"])
         self.assertEqual(normalized[-1]["close"], 42.0)
         self.assertEqual(normalized[-1]["raw_close"], 42.0)
         self.assertEqual(normalized[-1]["volume"], 1200.0)

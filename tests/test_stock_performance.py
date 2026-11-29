@@ -111,6 +111,36 @@ class AssetPerformanceTests(unittest.TestCase):
         self.assertEqual(result["periods"][0]["start_price"], 50.0)
         self.assertAlmostEqual(result["periods"][0]["nominal"], 40.0, places=4)
 
+    def test_performance_uses_adjusted_prices_for_total_return_when_complete(self):
+        history = [
+            {"date": "2026-10-27", "close": 120.0, "raw_close": 100.0,
+             "adjusted_close": 120.0, "adjusted_close_available": True},
+            {"date": "2026-11-27", "close": 132.0, "raw_close": 110.0,
+             "adjusted_close": 132.0, "adjusted_close_available": True},
+        ]
+        result = calculate_asset_performance(
+            history, {}, currency="USD", end_date="2026-11-27", current_price=132.0
+        )
+        one_month = result["periods"][0]
+        self.assertEqual(result["return_basis"], "total_return_adjusted")
+        self.assertEqual(one_month["start_price"], 120.0)
+        self.assertAlmostEqual(one_month["nominal"], 10.0, places=4)
+        self.assertNotAlmostEqual(one_month["nominal"], 32.0, places=2)
+        self.assertIn("ajustada por proventos e eventos societários", result["message"])
+
+    def test_partial_adjusted_history_falls_back_as_a_whole_to_raw_price_series(self):
+        history = [
+            {"date": "2026-10-27", "close": 100.0, "raw_close": 100.0,
+             "adjusted_close": 100.0, "adjusted_close_available": True},
+            {"date": "2026-11-27", "close": 110.0, "raw_close": 110.0,
+             "adjusted_close": 110.0, "adjusted_close_available": False},
+        ]
+        result = calculate_asset_performance(
+            history, {}, currency="USD", end_date="2026-11-27", current_price=110.0
+        )
+        self.assertEqual(result["return_basis"], "price_only_fallback")
+        self.assertIn("não disponibilizou série histórica ajustada completa", result["message"])
+
     def test_usd_requires_cpi_u_source_for_real_returns(self):
         result = calculate_asset_performance(
             self._history(), self._ipca(), currency="USD", inflation_source="BLS CPI-U"

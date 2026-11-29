@@ -4,7 +4,7 @@
 {% if chart_assets.chartjs_available %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='vendor/chart-fallback.js') }}"></script>
 <style>
-:root{--bg:#14161d;--panel:#20232c;--panel2:#171a22;--line:#303541;--text:#f3f5f8;--muted:#929baa;--green:#20bd82;--red:#ef6680;--blue:#78b7f5;--gold:#d5a85e;--table-hover:#262b36}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.top{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 4.5%;position:sticky;top:0;background:#151820;z-index:5}.brand{font-size:18px;font-weight:750;letter-spacing:-.5px}.brand span{color:var(--gold)}.topright{display:flex;gap:10px;align-items:center;color:var(--muted)}.pillbtn,.primary,.ghost{border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:#222631;color:var(--text)}.primary{background:#2478d4;border-color:#2478d4}.nav{display:flex;gap:4px;padding:0 4.5%;border-bottom:1px solid var(--line);overflow:auto;background:#171a22}.nav button{white-space:nowrap;background:none;color:#aeb7c5;border:0;padding:15px 12px;border-bottom:2px solid transparent}.nav button.active{color:white;border-color:var(--blue)}
+:root{--bg:#14161d;--panel:#20232c;--panel2:#171a22;--line:#303541;--text:#f3f5f8;--muted:#929baa;--green:#20bd82;--red:#ef6680;--blue:#78b7f5;--gold:#d5a85e;--table-hover:#262b36}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.top{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 4.5%;position:sticky;top:0;background:#151820;z-index:5}.brand{font-size:18px;font-weight:750;letter-spacing:-.5px}.brand span{color:var(--gold)}.topright{display:flex;gap:10px;align-items:center;color:var(--muted)}.pillbtn,.primary,.ghost{border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:#222631;color:var(--text)}.primary{background:#2478d4;border-color:#2478d4}.nav{display:flex;gap:4px;padding:0 4.5%;border-bottom:1px solid var(--line);overflow:auto;background:#171a22}.nav a{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap;background:none;color:#aeb7c5;border:0;padding:15px 12px;border-bottom:2px solid transparent;cursor:pointer}.nav a.active{color:white;border-color:var(--blue)}
 .dashboard-data-wait{position:fixed;inset:0;z-index:99999;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px;text-align:center;width:100vw;height:100vh;height:100dvh;overscroll-behavior:contain;touch-action:none}
 .dashboard-data-wait.active{display:flex}
 html.dashboard-wait-lock,body.dashboard-wait-lock{overflow:hidden!important;height:100%!important;overscroll-behavior:none!important}
@@ -216,7 +216,7 @@ main{width:100%;max-width:1500px;min-width:0}
   .top{height:auto;min-height:58px;gap:8px;flex-wrap:wrap;padding:10px 14px}
   .topright{gap:6px;flex-wrap:wrap}
   .nav{padding:5px 10px;gap:2px}
-  .nav button{padding:9px 7px;font-size:11px}
+  .nav a{padding:9px 7px;font-size:11px}
   main{margin:16px auto;padding:0 10px}
   .stats,.summary-investor10{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .charts,.prov-charts,.distribution-layout{grid-template-columns:minmax(0,1fr)}
@@ -274,8 +274,8 @@ body.light-theme{
 }
 body.light-theme .top{background:#fff}
 body.light-theme .nav{background:#f8f9fb}
-body.light-theme .nav button{color:#566174}
-body.light-theme .nav button.active{color:#202633}
+body.light-theme .nav a{color:#566174}
+body.light-theme .nav a.active{color:#202633}
 body.light-theme .pillbtn,body.light-theme .ghost{background:#f5f7fa;color:var(--text);border-color:var(--line)}
 body.light-theme .primary{background:#2478d4;color:#fff;border-color:#2478d4}
 body.light-theme .toolbar input,body.light-theme .toolbar select,body.light-theme .field input,body.light-theme .field select,
@@ -2183,7 +2183,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
     scroll-snap-type: x proximity;
     scrollbar-width: none;
   }
-  .nav button {
+  .nav a {
     flex: 0 0 auto;
     min-width: max-content;
     min-height: 43px;
@@ -2477,7 +2477,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
   .stats, .summary-investor10 { grid-template-columns: minmax(0, 1fr) !important; }
   .topright { grid-template-columns: 36px 36px minmax(0, 1fr); }
   .topright .primary { grid-column: 1 / -1; }
-  .nav button { padding: 9px 10px !important; font-size: 11px !important; }
+  .nav a { padding: 9px 10px !important; font-size: 11px !important; }
 }
 
 @media (min-width: 761px) and (max-width: 1100px) {
@@ -2501,7 +2501,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
-  .nav button { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
+  .nav a { flex: 0 0 auto; min-height: 44px; white-space: nowrap; }
   .tablewrap:has(> table), .tablewrap:has(table.data) {
     overflow-x: auto !important;
     overflow-y: hidden !important;
@@ -2526,7 +2526,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 
 @media (hover: none) and (pointer: coarse) {
   button, a, input, select, textarea, summary { touch-action: manipulation; }
-  button, .nav button, .tax-tabs button { -webkit-tap-highlight-color: transparent; }
+  button, .nav a, .tax-tabs button { -webkit-tap-highlight-color: transparent; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2550,7 +2550,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" title="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" title="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav"><button class="active" data-page="resumo">◉ Resumo</button><button data-page="proventos">▤ Proventos</button><button data-page="patrimonio">◒ Patrimônio</button><button data-page="lancamentos">☷ Lançamentos</button><button data-page="distribuicao">◔ Distribuição</button><button data-page="consulta-ativos">⌕ Consulta de ativos</button><button data-page="apis">⌘ APIs</button><button data-page="seguranca">⚙ Configurações</button></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=consulta-ativos" data-page="consulta-ativos">⌕ Consulta de ativos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -2719,6 +2719,10 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
    <div class="stock-company-price"><strong id="stockCurrentPrice">—</strong><span id="stockCurrentChange" class="mini"></span><small id="stockQuoteUpdated" class="mini"></small></div>
   </div>
   <div id="stockQuoteStats" class="grid stats stock-quote-stats"></div>
+  <section id="stockFiiInfoSection" class="panel stock-fii-info-panel hidden">
+   <div class="panelhead"><div><h2>Informações sobre o fundo</h2><div class="mini">Dados cadastrais e patrimoniais disponibilizados pelas fontes.</div></div><span class="mini">FIIs</span></div>
+   <div id="stockFiiInfoGrid" class="stock-fii-info-grid"></div>
+  </section>
   <div class="panel stock-history-panel">
    <div class="panelhead"><div><h2>Histórico de cotação</h2><div id="stockHistoryCaption" class="mini">Fechamento diário</div></div>
     <div class="stock-range-tabs" role="group" aria-label="Período do gráfico">
@@ -2729,13 +2733,19 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
    <div class="chart-footnote" id="stockHistoryFootnote">A troca de período atualiza somente este gráfico.</div>
   </div>
   <section class="panel stock-performance-panel" id="stockPerformancePanel">
-   <div class="panelhead"><div><h2>Rentabilidade</h2><div class="mini" id="stockPerformanceCaption">Variação da cotação atual em relação ao preço histórico de cada período, sem proventos.</div></div><span class="mini" id="stockPerformanceSource">Carregando histórico…</span></div>
+   <div class="panelhead"><div><h2>Rentabilidade</h2><div class="mini" id="stockPerformanceCaption">Retorno total acumulado, com proventos e eventos societários, em cada período.</div></div><span class="mini" id="stockPerformanceSource">Carregando histórico…</span></div>
    <div class="stock-performance-table-wrap">
     <table class="data stock-performance-table"><thead><tr><th></th><th>1 mês</th><th>3 meses</th><th>1 ano</th><th>2 anos</th><th>5 anos</th><th>10 anos</th></tr></thead>
      <tbody><tr><th scope="row">Rentabilidade</th><td colspan="6" id="stockPerformanceNominalLoading">Carregando histórico de preços…</td></tr><tr><th scope="row">Rentabilidade Real<small>Rentabilidade menos inflação</small></th><td colspan="6" id="stockPerformanceRealLoading">Aguardando dados do índice de inflação…</td></tr></tbody>
     </table>
    </div>
-   <div class="mini stock-performance-footnote" id="stockPerformanceFootnote">A rentabilidade compara o preço atual com a cotação histórica de cada período; dividendos e JCP não entram no cálculo.</div>
+   <div class="mini stock-performance-footnote" id="stockPerformanceFootnote">A rentabilidade total considera cotações ajustadas por proventos e eventos societários quando a fonte disponibiliza essa série.</div>
+  </section>
+  <section id="stockGrahamSection" class="panel stock-graham-panel hidden">
+   <div class="panelhead"><div><h2>Preço Justo de Graham</h2><div class="mini">Estimativa pelo LPA e VPA publicados para a ação.</div></div><span class="mini">Ações</span></div>
+   <p class="stock-graham-description">A fórmula clássica de Benjamin Graham estima um preço de referência usando lucro por ação e valor patrimonial por ação. Ela pode ser pouco adequada para empresas de tecnologia, empresas sem lucro recorrente ou negócios com patrimônio contábil pouco representativo.</p>
+   <div class="stock-graham-result-grid"><div><span>Preço atual</span><strong id="stockGrahamCurrent">—</strong></div><div><span>Preço Justo</span><strong id="stockGrahamFair">—</strong></div><div><span>Upside</span><strong id="stockGrahamUpside">—</strong></div></div>
+   <div id="stockGrahamNote" class="mini stock-graham-note">Fórmula: √(22,5 × LPA × VPA). Os dois indicadores precisam estar disponíveis e ser positivos.</div>
   </section>
   <section id="stockBazinSection" class="panel stock-bazin-panel hidden">
    <div class="panelhead"><div><h2>Método Bazin</h2><div class="mini">Preço-teto calculado a partir dos dividendos e JCP em dinheiro por ação.</div></div><span class="badge">Ações</span></div>
@@ -4269,7 +4279,9 @@ function renderProventosDashboard(){
    const statusText=x.status||'—';
    const statusClass=x.status==='A receber'?'pending':'';
    const valueClass=x.status==='Pago'?'green':'blue';
-   return `<tr><td class="ticker">${escapeHTML(x.ticker||'—')}${x.remarks?`<div class="mini">${escapeHTML(x.remarks)}</div>`:''}</td><td>${escapeHTML(x.tipo||'Provento')}</td><td><span class="prov-status ${statusClass}">${escapeHTML(statusText)}</span></td><td>${x.data_com?new Date(x.data_com+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.quantidade??'—'}</td><td>${x.valor_por_ativo!==null&&x.valor_por_ativo!==undefined?brl(x.valor_por_ativo):'—'}</td><td class="${valueClass}">${brl(x.valor_total)}</td></tr>`;
+   const ticker=String(x.ticker||'').trim().toUpperCase(),assetType=getProventoAssetType(x),marketUrl=ticker?investidor10AssetUrl(ticker,assetType):'';
+   const tickerHtml=marketUrl?`<a class="asset-market-link" href="${escapeHTML(marketUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${escapeHTML(ticker)} no Investidor10">${escapeHTML(ticker)}</a>`:escapeHTML(ticker||'—');
+   return `<tr><td class="ticker">${tickerHtml}${x.remarks?`<div class="mini">${escapeHTML(x.remarks)}</div>`:''}</td><td>${escapeHTML(x.tipo||'Provento')}</td><td><span class="prov-status ${statusClass}">${escapeHTML(statusText)}</span></td><td>${x.data_com?new Date(x.data_com+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.quantidade??'—'}</td><td>${x.valor_por_ativo!==null&&x.valor_por_ativo!==undefined?brl(x.valor_por_ativo):'—'}</td><td class="${valueClass}">${brl(x.valor_total)}</td></tr>`;
   }).join(''):rowEmpty(8,'Nenhum provento encontrado para os filtros selecionados.');
  }
  if(pagination){
@@ -5548,7 +5560,22 @@ async function deleteAPIProvider(id){
 function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos','consulta-ativos':'Consulta de ativos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
-function showPage(name){closePluggyManager();if(!document.getElementById('page-'+name))name='resumo';document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById('page-'+name).classList.remove('hidden');resetPageFilterDefaults(name);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));updateDocumentIdentity(name);if(name==='distribuicao')loadDistribution();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);window.scrollTo({top:0,behavior:'smooth'})}document.getElementById('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)showPage(b.dataset.page)});
+function showPage(name,historyMode='push'){
+ closePluggyManager();if(!document.getElementById('page-'+name))name='resumo';
+ document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById('page-'+name).classList.remove('hidden');
+ resetPageFilterDefaults(name);
+ document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
+ if(historyMode==='push'){const url='/?page='+encodeURIComponent(name);if(window.location.pathname+'?'+window.location.search.replace(/^\?/,'')!==url)window.history.pushState({page:name},'',url);}
+ updateDocumentIdentity(name);if(name==='distribuicao')loadDistribution();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
+ setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+document.getElementById('nav').addEventListener('click',event=>{
+ const link=event.target.closest('a[data-page]');if(!link)return;
+ if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+ event.preventDefault();showPage(link.dataset.page,'push');
+});
+window.addEventListener('popstate',()=>{const page=new URLSearchParams(window.location.search).get('page')||'resumo';showPage(page,'none');});
 function renderSpecificFields(type){
  const host=document.getElementById('assetSpecificFields'); if(!host)return;
  const fixed=['renda_fixa','tesouro'].includes(type);
@@ -6956,6 +6983,7 @@ function stockFmtMoney(value,currency='BRL'){
 }
 function stockFmtNumber(value,digits=2){const number=stockNum(value);return number===null?'—':number.toLocaleString('pt-BR',{maximumFractionDigits:digits});}
 function stockFmtPercent(value){let number=stockNum(value);if(number===null)return '—';if(Math.abs(number)<=1.5)number*=100;return number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';}
+function stockFmtMarketPercent(value){let number=stockNum(value);if(number===null)return '—';if(Math.abs(number)<=1)number*=100;return number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';}
 function stockFmtPercentPoints(value){const number=stockNum(value);return number===null?'—':number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';}
 function stockFmtDate(value){if(!value)return '—';const text=String(value);const d=/^\d{4}-\d{2}-\d{2}$/.test(text)?new Date(text+'T12:00:00'):new Date(text);return Number.isNaN(d.getTime())?text.slice(0,10):d.toLocaleDateString('pt-BR');}
 function stockTypeLabel(type){return ({acao:'Ações',fii:'FIIs',etf:'ETFs',internacional:'ETFs Internacionais',bdr:'BDRs',stocks:'Stocks',reit:'REITs',cripto:'Criptomoedas'})[type]||'Ativo';}
@@ -7020,30 +7048,120 @@ async function searchStockSuggestions(){
  finally{if(controller===stockSearchController&&stockSearchAbortTimer){clearTimeout(stockSearchAbortTimer);stockSearchAbortTimer=null;}}
 }
 function stockQuoteValue(quote,...keys){for(const key of keys){const value=stockNum(quote?.[key]);if(value!==null)return value;}return null;}
+function stockPickMetric(sources,keys){for(const source of sources||[]){if(!source||typeof source!=='object')continue;for(const key of keys){const value=stockNum(source[key]);if(value!==null)return value;}}return null;}
+function stockHistoryPoint(history,targetDate,field='raw_close'){
+ const rows=(Array.isArray(history)?history:[]).filter(row=>row&&row.date).map(row=>({date:String(row.date).slice(0,10),price:stockNum(row[field]??(field==='raw_close'?row.close:row.close))})).filter(row=>row.price!==null&&row.price>0&&/^\d{4}-\d{2}-\d{2}$/.test(row.date)).sort((a,b)=>a.date.localeCompare(b.date));
+ const target=targetDate instanceof Date?targetDate:new Date(String(targetDate).slice(0,10)+'T12:00:00');if(Number.isNaN(target.getTime()))return null;
+ const targetIso=target.toISOString().slice(0,10);let found=null;for(const row of rows){if(row.date<=targetIso)found=row;else break;}
+ if(!found)return null;const diff=Math.abs((target-new Date(found.date+'T12:00:00'))/86400000);return diff<=7?found:null;
+}
+function stockVariation12M(data,currentPrice){
+ const q=data.quote||{},quoteDate=q.quoteLastUpdated||q.updated_at||data.updated_at||new Date().toISOString();
+ const end=new Date(String(quoteDate).slice(0,10)+'T12:00:00');if(Number.isNaN(end.getTime()))return null;
+ const target=new Date(end);target.setFullYear(target.getFullYear()-1);
+ const point=stockHistoryPoint(data.history,target,'raw_close');if(!point||currentPrice===null||currentPrice<=0)return null;
+ return ((currentPrice/point.price)-1)*100;
+}
 function stockRenderStats(data){
  const q=data.quote||{},type=data.tipo||'acao',currency=q.currency||'BRL';
  const price=stockQuoteValue(q,'regularMarketPrice','price','close','currentPrice');
- const change=stockQuoteValue(q,'regularMarketChangePercent','changePercent');
+ const dailyChange=stockQuoteValue(q,'regularMarketChangePercent','changePercent');
  const marketCap=stockQuoteValue(q,'marketCap');
  const volume=stockQuoteValue(q,'regularMarketVolume','volume');
  const high=stockQuoteValue(q,'fiftyTwoWeekHigh','regularMarketDayHigh'),low=stockQuoteValue(q,'fiftyTwoWeekLow','regularMarketDayLow');
- const items=type==='cripto'?
-  [['Variação · 24 horas',change===null?'—':stockFmtNumber(change,2)+'%',change===null?'':change>=0?'green':'red'],
-   ['Capitalização de mercado',marketCap===null||marketCap<=0?'—':stockFmtMoney(marketCap,currency),''],
-   ['Volume · 24 horas',volume===null?'—':stockFmtMoney(volume,currency),''],
-   ['Máxima / mínima · 24 horas',(low!==null&&high!==null)?`${stockFmtMoney(low,currency)} – ${stockFmtMoney(high,currency)}`:'—','']]:
-  [['Variação do dia',change===null?'—':stockFmtNumber(change,2)+'%',change===null?'':change>=0?'green':'red'],
-   ['Valor de mercado',marketCap===null||marketCap<=0?'—':stockFmtMoney(marketCap,currency),''],
-   ['Volume negociado',volume===null?'—':stockFmtNumber(volume,0),''],
-   ['Faixa de 52 semanas',(low!==null&&high!==null)?`${stockFmtMoney(low,currency)} – ${stockFmtMoney(high,currency)}`:'—','']];
- document.getElementById('stockQuoteStats').innerHTML=items.map(([label,value,color])=>`<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color||''}">${value}</div></div>`).join('');
+ const stats=data.statistics||{},financial=data.financial||{},fii=data.fii?.indicators||{},report=data.fii?.report||{};
+ const sources=[stats,financial,q,fii,report];
+ const variation12m=stockVariation12M(data,price);
+ let items=[];
+ if(type==='acao'){
+  const eps=stockPickMetric(sources,['earningsPerShare','trailingEps','trailingEPS','epsTrailingTwelveMonths','eps']);
+  const pl=stockPickMetric(sources,['priceEarnings','trailingPE','trailingPe','priceToEarnings']);
+  const plValue=pl!==null?pl:(price!==null&&eps!==null&&eps>0?price/eps:null);
+  const book=stockPickMetric(sources,['bookValue','bookValuePerShare','bookValuePerShareAnnual','bookValuePerShareQuarterly','vpa']);
+  const pvp=stockPickMetric(sources,['priceToBook','priceToBookRatio','priceToBookValue'])??(price!==null&&book!==null&&book>0?price/book:null);
+  const dy=stockPickMetric(sources,['dividendYield','trailingAnnualDividendYield','dividendYield12m','dividendYieldTtm','indicatedAnnualDividendYield']);
+  items=[['Cotação',price===null?'—':stockFmtMoney(price,currency),''],['Variação (12M)',variation12m===null?'—':stockFmtPercentPoints(variation12m),variation12m===null?'':variation12m>=0?'green':'red'],['P/L',plValue===null?'—':stockFmtNumber(plValue,2),''],['P/VP',pvp===null?'—':stockFmtNumber(pvp,2),''],['DY',dy===null?'—':stockFmtMarketPercent(dy),'']];
+ }else if(type==='fii'){
+  const pvp=stockPickMetric([fii,report,stats],['priceToNav','priceToBook','pvp']);
+  const dy=stockPickMetric([fii,report,stats],['dividendYield12m','dividendYield','trailingAnnualDividendYield','dy12m']);
+  let liquidity=stockPickMetric([fii,report,stats,q],['dailyLiquidity','averageDailyLiquidity','liquidityDaily','liquidezDiaria','averageDailyTradingValue','dailyTradingValue','averageDailyVolumeMoney']);
+  let liquidityLabel='Liquidez diária';
+  if(liquidity===null&&price!==null&&price>0){
+   const averageShares=stockPickMetric([fii,report,stats,q],['averageDailyVolume10Day','averageDailyVolume3Month','averageDailyVolume','averageVolume']);
+   const shares=averageShares!==null&&averageShares>0?averageShares:volume;
+   if(shares!==null&&shares>0){liquidity=price*shares;liquidityLabel='Liquidez diária estimada';}
+  }
+  items=[['Cotação',price===null?'—':stockFmtMoney(price,currency),''],['DY (12M)',dy===null?'—':stockFmtMarketPercent(dy),''],['P/VP',pvp===null?'—':stockFmtNumber(pvp,2),''],[liquidityLabel,liquidity===null?'—':stockFmtMoney(liquidity,currency),''],['Variação (12M)',variation12m===null?'—':stockFmtPercentPoints(variation12m),variation12m===null?'':variation12m>=0?'green':'red']];
+ }else if(type==='cripto'){
+  items=[['Variação · 24 horas',dailyChange===null?'—':stockFmtPercentPoints(dailyChange),dailyChange===null?'':dailyChange>=0?'green':'red'],['Capitalização de mercado',marketCap===null||marketCap<=0?'—':stockFmtMoney(marketCap,currency),''],['Volume · 24 horas',volume===null?'—':stockFmtMoney(volume,currency),''],['Máxima / mínima · 24 horas',(low!==null&&high!==null)?`${stockFmtMoney(low,currency)} – ${stockFmtMoney(high,currency)}`:'—','']];
+ }else{
+  items=[['Cotação',price===null?'—':stockFmtMoney(price,currency),''],['Variação (12M)',variation12m===null?'—':stockFmtPercentPoints(variation12m),variation12m===null?'':variation12m>=0?'green':'red'],['Valor de mercado',marketCap===null||marketCap<=0?'—':stockFmtMoney(marketCap,currency),''],['Volume negociado',volume===null?'—':stockFmtNumber(volume,0),'']];
+ }
+ const host=document.getElementById('stockQuoteStats');host.innerHTML=items.map(([label,value,color])=>`<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color||''}">${value}</div></div>`).join('');
+ if(host)host.classList.toggle('stock-quote-stats-five',items.length===5);
  document.getElementById('stockCurrentPrice').textContent=price===null?'Cotação indisponível':stockFmtMoney(price,currency);
  const changeNode=document.getElementById('stockCurrentChange');
- changeNode.textContent=change===null?'Variação não informada':`${change>=0?'▲':'▼'} ${stockFmtPercentPoints(change)}`;
- changeNode.className='mini '+(change===null?'muted':change>=0?'green':'red');
+ changeNode.textContent=dailyChange===null?'Variação não informada':`${dailyChange>=0?'▲':'▼'} ${stockFmtPercentPoints(dailyChange)}`;
+ changeNode.className='mini '+(dailyChange===null?'muted':dailyChange>=0?'green':'red');
  const updated=data.updated_at||q.quoteLastUpdated||q.quoteLastUpdatedAt||q.regularMarketTime;
  const updatedText=updated?stockFmtDate(updated)+(String(updated).includes('T')?' · '+new Date(updated).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''):'Data de referência não informada';
  document.getElementById('stockQuoteUpdated').textContent=(data.stale?'Dados em cache · ':'Atualizado · ')+updatedText;
+}
+function stockFindFiiValue(sources,aliases){
+ const normalize=key=>String(key||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const wanted=new Set(aliases.map(normalize));
+ const visit=(value,depth=0)=>{if(!value||typeof value!=='object'||depth>5)return null;for(const [key,item] of Object.entries(value)){if(wanted.has(normalize(key))&&item!==null&&item!==undefined&&item!=='')return item;}for(const item of Object.values(value)){if(item&&typeof item==='object'){const found=visit(item,depth+1);if(found!==null&&found!==undefined&&found!=='')return found;}}return null;};
+ for(const source of sources){const found=visit(source);if(found!==null&&found!==undefined&&found!=='')return found;}return null;
+}
+function stockRenderFiiInfo(data){
+ const panel=document.getElementById('stockFiiInfoSection'),host=document.getElementById('stockFiiInfoGrid'),isFii=data.tipo==='fii';
+ panel?.classList.toggle('hidden',!isFii);if(!isFii||!host)return;
+ const fii=data.fii||{},ind=fii.indicators||{},report=fii.report||{},properties=fii.properties||{},portfolio=fii.portfolio||{};
+ const sources=[ind,report.fields,report,properties.summary,properties,portfolio.summary,portfolio,fii.raw_data];
+ const value=(aliases)=>stockFindFiiValue(sources,aliases);
+ const numberFormat=(raw,digits=0)=>{const n=stockNum(raw);return n===null?'—':stockFmtNumber(n,digits);};
+ const moneyFormat=raw=>{const n=stockNum(raw);return n===null?(raw&&typeof raw==='string'?String(raw):'—'):stockFmtMoney(n,'BRL');};
+ const percentFormat=raw=>{if(raw===null||raw===undefined||raw==='')return '—';const n=stockNum(raw);return n===null?String(raw):stockFmtMarketPercent(n);};
+ let lastIncome=value(['lastDividend','lastIncome','lastDistribution','lastDividendPerShare','lastYield','ultimoRendimento']);
+ if(lastIncome===null){const dividends=Array.isArray(data.dividends)?data.dividends:[];lastIncome=dividends.find(row=>stockNum(row?.value)!==null)?.value??null;}
+ const fields=[
+  ['Razão Social',value(['legalName','fundLegalName','corporateName','socialReason','razaoSocial','name','fundName'])],
+  ['CNPJ',value(['cnpj','taxId','registrationNumber'])],
+  ['Público-alvo',value(['targetAudience','publicTarget','investorProfile','publicoAlvo','publico'])],
+  ['Mandato',value(['mandate','fundMandate','investmentMandate'])],
+  ['Segmento',value(['segmentType','segment','segmentName','segmento','segmentoAtuacao','subsegment'])],
+  ['Tipo de fundo',value(['fundType','typeOfFund','fundCategory','category','tipoFundo'])],
+  ['Prazo de duração',value(['duration','durationType','fundDuration','term','prazoDuracao'])],
+  ['Tipo de gestão',value(['managementType','managementStyle','management','gestao','tipoGestao'])],
+  ['Taxa de administração',value(['administrationFee','administrationFeeDescription','adminFee','adminFeeRate','administrationRate','taxaAdministracao'])],
+  ['Vacância',value(['vacancyRate','physicalVacancy','financialVacancy','vacancy','vacancia'])],
+  ['Número de cotistas',value(['totalInvestors','investors','shareholdersCount','numberOfInvestors','cotistas','numeroCotistas'])],
+  ['Cotas emitidas',value(['sharesOutstanding','quotaCount','quotasOutstanding','numberOfShares','cotasEmitidas'])],
+  ['Valor patrimonial p/ cota',value(['navPerShare','netAssetValuePerShare','bookValuePerShare','valorPatrimonialPorCota','patrimonioPorCota'])],
+  ['Valor patrimonial',value(['equity','netWorth','netAssets','netAssetValue','patrimonioLiquido','valorPatrimonial'])],
+  ['Último rendimento',lastIncome]
+ ];
+ const format=(label,raw)=>{
+  if(raw===null||raw===undefined||raw==='')return '—';
+  if(label==='Taxa de administração'){const n=stockNum(raw);return typeof raw==='number'||(n!==null&&!/[a-z%]/i.test(String(raw)))?stockFmtMarketPercent(n):String(raw);}
+  if(label==='CNPJ'||label==='Razão Social'||label==='Público-alvo'||label==='Mandato'||label==='Segmento'||label==='Tipo de fundo'||label==='Prazo de duração'||label==='Tipo de gestão')return String(raw);
+  if(label==='Vacância')return percentFormat(raw);
+  if(label==='Número de cotistas'||label==='Cotas emitidas')return numberFormat(raw,0);
+  if(label==='Valor patrimonial p/ cota'||label==='Valor patrimonial'||label==='Último rendimento')return moneyFormat(raw);
+  return String(raw);
+ };
+ host.innerHTML=fields.map(([label,raw])=>`<div class="stock-fii-info-item"><span>${label}</span><strong>${escapeHTML(format(label,raw))}</strong></div>`).join('');
+}
+function stockRenderGraham(data){
+ const panel=document.getElementById('stockGrahamSection'),isAction=data.tipo==='acao';panel?.classList.toggle('hidden',!isAction);if(!isAction)return;
+ const q=data.quote||{},s=data.statistics||{},f=data.financial||{},current=stockQuoteValue(q,'regularMarketPrice','price','close','currentPrice');
+ const sources=[s,f,q],eps=stockPickMetric(sources,['earningsPerShare','trailingEps','trailingEPS','epsTrailingTwelveMonths','eps']),vpa=stockPickMetric(sources,['bookValue','bookValuePerShare','bookValuePerShareAnnual','bookValuePerShareQuarterly','vpa']);
+ const fair=eps!==null&&eps>0&&vpa!==null&&vpa>0?Math.sqrt(22.5*eps*vpa):null;
+ const upside=fair!==null&&current!==null&&current>0?((fair/current)-1)*100:null;
+ document.getElementById('stockGrahamCurrent').textContent=current===null?'—':stockFmtMoney(current,q.currency||'BRL');
+ document.getElementById('stockGrahamFair').textContent=fair===null?'Não calculável':stockFmtMoney(fair,q.currency||'BRL');
+ const upsideNode=document.getElementById('stockGrahamUpside');upsideNode.textContent=upside===null?'—':stockFmtPercentPoints(upside);upsideNode.className=upside===null?'':upside>=0?'green':'red';
+ document.getElementById('stockGrahamNote').textContent=fair===null?'Preço Justo indisponível: a fonte precisa retornar LPA e VPA positivos. Nenhum valor é estimado. Fórmula: √(22,5 × LPA × VPA).':`LPA utilizado: ${stockFmtMoney(eps,q.currency||'BRL')} · VPA utilizado: ${stockFmtMoney(vpa,q.currency||'BRL')}. Fórmula: √(22,5 × LPA × VPA). Estimativa educativa; pode não ser adequada a empresas de tecnologia ou com lucro/patrimônio pouco representativos. Não constitui recomendação de investimento.`;
 }
 function stockRenderIndicators(data){
  const q=data.quote||{},s=data.statistics||{},f=data.financial||{},type=data.tipo||'acao',fii=data.fii?.indicators||{};
@@ -7347,12 +7465,12 @@ function stockRenderPerformance(payload){
  const labels=['1 mês','3 meses','1 ano','2 anos','5 anos','10 anos'];
  const cell=(value,reason='')=>{if(value===null||value===undefined)return `<td title="${escapeHTML(reason||'Período sem histórico suficiente')}">—</td>`;const cls=Number(value)>=0?'green':'red';return `<td class="${cls}" title="${escapeHTML(reason||'Retorno acumulado')}">${Number(value).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</td>`;};
  const rows=labels.map((label,index)=>periods[index]||null);
- const makeRow=(field)=>rows.map(item=>{if(!item)return '<td>—</td>';const detail=(item.start_price!==null&&item.end_price!==null)?`Preço em ${stockFmtDate(item.start_date)}: ${stockFmtMoney(item.start_price,performance.currency)} · preço de referência em ${stockFmtDate(item.end_date)}: ${stockFmtMoney(item.end_price,performance.currency)}.`:'';const reason=field==='real'?(item.real_reason||item.reason):item.reason;return cell(item[field],[detail,reason].filter(Boolean).join(' '));}).join('');
+ const makeRow=(field)=>rows.map(item=>{if(!item)return '<td>—</td>';const priceLabel=performance.return_basis==='total_return_adjusted'?'Preço ajustado':'Preço';const detail=(item.start_price!==null&&item.end_price!==null)?`${priceLabel} em ${stockFmtDate(item.start_date)}: ${stockFmtMoney(item.start_price,performance.currency)} · preço de referência em ${stockFmtDate(item.end_date)}: ${stockFmtMoney(item.end_price,performance.currency)}.`:'';const reason=field==='real'?(item.real_reason||item.reason):item.reason;return cell(item[field],[detail,reason].filter(Boolean).join(' '));}).join('');
  if(nominal){const row=nominal.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade</th>'+makeRow('nominal');}
  if(real){const row=real.closest('tr');if(row)row.innerHTML='<th scope="row">Rentabilidade Real<small>Rentabilidade descontada da inflação</small></th>'+makeRow('real');}
- const reference=document.getElementById('stockPerformanceCaption');if(reference)reference.textContent=performance.reference_date?'Variação da cotação até '+stockFmtDate(performance.reference_date)+' em comparação com o preço de cada período.': 'Variação da cotação atual em relação ao preço histórico de cada período.';
+ const reference=document.getElementById('stockPerformanceCaption');if(reference)reference.textContent=performance.reference_date?'Retorno acumulado até '+stockFmtDate(performance.reference_date)+' em comparação com o preço de cada período.': 'Retorno acumulado em comparação com o preço histórico de cada período.';
  const source=document.getElementById('stockPerformanceSource');if(source)source.textContent=payload.history_provider||'Fonte histórica';
- const foot=document.getElementById('stockPerformanceFootnote');if(foot){const inflation=performance.inflation_source?(performance.inflation_source+(performance.inflation_reference?' · última competência publicada '+performance.inflation_reference.slice(4,6)+'/'+performance.inflation_reference.slice(0,4):'')):'';const warnings=(payload.warnings||[]).join(' ');foot.textContent=[performance.message||'Rentabilidade calculada pela variação entre a cotação atual e o preço histórico; não inclui proventos.',inflation,warnings].filter(Boolean).join(' ');}
+ const foot=document.getElementById('stockPerformanceFootnote');if(foot){const inflation=performance.inflation_source?(performance.inflation_source+(performance.inflation_reference?' · última competência publicada '+performance.inflation_reference.slice(4,6)+'/'+performance.inflation_reference.slice(0,4):'')):'';const warnings=(payload.warnings||[]).join(' ');foot.textContent=[performance.message||'Rentabilidade total com ajuste por proventos e eventos societários, quando disponível na fonte.',inflation,warnings].filter(Boolean).join(' ');}
 }
 async function loadStockPerformance(type,ticker,quote={},quoteDateFallback=''){
  const requestId=++stockPerformanceRequestId,nominal=document.getElementById('stockPerformanceNominalLoading'),real=document.getElementById('stockPerformanceRealLoading');
@@ -7376,7 +7494,7 @@ async function loadStockDetail(ticker,type=stockCurrentType,range=stockCurrentRa
  try{
   const data=await api('/api/consulta-ativos/'+encodeURIComponent(assetType)+'/'+encodeURIComponent(symbol)+'?range='+encodeURIComponent(range),{timeoutMs:65000,skipAutoRefresh:true});
   if(!data.ok)throw new Error(data.error||'Não foi possível consultar este ativo.');
-  stockCurrentData=data;stockRenderProfile(data);stockRenderStats(data);stockRenderChart(data);stockRenderBazin(data);loadStockPerformance(assetType,symbol,data.quote||{},data.updated_at||'');
+  stockCurrentData=data;stockRenderProfile(data);stockRenderStats(data);stockRenderFiiInfo(data);stockRenderChart(data);stockRenderGraham(data);stockRenderBazin(data);loadStockPerformance(assetType,symbol,data.quote||{},data.updated_at||'');
   const caption=document.getElementById('stockHistoryCaption');if(caption)caption.textContent='Fechamento diário · '+({'1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
   stateNode.classList.add('hidden');stateNode.classList.remove('loading');view.classList.remove('hidden');document.getElementById('stockBackToRanking')?.classList.remove('hidden');
  }catch(error){showStockState(error.message||'Não foi possível consultar os dados deste ativo.');}
@@ -7467,6 +7585,7 @@ function initStockResearchUi(){
  if(!stockRankingLoaded){stockRankingLoaded=true;loadStockRanking('todos');}
 }
 initStockResearchUi();
+(function(){const initialPage=new URLSearchParams(window.location.search).get('page');if(initialPage&&document.getElementById('page-'+initialPage))showPage(initialPage,'none');})();
 </script>
 
 <style>
@@ -8025,8 +8144,8 @@ html.light-theme{background:#f3f5f8!important;color-scheme:light!important}
 html.light-theme body,body.light-theme{background:#f3f5f8!important;color:#202633!important;color-scheme:light!important}
 html.light-theme .top,body.light-theme .top{background:#fff!important;color:#202633!important}
 html.light-theme .nav,body.light-theme .nav{background:#f8f9fb!important}
-body.light-theme .nav button{color:#566174!important}
-body.light-theme .nav button.active{color:#202633!important}
+body.light-theme .nav a{color:#566174!important}
+body.light-theme .nav a.active{color:#202633!important}
 body.light-theme .panel,body.light-theme .card,body.light-theme .api-provider-card,body.light-theme .pluggy-manager-dialog,body.light-theme .pluggy-manager-section{background-color:#fff!important;color:#202633!important;border-color:#d8dee8!important}
 body.light-theme .api-provider-desc,body.light-theme .api-provider-category,body.light-theme .api-provider-card .mini,body.light-theme .pluggy-manager-dialog .mini{color:#596579!important}
 body.light-theme .api-provider-card input,body.light-theme .api-provider-card select,body.light-theme .pluggy-manager-dialog select,body.light-theme .pluggy-manager-dialog input{background:#fff!important;color:#202633!important;border-color:#cbd4e1!important;color-scheme:light!important}
@@ -8165,7 +8284,7 @@ body.light-theme{
 body.light-theme main{color:#172033!important;}
 body.light-theme .top{background:#fff!important;color:#172033!important;border-color:#d5dce6!important;}
 body.light-theme .nav{background:#f8fafc!important;border-color:#d5dce6!important;}
-body.light-theme .nav button,body.light-theme .nav button.active{color:#26364d!important;}
+body.light-theme .nav a,body.light-theme .nav a.active{color:#26364d!important;}
 body.light-theme .panel,body.light-theme .card,body.light-theme .stat,body.light-theme .insight-card,
 body.light-theme .operation-manager-card,body.light-theme .operation-group,body.light-theme .imported-balance-class,
 body.light-theme .api-provider-card,body.light-theme .pluggy-manager-dialog,body.light-theme .pluggy-manager-section,
@@ -8377,9 +8496,22 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 .stock-company-price strong{font-size:24px;white-space:nowrap}
 .stock-company-price small{font-size:10px;color:var(--muted)}
 .stock-quote-stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}
+.stock-quote-stats.stock-quote-stats-five{grid-template-columns:repeat(5,minmax(0,1fr))}
 .stock-quote-stats .stat{min-height:96px}
 .stock-quote-stats .statvalue{font-size:18px;overflow-wrap:anywhere}
- .stock-history-panel{margin-bottom:14px}
+ 
+.stock-fii-info-panel,.stock-graham-panel{margin-bottom:14px}
+.stock-fii-info-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stock-fii-info-item{display:flex;flex-direction:column;justify-content:center;min-height:70px;padding:13px 16px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);gap:5px;min-width:0}
+.stock-fii-info-item span,.stock-graham-result-grid span{font-size:12px;color:var(--muted)}
+.stock-fii-info-item strong{font-size:14px;font-weight:700;overflow-wrap:anywhere;line-height:1.35}
+.stock-graham-description{max-width:1000px;color:var(--muted);font-size:13px;line-height:1.55;margin:4px 0 16px}
+.stock-graham-result-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stock-graham-result-grid>div{display:flex;flex-direction:column;gap:9px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:16px;min-width:0}
+.stock-graham-result-grid strong{font-size:22px;font-weight:750;overflow-wrap:anywhere}
+.stock-graham-note{display:block;margin-top:12px;line-height:1.5}
+
+.stock-history-panel{margin-bottom:14px}
 .stock-performance-panel{margin-bottom:14px}
 .stock-performance-table-wrap{width:100%;overflow-x:auto}
 .stock-performance-table{width:100%;min-width:720px;border-collapse:collapse;text-align:center}
@@ -8475,7 +8607,7 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 .stock-bazin-note{display:block;margin-top:10px;line-height:1.5}
 @media(max-width:900px){
  .stock-detail-layout{grid-template-columns:minmax(0,1fr)}
- .stock-quote-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stock-quote-stats,.stock-quote-stats.stock-quote-stats-five{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:620px){
  .stock-search-control{grid-template-columns:minmax(0,1fr)}
@@ -8485,7 +8617,7 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
  .stock-company-heading{align-items:flex-start;flex-direction:column;gap:10px}
  .stock-company-price{align-items:flex-start;text-align:left}
  .stock-company-price strong{font-size:22px}
- .stock-quote-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stock-quote-stats,.stock-quote-stats.stock-quote-stats-five{grid-template-columns:repeat(2,minmax(0,1fr))}
  .stock-quote-stats .stat{padding:12px;min-height:82px}
  .stock-quote-stats .statvalue{font-size:16px}
  .stock-history-panel .panelhead{align-items:flex-start;flex-direction:column;gap:10px}
@@ -8507,3 +8639,10 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 
 
 
+
+<style id="v6-1-29-stock-reference-layout">
+@media(max-width:760px){.stock-fii-info-grid{grid-template-columns:minmax(0,1fr)}.stock-graham-result-grid{grid-template-columns:minmax(0,1fr)}.stock-graham-result-grid strong{font-size:19px}}
+.stock-quote-stats-five .statlabel{font-size:12px}
+.stock-quote-stats-five .statvalue{font-size:17px}
+.nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-3px;border-radius:6px}
+</style>
