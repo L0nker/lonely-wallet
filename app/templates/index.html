@@ -2545,24 +2545,12 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="columnsModalBack" onclick="if(event.target===this)closeUtilityModal('columnsModalBack')"><div class="modal utility-modal columns-modal"><div class="modalhead"><div><h2>Editar colunas</h2><div class="sub">Adicione ou remova as colunas que deseja visualizar na tabela.</div></div><button class="close" onclick="closeUtilityModal('columnsModalBack')">×</button></div><div id="columnsModalContent" class="columns-modal-content"></div><div class="columns-modal-footer"><button class="text-button" onclick="restorePositionColumns()">Restaurar padrão</button><button class="primary" onclick="savePositionColumns()">Salvar</button></div></div></div>
 
-<div class="modalback utility-modal-back" id="favoritesAddModal" onclick="if(event.target===this)closeFavoritesAddModal()">
- <div class="modal utility-modal favorites-add-modal" role="dialog" aria-modal="true" aria-labelledby="favoritesAddTitle">
-  <div class="modalhead"><div><h2 id="favoritesAddTitle">Adicionar ativo aos favoritos</h2><div class="sub">Pesquise pelo ticker ou nome e escolha o ativo correto.</div></div><button class="close" type="button" onclick="closeFavoritesAddModal()" aria-label="Fechar">×</button></div>
-  <div class="formgrid favorites-search-form">
-   <div class="field"><label for="favoritesSearchType">Classe do ativo</label><select id="favoritesSearchType" onchange="searchFavoritesAssets(true)"><option value="acao">Ações</option><option value="fii">Fundos Imobiliários</option><option value="stocks">Stocks</option><option value="etf">ETFs Nacionais</option><option value="cripto">Criptomoedas</option><option value="bdr">BDRs</option><option value="internacional">ETFs Internacionais</option><option value="reit">REITs</option></select></div>
-   <div class="field"><label for="favoritesSearchInput">Ticker ou nome</label><input id="favoritesSearchInput" type="search" autocomplete="off" placeholder="Ex.: PETR4, HGLG11, Apple ou Bitcoin" oninput="searchFavoritesAssets()"></div>
-  </div>
-  <div id="favoritesSearchStatus" class="mini" role="status" aria-live="polite">Digite pelo menos 2 caracteres para pesquisar.</div>
-  <div id="favoritesSearchResults" class="favorites-search-results"></div>
- </div>
-</div>
-
 <div id="loadingScreen"><img class="loading-logo" src="/static/lonely-wallet-logo.png" alt="Lonely Wallet"><div class="loading-spinner"></div><div class="loading-label">Carregando sua carteira…</div></div>
 <header class="top"><div class="brand"><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright"><span id="updated" class="mini">Dados da carteira</span>
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" title="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" title="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=favoritos" data-page="favoritos">♡ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -2650,33 +2638,6 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 </section>
 <div id="goalRows" class="hidden"></div>
-<section id="page-favoritos" class="page hidden">
- <div class="pagehead favorites-pagehead">
-  <div><h1>Favoritos</h1><div class="sub">Acompanhe ativos que deseja monitorar, separados por classe de investimento.</div></div>
-  <div class="toolbar"><button class="ghost" type="button" onclick="loadFavorites(true)">↻ Atualizar lista</button></div>
- </div>
- <div class="panel favorites-toolbar-panel">
-  <div class="favorites-toolbar-row">
-   <div id="favoriteCategoryTabs" class="favorite-category-tabs" role="tablist" aria-label="Categorias de favoritos">
-    <button type="button" class="favorite-category-tab active" data-favorite-type="acao" role="tab" aria-selected="true" onclick="setFavoriteType('acao')">Ações</button>
-    <button type="button" class="favorite-category-tab" data-favorite-type="fii" role="tab" aria-selected="false" onclick="setFavoriteType('fii')">Fundos Imobiliários</button>
-    <button type="button" class="favorite-category-tab" data-favorite-type="stocks" role="tab" aria-selected="false" onclick="setFavoriteType('stocks')">Stocks</button>
-    <button type="button" class="favorite-category-tab" data-favorite-type="etf" role="tab" aria-selected="false" onclick="setFavoriteType('etf')">ETFs Nacionais</button>
-    <button type="button" class="favorite-category-tab" data-favorite-type="cripto" role="tab" aria-selected="false" onclick="setFavoriteType('cripto')">Criptomoedas</button>
-    <button type="button" class="favorite-category-tab" data-favorite-type="bdr" role="tab" aria-selected="false" onclick="setFavoriteType('bdr')">BDRs</button>
-    <details class="favorite-more-menu"><summary aria-label="Mais categorias">···</summary><div class="favorite-more-options"><button type="button" onclick="setFavoriteType('internacional')">ETFs Internacionais</button><button type="button" onclick="setFavoriteType('reit')">REITs</button></div></details>
-   </div>
-   <div class="favorites-page-actions"><button class="ghost" type="button" id="favoriteColumnsToggle" onclick="toggleFavoritesColumns()">☷ Personalizar colunas</button><button class="primary favorites-add-inline" type="button" onclick="openFavoritesAddModal()">＋ Adicionar ativo à lista</button></div>
-  </div>
-  <div id="favoritesColumnsPanel" class="favorites-columns-panel" hidden></div>
- </div>
- <div class="panel favorites-table-panel">
-  <div class="panelhead favorites-table-head"><div><h2 id="favoritesCategoryTitle">Ações</h2><div id="favoritesCount" class="mini">Carregando favoritos…</div></div><div class="toolbar favorites-table-filter"><input id="favoritesQuickFilter" type="search" placeholder="Filtrar nesta lista…" aria-label="Filtrar ativos favoritos" oninput="renderFavoritesTable()"></div></div>
-  <div id="favoritesTableWrap" class="favorites-table-wrap"><div class="favorites-empty"><span class="favorites-empty-icon">♡</span><strong>Carregando favoritos…</strong><p>Seus ativos salvos aparecerão aqui.</p></div></div>
-  <div class="mini favorites-data-note">Os indicadores são exibidos quando a fonte de busca os disponibiliza. Campos sem dados permanecem como “—”; a consulta de favoritos não altera lançamentos, posições ou proventos da carteira.</div>
- </div>
-</section>
-
 <section id="page-apis" class="page hidden"><div class="pagehead"><div><h1>Integrações e APIs</h1><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></section>
 <section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
 <div id="securityUsersPanel" class="security-users-panel" hidden><div class="security-divider"></div><div class="panelhead"><div><h2>Gerenciar usuários</h2></div><button class="ghost" type="button" onclick="loadManagedUsers()">↻ Atualizar</button></div><div id="securityUsersList" class="security-users-list"><div class="mini">Carregando usuários…</div></div><div id="securityUsersMessage" class="mini" role="status" aria-live="polite"></div></div>
@@ -5478,193 +5439,7 @@ async function deleteAPIProvider(id){
  catch(error){toast(error.message);}
 }
 
-const FAVORITE_TYPE_CONFIG={
- acao:{label:'Ações',columns:[['valor_mercado','Valor de Mercado','money'],['p_l','P/L','number'],['p_vp','P/VP','number'],['margem_liquida','Margem Líquida','percent'],['dy','Dividend Yield','percent'],['setor','Setor','text']]},
- fii:{label:'Fundos Imobiliários',columns:[['valor_mercado','Patrimônio / Valor de Mercado','money'],['p_vp','P/VP','number'],['dy12m','Dividend Yield (12M)','percent'],['liquidez_diaria','Liquidez Diária','money'],['segmento','Segmento','text'],['cotistas','Cotistas','integer']]},
- stocks:{label:'Stocks',columns:[['preco','Cotação','price'],['variacao','Variação','percent'],['valor_mercado','Valor de Mercado','money'],['p_l','P/L','number'],['p_vp','P/VP','number'],['setor','Setor','text']]},
- etf:{label:'ETFs Nacionais',columns:[['preco','Cotação','price'],['variacao','Variação','percent'],['valor_mercado','Valor de Mercado','money'],['volume','Volume','integer'],['exchange','Bolsa','text']]},
- cripto:{label:'Criptomoedas',columns:[['preco','Cotação','price'],['variacao','Variação 24h','percent'],['valor_mercado','Capitalização','money'],['volume','Volume 24h','money'],['rank','Ranking','integer']]},
- bdr:{label:'BDRs',columns:[['preco','Cotação','price'],['variacao','Variação','percent'],['valor_mercado','Valor de Mercado','money'],['p_l','P/L','number'],['p_vp','P/VP','number'],['dy','Dividend Yield','percent']]},
- internacional:{label:'ETFs Internacionais',columns:[['preco','Cotação','price'],['variacao','Variação','percent'],['valor_mercado','Valor de Mercado','money'],['volume','Volume','integer'],['exchange','Bolsa','text']]},
- reit:{label:'REITs',columns:[['preco','Cotação','price'],['variacao','Variação','percent'],['valor_mercado','Valor de Mercado','money'],['p_l','P/L','number'],['dy','Dividend Yield','percent'],['setor','Setor','text']]}
-};
-let favoritesActiveType='acao';
-let favoritesItems=[];
-let favoritesSearchResults=[];
-let favoritesSearchTimer=null;
-let favoritesSearchSequence=0;
-let favoritesLoadSequence=0;
-let favoritesSort={key:'nome',direction:'asc'};
-let favoritesColumnPrefs={};
-function favoritesColumnPreferences(type){
- if(favoritesColumnPrefs[type])return favoritesColumnPrefs[type];
- let saved={};try{saved=JSON.parse(localStorage.getItem('lonelyWallet.favorites.columns.v1')||'{}')||{};}catch(e){saved={};}
- const configured=saved[type]&&typeof saved[type]==='object'?saved[type]:{};
- const defaults=Object.fromEntries((FAVORITE_TYPE_CONFIG[type]?.columns||[]).map(([key])=>[key,true]));
- favoritesColumnPrefs[type]={...defaults,...configured};
- return favoritesColumnPrefs[type];
-}
-function saveFavoritesColumnPreferences(type){
- try{const saved=JSON.parse(localStorage.getItem('lonelyWallet.favorites.columns.v1')||'{}')||{};saved[type]=favoritesColumnPrefs[type]||{};localStorage.setItem('lonelyWallet.favorites.columns.v1',JSON.stringify(saved));}catch(e){}
-}
-function favoriteNumber(value){if(value===null||value===undefined||value==='')return null;const n=Number(value);return Number.isFinite(n)?n:null;}
-function favoriteFormatNumber(value,digits=2){const n=favoriteNumber(value);return n===null?'—':n.toLocaleString('pt-BR',{minimumFractionDigits:digits,maximumFractionDigits:digits});}
-function favoriteFormatMoney(value,currency='BRL',compact=false){const n=favoriteNumber(value);if(n===null)return '—';const code=String(currency||'BRL').toUpperCase();const safeCode=['BRL','USD','EUR'].includes(code)?code:'BRL';try{return new Intl.NumberFormat('pt-BR',{style:'currency',currency:safeCode,notation:compact?'compact':'standard',maximumFractionDigits:compact?2:2}).format(n);}catch(e){return favoriteFormatNumber(n);}}
-function favoriteFormatPercent(value){const n=favoriteNumber(value);return n===null?'—':`${n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%`;}
-function favoriteLogoMarkup(item){
- const raw=String(item.logo||item.dados?.logo||'');
- const safe=/^https:\/\/(?:icons\.brapi\.dev|assets\.coingecko\.com|coin-images\.coingecko\.com|s\.yimg\.com)\//i.test(raw)?raw:'';
- const initials=String(item.ticker||'??').replace(/[^A-Z0-9]/gi,'').slice(0,3).toUpperCase()||'♡';
- return `<span class="favorite-asset-logo">${safe?`<img src="${escapeHTML(safe)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span>${escapeHTML(initials)}</span></span>`;
-}
-function favoriteExternalUrl(item){
- const path={acao:'acoes',fii:'fiis',stocks:'stocks',etf:'etfs',internacional:'etfs',bdr:'bdrs',reit:'reits'}[item.tipo];
- if(!path)return '';
- const ticker=String(item.ticker||'').toLowerCase();
- if(!/^[a-z0-9]{2,16}$/.test(ticker))return '';
- return `https://investidor10.com.br/${path}/${ticker}/`;
-}
-function favoriteValue(item,key){
- const data=item.dados&&typeof item.dados==='object'?item.dados:{};
- const aliases={
-  preco:['preco','price','regularMarketPrice'],variacao:['variacao','changePercent','regularMarketChangePercent','price_change_percentage_24h'],
-  valor_mercado:['valor_mercado','marketCap','market_cap'],volume:['volume','regularMarketVolume','total_volume'],
-  p_l:['p_l','pl','priceEarnings','trailingPE','peRatio'],p_vp:['p_vp','pvp','priceToBook','priceToNav'],
-  margem_liquida:['margem_liquida','netMargin','profitMargins'],dy:['dy','dividendYield','dividendYield12m'],
-  dy12m:['dy12m','dividendYield12m','dividendYield'],liquidez_diaria:['liquidez_diaria','dailyLiquidity','averageDailyVolume'],
-  cotistas:['cotistas','totalInvestors','investors'],rank:['rank','marketCapRank','market_cap_rank'],
-  setor:['setor','sector','name_sector'],segmento:['segmento','segmentType','segment'],exchange:['exchange','exchangeName']
- };
- for(const name of aliases[key]||[key])if(data[name]!==undefined&&data[name]!==null&&data[name]!=='')return data[name];
- if(item[key]!==undefined&&item[key]!==null&&item[key]!=='')return item[key];
- return null;
-}
-function favoriteFormatCell(item,key,kind){
- const value=favoriteValue(item,key);if(value===null||value==='')return '<span class="favorite-missing">—</span>';
- if(kind==='money'||kind==='price')return favoriteFormatMoney(value,item.moeda||item.dados?.moeda||'BRL',kind==='money');
- if(kind==='percent')return favoriteFormatPercent(value);
- if(kind==='number')return favoriteFormatNumber(value,2);
- if(kind==='integer')return favoriteNumber(value)===null?escapeHTML(value):Number(value).toLocaleString('pt-BR',{maximumFractionDigits:0});
- return escapeHTML(String(value));
-}
-function setFavoriteType(type){
- if(!FAVORITE_TYPE_CONFIG[type])return;
- favoritesActiveType=type;favoritesSort={key:'nome',direction:'asc'};
- document.querySelectorAll('[data-favorite-type]').forEach(button=>{const active=button.dataset.favoriteType===type;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
- const title=document.getElementById('favoritesCategoryTitle');if(title)title.textContent=FAVORITE_TYPE_CONFIG[type].label;
- const quick=document.getElementById('favoritesQuickFilter');if(quick)quick.value='';
- const more=document.querySelector('.favorite-more-menu');if(more)more.open=false;
- renderFavoritesColumnsConfig();loadFavorites();
-}
-async function loadFavorites(showMessage=false){
- const host=document.getElementById('favoritesTableWrap');if(!host)return;
- const requestSequence=++favoritesLoadSequence;
- const requestedType=favoritesActiveType;
- host.innerHTML='<div class="favorites-empty"><span class="loading-spinner"></span><strong>Carregando favoritos…</strong><p>Consultando sua lista salva nesta carteira.</p></div>';
- try{
-  const data=await api(`/api/favoritos?tipo=${encodeURIComponent(requestedType)}`,{skipAutoRefresh:true});
-  if(requestSequence!==favoritesLoadSequence||requestedType!==favoritesActiveType)return;
-  favoritesItems=Array.isArray(data.itens)?data.itens:[];
-  renderFavoritesTable();
-  if(showMessage)toast('Lista de favoritos atualizada.','success');
- }catch(error){if(requestSequence!==favoritesLoadSequence||requestedType!==favoritesActiveType)return;favoritesItems=[];host.innerHTML=`<div class="favorites-empty"><span class="favorites-empty-icon">!</span><strong>Não foi possível carregar os favoritos</strong><p>${escapeHTML(error.message||'Tente novamente.')}</p><button class="ghost" type="button" onclick="loadFavorites(true)">Tentar novamente</button></div>`;}
-}
-function renderFavoritesTable(){
- const host=document.getElementById('favoritesTableWrap');if(!host)return;
- const config=FAVORITE_TYPE_CONFIG[favoritesActiveType]||FAVORITE_TYPE_CONFIG.acao;
- const query=String(document.getElementById('favoritesQuickFilter')?.value||'').trim().toLocaleLowerCase('pt-BR');
- let items=favoritesItems.filter(item=>!query||`${item.ticker} ${item.nome}`.toLocaleLowerCase('pt-BR').includes(query));
- const sortKey=favoritesSort.key;const sortDir=favoritesSort.direction==='desc'?-1:1;
- items=items.slice().sort((a,b)=>{
-  const av=sortKey==='nome'?String(a.nome||a.ticker):favoriteValue(a,sortKey);
-  const bv=sortKey==='nome'?String(b.nome||b.ticker):favoriteValue(b,sortKey);
-  const an=favoriteNumber(av),bn=favoriteNumber(bv);
-  if(an!==null||bn!==null)return ((an??-Infinity)-(bn??-Infinity))*sortDir;
-  return String(av??'').localeCompare(String(bv??''),'pt-BR',{numeric:true,sensitivity:'base'})*sortDir;
- });
- const count=document.getElementById('favoritesCount');if(count)count.textContent=`${items.length} ${items.length===1?'ativo nesta categoria':'ativos nesta categoria'}${query?' · filtrados':''}`;
- if(!items.length){
-  const filtered=Boolean(query);
-  host.innerHTML=`<div class="favorites-empty"><span class="favorites-empty-icon">♡</span><strong>${filtered?'Nenhum ativo encontrado':'Sua lista está vazia'}</strong><p>${filtered?'Tente outro ticker ou nome.':'Adicione ações, FIIs, ETFs, Stocks, BDRs ou criptomoedas para acompanhar nesta página.'}</p>${filtered?'<button class="ghost" type="button" onclick="document.getElementById(\'favoritesQuickFilter\').value=\'\';renderFavoritesTable()">Limpar filtro</button>':'<button class="primary" type="button" onclick="openFavoritesAddModal()">＋ Adicionar primeiro ativo</button>'}</div>`;
-  return;
- }
- const prefs=favoritesColumnPreferences(favoritesActiveType);
- const columns=config.columns.filter(([key])=>prefs[key]!==false);
- const headers=columns.map(([key,label])=>`<th><button class="favorite-sort-button" type="button" onclick="sortFavorites('${key}')">${escapeHTML(label)}<span>${favoritesSort.key===key?(favoritesSort.direction==='asc'?'↑':'↓'):'↕'}</span></button></th>`).join('');
- const rows=items.map(item=>{
-  const url=favoriteExternalUrl(item);const assetLabel=`${item.ticker} · ${item.nome}`;
-  const tickerContent=url?`<a class="favorite-ticker-link" href="${url}" target="_blank" rel="noopener noreferrer">${escapeHTML(item.ticker)}</a>`:`<strong>${escapeHTML(item.ticker)}</strong>`;
-  const nameCell=`<div class="favorite-asset-cell">${favoriteLogoMarkup(item)}<div class="favorite-asset-identity">${tickerContent}<small>${escapeHTML(item.nome||item.ticker)}</small></div></div>`;
-  const metrics=columns.map(([key,,kind])=>`<td>${favoriteFormatCell(item,key,kind)}</td>`).join('');
-  return `<tr><td class="favorite-asset-column">${nameCell}</td>${metrics}<td class="favorite-remove-column"><button class="favorite-remove-button" type="button" title="Remover ${escapeHTML(assetLabel)} dos favoritos" aria-label="Remover ${escapeHTML(assetLabel)} dos favoritos" onclick="removeFavorite(${Number(item.id)})">×</button></td></tr>`;
- }).join('');
- host.innerHTML=`<div class="favorites-table-scroll"><table class="data favorites-data-table"><thead><tr><th><button class="favorite-sort-button" type="button" onclick="sortFavorites('nome')">Ativos<span>${favoritesSort.key==='nome'?(favoritesSort.direction==='asc'?'↑':'↓'):'↕'}</span></button></th>${headers}<th class="favorite-remove-heading">Ações</th></tr></thead><tbody>${rows}</tbody></table></div>`;
-}
-function sortFavorites(key){if(favoritesSort.key===key)favoritesSort.direction=favoritesSort.direction==='asc'?'desc':'asc';else{favoritesSort.key=key;favoritesSort.direction='asc';}renderFavoritesTable();}
-async function removeFavorite(id){
- const item=favoritesItems.find(row=>Number(row.id)===Number(id));if(!item)return;
- if(!window.confirm(`Remover ${item.ticker} da lista de favoritos?`))return;
- try{await api(`/api/favoritos/${Number(id)}`,{method:'DELETE',skipAutoRefresh:true});favoritesItems=favoritesItems.filter(row=>Number(row.id)!==Number(id));renderFavoritesTable();toast(`${item.ticker} removido dos favoritos.`,'success');}
- catch(error){toast(error.message||'Não foi possível remover o favorito.','error');}
-}
-function toggleFavoritesColumns(){const panel=document.getElementById('favoritesColumnsPanel');if(!panel)return;const willOpen=panel.hidden;panel.hidden=!willOpen;document.getElementById('favoriteColumnsToggle')?.setAttribute('aria-expanded',willOpen?'true':'false');if(willOpen)renderFavoritesColumnsConfig();}
-function renderFavoritesColumnsConfig(){
- const panel=document.getElementById('favoritesColumnsPanel');if(!panel||panel.hidden)return;
- const config=FAVORITE_TYPE_CONFIG[favoritesActiveType]||FAVORITE_TYPE_CONFIG.acao;const prefs=favoritesColumnPreferences(favoritesActiveType);
- panel.innerHTML=`<div class="favorites-columns-title"><strong>Colunas de ${escapeHTML(config.label)}</strong><span class="mini">Escolha os indicadores que deseja visualizar.</span></div><div class="favorites-column-options">${config.columns.map(([key,label])=>`<label><input type="checkbox" ${prefs[key]!==false?'checked':''} onchange="setFavoriteColumn('${key}',this.checked)"><span>${escapeHTML(label)}</span></label>`).join('')}</div><div class="favorites-columns-actions"><button class="ghost" type="button" onclick="restoreFavoriteColumns()">Restaurar padrão</button><button class="ghost" type="button" onclick="toggleFavoritesColumns()">Fechar</button></div>`;
-}
-function setFavoriteColumn(key,checked){favoritesColumnPreferences(favoritesActiveType)[key]=Boolean(checked);saveFavoritesColumnPreferences(favoritesActiveType);renderFavoritesTable();}
-function restoreFavoriteColumns(){favoritesColumnPrefs[favoritesActiveType]=Object.fromEntries((FAVORITE_TYPE_CONFIG[favoritesActiveType]?.columns||[]).map(([key])=>[key,true]));saveFavoritesColumnPreferences(favoritesActiveType);renderFavoritesColumnsConfig();renderFavoritesTable();}
-function openFavoritesAddModal(){
- const back=document.getElementById('favoritesAddModal');if(!back)return;
- const select=document.getElementById('favoritesSearchType');if(select)select.value=favoritesActiveType;
- const input=document.getElementById('favoritesSearchInput');if(input)input.value='';
- favoritesSearchResults=[];document.getElementById('favoritesSearchResults').innerHTML='';document.getElementById('favoritesSearchStatus').textContent='Digite pelo menos 2 caracteres para pesquisar.';
- back.style.display='flex';setTimeout(()=>input?.focus(),60);
-}
-function closeFavoritesAddModal(){const back=document.getElementById('favoritesAddModal');if(back)back.style.display='none';if(favoritesSearchTimer)clearTimeout(favoritesSearchTimer);}
-function searchFavoritesAssets(immediate=false){
- if(favoritesSearchTimer)clearTimeout(favoritesSearchTimer);
- const requestSequence=++favoritesSearchSequence;
- const input=document.getElementById('favoritesSearchInput'),select=document.getElementById('favoritesSearchType');if(!input||!select)return;
- const query=String(input.value||'').trim();favoritesSearchResults=[];
- document.getElementById('favoritesSearchResults').innerHTML='';
- if(query.length<2){document.getElementById('favoritesSearchStatus').textContent='Digite pelo menos 2 caracteres para pesquisar.';return;}
- document.getElementById('favoritesSearchStatus').textContent='Pesquisando nas fontes disponíveis…';
- favoritesSearchTimer=setTimeout(async()=>{
-  try{
-   const requestedType=String(select.value);
-   const data=await api(`/api/ativos/busca?tipo=${encodeURIComponent(requestedType)}&q=${encodeURIComponent(query)}`,{skipAutoRefresh:true,timeoutMs:30000});
-   if(requestSequence!==favoritesSearchSequence||requestedType!==String(select.value)||query!==String(input.value||'').trim())return;
-   favoritesSearchResults=Array.isArray(data.itens)?data.itens:[];
-   document.getElementById('favoritesSearchStatus').textContent=favoritesSearchResults.length?`${favoritesSearchResults.length} resultado(s). Confira o ticker e o nome antes de adicionar.`:(data.mensagem||'Nenhum ativo encontrado.');
-   renderFavoritesSearchResults();
-  }catch(error){if(requestSequence!==favoritesSearchSequence)return;document.getElementById('favoritesSearchStatus').textContent=error.message||'Falha ao pesquisar ativos.';document.getElementById('favoritesSearchResults').innerHTML='';}
- },immediate?0:350);
-}
-function renderFavoritesSearchResults(){
- const host=document.getElementById('favoritesSearchResults');if(!host)return;
- if(!favoritesSearchResults.length){host.innerHTML='';return;}
- host.innerHTML=favoritesSearchResults.map((item,index)=>`<article class="favorite-search-result">${favoriteLogoMarkup(item)}<div class="favorite-search-identity"><strong>${escapeHTML(item.ticker)}</strong><span>${escapeHTML(item.nome||item.ticker)}</span><small>${escapeHTML(item.provider||'Fonte de mercado')}${item.preco!==null&&item.preco!==undefined?' · '+favoriteFormatMoney(item.preco,item.moeda||'BRL'):''}</small></div><button class="primary" type="button" onclick="addFavoriteSearchResult(${index})">＋ Adicionar</button></article>`).join('');
-}
-async function addFavoriteSearchResult(index){
- const item=favoritesSearchResults[Number(index)];if(!item)return;
- const tipo=String(document.getElementById('favoritesSearchType')?.value||favoritesActiveType);
- try{
-  const result=await api('/api/favoritos',{method:'POST',skipAutoRefresh:true,body:JSON.stringify({tipo,ticker:item.ticker,nome:item.nome,logo:item.logo,moeda:item.moeda,provider:item.provider,dados:item})});
-  if(tipo!==favoritesActiveType){
-   favoritesActiveType=tipo;
-   document.querySelectorAll('[data-favorite-type]').forEach(button=>{const active=button.dataset.favoriteType===tipo;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
-   const title=document.getElementById('favoritesCategoryTitle');if(title)title.textContent=FAVORITE_TYPE_CONFIG[tipo]?.label||tipo;
-   renderFavoritesColumnsConfig();
-  }
-  await loadFavorites();
-  toast(result.created?`${item.ticker} adicionado aos favoritos.`:`${item.ticker} já estava salvo; dados atualizados.`);
-  closeFavoritesAddModal();
- }catch(error){toast(error.message||'Não foi possível adicionar o ativo.','error');}
-}
-
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
 function showPage(name,historyMode='push'){
@@ -5673,7 +5448,7 @@ function showPage(name,historyMode='push'){
  resetPageFilterDefaults(name);
  document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
  if(historyMode==='push'){const url='/?page='+encodeURIComponent(name);if(window.location.pathname+'?'+window.location.search.replace(/^\?/,'')!==url)window.history.pushState({page:name},'',url);}
- updateDocumentIdentity(name);if(name==='distribuicao')loadDistribution();if(name==='favoritos')loadFavorites();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
+ updateDocumentIdentity(name);if(name==='distribuicao')loadDistribution();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);
  window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -7124,8 +6899,8 @@ const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional',
 
 <style id="v6-1-30-investidor10-shortcut">
 .investidor10-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;margin-left:9px;padding:6px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-size:13px;font-weight:750;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
-.investidor10-link span{color:inherit;opacity:.72;font-size:14px;line-height:1}
-.investidor10-link:hover{background:var(--panel);border-color:var(--line);color:var(--text)}
+.investidor10-link span{color:var(--gold);font-size:14px;line-height:1}
+.investidor10-link:hover{background:var(--panel);border-color:var(--gold);color:var(--text)}
 .investidor10-link:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media(max-width:760px){.brand{gap:6px!important;flex-wrap:nowrap}.wallet-picker{margin-left:4px;max-width:clamp(96px,31vw,138px)}.investidor10-link{margin-left:2px;min-height:34px;padding:6px 8px;font-size:11px;gap:4px}}
 @media(max-width:380px){.brand-logo{width:108px!important}.wallet-picker{max-width:94px}.wallet-picker-trigger{max-width:100%;font-size:10px;padding:5px 6px}.investidor10-link{padding:5px 6px;font-size:10px;gap:3px}}
@@ -7168,82 +6943,6 @@ html.light-theme .wallet-picker-trigger:hover{background:var(--panel2)!important
 #securityUsernameEditor>.field{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;gap:6px;align-self:end;}
 #securityUsernameEditor>.field label{display:flex;align-items:center;min-height:34px;height:34px;line-height:1.35;box-sizing:border-box;margin:0;}
 #securityUsernameEditor>.field input{display:block;width:100%;height:44px;min-height:44px;box-sizing:border-box;margin:0;padding:10px 12px;line-height:20px;}
-</style>
-
-
-<style id="v6-1-32-investidor10-neutral-border">
-/* O atalho externo usa os mesmos tons neutros do seletor Minha Carteira. */
-.investidor10-link,.investidor10-link:visited,.investidor10-link:hover,.investidor10-link:active{border-color:var(--line)!important;box-shadow:none!important;}
-.investidor10-link:focus-visible{outline:2px solid var(--blue)!important;outline-offset:2px;}
-</style>
-
-<style id="v6-1-32-favorites-page">
-#page-favoritos .favorites-toolbar-panel{padding:14px 16px;margin-bottom:14px}
-#page-favoritos .favorites-toolbar-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
-#page-favoritos .favorite-category-tabs{display:flex;align-items:center;gap:7px;min-width:0;flex:1;overflow-x:auto;scrollbar-width:none;padding:1px 0}
-#page-favoritos .favorite-category-tabs::-webkit-scrollbar{display:none}
-#page-favoritos .favorite-category-tab{border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--muted);padding:8px 13px;font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-#page-favoritos .favorite-category-tab:hover{color:var(--text);border-color:var(--blue)}
-#page-favoritos .favorite-category-tab.active{background:var(--blue);border-color:var(--blue);color:#fff}
-#page-favoritos .favorite-more-menu{position:relative;flex:0 0 auto}
-#page-favoritos .favorite-more-menu summary{display:grid;place-items:center;list-style:none;width:38px;height:34px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-weight:800;letter-spacing:2px;cursor:pointer}
-#page-favoritos .favorite-more-menu summary::-webkit-details-marker{display:none}
-#page-favoritos .favorite-more-options{position:absolute;right:0;top:40px;z-index:20;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 12px 32px rgba(0,0,0,.22);display:grid;gap:3px}
-#page-favoritos .favorite-more-options button{border:0;border-radius:7px;background:transparent;color:var(--text);text-align:left;padding:9px 10px;font:inherit;font-size:12px;cursor:pointer}
-#page-favoritos .favorite-more-options button:hover{background:var(--panel2)}
-#page-favoritos .favorites-page-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
-#page-favoritos .favorites-page-actions button{white-space:nowrap}
-#page-favoritos .favorites-columns-panel{margin-top:13px;padding:13px 0 0;border-top:1px solid var(--line)}
-#page-favoritos .favorites-columns-title{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:9px}
-#page-favoritos .favorite-column-options{display:flex;gap:8px 14px;flex-wrap:wrap}
-#page-favoritos .favorite-column-options label{display:flex;align-items:center;gap:7px;color:var(--text);font-size:12px;cursor:pointer}
-#page-favoritos .favorite-column-options input{accent-color:var(--blue)}
-#page-favoritos .favorites-columns-actions{display:flex;justify-content:flex-end;gap:7px;margin-top:12px}
-#page-favoritos .favorites-table-panel{min-width:0}
-#page-favoritos .favorites-table-head{align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-#page-favoritos .favorites-table-filter{margin-left:auto;min-width:min(280px,100%)}
-#page-favoritos .favorites-table-filter input{width:min(280px,100%);min-height:36px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 11px}
-#page-favoritos .favorites-table-wrap{min-width:0;width:100%}
-#page-favoritos .favorites-table-scroll{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:10px;scrollbar-width:thin}
-#page-favoritos .favorites-data-table{width:100%;min-width:850px;border-collapse:separate;border-spacing:0;table-layout:auto}
-#page-favoritos .favorites-data-table th{position:sticky;top:0;z-index:1;background:var(--panel2);color:var(--muted);font-size:11px;font-weight:650;white-space:nowrap;text-align:center;padding:11px 10px;border-bottom:1px solid var(--line)}
-#page-favoritos .favorites-data-table td{padding:10px 11px;border-bottom:1px solid var(--line);font-size:12px;text-align:center;white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}
-#page-favoritos .favorites-data-table tbody tr:last-child td{border-bottom:0}
-#page-favoritos .favorites-data-table tbody tr:hover td{background:var(--table-hover)}
-#page-favoritos .favorite-sort-button{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
-#page-favoritos .favorite-sort-button span{opacity:.58;font-size:12px}
-#page-favoritos .favorite-asset-column{text-align:left;min-width:190px}
-#page-favoritos .favorite-asset-cell{display:flex;align-items:center;gap:10px;min-width:0;text-align:left}
-#page-favoritos .favorite-asset-logo{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:7px;background:var(--panel2);color:var(--text);font-size:10px;font-weight:800}
-#page-favoritos .favorite-asset-logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:var(--panel);z-index:1}
-#page-favoritos .favorite-asset-identity{display:grid;gap:3px;min-width:0}
-#page-favoritos .favorite-asset-identity strong,#page-favoritos .favorite-asset-identity a{font-size:12px;font-weight:750;color:var(--text);text-decoration:none}
-#page-favoritos .favorite-asset-identity a:hover{color:var(--blue);text-decoration:underline}
-#page-favoritos .favorite-asset-identity small{font-size:10px;color:var(--muted);white-space:normal;line-height:1.3}
-#page-favoritos .favorite-remove-heading,#page-favoritos .favorite-remove-column{width:54px}
-#page-favoritos .favorite-remove-button{width:28px;height:28px;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
-#page-favoritos .favorite-remove-button:hover{background:color-mix(in srgb,var(--red) 12%,var(--panel));border-color:var(--red);color:var(--red)}
-#page-favoritos .favorite-missing{color:var(--muted)}
-#page-favoritos .favorites-empty{display:grid;justify-items:center;gap:9px;text-align:center;padding:48px 18px;color:var(--muted)}
-#page-favoritos .favorites-empty strong{color:var(--text);font-size:15px}
-#page-favoritos .favorites-empty p{max-width:520px;margin:0;font-size:12px;line-height:1.55}
-#page-favoritos .favorites-empty-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;background:var(--panel2);color:var(--blue);font-size:23px}
-#page-favoritos .favorites-data-note{margin-top:10px;line-height:1.5}
-.favorites-add-modal{width:min(680px,calc(100vw - 28px));max-width:680px}
-.favorites-search-form{grid-template-columns:minmax(180px,.65fr) minmax(0,1.35fr);gap:12px;margin:8px 0 10px}
-.favorites-search-form .field{min-width:0}
-.favorites-search-form select,.favorites-search-form input{width:100%;min-height:42px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 11px}
-#favoritesSearchStatus{margin:8px 0 10px}
-.favorites-search-results{display:grid;gap:7px;max-height:min(48vh,420px);overflow:auto;padding-right:2px}
-.favorite-search-result{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);min-width:0}
-.favorite-search-result .favorite-asset-logo{width:36px;height:36px;flex-basis:36px}
-.favorite-search-identity{display:grid;gap:3px;min-width:0;flex:1}
-.favorite-search-identity strong{font-size:12px;color:var(--text)}
-.favorite-search-identity span{font-size:11px;color:var(--text);overflow-wrap:anywhere}
-.favorite-search-identity small{font-size:10px;color:var(--muted)}
-.favorite-search-result .primary{white-space:nowrap;padding:8px 11px;font-size:11px}
-@media(max-width:900px){ #page-favoritos .favorites-toolbar-row{align-items:flex-start;flex-direction:column}#page-favoritos .favorites-page-actions{width:100%;justify-content:flex-end;flex-wrap:wrap}}
-@media(max-width:620px){ #page-favoritos .favorites-toolbar-panel{padding:11px}#page-favoritos .favorite-category-tabs{width:100%;flex:0 0 auto}#page-favoritos .favorites-page-actions{justify-content:space-between}#page-favoritos .favorites-table-filter{width:100%;margin-left:0}#page-favoritos .favorites-table-filter input{width:100%}.favorites-search-form{grid-template-columns:minmax(0,1fr)}.favorite-search-result{align-items:flex-start}.favorite-search-result .primary{padding:7px 8px}}
 </style>
 
 </body></html>

@@ -40,7 +40,7 @@ def test_mobile_modal_and_form_controls_are_touch_friendly():
 
 
 def test_mobile_styles_preserve_all_application_pages_and_integrations():
-    for page in ('page-resumo', 'page-proventos', 'page-patrimonio', 'page-distribuicao', 'page-lancamentos', 'page-favoritos', 'page-apis', 'page-seguranca'):
+    for page in ('page-resumo', 'page-proventos', 'page-patrimonio', 'page-distribuicao', 'page-lancamentos', 'page-apis', 'page-seguranca'):
         assert f'id="{page}"' in HTML
     assert 'id="apiPluggyGrid"' in HTML
     assert 'id="apiProvidersGrid"' in HTML
@@ -48,8 +48,8 @@ def test_mobile_styles_preserve_all_application_pages_and_integrations():
 
 def test_release_version_and_financial_cache_contract_are_consistent():
     version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
-    assert version == '6.1.32'
+    assert version == '6.1.31'
     main = (ROOT / 'app/main.py').read_text(encoding='utf-8')
     assert 'DASHBOARD_CACHE_FORMAT = 28' in main
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-    assert 'v=6.1.32' in compose
+    assert 'v=6.1.31' in compose

@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.32</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.31</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -28,8 +28,7 @@
   - [Lançamentos](#4-lançamentos)
   - [Importação da B3](#5-importação-da-b3)
   - [Distribuição da carteira](#6-distribuição-da-carteira)
-  - [Favoritos](#7-favoritos)
-  - [Integrações e APIs](#8-integrações-e-apis)
+  - [Integrações e APIs](#7-integrações-e-apis)
   - [Segurança](#8-segurança)
 - [Configuração da Pluggy](#configuração-da-pluggy)
 - [Provedores de dados](#provedores-de-dados)
@@ -52,7 +51,7 @@ A interface web é responsiva e pode ser aberta pelo navegador do celular ou tab
 
 ### Navegação
 
-- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, Favoritos, APIs e Configurações. O atalho Investidor10 fica ao lado do seletor de carteira.
+- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, APIs e Configurações. O atalho Investidor10 fica ao lado do seletor de carteira.
 - O cabeçalho reduz o tamanho do logotipo e organiza os atalhos de privacidade, tema, importação B3 e novo lançamento em controles adequados ao toque.
 - Os painéis e indicadores passam para uma ou duas colunas conforme a largura disponível.
 
@@ -95,12 +94,6 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
-
-### Destaques da versão 6.1.32
-- Adicionada a página **Favoritos** imediatamente à esquerda de APIs, com categorias para Ações, FIIs, Stocks, ETFs Nacionais, Criptomoedas, BDRs, ETFs Internacionais e REITs.
-- A lista de favoritos é persistida no banco SQLite da carteira selecionada, mantendo isolamento entre usuários e carteiras. É possível pesquisar por ticker/nome, adicionar, remover, filtrar, ordenar e personalizar as colunas por categoria.
-- A lista apresenta logos quando o provedor fornece uma URL de imagem permitida e usa iniciais como fallback. Métricas ausentes continuam como “—”; a abertura da página não dispara consultas em massa aos provedores.
-- O atalho Investidor10 agora mantém borda e cores neutras no hover, seguindo o botão Minha Carteira, sem borda dourada.
 
 ### Destaques da versão 6.1.31
 
@@ -636,17 +629,7 @@ Na página **Distribuição**, defina o percentual ideal para cada classe. O apl
 - Salve as alterações para persistir a configuração.
 - Alterar uma meta não compra, vende ou movimenta ativos.
 
-### 7. Favoritos
-
-A página **Favoritos**, localizada antes de APIs na navegação principal, permite manter uma lista de ativos para acompanhamento, separada das posições efetivamente compradas na carteira.
-
-- Escolha uma classe: Ações, Fundos Imobiliários, Stocks, ETFs Nacionais, Criptomoedas, BDRs, ETFs Internacionais ou REITs.
-- Use **Adicionar ativo à lista** para pesquisar por ticker ou nome. Confira o resultado e adicione o ativo à lista da carteira atualmente selecionada.
-- Filtre e ordene a tabela, personalize as colunas por categoria e remova ativos quando desejar.
-- A lista é armazenada no banco da carteira ativa. Cada carteira mantém seus próprios favoritos e não altera lançamentos, posições ou proventos.
-- Os indicadores são apresentados somente quando a fonte de busca os fornece. Campos não retornados aparecem como “—”; a abertura da página não dispara consultas em massa às APIs.
-
-### 8. Integrações e APIs
+### 7. Integrações e APIs
 
 A página **Integrações e APIs** contém a Pluggy e os provedores de mercado/indicadores.
 
@@ -1057,8 +1040,6 @@ O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são re
 | `/api/benchmarks` | GET | Dados de comparação com indicadores. |
 | `/api/performance-history` | GET | Consultar processamento do histórico de rentabilidade. |
 | `/api/ativos/busca` | GET | Buscar ativos. |
-| `/api/favoritos` | GET, POST | Listar favoritos da carteira ativa ou adicionar/atualizar um ativo favorito. |
-| `/api/favoritos/<id>` | DELETE | Remover um ativo da lista de favoritos da carteira ativa. |
 
 Todos os endpoints de dados exigem sessão autenticada por username + PIN, exceto login/setup, arquivos estáticos e healthcheck. O registro de usuários exige sessão do administrador e confirmação do PIN. Os endpoints de carteira verificam a propriedade do `wallet_id` no servidor; alterar IDs manualmente não permite consultar a carteira de outra pessoa. Requisições de escrita também passam pela verificação de origem implementada pelo backend.
 
@@ -1197,11 +1178,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.32 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.31 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.32</strong><br>
+  <strong>Lonely Wallet v6.1.31</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>
