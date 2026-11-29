@@ -38,6 +38,33 @@ def _active_wallet_context():
     return value if isinstance(value, dict) else None
 
 
+def _invoke_with_wallet_context(wallet_context, function, args, kwargs):
+    """Run an external-data worker with the originating wallet's cache scope.
+
+    Flask request/application contexts and ``g`` are intentionally not copied to
+    worker threads. Credentials must be resolved by the parent request; workers
+    receive immutable headers and only this ContextVar so API cache/log writes
+    stay inside the correct user's wallet database.
+    """
+    context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+    try:
+        return function(*args, **kwargs)
+    finally:
+        ACTIVE_WALLET_CONTEXT.reset(context_token)
+
+
+def _submit_with_wallet_context(executor, function, *args, **kwargs):
+    wallet_context = _active_wallet_context()
+    return executor.submit(_invoke_with_wallet_context, wallet_context, function, args, kwargs)
+
+
+def _map_with_wallet_context(executor, function, iterable):
+    wallet_context = _active_wallet_context()
+    def invoke(item):
+        return _invoke_with_wallet_context(wallet_context, function, (item,), {})
+    return executor.map(invoke, iterable)
+
+
 def active_db_path():
     context = _active_wallet_context()
     if context:
@@ -465,7 +492,7 @@ try:
 except (TypeError, ValueError):
     BRAPI_REQUEST_GAP_SECONDS = 0.35
 BRAPI_REQUEST_LOCK = threading.RLock()
-_PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'yahoo', 'bcb', 'ibge', 'fred')}
+_PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'yahoo', 'bcb', 'ibge', 'fred', 'coingecko')}
 _API_CACHE_CLEANUP_LOCK = threading.Lock()
 _API_CACHE_LAST_CLEANUP = 0.0
 _API_CACHE_MAX_BODY = 8 * 1024 * 1024
@@ -481,7 +508,7 @@ def _api_request_fingerprint(params=None, headers=None):
     """Identifica a credencial sem armazenar token ou chave em cache/log."""
     secret_parts = []
     for key, value in (headers or {}).items():
-        if str(key).lower() in ('authorization', 'x-api-key') and value:
+        if str(key).lower() in ('authorization', 'x-api-key', 'x-cg-demo-api-key') and value:
             secret_parts.append(str(value))
     for key, value in (params or {}).items():
         if str(key).lower() in ('token', 'key', 'api_key', 'apikey') and value:
@@ -3761,6 +3788,7 @@ API_PROVIDERS = {
     'cvm': {'name':'CVM Dados Abertos', 'category':'Brasil · fundos e demonstrações', 'description':'Dados públicos de fundos, informes e demonstrações financeiras. Não é uma API de cotação em tempo real; acesso aos conjuntos públicos não exige token.', 'auth':False, 'url':'https://dados.cvm.gov.br/', 'docs':'https://dados.cvm.gov.br/'},
     'b3': {'name':'B3 · APIs oficiais', 'category':'Brasil · dados oficiais de mercado e investidor', 'description':'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença e autorização do investidor; a B3 informa que as APIs do catálogo são voltadas a clientes B2B.', 'auth':False, 'url':'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/', 'docs':'https://developers.b3.com.br/apis'},
     'yahoo': {'name':'Yahoo Finance', 'category':'Global · fonte complementar', 'description':'Histórico e cotações usados como fonte complementar por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença para uso comercial.', 'auth':False, 'url':'https://finance.yahoo.com/', 'docs':'https://finance.yahoo.com/'},
+    'coingecko': {'name':'CoinGecko', 'category':'Global · dados de criptomoedas', 'description':'Fonte complementar para preço, capitalização de mercado, volume, oferta circulante, classificação, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica dependem do plano.', 'auth':True, 'url':'https://www.coingecko.com/en/api', 'docs':'https://docs.coingecko.com/reference/introduction'},
     'dadosb3': {'name':'Dados B3 · Índices históricos', 'category':'Brasil · índices de retorno total', 'description':'Séries diárias de IBOV, IFIX, SMLL e IDIV, com retorno total. Sem chave, a API libera apenas os últimos 30 pregões; a chave grátis libera a série completa (200 consultas/dia). Serviço independente que organiza dados públicos da B3, não é a API oficial da B3.', 'auth':True, 'url':'https://dadosb3.com/chave-gratis?de=api', 'docs':'https://dadosb3.com/api'},
 }
 
@@ -4950,7 +4978,7 @@ def api_integrations_list():
                 packed = _api_fernet().decrypt(row['token_encrypted'].encode()).decode()
                 pluggy_credentials = json.loads(packed)
             except Exception: pluggy_credentials = {}
-        providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'updated_at':row['updated_at'] if row else None})
+        providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'updated_at':row['updated_at'] if row else None})
     return jsonify({'providers':providers})
 
 
@@ -4961,7 +4989,7 @@ def api_integrations_save(provider):
     if request.method == 'DELETE':
         token_db().execute('DELETE FROM api_credentials WHERE provider=?', (provider,)); token_db().commit()
         if provider == 'pluggy': _pluggy_auth_cache().update(api_key='', expires_at=0)
-        if provider in ('brapi','hgbrasil','dadosb3','fred'):
+        if provider in ('brapi','hgbrasil','dadosb3','fred','coingecko'):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True})
     payload = request.get_json(silent=True) or {}
@@ -4972,7 +5000,7 @@ def api_integrations_save(provider):
         token_db().commit()
         if provider == 'pluggy' and not enabled:
             _pluggy_auth_cache().update(api_key='', expires_at=0)
-        if provider in ('brapi','hgbrasil','dadosb3','fred'):
+        if provider in ('brapi','hgbrasil','dadosb3','fred','coingecko'):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True,'enabled':bool(enabled),'configured':bool(token_db().execute('SELECT 1 FROM api_credentials WHERE provider=?',(provider,)).fetchone())})
     if provider == 'pluggy':
@@ -4994,7 +5022,7 @@ def api_integrations_save(provider):
     else:
         token_db().execute('UPDATE api_credentials SET enabled=?,updated_at=? WHERE provider=?', (1 if enabled else 0,datetime.now(TZ).isoformat(timespec='seconds'),provider))
     token_db().commit()
-    if provider in ('brapi','hgbrasil','dadosb3','fred'):
+    if provider in ('brapi','hgbrasil','dadosb3','fred','coingecko'):
         CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
     return jsonify({'ok':True,'configured':bool(_get_api_token(provider))})
 
@@ -5035,6 +5063,10 @@ def api_integrations_test(provider):
             response = _provider_get('fred', 'https://api.stlouisfed.org/fred/series', params={'series_id':'GDP','api_key':token,'file_type':'json'}, timeout=15, cache_ttl=15 * 60, stale_ttl=15 * 60)
         elif provider == 'dadosb3':
             response = _provider_get('dadosb3', 'https://dadosb3.com/indices/IFIX/precos', headers={'X-API-Key':token}, timeout=15, cache_ttl=15 * 60, stale_ttl=15 * 60)
+        elif provider == 'coingecko':
+            response = _provider_get('coingecko', 'https://api.coingecko.com/api/v3/ping',
+                                     headers={'x-cg-demo-api-key': token, 'Accept': 'application/json'},
+                                     timeout=15, cache_ttl=15 * 60, stale_ttl=60 * 60)
         response.raise_for_status()
         data = response.json()
         if provider == 'hgbrasil' and data.get('valid_key') is False: raise ValueError('A chave foi recusada pela HG Brasil.')
@@ -10409,6 +10441,8 @@ def _variable_market_response(provider, url, params=None, headers=None, timeout=
         if status >= 400:
             return {}, False, f'HTTP {status}'
         payload = response.json()
+        if isinstance(payload, list):
+            payload = {'results': payload}
         if not isinstance(payload, dict):
             return {}, False, 'A fonte retornou uma resposta em formato inesperado.'
         stale = str(response.headers.get('X-LonelyWallet-Cache') or '').lower() == 'stale'
@@ -10628,6 +10662,32 @@ def _variable_crypto_search(query):
             remote = [item for item in remote if q in item['ticker'].casefold() or q in item['nome'].casefold()]
         if remote:
             return remote[:10]
+    # CoinGecko expande o catálogo quando a brapi não libera a lista de cripto
+    # para o plano configurado. Só é consultado quando há chave Demo cadastrada.
+    cg_token = _get_api_token('coingecko')
+    if cg_token:
+        markets, cg_stale, cg_error = _variable_market_response(
+            'coingecko', 'https://api.coingecko.com/api/v3/coins/markets',
+            params={'vs_currency': 'brl', 'order': 'market_cap_desc', 'per_page': 100, 'page': 1,
+                    'sparkline': 'false'},
+            headers={'x-cg-demo-api-key': cg_token, 'Accept': 'application/json'},
+            timeout=15, cache_ttl=15 * 60, stale_ttl=6 * 3600)
+        rows = markets.get('results') if isinstance(markets, dict) else []
+        cg_items = []
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict):
+                continue
+            ticker = str(row.get('symbol') or '').upper()
+            name = str(row.get('name') or ticker)
+            if not ticker or not re.fullmatch(r'[A-Z0-9]{2,12}', ticker):
+                continue
+            if q and q not in ticker.casefold() and q not in name.casefold():
+                continue
+            cg_items.append({'ticker': ticker, 'nome': name,
+                             'preco': finite_number(row.get('current_price')),
+                             'moeda': 'BRL', 'tipo': 'cripto', 'provider': 'CoinGecko'})
+        if cg_items:
+            return cg_items[:10]
     return local[:10]
 
 
@@ -11014,7 +11074,7 @@ def _fii_detail(symbol, period):
     if advanced_allowed:
         with ThreadPoolExecutor(max_workers=6) as executor:
             futures = {
-                executor.submit(_variable_market_response, 'brapi', url, params, headers, 16, ttl, stale_ttl): key
+                _submit_with_wallet_context(executor, _variable_market_response, 'brapi', url, params, headers, 16, ttl, stale_ttl): key
                 for key, (url, params, ttl, stale_ttl) in requests_to_make.items()
             }
             for future in as_completed(futures):
@@ -11457,16 +11517,18 @@ def _brapi_v2_stock_modules(symbol, include_statements=True):
             'valueAddedHistory': ('stocks/value-added', {}),
         })
     results, statuses, raw = {}, {}, {}
+    # token_db() usa Flask g e deve ser acessado somente na thread da requisição.
+    headers = _variable_brapi_headers()
     def fetch(item):
         key, (path, extra) = item
         params = {'symbols': symbol, **extra}
         payload, stale, error = _variable_market_response(
             'brapi', _variable_brapi_url('v2/' + path), params=params,
-            headers=_variable_brapi_headers(), timeout=16,
+            headers=headers, timeout=16,
             cache_ttl=12 * 3600, stale_ttl=30 * 86400)
         return key, payload, stale, error
     with ThreadPoolExecutor(max_workers=4) as executor:
-        for key, payload, stale, error in executor.map(fetch, specifications.items()):
+        for key, payload, stale, error in _map_with_wallet_context(executor, fetch, specifications.items()):
             data = _brapi_v2_result_data(payload or {}, symbol)
             raw[key] = payload if isinstance(payload, dict) else {}
             results[key] = data
@@ -11545,7 +11607,7 @@ def _yahoo_quote_summary(symbol):
         responses, raw, status = {}, {}, {}
         stale_any = False
         with ThreadPoolExecutor(max_workers=6) as executor:
-            for key, result, payload, is_stale, error in executor.map(request_group, specifications.items()):
+            for key, result, payload, is_stale, error in _map_with_wallet_context(executor, request_group, specifications.items()):
                 responses[key] = result if isinstance(result, dict) else {}
                 raw[key] = payload if isinstance(payload, dict) else {}
                 status[key] = {
@@ -11632,8 +11694,8 @@ def _stock_market_detail(tipo, symbol, period):
     if tipo != 'acao':
         with ThreadPoolExecutor(max_workers=3) as executor:
             future_map = {
-                executor.submit(_variable_market_response, 'brapi', endpoint,
-                                {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400): (key, module_name)
+                _submit_with_wallet_context(executor, _variable_market_response, 'brapi', endpoint,
+                                            {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400): (key, module_name)
                 for key, module_name in v1_specs
             }
             for future in as_completed(future_map):
@@ -11670,8 +11732,8 @@ def _stock_market_detail(tipo, symbol, period):
         if missing:
             with ThreadPoolExecutor(max_workers=3) as executor:
                 future_map = {
-                    executor.submit(_variable_market_response, 'brapi', endpoint,
-                                    {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400): (key, module_name)
+                    _submit_with_wallet_context(executor, _variable_market_response, 'brapi', endpoint,
+                                                {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400): (key, module_name)
                     for key, module_name in missing
                 }
                 for future in as_completed(future_map):
@@ -11705,8 +11767,8 @@ def _stock_market_detail(tipo, symbol, period):
         }
         with ThreadPoolExecutor(max_workers=4) as executor:
             futures = {
-                executor.submit(_variable_market_response, 'brapi', endpoint,
-                                {'modules': module_name}, headers, 16, 12 * 3600, 30 * 86400): key
+                _submit_with_wallet_context(executor, _variable_market_response, 'brapi', endpoint,
+                                            {'modules': module_name}, headers, 16, 12 * 3600, 30 * 86400): key
                 for key, module_name in statement_modules.items()
             }
             for future in as_completed(futures):
@@ -11916,30 +11978,198 @@ def _yahoo_market_detail(tipo, symbol, period):
         'provider': 'Yahoo Finance', 'stale': bool(stale or summary_stale), 'warnings': warnings,
     }
 
+CRYPTO_COINGECKO_IDS = {
+    'BTC': 'bitcoin', 'ETH': 'ethereum', 'USDT': 'tether', 'BNB': 'binancecoin',
+    'XRP': 'ripple', 'SOL': 'solana', 'USDC': 'usd-coin', 'ADA': 'cardano',
+    'DOGE': 'dogecoin', 'TRX': 'tron', 'AVAX': 'avalanche-2', 'LINK': 'chainlink',
+    'DOT': 'polkadot', 'LTC': 'litecoin', 'BCH': 'bitcoin-cash', 'TON': 'the-open-network',
+    'SHIB': 'shiba-inu', 'SUI': 'sui', 'XLM': 'stellar', 'ETC': 'ethereum-classic',
+}
+
+
+def _coingecko_crypto_detail(symbol, period):
+    """Optional CoinGecko Demo enrichment: price, market cap, supply and history."""
+    token = _get_api_token('coingecko')
+    if not token:
+        return {}, [], False, 'Chave CoinGecko não configurada.'
+    headers = {'x-cg-demo-api-key': token, 'Accept': 'application/json', 'User-Agent': USER_AGENT}
+    coin_id = CRYPTO_COINGECKO_IDS.get(str(symbol or '').upper())
+    stale_any = False
+    errors = []
+    if not coin_id:
+        listing, listing_stale, listing_error = _variable_market_response(
+            'coingecko', 'https://api.coingecko.com/api/v3/coins/list',
+            params={'include_platform': 'false'}, headers=headers, timeout=15,
+            cache_ttl=24 * 3600, stale_ttl=7 * 86400)
+        stale_any = stale_any or listing_stale
+        if listing_error:
+            errors.append('catálogo: ' + listing_error)
+        candidates = [row for row in (listing.get('results') or []) if isinstance(row, dict)
+                      and str(row.get('symbol') or '').upper() == str(symbol or '').upper()]
+        # Resolve only an unambiguous symbol. Never silently choose among duplicates.
+        if len(candidates) == 1:
+            coin_id = candidates[0].get('id')
+        elif len(candidates) > 1:
+            return {}, [], stale_any, 'A sigla possui mais de um ativo no CoinGecko; use uma sigla/ticker inequívoco.'
+    if not coin_id:
+        return {}, [], stale_any, '; '.join(errors) or 'Ativo não localizado no catálogo CoinGecko.'
+
+    markets, market_stale, market_error = _variable_market_response(
+        'coingecko', 'https://api.coingecko.com/api/v3/coins/markets',
+        params={'vs_currency': 'brl', 'ids': coin_id,
+                'price_change_percentage': '1h,24h,7d,30d,1y', 'sparkline': 'false'},
+        headers=headers, timeout=15, cache_ttl=5 * 60, stale_ttl=6 * 3600)
+    stale_any = stale_any or market_stale
+    if market_error:
+        errors.append('mercado: ' + market_error)
+    market_rows = markets.get('results') if isinstance(markets, dict) else []
+    market = market_rows[0] if isinstance(market_rows, list) and market_rows and isinstance(market_rows[0], dict) else {}
+    quote = {}
+    if market:
+        quote = {
+            'coin': str(symbol).upper(), 'coinName': market.get('name'),
+            'currency': 'BRL', 'regularMarketPrice': finite_number(market.get('current_price')),
+            'regularMarketChangePercent': finite_number(market.get('price_change_percentage_24h')),
+            'regularMarketDayHigh': finite_number(market.get('high_24h')),
+            'regularMarketDayLow': finite_number(market.get('low_24h')),
+            'regularMarketVolume': finite_number(market.get('total_volume')),
+            'marketCap': finite_number(market.get('market_cap')),
+            'circulatingSupply': finite_number(market.get('circulating_supply')),
+            'totalSupply': finite_number(market.get('total_supply')),
+            'maxSupply': finite_number(market.get('max_supply')),
+            'marketCapRank': finite_number(market.get('market_cap_rank')),
+            'coinImageUrl': market.get('image'), 'regularMarketTime': market.get('last_updated'),
+            'priceChangePercentage1h': finite_number(market.get('price_change_percentage_1h_in_currency')),
+            'priceChangePercentage7d': finite_number(market.get('price_change_percentage_7d_in_currency')),
+            'priceChangePercentage30d': finite_number(market.get('price_change_percentage_30d_in_currency')),
+            'priceChangePercentage1y': finite_number(market.get('price_change_percentage_1y_in_currency')),
+            'fullyDilutedValuation': finite_number(market.get('fully_diluted_valuation')),
+            'source': 'CoinGecko',
+        }
+
+    day_map = {'1mo': '30', '3mo': '90', '6mo': '180', '1y': '365',
+               '2y': '365', '5y': '365', '10y': '365', 'max': '365', 'ytd': '365'}
+    days = day_map.get(period, '365')
+    history_range_limited = period in ('2y', '5y', '10y', 'max')
+    chart, chart_stale, chart_error = _variable_market_response(
+        'coingecko', f'https://api.coingecko.com/api/v3/coins/{requests.utils.quote(str(coin_id), safe="")}/market_chart',
+        params={'vs_currency': 'brl', 'days': days}, headers=headers, timeout=18,
+        cache_ttl=30 * 60, stale_ttl=3 * 86400)
+    stale_any = stale_any or chart_stale
+    if chart_error:
+        errors.append('histórico: ' + chart_error)
+    prices = chart.get('prices') if isinstance(chart, dict) else []
+    volumes = chart.get('total_volumes') if isinstance(chart, dict) else []
+    volume_by_date = {}
+    for item in volumes if isinstance(volumes, list) else []:
+        if isinstance(item, list) and len(item) >= 2:
+            day = normalize_stock_date(item[0])
+            if day:
+                volume_by_date[day] = finite_number(item[1])
+    by_date = {}
+    for item in prices if isinstance(prices, list) else []:
+        if not isinstance(item, list) or len(item) < 2:
+            continue
+        day = normalize_stock_date(item[0])
+        close = finite_number(item[1])
+        if day and close is not None and close > 0:
+            by_date[day] = {'date': day, 'close': close, 'volume': volume_by_date.get(day)}
+    history = [by_date[key] for key in sorted(by_date)]
+    if history_range_limited and history:
+        errors.append('CoinGecko Demo disponibiliza até 1 ano neste endpoint; o histórico complementar foi limitado a 365 dias. A brapi ou outro plano pode oferecer uma janela diferente.')
+    return quote, history, stale_any, '; '.join(errors)
+
+
 def _crypto_market_detail(symbol, period):
     headers = _variable_brapi_headers()
-    payload, stale, error = _variable_market_response(
+    payload, stale, brapi_error = _variable_market_response(
         'brapi', _variable_brapi_url('v2/crypto'),
         params={'coin': symbol, 'currency': 'BRL', 'range': period, 'interval': '1d'},
         headers=headers, timeout=15, cache_ttl=20 * 60, stale_ttl=3 * 86400)
     normalized = normalize_crypto_payload(payload or {}, symbol)
     quote = normalized.get('quote') or {}
+    history = normalized.get('history') or []
     warnings = []
-    if not quote:
-        warnings.append('A brapi não retornou cotação para esta criptomoeda. Confira a sigla e a cobertura.')
-    if not normalized.get('history'):
-        warnings.append('Histórico de preços não disponível para este período.')
-    if error:
-        warnings.append(f'Consulta à brapi indisponível: {error}.')
+    source_status = {'brapi': {'available': bool(quote or history), 'stale': bool(stale),
+                               'error': brapi_error or '', 'source': 'brapi v2 crypto'}}
+    provider_names = ['brapi'] if quote or history else []
+
+    # CoinGecko is optional but supplies market cap, supply, rank, image and
+    # wider metadata not returned by brapi's crypto endpoint (marketCap=0).
+    cg_quote, cg_history, cg_stale, cg_error = _coingecko_crypto_detail(symbol, period)
+    source_status['coingecko'] = {
+        'available': bool(cg_quote or cg_history), 'stale': bool(cg_stale),
+        'error': cg_error or '', 'source': 'CoinGecko Demo',
+        'configured': bool(_get_api_token('coingecko')),
+    }
+    if cg_quote:
+        quote = _merge_missing_market_fields(quote, cg_quote)
+        # A brapi marketCap of zero is a documented placeholder, not real data.
+        if finite_number(quote.get('marketCap')) in (None, 0) and finite_number(cg_quote.get('marketCap')) not in (None, 0):
+            quote['marketCap'] = cg_quote.get('marketCap')
+        for field in ('coinImageUrl', 'circulatingSupply', 'totalSupply', 'maxSupply', 'marketCapRank',
+                      'fullyDilutedValuation', 'priceChangePercentage1h', 'priceChangePercentage7d',
+                      'priceChangePercentage30d', 'priceChangePercentage1y'):
+            if cg_quote.get(field) not in (None, ''):
+                quote[field] = cg_quote[field]
+        provider_names.append('CoinGecko')
+    if not history and cg_history:
+        history = cg_history
+    stale = stale or cg_stale
+
+    # No-key fallback for price and historical candles when the brapi crypto
+    # module is outside the configured plan. Yahoo symbols are tried in BRL
+    # first and USD second; currency is carried through to the page.
+    yahoo_status = {'available': False, 'stale': False, 'error': '', 'source': 'Yahoo Finance · complementar'}
+    if not quote.get('regularMarketPrice') or not history:
+        for suffix in ('BRL', 'USD'):
+            yahoo_symbol = f'{symbol}-{suffix}'
+            yahoo_payload, yahoo_stale, yahoo_error = _variable_market_response(
+                'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
+                params={'range': period, 'interval': '1d', 'events': 'div,splits'},
+                headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+                timeout=15, cache_ttl=20 * 60, stale_ttl=3 * 86400)
+            yahoo_data = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol)
+            yahoo_quote = yahoo_data.get('quote') or {}
+            yahoo_history = yahoo_data.get('history') or []
+            if yahoo_quote.get('regularMarketPrice') or yahoo_history:
+                quote = _merge_missing_market_fields(quote, yahoo_quote)
+                history = history or yahoo_history
+                yahoo_status = {'available': True, 'stale': bool(yahoo_stale), 'error': '',
+                                'source': 'Yahoo Finance · complementar', 'symbol': yahoo_symbol}
+                stale = stale or yahoo_stale
+                provider_names.append('Yahoo Finance')
+                break
+            if yahoo_error:
+                yahoo_status['error'] = yahoo_error
+        if not yahoo_status['available'] and yahoo_status['error']:
+            warnings.append('Yahoo Finance não conseguiu complementar cotação/histórico: ' + yahoo_status['error'] + '.')
+    source_status['yahoo'] = yahoo_status
+
+    if not quote.get('regularMarketPrice'):
+        warnings.append('Nenhuma fonte retornou cotação atual para esta criptomoeda.')
+    if not history:
+        warnings.append('Histórico de preços não disponível para este período nas fontes consultadas.')
+    if brapi_error:
+        warnings.append(f'Consulta brapi indisponível: {brapi_error}.')
+    if not _get_api_token('coingecko'):
+        warnings.append('Para capitalização de mercado, oferta circulante, ranking e cobertura ampliada de criptomoedas, configure uma chave gratuita CoinGecko Demo na página APIs.')
     if stale:
-        warnings.append('A fonte retornou dados em cache de contingência.')
+        warnings.append('Uma ou mais fontes retornaram dados em cache de contingência.')
     return {
-        'ok': bool(quote or normalized.get('history')), 'tipo': 'cripto', 'ticker': symbol,
-        'quote': quote, 'profile': {}, 'statistics': {}, 'financial': {},
-        'history': normalized.get('history') or [], 'dividends': [],
-        'raw': normalized.get('raw') or {},
+        'ok': bool(quote.get('regularMarketPrice') or history), 'tipo': 'cripto', 'ticker': symbol,
+        'quote': quote, 'profile': {'longName': quote.get('coinName') or symbol,
+                                     'logoUrl': quote.get('coinImageUrl') or ''},
+        'statistics': {key: quote.get(key) for key in ('marketCap', 'circulatingSupply', 'totalSupply',
+                                                       'maxSupply', 'marketCapRank', 'fullyDilutedValuation')
+                       if quote.get(key) is not None},
+        'financial': {}, 'history': history, 'dividends': [],
+        'raw': {'brapi': normalized.get('raw') or {}, 'coingecko': {'quote': cg_quote, 'history_points': len(cg_history)},
+                'source_status': source_status},
+        'source_status': source_status,
         'updated_at': quote.get('regularMarketTime'), 'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
-        'provider': 'brapi', 'stale': stale, 'warnings': warnings,
+        'provider': ' + '.join(dict.fromkeys(provider_names)) if provider_names else 'Fontes não disponíveis',
+        'stale': stale, 'warnings': warnings,
     }
 
 
@@ -11976,12 +12206,11 @@ def consulta_ativo_historico(tipo, ticker):
         history = normalize_yahoo_chart(payload or {}, symbol).get('history') or []
         provider = 'Yahoo Finance'
     elif tipo == 'cripto':
-        payload, stale, provider_error = _variable_market_response(
-            'brapi', _variable_brapi_url('v2/crypto'),
-            params={'coin': symbol, 'currency': 'BRL', 'range': period, 'interval': '1d'},
-            headers=_variable_brapi_headers(), timeout=15, cache_ttl=20 * 60, stale_ttl=3 * 86400)
-        history = normalize_crypto_payload(payload or {}, symbol).get('history') or []
-        provider = 'brapi'
+        crypto_data = _crypto_market_detail(symbol, period)
+        history = crypto_data.get('history') or []
+        stale = bool(crypto_data.get('stale'))
+        provider_error = '; '.join(crypto_data.get('warnings') or [])
+        provider = crypto_data.get('provider') or 'Fontes de criptomoedas'
     else:
         payload, stale, provider_error = _variable_market_response(
             'brapi', _variable_brapi_url(f'quote/{symbol}'),

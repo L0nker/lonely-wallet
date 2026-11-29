@@ -404,7 +404,22 @@ def normalize_crypto_payload(payload, symbol=''):
     coins = _first_list(payload, 'coins', 'results', 'data')
     wanted = str(symbol or '').strip().upper()
     row = _match_symbol_row(coins, wanted, aliases=('coin', 'symbol', 'requestedSymbol'))
-    history = normalize_stock_history(row.get('historicalDataPrice') or row.get('history') or [])
+    raw_history = row.get('historicalDataPrice') or row.get('history') or []
+    # Brapi crypto histórico has used `price` in some responses, while the stock
+    # normalizer intentionally expects `close`. Normalize aliases explicitly so
+    # a valid crypto series is not discarded as an empty history.
+    normalized_rows = []
+    for item in raw_history if isinstance(raw_history, list) else []:
+        if not isinstance(item, dict):
+            continue
+        normalized_rows.append({
+            **item,
+            'date': item.get('date') or item.get('datetime') or item.get('timestamp'),
+            'close': item.get('close') if item.get('close') is not None else (
+                item.get('price') if item.get('price') is not None else item.get('value')),
+            'volume': item.get('volume') if item.get('volume') is not None else item.get('totalVolume'),
+        })
+    history = normalize_stock_history(normalized_rows)
     return {
         'symbol': str(row.get('coin') or row.get('symbol') or wanted).upper(),
         'quote': {key: value for key, value in row.items() if key not in ('historicalDataPrice', 'history')},

@@ -158,10 +158,10 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn('data.source_status?.yahoo_modules', HTML)
 
     def test_version_is_consistent(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.24')
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.25')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "6.1.24"', compose)
-        self.assertIn('v=6.1.24', compose)
+        self.assertIn('version: "6.1.25"', compose)
+        self.assertIn('v=6.1.25', compose)
 
 
 if __name__ == '__main__':

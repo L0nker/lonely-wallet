@@ -15,6 +15,7 @@ from app.stock_data import (
     normalize_fii_list,
     normalize_fii_records,
     normalize_yahoo_chart,
+    normalize_crypto_payload,
     calculate_bazin,
 )
 
@@ -126,6 +127,20 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertEqual(normalized["symbol"], "")
         self.assertEqual(normalized["history"], [])
         self.assertEqual(normalized["dividends"], [])
+
+    def test_crypto_history_accepts_price_value_and_timestamp_aliases(self):
+        normalized = normalize_crypto_payload({"coins": [{
+            "coin": "BTC", "price": 350000.0, "currency": "BRL",
+            "historicalDataPrice": [
+                {"timestamp": 1793404800, "price": 345000.0, "totalVolume": 1200},
+                {"datetime": "2026-11-28T00:00:00Z", "value": 350000.0, "volume": 1500},
+            ],
+        }]}, "BTC")
+        self.assertEqual(normalized["symbol"], "BTC")
+        self.assertEqual(len(normalized["history"]), 2)
+        self.assertEqual(normalized["history"][0]["close"], 345000.0)
+        self.assertEqual(normalized["history"][0]["volume"], 1200.0)
+        self.assertEqual(normalized["history"][1]["close"], 350000.0)
 
 
     def test_fii_indicators_merge_wrapped_data_and_do_not_leak_other_symbols(self):

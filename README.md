@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.24</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.25</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -95,6 +95,18 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.25
+- Corrigido o erro `RuntimeError: Working outside of application context` nas consultas paralelas dos módulos brapi v2. O token e os cabeçalhos são resolvidos na thread da requisição Flask antes da abertura do pool; os workers recebem cabeçalhos imutáveis e apenas o contexto isolado da carteira, sem copiar `flask.g`.
+- Padronizada a propagação do contexto de carteira nas tarefas paralelas de consulta de FIIs, ações, módulos Yahoo Finance e complementos de mercado. O cache de cada tarefa continua associado ao banco da carteira correta.
+- Corrigida a normalização do histórico de criptomoedas para aceitar campos de preço `price` e `value`, além de `close`, e datas em `date`, `datetime` ou `timestamp`. O volume também reconhece `totalVolume`.
+- Adicionada integração opcional com CoinGecko Demo para complementar criptomoedas com capitalização de mercado, oferta circulante/total/máxima, ranking, imagem, variações e histórico. A chave é cadastrada e criptografada na página **APIs**; a consulta continua tentando brapi e Yahoo Finance quando CoinGecko não estiver configurado.
+- O campo de credencial CoinGecko utiliza o cabeçalho `x-cg-demo-api-key`; a credencial não é enviada ao navegador nem registrada em texto claro no cache.
+- O histórico CoinGecko Demo é limitado a 365 dias por solicitação. Para períodos de 2, 5 ou 10 anos e máximo, a interface recebe um aviso explícito de cobertura limitada, preservando um histórico mais longo de outra fonte quando disponível.
+- Incluídos detalhes cripto específicos para capitalização, volume de 24 horas, ranking, variação percentual e oferta, sem preencher capitalização com o valor zero de placeholder informado pela brapi.
+- Adicionado teste de regressão para histórico cripto com `price`, `value`, `timestamp` e `totalVolume`.
+
+**Configuração opcional de criptomoedas:** crie uma chave gratuita CoinGecko Demo no portal oficial e cadastre-a em **APIs → CoinGecko**. Sem essa chave, preço e histórico ainda podem ser obtidos pelas fontes alternativas quando disponíveis; dados de capitalização, oferta e ranking podem permanecer indisponíveis.
 
 ### Destaques da versão 6.1.24
 - Corrigido o `NameError` de `normalize_stock_date` no processamento dos FIIs, que podia interromper a consulta de HGLG11 antes da montagem da ficha.
@@ -1204,11 +1216,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.24 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.25 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.24</strong><br>
+  <strong>Lonely Wallet v6.1.25</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

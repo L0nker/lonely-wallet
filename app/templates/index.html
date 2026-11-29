@@ -5292,6 +5292,7 @@ const API_PROVIDER_FALLBACK=[
  {id:'cvm',name:'CVM Dados Abertos',category:'Brasil · fundos e demonstrações',description:'Dados públicos de fundos, informes e demonstrações financeiras. Não é uma API de cotação em tempo real; não exige token.',auth:false,url:'https://dados.cvm.gov.br/',docs:'https://dados.cvm.gov.br/'},
  {id:'b3',name:'B3 · APIs oficiais',category:'Brasil · dados oficiais',description:'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença B2B e autorização do investidor.',auth:false,url:'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/',docs:'https://developers.b3.com.br/apis'},
  {id:'yahoo',name:'Yahoo Finance',category:'Global · fonte complementar',description:'Histórico e cotações por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença comercial.',auth:false,url:'https://finance.yahoo.com/',docs:'https://finance.yahoo.com/'},
+ {id:'coingecko',name:'CoinGecko',category:'Global · dados de criptomoedas',description:'Preço, capitalização de mercado, volume, oferta circulante, ranking, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica variam por plano.',auth:true,url:'https://www.coingecko.com/en/api',docs:'https://docs.coingecko.com/reference/introduction'},
  {id:'dadosb3',name:'Dados B3 · Índices históricos',connected:true,category:'Brasil · índices de retorno total',description:'Séries diárias de IBOV, IFIX, SMLL e IDIV, com retorno total. Sem chave, a API libera apenas os últimos 30 pregões; a chave grátis libera a série completa (200 consultas/dia). Serviço independente que organiza dados públicos da B3, não é a API oficial da B3.',auth:true,url:'https://dadosb3.com/chave-gratis?de=api',docs:'https://dadosb3.com/api'}
 ];
 let apiProviders=[];
@@ -5302,7 +5303,7 @@ async function loadAPIUsage(){
   const payload=await api('/api/integracoes/consumo',{skipAutoRefresh:true});
   const item=payload.brapi||{},used=Number(item.requests_last_30_days||0);
   const last=item.last_request_epoch?new Date(Number(item.last_request_epoch)*1000).toLocaleString('pt-BR'):'Nenhuma chamada registrada';
-  const labels={pluggy:'Pluggy',hgbrasil:'HG Brasil',dadosb3:'Dados B3',fred:'FRED',yahoo:'Yahoo Finance'};
+  const labels={pluggy:'Pluggy',hgbrasil:'HG Brasil',dadosb3:'Dados B3',fred:'FRED',yahoo:'Yahoo Finance',coingecko:'CoinGecko'};
   const otherUsage=Object.entries(item.providers||{}).filter(([name])=>name!=='brapi').map(([name,stats])=>`${escapeHTML(labels[name]||name)}: ${Number(stats.requests_last_30_days||0).toLocaleString('pt-BR')}`).join(' · ');
   const budgetEnabled = item.budget_enabled === true;
   const budgetMetric = budgetEnabled ? `<div><span class="mini">Orçamento interno</span><strong>Ativo</strong></div>` : '';
@@ -7056,9 +7057,16 @@ function stockRenderStats(data){
  if(type==='fii'&&change===null){change=stockNum(fii.monthlyReturn);changeLabel='Retorno do mês';}
  const marketCap=stockQuoteValue(q,'marketCap');
  const volume=stockQuoteValue(q,'regularMarketVolume','volume');
- const high=stockQuoteValue(q,'fiftyTwoWeekHigh'),low=stockQuoteValue(q,'fiftyTwoWeekLow');
+ const high=stockQuoteValue(q,'fiftyTwoWeekHigh','regularMarketDayHigh'),low=stockQuoteValue(q,'fiftyTwoWeekLow','regularMarketDayLow');
  let items;
- if(type==='fii'){
+ if(type==='cripto'){
+  items=[
+   [changeLabel,change===null?'—':stockFmtNumber(change,2)+'%',change===null?'':change>=0?'green':'red'],
+   ['Capitalização de mercado',marketCap===null||marketCap<=0?'—':stockFmtMoney(marketCap,currency),''],
+   ['Volume · 24 horas',volume===null?'—':stockFmtMoney(volume,currency),''],
+   ['Máxima / mínima · 24h',(low!==null&&high!==null)?`${stockFmtMoney(low,currency)} – ${stockFmtMoney(high,currency)}`:'—','']
+  ];
+ }else if(type==='fii'){
   const report=data.fii?.report||{};
   items=[
    [fii.priceToNavCalculated?'P/VP (calculado)':'P/VP',stockNum(fii.priceToNav)===null?'—':stockFmtNumber(fii.priceToNav,2)+'x',''],
@@ -7096,8 +7104,26 @@ function stockRenderIndicators(data){
    ['Cotas emitidas',pick(fii.sharesOutstanding),'integer'],['Patrimônio líquido',pick(fii.equity),'money'],
    ['Ativo total',pick(fii.totalAssets),'money'],['Segmento do fundo',fii.segmentType||fii.segmentoAtuacao||null,'text']
   ]]];
+ }else if(type==='cripto'){
+  groups=[
+   ['Mercado e desempenho',[
+    ['Capitalização de mercado',pick(q.marketCap,s.marketCap),'money'],
+    ['Volume · 24 horas',pick(q.regularMarketVolume,q.total_volume),'money'],
+    ['Classificação por capitalização',pick(q.marketCapRank,s.marketCapRank),'integer'],
+    ['Variação · 1 hora',pick(q.priceChangePercentage1h),'percent'],
+    ['Variação · 24 horas',pick(q.regularMarketChangePercent),'percent'],
+    ['Variação · 7 dias',pick(q.priceChangePercentage7d),'percent'],
+    ['Variação · 30 dias',pick(q.priceChangePercentage30d),'percent'],
+    ['Variação · 1 ano',pick(q.priceChangePercentage1y),'percent']
+   ]],
+   ['Oferta da criptomoeda',[
+    ['Oferta circulante',pick(q.circulatingSupply,s.circulatingSupply),'integer'],
+    ['Oferta total',pick(q.totalSupply,s.totalSupply),'integer'],
+    ['Oferta máxima',pick(q.maxSupply,s.maxSupply),'integer'],
+    ['Valor totalmente diluído',pick(q.fullyDilutedValuation,s.fullyDilutedValuation),'money']
+   ]]
+  ];
  }else if(type==='etf'||type==='internacional'){
-  const fundHoldings=f.fundHoldings||f.topHoldings||{};
   groups=[
    ['Informações do ETF',[
     ['Patrimônio do fundo',pick(s.totalAssets,s.netAssets,s.fundTotalAssets,f.totalAssets,f.netAssets),'money'],
@@ -7148,7 +7174,14 @@ function stockRenderProfile(data){
  const name=(type==='fii'?(fii.name||fii.fundName||report.name):null)||p.longName||p.name||q.longName||q.shortName||data.ticker;
  const sector=type==='fii'?(fii.segmentType||fii.segment||report.segmentType||'Fundo imobiliário'):(p.sectorDisp||p.sector||'');
  const industry=type==='fii'?(fii.segmentoAtuacao||fii.subsegment||''):(p.industryDisp||p.industry||'');
- document.getElementById('stockCompanySymbol').textContent=data.ticker||'';
+ const symbolHost=document.getElementById('stockCompanySymbol');
+ const logoUrl=[q.logourl,q.logo,q.logoUrl,q.coinImageUrl,p.companyLogoUrl,p.logoUrl].find(value=>typeof value==='string'&&/^https:\/\//i.test(value));
+ const fallback=String(data.ticker||'').slice(0,2).toUpperCase();
+ if(symbolHost){
+  symbolHost.classList.toggle('has-logo',!!logoUrl);
+  symbolHost.innerHTML=logoUrl?`<span class="asset-logo-wrap stock-company-logo"><img class="asset-logo" src="${escapeHTML(logoUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="asset-logo-fallback" hidden>${escapeHTML(fallback)}</span></span>`:escapeHTML(data.ticker||'');
+  const img=symbolHost.querySelector('img');if(img){img.addEventListener('error',()=>{img.hidden=true;const mark=img.parentElement?.querySelector('.asset-logo-fallback');if(mark)mark.hidden=false;},{once:true});}
+ }
  document.getElementById('stockCompanyName').textContent=name;
  document.getElementById('stockCompanyMeta').textContent=[stockTypeLabel(type),sector,industry].filter(Boolean).join(' · ');
  document.getElementById('stockProfileTitle').textContent=type==='fii'?'Sobre o fundo':'Informações do ativo';
@@ -7161,7 +7194,10 @@ function stockRenderProfile(data){
 }
 function stockRenderFinancials(data){
  const type=data.tipo||'acao';let items=[];
- if(type==='fii'){
+ if(type==='cripto'){
+  const q=data.quote||{},s=data.statistics||{};
+  items=[['Oferta circulante',q.circulatingSupply??s.circulatingSupply,'number'],['Oferta total',q.totalSupply??s.totalSupply,'number'],['Oferta máxima',q.maxSupply??s.maxSupply,'number'],['Valor totalmente diluído',q.fullyDilutedValuation??s.fullyDilutedValuation,'money'],['Ranking por capitalização',q.marketCapRank??s.marketCapRank,'number']];
+ }else if(type==='fii'){
   const f=data.fii?.report||{},i=data.fii?.indicators||{};
   items=[['Patrimônio líquido',f.equity??i.equity,'money'],['Ativo total',f.totalAssets??i.totalAssets,'money'],['Taxa de administração',f.adminFeeRate,'percent'],['Retorno patrimonial mensal',f.monthlyPatrimonialReturn,'percent'],['Caixa',f.cash,'money'],['CRI',f.cri,'money'],['LCI',f.lci,'money'],['Participações em outros FIIs',f.fiiHoldings,'money'],['Passivo total',f.totalLiabilities,'money']];
  }else{
@@ -7170,7 +7206,7 @@ function stockRenderFinancials(data){
  }
  const available=items.filter(([,value])=>stockNum(value)!==null);
  document.getElementById('stockFinancialsTitle').textContent=type==='fii'?'Dados do informe mensal':'Dados financeiros';
- document.getElementById('stockFinancials').innerHTML=available.length?available.map(([label,value,format])=>`<div class="stock-financial-item"><span>${label}</span><strong>${format==='percent'?stockFmtPercent(value):stockFmtMoney(value)}</strong></div>`).join(''):'<div class="mini">Dados financeiros detalhados não disponíveis para este ativo ou plano.</div>';
+ document.getElementById('stockFinancials').innerHTML=available.length?available.map(([label,value,format])=>`<div class="stock-financial-item"><span>${label}</span><strong>${format==='percent'?stockFmtPercent(value):format==='number'?stockFmtNumber(value,0):stockFmtMoney(value)}</strong></div>`).join(''):'<div class="mini">Dados financeiros detalhados não disponíveis para este ativo ou plano.</div>';
 }
 function stockRawValue(value){
  if(value===null||value===undefined)return 'Não retornado';
@@ -8345,7 +8381,11 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 .stock-loading-spinner{width:26px;height:26px;border:3px solid var(--line);border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
 .stock-company-heading{display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:14px}
 .stock-company-identity{display:flex;align-items:center;gap:13px;min-width:0}
-.stock-company-symbol{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:var(--blue);font-size:15px;font-weight:800}
+.stock-company-symbol{width:54px;height:54px;flex:0 0 54px;display:grid;place-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:12px;color:var(--blue);font-size:15px;font-weight:800;overflow:hidden}
+.stock-company-symbol.has-logo{background:var(--panel);padding:5px;box-sizing:border-box}
+.stock-company-logo{width:42px;height:42px;min-width:42px;flex:0 0 42px}
+.stock-company-logo .asset-logo{width:42px;height:42px;object-fit:contain}
+.stock-company-logo .asset-logo-fallback{width:42px;height:42px;font-size:13px}
 .stock-company-identity h2{margin:0;font-size:20px;overflow-wrap:anywhere}
 .stock-company-price{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
 .stock-company-price strong{font-size:24px;white-space:nowrap}
