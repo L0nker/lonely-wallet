@@ -37,7 +37,7 @@ class ReturnCardAndProventosMenuTests(unittest.TestCase):
 
     def test_asset_options_menu_no_longer_offers_edit_columns(self):
         menu_start = HTML.index("function openAssetMenu(")
-        menu_end = HTML.index("\nasync function investor10Url", menu_start)
+        menu_end = HTML.index("\nasync function assetMenuAction", menu_start)
         menu = HTML[menu_start:menu_end]
         self.assertNotIn("Editar colunas", menu)
         self.assertNotIn('assetMenuAction("columns"', menu)

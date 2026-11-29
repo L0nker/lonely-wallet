@@ -10,7 +10,12 @@ from cryptography.fernet import Fernet, InvalidToken
 from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session, redirect, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
-from app.stock_data import normalize_stock_payload
+from app.stock_data import (
+    normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
+    normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
+    normalize_fii_history, normalize_fii_list, normalize_fii_records,
+    normalize_yahoo_chart, normalize_crypto_payload, calculate_bazin,
+)
 
 app = Flask(__name__)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '0').lower() in ('1', 'true', 'yes'), PERMANENT_SESSION_LIFETIME=timedelta(minutes=30), MAX_CONTENT_LENGTH=(16 * 1024 * 1024) + (256 * 1024), MAX_FORM_MEMORY_SIZE=500_000, MAX_FORM_PARTS=100)
@@ -10347,173 +10352,906 @@ def dashboard():
     return jsonify(response_payload)
 
 
+# Consulta de renda variável: ações, FIIs, ETFs, BDRs, mercado internacional e cripto.
+VARIABLE_ASSET_TYPES = {
+    'acao': {'label': 'Ações', 'source': 'brapi', 'market_type': 'stock', 'market_subtype': 'stock'},
+    'fii': {'label': 'FIIs', 'source': 'brapi_fii', 'market_type': 'fund', 'market_subtype': 'fii'},
+    'etf': {'label': 'ETFs', 'source': 'brapi', 'market_type': 'fund', 'market_subtype': 'etf'},
+    'internacional': {'label': 'ETFs Internacionais', 'source': 'brapi', 'market_type': 'fund', 'market_subtype': 'etf'},
+    'bdr': {'label': 'BDRs', 'source': 'brapi', 'market_type': 'bdr', 'market_subtype': 'bdr'},
+    'stocks': {'label': 'Stocks', 'source': 'yahoo'},
+    'reit': {'label': 'REITs', 'source': 'yahoo'},
+    'cripto': {'label': 'Criptomoedas', 'source': 'brapi_crypto'},
+}
+VARIABLE_ASSET_RANGES = {'1mo', '3mo', '6mo', '1y', '2y', '5y', '10y', 'ytd', 'max'}
+
+
+def _variable_asset_symbol(tipo, ticker):
+    tipo = str(tipo or '').strip().lower()
+    symbol = str(ticker or '').strip().upper()
+    if tipo not in VARIABLE_ASSET_TYPES:
+        return '', 'Classe de ativo não disponível nesta consulta.'
+    if tipo in ('stocks', 'reit'):
+        valid = re.fullmatch(r'[A-Z0-9][A-Z0-9.^=_-]{0,19}', symbol)
+    elif tipo == 'cripto':
+        valid = re.fullmatch(r'[A-Z0-9]{2,12}', symbol)
+    else:
+        valid = re.fullmatch(r'[A-Z0-9]{4,12}', symbol)
+    if not valid:
+        return '', 'Informe um ticker válido para a classe selecionada.'
+    return symbol, ''
+
+
+def _variable_period_dates(period):
+    today = datetime.now(TZ).date()
+    days = {'1mo': 31, '3mo': 93, '6mo': 186, '1y': 366, '2y': 731, '5y': 1827, '10y': 3653}
+    if period == 'ytd':
+        start = date(today.year, 1, 1)
+    elif period == 'max':
+        start = date(1990, 1, 1)
+    else:
+        start = today - timedelta(days=days.get(period, 366))
+    return start.isoformat(), today.isoformat()
+
+
+def _variable_market_response(provider, url, params=None, headers=None, timeout=12,
+                              cache_ttl=None, stale_ttl=None):
+    """Resposta JSON cacheada de um provedor sem deixar exceções escaparem da rota."""
+    try:
+        if provider == 'brapi':
+            response = _brapi_get(url, params=params, headers=headers, timeout=timeout,
+                                  cache_ttl=cache_ttl, stale_ttl=stale_ttl)
+        else:
+            response = _provider_get(provider, url, params=params, headers=headers or {}, timeout=timeout,
+                                     cache_ttl=cache_ttl or 1800, stale_ttl=stale_ttl or 86400, budgeted=True)
+        status = int(getattr(response, 'status_code', 0) or 0)
+        if status >= 400:
+            return {}, False, f'HTTP {status}'
+        payload = response.json()
+        if not isinstance(payload, dict):
+            return {}, False, 'A fonte retornou uma resposta em formato inesperado.'
+        stale = str(response.headers.get('X-LonelyWallet-Cache') or '').lower() == 'stale'
+        return payload, stale, ''
+    except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
+        return {}, False, safe_error_text(exc, 160)
+
+
+def _variable_brapi_headers():
+    token = _brapi_token()
+    return {'Authorization': f'Bearer {token}'} if token else {}
+
+
+def _variable_brapi_url(path):
+    return 'https://brapi.dev/api/' + str(path).lstrip('/')
+
+
+def _variable_yahoo_symbol(tipo, symbol):
+    # Assets brasileiros não são transformados silenciosamente em listagens americanas.
+    return symbol if tipo in ('stocks', 'reit') else symbol
+
+
+def _is_international_b3_etf(item):
+    ticker = str((item or {}).get('ticker') or '').upper()
+    name = str((item or {}).get('nome') or '').casefold()
+    known = {'IVVB11', 'NASD11', 'WRLD11', 'ACWI11', 'EURP11', 'USTK11', 'TECK11',
+             'BIVB39', 'BIEF39', 'BIEM39', 'BEWJ39', 'BIXU39', 'BIEU39', 'BCHI39',
+             'BIVW39', 'BQQQ39', 'BSPX39', 'BGLD39', 'BIAU39', 'BEME39'}
+    if ticker in known:
+        return True
+    markers = ('s&p', 'nasdaq', 'msci', 'world', 'global', 'eua', 'estados unidos',
+               'europe', 'europa', 'japan', 'japão', 'china', 'emerging markets',
+               'mercados emergentes', 'ftse', 'dow jones', 'sp 500', 'sp500', 'hang seng',
+               'us treasury', 'treasury', 'dolar', 'dólar')
+    return any(marker in name for marker in markers)
+
+
+def _variable_quote_list(tipo, query='', limit=10):
+    meta = VARIABLE_ASSET_TYPES[tipo]
+    params = {'limit': max(1, min(int(limit), 30)), 'sortBy': 'volume', 'sortOrder': 'desc'}
+    if query:
+        params['search'] = str(query)[:60]
+    if meta.get('market_type'):
+        params['type'] = meta['market_type']
+    if meta.get('market_subtype'):
+        params['subType'] = meta['market_subtype']
+    payload, stale, error = _variable_market_response(
+        'brapi', _variable_brapi_url('quote/list'), params=params,
+        headers=_variable_brapi_headers(), timeout=10, cache_ttl=6 * 3600, stale_ttl=7 * 86400)
+    items = []
+    for row in payload.get('stocks', []) if isinstance(payload.get('stocks'), list) else []:
+        if not isinstance(row, dict):
+            continue
+        ticker = str(row.get('stock') or row.get('symbol') or '').strip().upper()
+        if not ticker:
+            continue
+        normalized = {
+            'ticker': ticker,
+            'nome': str(row.get('name') or row.get('shortName') or ticker),
+            'preco': finite_number(row.get('close') or row.get('regularMarketPrice')),
+            'variacao': finite_number(row.get('change')),
+            'volume': finite_number(row.get('volume')),
+            'valor_mercado': finite_number(row.get('market_cap') or row.get('marketCap')),
+            'tipo': tipo,
+            'provider': 'brapi',
+            'logo': row.get('logo') or '',
+        }
+        if tipo != 'internacional' or _is_international_b3_etf(normalized):
+            items.append(normalized)
+    return items, stale, error
+
+
+def _variable_fii_list(query='', limit=10, sort_by='totalInvestors'):
+    """Consulta o catálogo próprio de FIIs; evita misturar FIIs a ações/fundos genéricos."""
+    params = {
+        'page': 1,
+        'limit': max(1, min(int(limit), 30)),
+        'sortBy': sort_by,
+        'sortOrder': 'desc',
+    }
+    if query:
+        params['search'] = str(query)[:60]
+    payload, stale, error = _variable_market_response(
+        'brapi', _variable_brapi_url('v2/fii/list'), params=params,
+        headers=_variable_brapi_headers(), timeout=12, cache_ttl=3 * 3600, stale_ttl=7 * 86400)
+    return normalize_fii_list(payload or {}), stale, error
+
+
+def _variable_yahoo_search(tipo, query):
+    headers = {'User-Agent': USER_AGENT, 'Accept': 'application/json'}
+    payload, stale, error = _variable_market_response(
+        'yahoo', 'https://query1.finance.yahoo.com/v1/finance/search',
+        params={'q': str(query)[:60], 'quotesCount': 12, 'newsCount': 0, 'enableFuzzyQuery': 'true'},
+        headers=headers, timeout=10, cache_ttl=6 * 3600, stale_ttl=2 * 86400)
+    items = []
+    for row in payload.get('quotes', []) if isinstance(payload.get('quotes'), list) else []:
+        if not isinstance(row, dict):
+            continue
+        quote_type = str(row.get('quoteType') or '').upper()
+        ticker = str(row.get('symbol') or '').strip().upper()
+        if tipo in ('reit', 'stocks') and quote_type not in ('EQUITY', 'ETF'):
+            continue
+        if tipo == 'fii':
+            # Yahoo identifica FIIs brasileiros com sufixo .SA; devolvemos o ticker B3 puro.
+            if not ticker.endswith('.SA'):
+                continue
+            ticker = ticker[:-3]
+            if not re.fullmatch(r'[A-Z]{4,6}11', ticker):
+                continue
+        if not ticker or not re.fullmatch(r'[A-Z0-9.^=_-]{1,20}', ticker):
+            continue
+        items.append({
+            'ticker': ticker,
+            'nome': str(row.get('longname') or row.get('shortname') or ticker),
+            'preco': None, 'tipo': tipo, 'provider': 'Yahoo Finance',
+            'exchange': str(row.get('exchDisp') or row.get('exchange') or ''),
+        })
+    return items[:10], stale, error
+
+
+def _variable_yahoo_trending(limit=8):
+    payload, stale, error = _variable_market_response(
+        'yahoo', 'https://query1.finance.yahoo.com/v1/finance/trending/US',
+        params={'count': max(1, min(int(limit) * 2, 30))},
+        headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+        timeout=10, cache_ttl=30 * 60, stale_ttl=6 * 3600)
+    finance = payload.get('finance') if isinstance(payload.get('finance'), dict) else {}
+    result = (finance.get('result') or [{}])
+    rows = result[0].get('quotes', []) if result and isinstance(result[0], dict) else []
+    items = []
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, dict):
+            continue
+        ticker = str(row.get('symbol') or '').strip().upper()
+        quote_type = str(row.get('quoteType') or '').upper()
+        if not ticker or quote_type not in ('EQUITY', 'ETF'):
+            continue
+        items.append({'ticker': ticker, 'nome': str(row.get('shortName') or row.get('longName') or ticker),
+                      'preco': None, 'tipo': 'stocks', 'provider': 'Yahoo Finance'})
+        if len(items) >= limit:
+            break
+    return items, stale, error
+
+
+def _variable_crypto_search(query):
+    known = [
+        ('BTC', 'Bitcoin'), ('ETH', 'Ethereum'), ('USDT', 'Tether'), ('BNB', 'BNB'),
+        ('XRP', 'XRP'), ('SOL', 'Solana'), ('USDC', 'USD Coin'), ('ADA', 'Cardano'),
+        ('DOGE', 'Dogecoin'), ('TRX', 'TRON'), ('AVAX', 'Avalanche'), ('LINK', 'Chainlink'),
+        ('DOT', 'Polkadot'), ('LTC', 'Litecoin'), ('BCH', 'Bitcoin Cash'),
+    ]
+    q = str(query or '').strip().casefold()
+    headers = _variable_brapi_headers()
+    payload, _stale, _error = _variable_market_response(
+        'brapi', _variable_brapi_url('v2/crypto/available'),
+        params={'search': str(query or '')[:40]} if query else {},
+        headers=headers, timeout=10, cache_ttl=12 * 3600, stale_ttl=3 * 86400)
+    available = payload.get('coins') if isinstance(payload.get('coins'), list) else []
+    name_by_ticker = {ticker: name for ticker, name in known}
+    if available:
+        rows = [str(item).strip().upper() for item in available if isinstance(item, str) and re.fullmatch(r'[A-Z0-9]{2,12}', item.strip().upper())]
+        return [{'ticker': ticker, 'nome': name_by_ticker.get(ticker, ticker), 'preco': None,
+                 'tipo': 'cripto', 'provider': 'brapi'} for ticker in rows[:10]]
+    return [{'ticker': ticker, 'nome': name, 'preco': None, 'tipo': 'cripto', 'provider': 'brapi'}
+            for ticker, name in known if q in ticker.casefold() or q in name.casefold()][:10]
+
+
 @app.route('/api/ativos/busca')
+@app.route('/api/consulta-ativos/busca')
 def busca_ativos():
     termo = str(request.args.get('q', '')).strip()
     tipo = str(request.args.get('tipo', 'acao')).lower()
-    if len(termo) < 2:
+    if tipo not in VARIABLE_ASSET_TYPES:
+        return jsonify(itens=[], mensagem='Selecione uma classe de renda variável válida.'), 400
+    min_length = 1 if tipo in ('stocks', 'reit', 'cripto') else 2
+    if len(termo) < min_length:
         return jsonify(itens=[])
+    if tipo == 'fii':
+        items, stale, error = _variable_fii_list(termo, 10, 'totalInvestors')
+        items = [{**item, 'tipo': 'fii', 'provider': 'brapi'} for item in items]
+        if not items:
+            items, yahoo_stale, yahoo_error = _variable_yahoo_search('fii', termo)
+            stale = stale or yahoo_stale
+            error = yahoo_error or error
+    elif tipo in ('acao', 'etf', 'internacional', 'bdr'):
+        items, stale, error = _variable_quote_list(tipo, termo, 10)
+    elif tipo in ('stocks', 'reit'):
+        items, stale, error = _variable_yahoo_search(tipo, termo)
+    else:
+        items, stale, error = _variable_crypto_search(termo), False, ''
+    return jsonify(itens=items, tipo=tipo, provider=VARIABLE_ASSET_TYPES[tipo]['source'], stale=stale,
+                   mensagem=('A fonte não retornou sugestões. Você ainda pode consultar o ticker digitando-o por completo.' if not items and not error else (error if not items else '')))
 
-    # O endpoint de listagem da brapi permite filtrar por ticker/nome e subtipo.
-    params = {'search': termo, 'limit': 10, 'sortBy': 'name', 'sortOrder': 'asc'}
-    if tipo == 'acao':
-        params['type'] = 'stock'
-    elif tipo == 'fii':
-        params.update({'type': 'fund', 'subType': 'fii'})
-    elif tipo == 'etf':
-        params.update({'type': 'fund', 'subType': 'etf'})
-    elif tipo == 'bdr':
-        params['type'] = 'bdr'
-    elif tipo == 'stocks':
-        params['type'] = 'stock'
-    elif tipo in ('internacional', 'cripto', 'renda_fixa', 'reit', 'tesouro', 'fundo', 'outros'):
-        return jsonify(itens=[], mensagem='Busca automática ainda não disponível para esta classe. Digite o ticker manualmente.')
 
-    headers = {'Authorization': f'Bearer {_brapi_token()}'} if _brapi_token() else {}
-    try:
-        response = _brapi_get('https://brapi.dev/api/quote/list',
-                                params=params, headers=headers, timeout=8, cache_ttl=6 * 3600, stale_ttl=7 * 86400)
-        response.raise_for_status()
-        payload = response.json()
-        itens = []
-        for item in payload.get('stocks', []):
-            ticker = str(item.get('stock') or item.get('symbol') or '').upper()
-            if not ticker:
+@app.route('/api/consulta-ativos/ranking')
+def ranking_consulta_ativos():
+    tipo = str(request.args.get('tipo') or 'todos').strip().lower()
+    groups = []
+    if tipo in ('todos', 'acao', 'fii', 'etf', 'internacional', 'bdr'):
+        for key in ('acao', 'fii', 'etf', 'internacional', 'bdr'):
+            if tipo not in ('todos', key) and not (tipo == 'internacional' and key == 'etf'):
                 continue
-            itens.append({
-                'ticker': ticker,
-                'nome': item.get('name') or ticker,
-                'preco': item.get('close') or item.get('regularMarketPrice'),
-                'tipo': tipo
-            })
-        return jsonify(itens=itens)
-    except requests.RequestException:
-        return jsonify(itens=[], mensagem='Não foi possível consultar a lista de ativos agora.'), 502
+            if key == 'fii':
+                items, stale, error = _variable_fii_list('', 12, 'totalInvestors')
+                items = [{**item, 'tipo': 'fii', 'provider': 'brapi'} for item in items]
+                if not items:
+                    # Fallback claramente identificado como destaques para consulta,
+                    # não como ranking quantitativo quando a listagem Pro está indisponível.
+                    popular_fiis = [
+                        ('HGLG11', 'Pátria Log'), ('MXRF11', 'Maxi Renda'),
+                        ('KNRI11', 'Kinea Renda Imobiliária'), ('XPLG11', 'XP Log'),
+                        ('VISC11', 'Vinicius Shopping Centers'), ('XPML11', 'XP Malls'),
+                        ('CPTS11', 'Capitânia Securities II'), ('BTLG11', 'BTG Pactual Logística'),
+                        ('RBRR11', 'RBR Rendimento High Grade'), ('HGRU11', 'Pátria Renda Urbana'),
+                        ('IRDM11', 'Iridium Recebíveis Imobiliários'), ('BCFF11', 'BTG Fundo de Fundos'),
+                    ]
+                    items = [{'ticker': ticker, 'nome': name, 'preco': None, 'pvp': None,
+                              'dy12m': None, 'tipo': 'fii', 'provider': 'Lista de referência'}
+                             for ticker, name in popular_fiis[:8]]
+                    error = error or 'Listagem fundamentalista FII indisponível; exibindo uma seleção de tickers populares.'
+            else:
+                items, stale, error = _variable_quote_list(key, '', 30 if key == 'internacional' else 6)
+            if key == 'internacional':
+                # ETFs internacionais listados na B3 são a família subType=etf.
+                items = [item for item in items if _is_international_b3_etf(item)][:6]
+                if not items:
+                    items = [{'ticker': t, 'nome': n, 'preco': None, 'tipo': 'internacional', 'provider': 'brapi'}
+                             for t, n in [('IVVB11', 'iShares S&P 500'), ('NASD11', 'Trend Nasdaq 100'), ('WRLD11', 'Investo FTSE Global')]]
+            if items:
+                ranking_kind = ('investors' if key == 'fii' else 'volume')
+                if key == 'internacional' or any(item.get('provider') == 'Lista de referência' for item in items):
+                    ranking_kind = 'destaques'
+                groups.append({'tipo': key, 'label': VARIABLE_ASSET_TYPES[key]['label'], 'items': items, 'ranking': ranking_kind})
+    if tipo in ('todos', 'stocks'):
+        trending, _stale, _error = _variable_yahoo_trending(6)
+        if not trending:
+            trending = [{'ticker': t, 'nome': n, 'tipo': 'stocks', 'provider': 'Yahoo Finance'} for t, n in
+                        [('AAPL', 'Apple'), ('MSFT', 'Microsoft'), ('NVDA', 'NVIDIA'), ('AMZN', 'Amazon'), ('GOOGL', 'Alphabet'), ('META', 'Meta Platforms')]]
+        groups.append({'tipo': 'stocks', 'label': 'Stocks', 'ranking': 'destaques', 'items': trending})
+    if tipo in ('todos', 'reit'):
+        groups.append({'tipo': 'reit', 'label': 'REITs', 'ranking': 'destaques', 'items': [
+            {'ticker': t, 'nome': n, 'tipo': 'reit', 'provider': 'Yahoo Finance'} for t, n in
+            [('O', 'Realty Income'), ('PLD', 'Prologis'), ('VICI', 'VICI Properties'), ('WELL', 'Welltower'), ('SPG', 'Simon Property')]
+        ]})
+    if tipo in ('todos', 'cripto'):
+        groups.append({'tipo': 'cripto', 'label': 'Criptomoedas', 'ranking': 'destaques', 'items': _variable_crypto_search('')[:6]})
+    groups = [group for group in groups if group.get('items')]
+    return jsonify(ok=True, groups=groups, requested_at=datetime.now(TZ).isoformat(timespec='seconds'))
 
+
+def _fii_history_from_payload(payload, symbol):
+    rows = normalize_fii_history(payload, symbol)
+    if rows:
+        return rows
+    return []
+
+
+def _fii_period_history(symbol, period, headers):
+    start_date, end_date = _variable_period_dates(period)
+    payload, stale, error = _variable_market_response(
+        'brapi', _variable_brapi_url('v2/fii/historical'),
+        params={'symbols': symbol, 'startDate': start_date, 'endDate': end_date, 'sortOrder': 'asc'},
+        headers=headers, timeout=16, cache_ttl=24 * 3600, stale_ttl=30 * 86400)
+    return _fii_history_from_payload(payload, symbol), stale, error
+
+
+def _fii_detail(symbol, period):
+    """Consulta a ficha completa de FII, preservando todos os campos retornados.
+
+    Além dos módulos atuais, consulta os históricos mensais/trimestrais, informes
+    anuais e demonstrações financeiras. Cada módulo falha de forma independente;
+    um 403 de um endpoint não apaga dados que outro endpoint conseguiu entregar.
+    """
+    headers = _variable_brapi_headers()
+    warnings = []
+    base = 'https://brapi.dev/api/v2/fii/'
+    now = datetime.now(TZ).date()
+    start_5y = date(now.year - 5, 1, 1)
+    start_5y_iso = start_5y.isoformat()
+    end_iso = now.isoformat()
+
+    # A documentação da brapi informa que, sem token, os módulos dedicados de
+    # FIIs aceitam HGLG11 e MXRF11. Para outros tickers não disparamos dez
+    # requisições que terminariam em 403: preservamos Yahoo para preço/histórico
+    # e explicamos a restrição da fonte.
+    advanced_allowed = bool(_brapi_token()) or symbol in ('HGLG11', 'MXRF11')
+    requests_to_make = {
+        'indicators': (base + 'indicators', {'symbols': symbol}, 12 * 3600, 7 * 86400),
+        'properties': (base + 'properties', {'symbols': symbol, 'sortBy': 'revenueShare', 'sortOrder': 'desc'}, 12 * 3600, 30 * 86400),
+        'reports': (base + 'reports', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'limit': 100, 'page': 1, 'sortBy': 'referenceDate', 'sortOrder': 'desc'}, 12 * 3600, 30 * 86400),
+        'portfolio': (base + 'portfolio', {'symbols': symbol}, 24 * 3600, 30 * 86400),
+        'dividends': (base + 'dividends', {'symbols': symbol, 'startDate': '2000-01-01', 'endDate': end_iso, 'sortBy': 'paymentDate', 'sortOrder': 'desc'}, 12 * 3600, 30 * 86400),
+        'historical': (base + 'historical', {'symbols': symbol, 'startDate': _variable_period_dates(period)[0], 'endDate': end_iso, 'sortOrder': 'asc'}, 24 * 3600, 30 * 86400),
+        'indicators_history': (base + 'indicators/history', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'sortBy': 'referenceDate', 'sortOrder': 'asc'}, 24 * 3600, 60 * 86400),
+        'properties_history': (base + 'properties/history', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'sortBy': 'referenceDate', 'sortOrder': 'asc'}, 24 * 3600, 60 * 86400),
+        'portfolio_history': (base + 'portfolio/history', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'sortBy': 'referenceDate', 'sortOrder': 'asc'}, 24 * 3600, 60 * 86400),
+        'annual_reports': (base + 'annual-reports', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'sortOrder': 'desc', 'page': 1, 'limit': 100}, 24 * 3600, 90 * 86400),
+        'financials': (base + 'financials', {'symbols': symbol, 'startDate': '2016-01-01', 'endDate': end_iso, 'sortOrder': 'desc', 'page': 1, 'limit': 100}, 24 * 3600, 90 * 86400),
+    }
+    results = {}
+    module_status = {}
+    stale = False
+    if advanced_allowed:
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            futures = {
+                executor.submit(_variable_market_response, 'brapi', url, params, headers, 16, ttl, stale_ttl): key
+                for key, (url, params, ttl, stale_ttl) in requests_to_make.items()
+            }
+            for future in as_completed(futures):
+                key = futures[future]
+                try:
+                    payload, is_stale, error = future.result()
+                except Exception as exc:
+                    payload, is_stale, error = {}, False, safe_error_text(exc, 140)
+                results[key] = payload if isinstance(payload, dict) else {}
+                stale = stale or is_stale
+                module_status[key] = {
+                    'available': bool(payload), 'stale': bool(is_stale), 'error': error or '',
+                    'source': 'brapi',
+                }
+                if error:
+                    if error in ('HTTP 401', 'HTTP 403'):
+                        warnings.append(f'O módulo {key} não foi liberado pela credencial/plano brapi (HTTP {error.split()[-1]}).')
+                    else:
+                        warnings.append(f'Não foi possível consultar o módulo {key}: {error}.')
+
+        # Se um token configurado não tiver permissão FII Pro, tenta a rota
+        # pública sem autenticação para os dois FIIs que a brapi documenta como
+        # disponíveis nesse modo. Isso evita que um token de plano básico bloqueie
+        # a cobertura pública de HGLG11/MXRF11.
+        if symbol in ('HGLG11', 'MXRF11') and headers:
+            for key, (url, params, ttl, stale_ttl) in requests_to_make.items():
+                status = module_status.get(key) or {}
+                if status.get('error') not in ('HTTP 401', 'HTTP 403'):
+                    continue
+                public_payload, public_stale, public_error = _variable_market_response(
+                    'brapi', url, params, {}, 16, ttl, stale_ttl)
+                if isinstance(public_payload, dict) and public_payload:
+                    results[key] = public_payload
+                    module_status[key] = {
+                        'available': True, 'stale': bool(public_stale), 'error': '',
+                        'source': 'brapi', 'authFallback': 'Sem token · cobertura pública',
+                    }
+                    stale = stale or public_stale
+                    warnings.append(f'O módulo {key} foi consultado sem token após a credencial configurada não liberar FII Pro.')
+                else:
+                    status['publicFallbackError'] = public_error or 'sem dados na rota pública'
+                    module_status[key] = status
+
+        # Relatórios mensais, anuais e demonstrações financeiras são paginados.
+        # Percorremos todas as páginas anunciadas pela própria API, preservando
+        # os payloads originais por página e sem cortar os registros retornados.
+        paginated_keys = {'reports': 'reports', 'annual_reports': 'reports', 'financials': 'financials'}
+        for key, collection_key in paginated_keys.items():
+            first_payload = results.get(key) or {}
+            if not isinstance(first_payload, dict) or not first_payload:
+                continue
+            def _page_container(payload):
+                if isinstance(payload.get(collection_key), list):
+                    return payload
+                nested = payload.get('data') if isinstance(payload.get('data'), dict) else None
+                if nested and isinstance(nested.get(collection_key), list):
+                    return nested
+                return payload
+            first_container = _page_container(first_payload)
+            first_pagination = first_payload.get('pagination')
+            if not isinstance(first_pagination, dict):
+                first_pagination = first_container.get('pagination') if isinstance(first_container, dict) else {}
+            if not isinstance(first_pagination, dict):
+                first_pagination = {}
+            try:
+                total_pages = max(1, int(first_pagination.get('totalPages') or first_pagination.get('total_pages') or 1))
+            except (TypeError, ValueError):
+                total_pages = 1
+            has_next = bool(first_pagination.get('hasNextPage') or first_pagination.get('has_next_page'))
+            if total_pages <= 1 and not has_next:
+                module_status.setdefault(key, {})['pagesFetched'] = 1
+                module_status.setdefault(key, {})['recordsReturned'] = len(first_container.get(collection_key) or [])
+                continue
+            all_pages = [first_payload]
+            all_rows = list(first_container.get(collection_key) or [])
+            page_number = 2
+            max_pages = min(max(total_pages, 2), 100)
+            while page_number <= max_pages:
+                page_params = dict(requests_to_make[key][1])
+                page_params['page'] = page_number
+                page_headers = {} if module_status.get(key, {}).get('authFallback') else headers
+                page_payload, page_stale, page_error = _variable_market_response(
+                    'brapi', requests_to_make[key][0], page_params, page_headers, 16,
+                    requests_to_make[key][2], requests_to_make[key][3])
+                if page_error or not isinstance(page_payload, dict) or not page_payload:
+                    warnings.append(f'Não foi possível completar a paginação do módulo {key}, página {page_number}: {page_error or "resposta vazia"}.')
+                    module_status.setdefault(key, {})['paginationIncomplete'] = True
+                    break
+                page_container = _page_container(page_payload)
+                page_rows = page_container.get(collection_key) if isinstance(page_container, dict) else None
+                if not isinstance(page_rows, list) or not page_rows:
+                    break
+                all_rows.extend(page_rows)
+                all_pages.append(page_payload)
+                stale = stale or page_stale
+                page_pagination = page_payload.get('pagination')
+                if not isinstance(page_pagination, dict):
+                    page_pagination = page_container.get('pagination') if isinstance(page_container, dict) else {}
+                page_pagination = page_pagination if isinstance(page_pagination, dict) else {}
+                try:
+                    page_total = int(page_pagination.get('totalPages') or page_pagination.get('total_pages') or total_pages)
+                except (TypeError, ValueError):
+                    page_total = total_pages
+                if not (page_pagination.get('hasNextPage') or page_pagination.get('has_next_page') or page_number < page_total):
+                    break
+                page_number += 1
+            combined = dict(first_payload)
+            combined_container = dict(first_container)
+            combined_container[collection_key] = all_rows
+            if first_container is first_payload:
+                combined.update(combined_container)
+            else:
+                combined['data'] = combined_container
+            combined['pagination_pages'] = all_pages
+            results[key] = combined
+            status = module_status.setdefault(key, {})
+            status['pagesFetched'] = len(all_pages)
+            status['recordsReturned'] = len(all_rows)
+            if total_pages > 100:
+                status['paginationIncomplete'] = True
+                warnings.append(f'O módulo {key} possui mais de 100 páginas; a consulta foi interrompida por segurança. Confira o payload integral e o status do módulo.')
+    else:
+        reason = 'A documentação da brapi limita, sem token, os módulos detalhados de FIIs a HGLG11 e MXRF11. Configure um token com cobertura FII Pro para consultar este fundo.'
+        warnings.append(reason)
+        for key in requests_to_make:
+            module_status[key] = {'available': False, 'stale': False, 'error': reason, 'source': 'brapi', 'skipped': True}
+
+    indicators = normalize_fii_indicators(results.get('indicators') or {}, symbol)
+    # A listagem também traz um subconjunto de indicadores; completa apenas
+    # lacunas e nunca sobrescreve um valor direto do endpoint de indicadores.
+    listing, list_stale, list_error = ([], False, '')
+    if advanced_allowed:
+        listing, list_stale, list_error = _variable_fii_list(symbol, 5, 'totalInvestors')
+    listing_row = next((item for item in listing if item.get('ticker') == symbol), {})
+    if listing_row:
+        listing_fallback = {
+            'symbol': listing_row.get('ticker'), 'name': listing_row.get('nome'),
+            'price': listing_row.get('preco'), 'priceToNav': listing_row.get('pvp'),
+            'dividendYield12m': listing_row.get('dy12m'), 'navPerShare': listing_row.get('nav_per_share'),
+            'totalInvestors': listing_row.get('cotistas'), 'segmentType': listing_row.get('segmento'),
+            'administratorName': listing_row.get('administrador'), 'cnpj': listing_row.get('cnpj'),
+        }
+        for key, value in listing_fallback.items():
+            if indicators.get(key) in (None, '') and value not in (None, ''):
+                indicators[key] = value
+    module_status['listing'] = {'available': bool(listing_row), 'stale': bool(list_stale),
+                                'error': list_error or '', 'source': 'brapi'}
+    stale = stale or list_stale
+    if list_error and not listing_row and not indicators:
+        warnings.append(f'Não foi possível obter indicadores resumidos pela listagem de FIIs: {list_error}.')
+
+    properties = normalize_fii_properties(results.get('properties') or {}, symbol)
+    reports = normalize_fii_reports(results.get('reports') or {}, symbol)
+    dividends = normalize_fii_dividends(results.get('dividends') or {}, symbol)
+    portfolio = normalize_fii_portfolio(results.get('portfolio') or {}, symbol)
+    if not properties.get('properties') and portfolio.get('properties'):
+        properties = {
+            'symbol': symbol, 'referenceDate': portfolio.get('referenceDate'),
+            'summary': portfolio.get('summary', {}).get('properties', {}) if isinstance(portfolio.get('summary'), dict) else {},
+            'properties': portfolio.get('properties') or [], 'raw': portfolio.get('raw') or {},
+        }
+    history = _fii_history_from_payload(results.get('historical') or {}, symbol)
+    report = reports[0] if reports else {}
+    report_fields = report.get('fields') if isinstance(report.get('fields'), dict) else {}
+    for key, value in report_fields.items():
+        if indicators.get(key) in (None, '') and value not in (None, ''):
+            indicators[key] = value
+    # O informe mensal complementa indicadores, sem substituir os valores diretos.
+    report_fallback = {
+        'symbol': report.get('symbol') or symbol,
+        'name': report.get('name') or report.get('fundName'),
+        'equity': report.get('equity'), 'totalAssets': report.get('totalAssets'),
+        'sharesOutstanding': report.get('sharesOutstanding'),
+        'totalInvestors': report.get('totalInvestors') or report.get('investors'),
+        'navPerShare': report.get('navPerShare'), 'segmentType': report.get('segmentType'),
+        'administratorName': report.get('administratorName'), 'cnpj': report.get('cnpj'),
+    }
+    for key, value in report_fallback.items():
+        if indicators.get(key) in (None, '') and value not in (None, ''):
+            indicators[key] = value
+    if indicators.get('navPerShare') in (None, '') and finite_number(indicators.get('equity')) is not None and finite_number(indicators.get('sharesOutstanding')):
+        shares = finite_number(indicators.get('sharesOutstanding'))
+        if shares > 0:
+            indicators['navPerShare'] = finite_number(indicators.get('equity')) / shares
+
+    quote_url = _variable_brapi_url(f'quote/{symbol}')
+    quote_params = {'range': '1d', 'interval': '1d'}
+    quote_payload, quote_stale, quote_error = _variable_market_response(
+        'brapi', quote_url, params=quote_params, headers=headers,
+        timeout=12, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400)
+    quote_auth_fallback = ''
+    if symbol in ('HGLG11', 'MXRF11') and headers and quote_error in ('HTTP 401', 'HTTP 403'):
+        public_quote, public_quote_stale, public_quote_error = _variable_market_response(
+            'brapi', quote_url, params=quote_params, headers={}, timeout=12,
+            cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400)
+        if isinstance(public_quote, dict) and public_quote:
+            quote_payload, quote_stale, quote_error = public_quote, public_quote_stale, ''
+            quote_auth_fallback = 'Sem token · cobertura pública'
+            stale = stale or public_quote_stale
+    module_status['quote'] = {'available': bool(quote_payload), 'stale': bool(quote_stale),
+                              'error': quote_error or '', 'source': 'brapi',
+                              'authFallback': quote_auth_fallback}
+    normalized_quote = normalize_stock_payload(quote_payload or {})
+    quote = normalized_quote.get('quote') or {}
+    price = _first_positive_price(indicators.get('price'), quote.get('regularMarketPrice'), quote.get('close'), quote.get('price'))
+    if not quote.get('longName') and indicators.get('name'):
+        quote['longName'] = indicators.get('name')
+    if price <= 0:
+        fallback = cotacao_cacheada(symbol) or {}
+        price = _first_positive_price(fallback.get('regularMarketPrice'), fallback.get('close'), fallback.get('price'))
+        for key, value in fallback.items():
+            quote.setdefault(key, value)
+    if price > 0:
+        quote['regularMarketPrice'] = price
+    if indicators.get('priceToNav') in (None, ''):
+        nav_per_share = finite_number(indicators.get('navPerShare'))
+        if price > 0 and nav_per_share is not None and nav_per_share > 0:
+            indicators['priceToNav'] = price / nav_per_share
+            indicators['priceToNavCalculated'] = True
+    if indicators:
+        quote.setdefault('longName', indicators.get('name') or indicators.get('fundName') or symbol)
+        if indicators.get('monthlyReturn') is not None:
+            quote['monthlyReturn'] = indicators.get('monthlyReturn')
+
+    yahoo_fallback_used = False
+    yahoo_raw = {}
+    if price <= 0 or not history or not dividends:
+        yahoo_symbol = symbol if symbol.endswith('.SA') else symbol + '.SA'
+        yahoo_payload, yahoo_stale, yahoo_error = _variable_market_response(
+            'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
+            params={'range': period, 'interval': '1d', 'events': 'div,splits'},
+            headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'}, timeout=14,
+            cache_ttl=30 * 60, stale_ttl=3 * 86400)
+        yahoo_normalized = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol)
+        yahoo_raw = yahoo_normalized.get('raw') or {}
+        yahoo_quote = yahoo_normalized.get('quote') or {}
+        yahoo_history = yahoo_normalized.get('history') or []
+        yahoo_dividends = yahoo_normalized.get('dividends') or []
+        if price <= 0 and _first_positive_price(yahoo_quote.get('regularMarketPrice')) > 0:
+            price = _first_positive_price(yahoo_quote.get('regularMarketPrice'))
+            quote.update({key: value for key, value in yahoo_quote.items() if value not in (None, '')})
+            quote['regularMarketPrice'] = price
+            yahoo_fallback_used = True
+        if not history and yahoo_history:
+            history = yahoo_history
+            yahoo_fallback_used = True
+        if not dividends and yahoo_dividends:
+            dividends = yahoo_dividends
+            yahoo_fallback_used = True
+        stale = stale or yahoo_stale
+        module_status['yahoo_fallback'] = {
+            'available': bool(yahoo_quote or yahoo_history or yahoo_dividends),
+            'stale': bool(yahoo_stale), 'error': yahoo_error or '', 'source': 'Yahoo Finance',
+        }
+        if yahoo_error and not (price > 0 or history or dividends):
+            warnings.append(f'Fallback de cotação/histórico FII no Yahoo Finance indisponível: {yahoo_error}.')
+
+    indicators_history = normalize_fii_records(
+        results.get('indicators_history') or {}, symbol, 'history', 'indicatorsHistory', 'fiis', 'data', 'items')
+    properties_history = normalize_fii_records(
+        results.get('properties_history') or {}, symbol, 'history', 'propertiesHistory', 'fiis', 'data', 'items')
+    portfolio_history = normalize_fii_records(
+        results.get('portfolio_history') or {}, symbol, 'history', 'portfolioHistory', 'fiis', 'data', 'items')
+    annual_reports = normalize_fii_records(
+        results.get('annual_reports') or {}, symbol, 'annualReports', 'reports', 'fiis', 'data', 'items')
+    financials = normalize_fii_records(
+        results.get('financials') or {}, symbol, 'financials', 'statements', 'fiis', 'data', 'items')
+
+    # Mantém o P/VP calculado separado do valor publicado e identifica a operação.
+    if indicators.get('priceToNav') in (None, ''):
+        nav_per_share = finite_number(indicators.get('navPerShare'))
+        if price > 0 and nav_per_share is not None and nav_per_share > 0:
+            indicators['priceToNav'] = price / nav_per_share
+            indicators['priceToNavCalculated'] = True
+
+    if not indicators:
+        warnings.append('A fonte não retornou os indicadores atuais deste FII. Confira o token e a cobertura do plano; preço/histórico podem continuar disponíveis por fontes complementares.')
+    elif not any(indicators.get(key) not in (None, '') for key in ('priceToNav', 'dividendYield12m', 'navPerShare', 'totalInvestors')):
+        warnings.append('A fonte retornou cadastro parcial, mas não retornou P/VP, DY, valor patrimonial por cota ou cotistas.')
+    if not history:
+        warnings.append('Histórico de preços do FII não retornado para o período selecionado.')
+    if not dividends:
+        warnings.append('Histórico de rendimentos/amortizações não retornado para este fundo ou período.')
+    if not properties.get('properties'):
+        warnings.append('A fonte não retornou lista de imóveis para o último informe. Fundos de papel podem não possuir imóveis físicos; confira também a composição financeira.')
+    if not portfolio.get('positions'):
+        warnings.append('A composição detalhada da carteira não foi retornada para o informe trimestral disponível.')
+    if not reports:
+        warnings.append('Nenhum informe mensal foi retornado para este FII.')
+    if not indicators_history:
+        warnings.append('Histórico mensal de indicadores não retornado para este FII.')
+    if not properties_history:
+        warnings.append('Histórico trimestral de vacância/imóveis não retornado para este FII.')
+    if not portfolio_history:
+        warnings.append('Histórico trimestral de composição da carteira não retornado para este FII.')
+    if not annual_reports:
+        warnings.append('Informes anuais não retornados para este FII.')
+    if not financials:
+        warnings.append('Demonstrações financeiras auditadas não retornadas para este FII.')
+    if properties and properties.get('referenceDate'):
+        warnings.append(f'Imóveis e vacância referem-se ao informe de {normalize_stock_date(properties.get("referenceDate")) or properties.get("referenceDate")}.')
+    if yahoo_fallback_used:
+        warnings.append('Cotação, histórico ou rendimentos foram complementados pelo Yahoo Finance (.SA). Fonte complementar, não oficial; não substitui os informes da CVM.')
+    if indicators.get('priceToNavCalculated'):
+        warnings.append('P/VP calculado pelo Lonely Wallet: cotação ÷ valor patrimonial por cota; o valor não foi retornado diretamente pela fonte.')
+    if stale or quote_stale:
+        warnings.append('Uma ou mais fontes retornaram dados de cache de contingência; consulte as datas de referência antes de comparar informações.')
+    if quote_error and price <= 0:
+        warnings.append(f'Cotação indisponível: {quote_error}.')
+
+    # Estrutura bruta disponível para auditoria/expansão da interface. Não se
+    # limita ao conjunto de campos que já possui cartão formatado no frontend.
+    raw_data = {key: value for key, value in results.items() if isinstance(value, dict)}
+    raw_data['quote'] = quote_payload if isinstance(quote_payload, dict) else {}
+    if yahoo_raw:
+        raw_data['yahoo_fallback'] = yahoo_raw
+    has_usable_data = bool(
+        price > 0 or any(value not in (None, '') for value in indicators.values())
+        or history or dividends or report or properties.get('properties')
+        or portfolio.get('positions') or indicators_history or annual_reports or financials
+    )
+    if not has_usable_data:
+        warnings.append('Nenhuma informação de mercado ou informe foi retornada. Verifique o ticker e a cobertura das fontes.')
+    return {
+        'ok': has_usable_data, 'tipo': 'fii', 'ticker': symbol,
+        'quote': quote, 'profile': {}, 'statistics': {}, 'financial': {},
+        'history': history, 'dividends': dividends,
+        'fii': {
+            'indicators': indicators, 'properties': properties, 'report': report,
+            'reports': reports, 'portfolio': portfolio,
+            'indicators_history': indicators_history,
+            'properties_history': properties_history,
+            'portfolio_history': portfolio_history,
+            'annual_reports': annual_reports,
+            'financials': financials,
+            'raw_data': raw_data,
+            'module_status': module_status,
+        },
+        'updated_at': _quote_updated_at(quote), 'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
+        'provider': 'brapi + Yahoo Finance' if yahoo_fallback_used else 'brapi',
+        'stale': bool(stale or quote_stale), 'warnings': list(dict.fromkeys(warnings)),
+    }
+
+
+def _stock_market_detail(tipo, symbol, period):
+    headers = _variable_brapi_headers()
+    endpoint = _variable_brapi_url(f'quote/{symbol}')
+    cache_ttl = _brapi_market_cache_ttl()
+    params = {'range': period, 'interval': '1d', 'dividends': 'true'}
+    if tipo == 'acao':
+        # Cinco anos-calendário completos: 1º de janeiro de cinco anos antes
+        # até hoje. A consulta rolling range=5y cortaria parte do primeiro ano.
+        today = datetime.now(TZ).date()
+        params = {'startDate': date(today.year - 5, 1, 1).isoformat(),
+                  'endDate': today.isoformat(), 'interval': '1d', 'dividends': 'true',
+                  'modules': 'summaryProfile,defaultKeyStatistics,financialData'}
+    payload, stale, error = _variable_market_response(
+        'brapi', endpoint, params=params, headers=headers,
+        timeout=18, cache_ttl=cache_ttl, stale_ttl=30 * 86400)
+    if error and tipo == 'acao':
+        # Fallback sem módulos de fundamentos, mantendo as datas completas para o Bazin.
+        fallback, stale_fallback, fallback_error = _variable_market_response(
+            'brapi', endpoint, params={'startDate': params['startDate'], 'endDate': params['endDate'],
+                                       'interval': '1d', 'dividends': 'true'},
+            headers=headers, timeout=18, cache_ttl=cache_ttl, stale_ttl=30 * 86400)
+        if fallback:
+            payload, stale, error = fallback, stale_fallback, ''
+        elif fallback_error:
+            error = fallback_error
+    normalized = normalize_stock_payload(payload or {})
+    quote = normalized.get('quote') or {}
+    if not quote.get('regularMarketPrice'):
+        fallback_quote = cotacao_cacheada(symbol) or cotacao(symbol) or {}
+        for key, value in fallback_quote.items():
+            quote.setdefault(key, value)
+    price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('close'), quote.get('price'))
+    if price > 0:
+        quote['regularMarketPrice'] = price
+    warnings = []
+    if not payload:
+        warnings.append('A fonte não retornou os dados detalhados deste ativo. Confira o ticker, o token e a cobertura do plano.')
+    if not normalized.get('profile') and tipo == 'acao':
+        warnings.append('Perfil cadastral não retornado para este ticker ou plano.')
+    if not normalized.get('statistics') and tipo == 'acao':
+        warnings.append('Indicadores fundamentalistas indisponíveis para esta consulta.')
+    if not normalized.get('history'):
+        warnings.append('Histórico de preços não retornado.')
+    if not normalized.get('dividends') and tipo == 'acao':
+        warnings.append('Histórico de dividendos/JCP não retornado; o método Bazin ficará indisponível.')
+    if stale:
+        warnings.append('A cotação foi obtida de cache de contingência; confira a data da última atualização.')
+    bazin = calculate_bazin(normalized.get('dividends') or [], 6.0, datetime.now(TZ).date()) if tipo == 'acao' else {'available': False, 'reason': 'O método Bazin é apresentado apenas para ações.'}
+    return {
+        'ok': True, 'tipo': tipo, 'ticker': symbol, 'quote': quote,
+        'profile': normalized.get('profile') or {}, 'statistics': normalized.get('statistics') or {},
+        'financial': normalized.get('financial') or {}, 'history': normalized.get('history') or [],
+        'dividends': normalized.get('dividends') or [], 'bazin': bazin,
+        'raw': normalized.get('raw') or {},
+        'updated_at': _quote_updated_at(quote), 'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
+        'provider': 'brapi', 'stale': stale, 'warnings': warnings,
+    }
+
+
+def _yahoo_market_detail(tipo, symbol, period):
+    url = f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}'
+    payload, stale, error = _variable_market_response(
+        'yahoo', url, params={'range': period, 'interval': '1d', 'events': 'div,splits'},
+        headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'}, timeout=15,
+        cache_ttl=30 * 60, stale_ttl=3 * 86400)
+    normalized = normalize_yahoo_chart(payload or {}, symbol)
+    warnings = ['Fonte complementar: Yahoo Finance. O endpoint utilizado não é uma API pública oficial e pode mudar ou limitar consultas.']
+    if not normalized.get('history'):
+        warnings.append('A fonte não retornou série histórica para este símbolo.')
+    if error:
+        warnings.append(f'Consulta ao Yahoo Finance indisponível: {error}.')
+    warnings.append('Indicadores fundamentalistas e dados cadastrais completos não estão disponíveis neste endpoint; nenhum valor é estimado.')
+    if not normalized.get('dividends'):
+        warnings.append('Eventos de dividendos não retornados pelo Yahoo Finance para este símbolo/período.')
+    if stale:
+        warnings.append('A fonte retornou dados em cache de contingência.')
+    quote = normalized.get('quote') or {}
+    return {
+        'ok': bool(quote.get('regularMarketPrice') or normalized.get('history')),
+        'tipo': tipo, 'ticker': symbol, 'quote': quote, 'profile': {}, 'statistics': {},
+        'financial': {}, 'history': normalized.get('history') or [], 'dividends': normalized.get('dividends') or [],
+        'raw': normalized.get('raw') or {},
+        'updated_at': quote.get('quoteLastUpdated'), 'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
+        'provider': 'Yahoo Finance', 'stale': stale, 'warnings': warnings,
+    }
+
+
+def _crypto_market_detail(symbol, period):
+    headers = _variable_brapi_headers()
+    payload, stale, error = _variable_market_response(
+        'brapi', _variable_brapi_url('v2/crypto'),
+        params={'coin': symbol, 'currency': 'BRL', 'range': period, 'interval': '1d'},
+        headers=headers, timeout=15, cache_ttl=20 * 60, stale_ttl=3 * 86400)
+    normalized = normalize_crypto_payload(payload or {}, symbol)
+    quote = normalized.get('quote') or {}
+    warnings = []
+    if not quote:
+        warnings.append('A brapi não retornou cotação para esta criptomoeda. Confira a sigla e a cobertura.')
+    if not normalized.get('history'):
+        warnings.append('Histórico de preços não disponível para este período.')
+    if error:
+        warnings.append(f'Consulta à brapi indisponível: {error}.')
+    if stale:
+        warnings.append('A fonte retornou dados em cache de contingência.')
+    return {
+        'ok': bool(quote or normalized.get('history')), 'tipo': 'cripto', 'ticker': symbol,
+        'quote': quote, 'profile': {}, 'statistics': {}, 'financial': {},
+        'history': normalized.get('history') or [], 'dividends': [],
+        'raw': normalized.get('raw') or {},
+        'updated_at': quote.get('regularMarketTime'), 'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
+        'provider': 'brapi', 'stale': stale, 'warnings': warnings,
+    }
+
+
+@app.route('/api/consulta-ativos/<tipo>/<ticker>/historico')
+def consulta_ativo_historico(tipo, ticker):
+    tipo = str(tipo or '').strip().lower()
+    symbol, error = _variable_asset_symbol(tipo, ticker)
+    if error:
+        return jsonify(ok=False, error=error), 400
+    period = str(request.args.get('range') or '1y').strip().lower()
+    if period not in VARIABLE_ASSET_RANGES:
+        return jsonify(ok=False, error='Período histórico inválido.'), 400
+    if tipo == 'fii':
+        history, stale, provider_error = _fii_period_history(symbol, period, _variable_brapi_headers())
+        provider = 'brapi'
+        if not history:
+            yahoo_symbol = symbol if symbol.endswith('.SA') else symbol + '.SA'
+            yahoo_payload, yahoo_stale, yahoo_error = _variable_market_response(
+                'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
+                params={'range': period, 'interval': '1d', 'events': 'div,splits'},
+                headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+                timeout=15, cache_ttl=30 * 60, stale_ttl=3 * 86400)
+            history = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol).get('history') or []
+            stale = stale or yahoo_stale
+            provider_error = yahoo_error or provider_error
+            if history:
+                provider = 'Yahoo Finance (complementar)'
+    elif tipo in ('stocks', 'reit'):
+        payload, stale, provider_error = _variable_market_response(
+            'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}',
+            params={'range': period, 'interval': '1d'},
+            headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+            timeout=15, cache_ttl=30 * 60, stale_ttl=3 * 86400)
+        history = normalize_yahoo_chart(payload or {}, symbol).get('history') or []
+        provider = 'Yahoo Finance'
+    elif tipo == 'cripto':
+        payload, stale, provider_error = _variable_market_response(
+            'brapi', _variable_brapi_url('v2/crypto'),
+            params={'coin': symbol, 'currency': 'BRL', 'range': period, 'interval': '1d'},
+            headers=_variable_brapi_headers(), timeout=15, cache_ttl=20 * 60, stale_ttl=3 * 86400)
+        history = normalize_crypto_payload(payload or {}, symbol).get('history') or []
+        provider = 'brapi'
+    else:
+        payload, stale, provider_error = _variable_market_response(
+            'brapi', _variable_brapi_url(f'quote/{symbol}'),
+            params={'range': period, 'interval': '1d'}, headers=_variable_brapi_headers(),
+            timeout=15, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=30 * 86400)
+        history = normalize_stock_payload(payload or {}).get('history') or []
+        provider = 'brapi'
+    if not history and provider_error:
+        return jsonify(ok=False, ticker=symbol, tipo=tipo, error='Não foi possível atualizar o histórico: ' + provider_error), 502
+    return jsonify(ok=True, ticker=symbol, tipo=tipo, range=period, history=history,
+                   provider=provider, stale=stale, requested_at=datetime.now(TZ).isoformat(timespec='seconds'))
+
+
+@app.route('/api/consulta-ativos/<tipo>/<ticker>')
+def consulta_ativo_variavel(tipo, ticker):
+    tipo = str(tipo or '').strip().lower()
+    symbol, error = _variable_asset_symbol(tipo, ticker)
+    if error:
+        return jsonify(ok=False, error=error), 400
+    period = str(request.args.get('range') or '1y').strip().lower()
+    if period not in VARIABLE_ASSET_RANGES:
+        period = '1y'
+    if tipo == 'fii':
+        result = _fii_detail(symbol, period)
+    elif tipo in ('stocks', 'reit'):
+        result = _yahoo_market_detail(tipo, symbol, period)
+    elif tipo == 'cripto':
+        result = _crypto_market_detail(symbol, period)
+    else:
+        result = _stock_market_detail(tipo, symbol, period)
+    if not result.get('ok'):
+        return jsonify(ok=False, ticker=symbol, tipo=tipo,
+                       error='Não foi possível consultar este ativo. Confira o ticker e a disponibilidade da fonte.',
+                       warnings=result.get('warnings') or []), 502
+    return jsonify(result)
 
 
 @app.route('/api/acoes/<ticker>')
 def consulta_dados_acao(ticker):
-    """Consulta cotação, histórico, indicadores, perfil e proventos de uma ação B3."""
-    symbol = str(ticker or '').strip().upper()
-    if not re.fullmatch(r'[A-Z0-9]{4,10}', symbol):
-        return jsonify(ok=False, error='Informe um ticker válido, como PETR4 ou VALE3.'), 400
-    period = str(request.args.get('range') or '1y').strip().lower()
-    allowed_periods = {'1mo', '3mo', '6mo', '1y', '2y', '5y', '10y', 'ytd', 'max'}
-    if period not in allowed_periods:
-        period = '1y'
-
-    token = _brapi_token()
-    headers = {'Authorization': f'Bearer {token}'} if token else {}
-    endpoint = f'https://brapi.dev/api/quote/{symbol}'
-    cache_ttl = _brapi_market_cache_ttl()
-    payload = None
-    stale_response = False
-    provider_error = ''
-
-    # A brapi documenta o endpoint combinado para cotação, histórico, proventos
-    # e módulos de perfil/fundamentos. Se o plano não liberar algum módulo,
-    # repetimos a chamada sem módulos para preservar cotação, série e dividendos.
-    try:
-        response = _brapi_get(
-            endpoint,
-            params={
-                'range': period,
-                'interval': '1d',
-                'dividends': 'true',
-                'modules': 'summaryProfile,defaultKeyStatistics,financialData',
-            },
-            headers=headers,
-            timeout=16,
-            cache_ttl=cache_ttl,
-            stale_ttl=30 * 86400,
-        )
-        if response.status_code >= 400:
-            provider_error = f'HTTP {response.status_code}'
-            response = _brapi_get(
-                endpoint,
-                params={
-                    'range': period,
-                    'interval': '1d',
-                    'dividends': 'true',
-                    'fundamental': 'true',
-                },
-                headers=headers,
-                timeout=16,
-                cache_ttl=cache_ttl,
-                stale_ttl=30 * 86400,
-            )
-        response.raise_for_status()
-        payload = response.json()
-        stale_response = response.headers.get('X-LonelyWallet-Cache') == 'stale'
-    except (requests.RequestException, ValueError, TypeError) as exc:
-        provider_error = provider_error or safe_error_text(exc, 140)
-
-    if payload:
-        normalized = normalize_stock_payload(payload)
-    else:
-        normalized = {
-            'symbol': symbol, 'quote': {}, 'profile': {}, 'statistics': {},
-            'financial': {}, 'history': [], 'dividends': [],
-        }
-
-    quote = normalized.get('quote') or {}
-    price = _first_positive_price(
-        quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
-    )
-    # Sem acesso ao endpoint detalhado, reutiliza a última cotação validada
-    # (ou o fluxo de cotação padrão), identificando claramente a fonte.
-    if price <= 0:
-        fallback_quote = cotacao_cacheada(symbol)
-        if not fallback_quote:
-            fallback_quote = cotacao(symbol)
-        if fallback_quote:
-            for key, value in fallback_quote.items():
-                if key not in quote or quote.get(key) in (None, ''):
-                    quote[key] = value
-            price = _first_positive_price(
-                quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
-            )
-
-    if price <= 0 and not normalized.get('history') and not normalized.get('dividends'):
-        message = 'Não foi possível consultar este ticker. Confira o símbolo e as credenciais/cobertura da brapi.'
-        if provider_error:
-            app.logger.info('Consulta de ação %s sem dados detalhados: %s', symbol, provider_error)
-        return jsonify(ok=False, error=message, ticker=symbol), 502
-
-    quote['regularMarketPrice'] = price if price > 0 else quote.get('regularMarketPrice')
-    updated_at = _quote_updated_at(quote) or quote.get('quoteLastUpdated')
-    is_stale = bool(stale_response or quote.get('quoteIsStale'))
-    warnings = []
-    if not normalized.get('profile'):
-        warnings.append('Perfil cadastral não retornado para este ativo ou plano da API.')
-    if not normalized.get('statistics'):
-        warnings.append('Indicadores fundamentalistas detalhados não retornados; alguns múltiplos podem ficar indisponíveis.')
-    if not normalized.get('financial'):
-        warnings.append('Dados financeiros complementares não disponíveis para esta consulta.')
-    if not normalized.get('history'):
-        warnings.append('Histórico de preços não disponível para o período selecionado.')
-    if not normalized.get('dividends'):
-        warnings.append('Histórico de proventos não retornado para este ativo.')
-    if is_stale:
-        warnings.append('A fonte retornou dados em cache de contingência; confira a data da última cotação.')
-    return jsonify(
-        ok=True,
-        ticker=symbol,
-        quote=quote,
-        profile=normalized.get('profile') or {},
-        statistics=normalized.get('statistics') or {},
-        financial=normalized.get('financial') or {},
-        history=normalized.get('history') or [],
-        dividends=normalized.get('dividends') or [],
-        range=period,
-        provider=quote.get('quoteProvider') or 'brapi',
-        updated_at=updated_at,
-        requested_at=datetime.now(TZ).isoformat(timespec='seconds'),
-        stale=is_stale,
-        warnings=warnings,
-    )
-
+    """Compatibilidade: endpoint legado redireciona a consulta para a classe Ações."""
+    return consulta_ativo_variavel('acao', ticker)
 
 @app.route('/api/distribuicao', methods=['GET', 'PUT'])
 def distribuicao():

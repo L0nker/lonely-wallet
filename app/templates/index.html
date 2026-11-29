@@ -2550,7 +2550,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" title="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" title="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav"><button class="active" data-page="resumo">◉ Resumo</button><button data-page="proventos">▤ Proventos</button><button data-page="patrimonio">◒ Patrimônio</button><button data-page="lancamentos">☷ Lançamentos</button><button data-page="distribuicao">◔ Distribuição</button><button data-page="acoes">↗ Ações</button><button data-page="apis">⌘ APIs</button><button data-page="seguranca">⚙ Configurações</button></nav>
+<nav class="nav" id="nav"><button class="active" data-page="resumo">◉ Resumo</button><button data-page="proventos">▤ Proventos</button><button data-page="patrimonio">◒ Patrimônio</button><button data-page="lancamentos">☷ Lançamentos</button><button data-page="distribuicao">◔ Distribuição</button><button data-page="consulta-ativos">⌕ Consulta de ativos</button><button data-page="apis">⌘ APIs</button><button data-page="seguranca">⚙ Configurações</button></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -2637,62 +2637,88 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 </section>
-<div id="goalRows" class="hidden"></div><section id="page-acoes" class="page hidden">
-<div class="pagehead">
- <div><h1>Consulta de ações</h1><div class="sub">Cotações, histórico, indicadores fundamentalistas, proventos e informações das empresas listadas na B3.</div></div>
- <span class="mini">Dados de mercado · brapi</span>
-</div>
-<div class="panel stock-search-panel">
- <div class="panelhead"><div><h2>Pesquisar ativo</h2><div class="mini">Digite o ticker ou selecione uma sugestão para consultar os dados disponíveis.</div></div></div>
- <div class="stock-search-row">
-  <div class="stock-search-control">
-   <input id="stockSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Digite um ticker, por exemplo PETR4, VALE3 ou ITUB4" aria-label="Pesquisar ação por ticker ou nome">
-   <button id="stockSearchButton" class="primary" type="button">⌕ Consultar</button>
-  </div>
-  <div id="stockSearchSuggestions" class="stock-search-suggestions hidden" role="listbox" aria-label="Sugestões de ações"></div>
+<div id="goalRows" class="hidden"></div>
+<section id="page-consulta-ativos" class="page hidden">
+ <div class="pagehead">
+  <div><h1>Consulta de ativos</h1><div class="sub">Pesquisa e análise de ativos de renda variável: ações, FIIs, ETFs, BDRs, Stocks, REITs e criptomoedas.</div></div>
+  <span class="mini">Dados de mercado · brapi e fontes complementares</span>
  </div>
- <div class="stock-search-examples"><span class="mini">Exemplos:</span><button type="button" class="stock-example" data-stock-example="PETR4">PETR4</button><button type="button" class="stock-example" data-stock-example="VALE3">VALE3</button><button type="button" class="stock-example" data-stock-example="ITUB4">ITUB4</button></div>
-</div>
-<div id="stockDetailState" class="panel stock-detail-state">
- <div class="stock-empty-icon">↗</div><h2>Consulte uma ação da B3</h2>
- <p>Pesquise pelo ticker para visualizar cotação, histórico de preços, indicadores fundamentalistas, dividendos e informações cadastrais da empresa.</p>
- <small>Os dados dependem da cobertura e do plano da fonte configurada em APIs. Indicadores indisponíveis não serão estimados.</small>
-</div>
-<div id="stockDetailView" class="hidden">
- <div class="panel stock-company-heading">
-  <div class="stock-company-identity"><div class="stock-company-symbol" id="stockCompanySymbol">PETR4</div><div><h2 id="stockCompanyName">Empresa</h2><div class="mini" id="stockCompanyMeta"></div></div></div>
-  <div class="stock-company-price"><strong id="stockCurrentPrice">—</strong><span id="stockCurrentChange" class="mini"></span><small id="stockQuoteUpdated" class="mini"></small></div>
- </div>
- <div id="stockQuoteStats" class="grid stats stock-quote-stats"></div>
- <div class="panel stock-history-panel">
-  <div class="panelhead"><div><h2>Histórico de cotação</h2><div id="stockHistoryCaption" class="mini">Fechamento diário</div></div>
-   <div class="stock-range-tabs" role="group" aria-label="Período do gráfico">
-    <button type="button" data-stock-range="1mo">1M</button><button type="button" data-stock-range="3mo">3M</button><button type="button" data-stock-range="6mo">6M</button><button type="button" class="active" data-stock-range="1y">1A</button><button type="button" data-stock-range="5y">5A</button><button type="button" data-stock-range="max">Máx.</button>
+ <div class="panel stock-search-panel">
+  <div class="panelhead"><div><h2>Pesquisar ativo</h2><div class="mini">Escolha a classe, digite o ticker ou nome do ativo e consulte as informações disponíveis.</div></div></div>
+  <div class="stock-search-row">
+   <div class="stock-search-control">
+    <select id="stockAssetType" aria-label="Classe do ativo">
+     <option value="acao">Ações</option><option value="fii">Fundos imobiliários (FIIs)</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option>
+    </select>
+    <input id="stockSearchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Digite um ticker, por exemplo PETR4, HGLG11, IVVB11 ou BTC" aria-label="Pesquisar ativo por ticker ou nome">
+    <button id="stockSearchButton" class="primary" type="button">⌕ Consultar</button>
    </div>
+   <div id="stockSearchSuggestions" class="stock-search-suggestions hidden" role="listbox" aria-label="Sugestões de ativos"></div>
   </div>
-  <div class="chartbox stock-history-chart"><canvas id="stockHistoryChart" aria-label="Gráfico histórico de preços"></canvas></div>
-  <div class="chart-footnote" id="stockHistoryFootnote">Série histórica fornecida pela brapi. Fechamentos ajustados são utilizados quando disponíveis.</div>
+  <div class="stock-search-examples"><span class="mini">Exemplos:</span><button type="button" class="stock-example" data-stock-example="PETR4" data-stock-type="acao">PETR4</button><button type="button" class="stock-example" data-stock-example="HGLG11" data-stock-type="fii">HGLG11</button><button type="button" class="stock-example" data-stock-example="IVVB11" data-stock-type="internacional">IVVB11</button><button type="button" class="stock-example" data-stock-example="AAPL" data-stock-type="stocks">AAPL</button><button type="button" class="stock-example" data-stock-example="BTC" data-stock-type="cripto">BTC</button></div>
  </div>
- <div class="stock-detail-layout">
-  <section class="panel">
-   <div class="panelhead"><div><h2>Indicadores fundamentalistas</h2><div class="mini">Valores publicados pela fonte, sem projeções próprias.</div></div></div>
-   <div id="stockIndicators" class="stock-indicators-grid"></div>
-  </section>
-  <section class="panel">
-   <div class="panelhead"><h2>Sobre a empresa</h2></div>
-   <div id="stockProfile" class="stock-profile-content"></div>
-   <div class="stock-panel-divider"></div>
-   <div class="panelhead"><h2>Dados financeiros</h2></div>
-   <div id="stockFinancials" class="stock-financial-grid"></div>
-  </section>
- </div>
- <section class="panel stock-dividends-panel">
-  <div class="panelhead"><div><h2>Histórico de dividendos e JCP</h2><div class="mini">Data-com, data ex e pagamento, conforme disponibilidade da fonte.</div></div><span id="stockDividendCount" class="mini"></span></div>
-  <div class="tablewrap"><table class="data stock-dividends-table"><thead><tr><th>Tipo</th><th>Data-com</th><th>Data ex</th><th>Pagamento / evento</th><th class="right">Valor por ação</th></tr></thead><tbody id="stockDividendsBody"><tr><td colspan="5" class="empty">Selecione uma ação para consultar.</td></tr></tbody></table></div>
+ <section id="stockRankingPanel" class="panel stock-ranking-panel">
+  <div class="panelhead"><div><h2>Ranking de ativos</h2><div class="mini">Ativos de renda variável em destaque. Ações, FIIs, ETFs e BDRs usam listas da B3; mercados internacionais e cripto usam fontes complementares.</div></div><select id="stockRankingTypeFilter" aria-label="Filtrar ranking"><option value="todos">Todas as classes</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option></select></div>
+  <div id="stockRankingGroups" class="stock-ranking-groups"><div class="mini">Carregando destaques do mercado…</div></div>
+  <div id="stockRankingUpdated" class="mini stock-ranking-footnote">Os dados de ranking dependem da disponibilidade do provedor.</div>
  </section>
- <div id="stockWarnings" class="stock-data-disclaimer"></div>
- <div class="stock-source-note">Fonte: brapi.dev. Os dados podem ter atraso, lacunas ou restrições de plano. Esta página é informativa e não constitui recomendação de investimento.</div>
-</div>
+ <div id="stockDetailState" class="panel stock-detail-state hidden">
+  <div class="stock-empty-icon">↗</div><h2>Consulte um ativo de renda variável</h2>
+  <p>Escolha uma classe e pesquise o ticker para visualizar cotação, histórico, indicadores, dados cadastrais e proventos quando disponíveis.</p>
+  <small>Esta consulta é exclusiva de renda variável. Renda fixa e Tesouro Direto continuam disponíveis nas demais áreas da carteira.</small>
+ </div>
+ <button id="stockBackToRanking" class="ghost stock-back-ranking hidden" type="button">← Voltar ao ranking de ativos</button>
+ <div id="stockDetailView" class="hidden">
+  <div class="panel stock-company-heading">
+   <div class="stock-company-identity"><div class="stock-company-symbol" id="stockCompanySymbol">PETR4</div><div><h2 id="stockCompanyName">Ativo</h2><div class="mini" id="stockCompanyMeta"></div></div></div>
+   <div class="stock-company-price"><strong id="stockCurrentPrice">—</strong><span id="stockCurrentChange" class="mini"></span><small id="stockQuoteUpdated" class="mini"></small></div>
+  </div>
+  <div id="stockQuoteStats" class="grid stats stock-quote-stats"></div>
+  <div class="panel stock-history-panel">
+   <div class="panelhead"><div><h2>Histórico de cotação</h2><div id="stockHistoryCaption" class="mini">Fechamento diário</div></div>
+    <div class="stock-range-tabs" role="group" aria-label="Período do gráfico">
+     <button type="button" data-stock-range="1mo">1M</button><button type="button" data-stock-range="3mo">3M</button><button type="button" data-stock-range="6mo">6M</button><button type="button" class="active" data-stock-range="1y">1A</button><button type="button" data-stock-range="5y">5A</button><button type="button" data-stock-range="max">Máx.</button>
+    </div>
+   </div>
+   <div class="chartbox stock-history-chart"><canvas id="stockHistoryChart" aria-label="Gráfico histórico de preços"></canvas></div>
+   <div class="chart-footnote" id="stockHistoryFootnote">A troca de período atualiza somente este gráfico.</div>
+  </div>
+  <div class="stock-detail-layout">
+   <section class="panel"><div class="panelhead"><div><h2 id="stockIndicatorsTitle">Indicadores</h2><div class="mini">Valores publicados pela fonte, sem projeções próprias.</div></div></div><div id="stockIndicators" class="stock-indicators-grid"></div></section>
+   <section class="panel"><div class="panelhead"><h2 id="stockProfileTitle">Informações do ativo</h2></div><div id="stockProfile" class="stock-profile-content"></div><div class="stock-panel-divider"></div><div class="panelhead"><h2 id="stockFinancialsTitle">Dados financeiros</h2></div><div id="stockFinancials" class="stock-financial-grid"></div></section>
+  </div>
+  <section id="stockFiiSections" class="stock-fii-sections hidden">
+   <section class="panel stock-fii-properties-panel"><div class="panelhead"><div><h2>Imóveis e vacância</h2><div id="stockFiiPropertiesDate" class="mini">Informe trimestral mais recente disponibilizado pela fonte.</div></div><span id="stockFiiPropertyCount" class="mini"></span></div><div id="stockFiiPropertySummary" class="stock-fii-metrics"></div><div id="stockFiiPropertiesBody" class="stock-wide-data"><div class="mini">Dados de imóveis não disponíveis.</div></div></section>
+   <div class="stock-detail-layout">
+    <section class="panel"><div class="panelhead"><div><h2>Último informe mensal</h2><div id="stockFiiReportDate" class="mini">Data de referência da CVM</div></div></div><div id="stockFiiReportMetrics" class="stock-indicators-grid"></div></section>
+    <section class="panel"><div class="panelhead"><h2>Composição da carteira</h2></div><div id="stockFiiPortfolioBody" class="stock-financial-grid"><div class="mini">Composição não retornada pela fonte.</div></div></section>
+   </div>
+   <div class="stock-detail-layout stock-fii-history-layout">
+    <section class="panel"><div class="panelhead"><div><h2>Histórico mensal de indicadores</h2><div class="mini">Série histórica de preço, P/VP, DY, patrimônio e cotistas, conforme campos retornados.</div></div></div><div id="stockFiiIndicatorsHistory" class="stock-wide-data"></div></section>
+    <section class="panel"><div class="panelhead"><div><h2>Histórico de imóveis e vacância</h2><div class="mini">Evolução trimestral da área, quantidade de imóveis e vacância.</div></div></div><div id="stockFiiPropertiesHistory" class="stock-wide-data"></div></section>
+   </div>
+   <div class="stock-detail-layout stock-fii-history-layout">
+    <section class="panel"><div class="panelhead"><div><h2>Histórico da composição patrimonial</h2><div class="mini">Alocações e totais dos informes trimestrais.</div></div></div><div id="stockFiiPortfolioHistory" class="stock-wide-data"></div></section>
+    <section class="panel"><div class="panelhead"><div><h2>Histórico de informes mensais</h2><div class="mini">Todos os informes mensais retornados pela API, com seus campos originais.</div></div></div><div id="stockFiiMonthlyReports" class="stock-wide-data"></div></section>
+    <section class="panel"><div class="panelhead"><div><h2>Informes anuais da CVM</h2><div class="mini">Campos consolidados por exercício, sem limitar aos indicadores resumidos.</div></div></div><div id="stockFiiAnnualReports" class="stock-wide-data"></div></section>
+   </div>
+   <section class="panel"><div class="panelhead"><div><h2>Demonstrações financeiras auditadas</h2><div class="mini">Documentos DFIN e respectivos campos de cada exercício.</div></div></div><div id="stockFiiFinancials" class="stock-wide-data"></div></section>
+   <section class="panel"><div class="panelhead"><div><h2>Disponibilidade dos módulos</h2><div class="mini">Situação de cada consulta, incluindo módulos não liberados pela fonte ou pelo plano.</div></div></div><div id="stockFiiModuleStatus" class="stock-module-status"></div></section>
+  </section>
+  <section id="stockBazinSection" class="panel stock-bazin-panel hidden">
+   <div class="panelhead"><div><h2>Método Bazin</h2><div class="mini">Preço-teto calculado a partir dos dividendos e JCP em dinheiro por ação.</div></div><span class="badge">Ações</span></div>
+   <div class="stock-bazin-controls"><div class="field"><label for="stockBazinYield">Dividend yield mínimo desejado (%)</label><input id="stockBazinYield" type="number" min="0.01" max="100" step="0.25" value="6"></div><div class="stock-bazin-formula"><span>Fórmula</span><strong>Média anual de proventos dos últimos 5 anos ÷ DY mínimo</strong></div></div>
+   <div id="stockBazinResult" class="stock-bazin-result"><div class="mini">Pesquise uma ação para calcular o preço-teto pelo método Bazin.</div></div>
+   <div id="stockBazinNote" class="mini stock-bazin-note">O cálculo não é recomendação de investimento. A cobertura depende do histórico de proventos retornado pela fonte.</div>
+  </section>
+  <section class="panel stock-dividends-panel">
+   <div class="panelhead"><div><h2 id="stockDividendsTitle">Histórico de proventos</h2><div class="mini">Eventos, data-com, data ex e pagamento, conforme disponibilidade da fonte.</div></div><span id="stockDividendCount" class="mini"></span></div>
+   <div class="tablewrap"><table class="data stock-dividends-table"><thead><tr><th>Tipo</th><th>Data-com</th><th>Data ex</th><th>Pagamento / evento</th><th class="right">Valor por unidade</th></tr></thead><tbody id="stockDividendsBody"><tr><td colspan="5" class="empty">Selecione um ativo para consultar.</td></tr></tbody></table></div>
+  </section>
+  <section class="panel stock-source-data-panel" id="stockSourceDataPanel"><div class="panelhead"><div><h2>Campos completos retornados pelas fontes</h2><div class="mini">Visualização integral dos campos recebidos, inclusive os que ainda não possuem cartões específicos nesta página.</div></div></div><div id="stockSourceDataContent" class="stock-raw-data-content"><div class="mini">Os dados detalhados aparecerão após a consulta.</div></div></section>
+  <div id="stockWarnings" class="stock-data-disclaimer"></div>
+  <div id="stockSourceNote" class="stock-source-note">Fonte e disponibilidade identificadas por ativo. Esta página é informativa e não constitui recomendação de investimento.</div>
+ </div>
 </section>
 <section id="page-apis" class="page hidden"><div class="pagehead"><div><h1>Integrações e APIs</h1><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></section>
 <section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
@@ -3376,14 +3402,14 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
  const totalPortfolio=rows.reduce((sum,item)=>sum+Number(item.valor_atual||0),0),prefs=getPositionColumnPrefs();
  const defs=[
   ['ticker','Ativo',i=>{
-   const routes={acao:'acoes',fii:'fiis',stocks:'stocks',bdr:'bdrs',etf:'etfs',internacional:'etfs-internacionais',reit:'reits',cripto:'criptomoedas'};
-   const route=routes[i.tipo],ticker=String(i.ticker||'').toLowerCase();
+   const variableTypes=new Set(['acao','fii','stocks','bdr','etf','internacional','reit','cripto']);
    const isFixedIncome=i.tipo==='renda_fixa';
    const logoUrl=i.logo||`https://icons.brapi.dev/icons/${encodeURIComponent(i.ticker||'')}.svg`;
    const initials=escapeHTML(String(i.ticker||'').slice(0,2).toUpperCase());
    const fixedLogo=`<span class="asset-fixed-logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="25" height="25" fill="none"><rect x="3.5" y="3.5" width="25" height="25" rx="3" stroke="currentColor" stroke-width="1.8"/><path d="M9 22V17M14 22V11M19 22V14M24 22V8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M7 24.5H25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>`;
    const logo=isFixedIncome?fixedLogo:`<span class="asset-logo-wrap"><img class="asset-logo" src="${escapeHTML(logoUrl)}" alt="" loading="lazy"><span class="asset-logo-fallback" hidden>${initials}</span></span>`;
-   const name=isFixedIncome?escapeHTML(i.nome||i.ticker):(route?`<a class="asset-market-link" href="https://investidor10.com.br/${route}/${encodeURIComponent(ticker)}/" target="_blank" rel="noopener noreferrer" title="Abrir ${escapeHTML(i.ticker)} no Investidor10">${escapeHTML(i.ticker)}</a>`:escapeHTML(i.ticker));
+   const tickerText=escapeHTML(i.ticker||i.nome||'Ativo'),assetName=String(i.nome||i.ticker||'Ativo');
+   const name=variableTypes.has(String(i.tipo||'').toLowerCase())?`<button type="button" class="asset-market-link" onclick='openAssetResearch(${jsArg(i.ticker)},${jsArg(i.tipo)})' data-hint="Abrir Consulta de ativos · ${escapeHTML(assetName)} (${tickerText})" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" aria-label="Consultar ${tickerText} em Consulta de ativos">${tickerText}</button>`:escapeHTML(i.nome||i.ticker);
    return `<td data-col="ticker" class="ticker"><span class="asset-name-cell">${logo}<span class="asset-name-text">${name}</span></span></td>`;
   }],
   ['quantidade','Quant.',i=>`<td data-col="quantidade">${Number(i.quantidade).toLocaleString('pt-BR',{maximumFractionDigits:4})}</td>`],
@@ -3602,11 +3628,6 @@ function openAssetMenu(event,ticker){
  if(top+height>window.innerHeight-10)top=Math.max(10,rect.top-height-5);
  menu.style.left=left+'px';menu.style.top=top+'px';
 }
-async function investor10Url(ticker,type){
- const paths={acao:'acoes',fii:'fiis',bdr:'bdrs',etf:'etfs',internacional:'etfs',stocks:'stocks',reit:'reits',cripto:'criptomoedas'};
- const path=paths[type]||'acoes';
- return `https://investidor10.com.br/${path}/${encodeURIComponent(ticker.toLowerCase())}/`;
-}
 async function assetMenuAction(action,ticker){
  closeAssetMenu();
  if(action==='add'){
@@ -3663,7 +3684,8 @@ async function assetMenuAction(action,ticker){
  if(action==='notes'){openAssetNotes(ticker);return;}
  if(action==='fundamentals'){
   const item=(state.itens||[]).find(x=>String(x.ticker).toUpperCase()===ticker.toUpperCase());
-  window.open(investor10Url(ticker,item?.tipo),'_blank','noopener,noreferrer');
+  if(item&&VARIABLE_ASSET_TYPES_FRONTEND.has(String(item.tipo||'').toLowerCase()))openAssetResearch(ticker,item.tipo);
+  else toast('A consulta detalhada está disponível para ativos de renda variável.');
   return;
  }
  if(action==='delete'){
@@ -3840,9 +3862,8 @@ function renderProfitPositionsModal(){
  profitPositionsPage=Math.min(Math.max(1,profitPositionsPage),totalPages);
  const page=all.slice((profitPositionsPage-1)*size,profitPositionsPage*size);
  document.getElementById('profitPositionsRows').innerHTML=page.length?page.map(item=>{
-  const routes={acao:'acoes',fii:'fiis',stocks:'stocks',bdr:'bdrs',etf:'etfs',internacional:'etfs-internacionais',reit:'reits',cripto:'criptomoedas'};
-  const route=routes[item.tipo],ticker=String(item.ticker||'').toLowerCase();
-  const name=route?`<a class="asset-market-link" href="https://investidor10.com.br/${route}/${encodeURIComponent(ticker)}/" target="_blank" rel="noopener noreferrer">${escapeHTML(item.ticker)}</a>`:escapeHTML(item.ticker);
+  const variableTypes=new Set(['acao','fii','stocks','bdr','etf','internacional','reit','cripto']);
+  const name=variableTypes.has(String(item.tipo||'').toLowerCase())?`<button type="button" class="asset-market-link" onclick='openAssetResearch(${jsArg(item.ticker)},${jsArg(item.tipo)})' data-hint="Abrir Consulta de ativos · ${escapeHTML(item.nome||item.ticker)} (${escapeHTML(item.ticker)})" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()">${escapeHTML(item.ticker)}</button>`:escapeHTML(item.ticker);
   const variation=Number(item.preco_medio)>0&&Number(item.preco_atual)>0?(Number(item.preco_atual)/Number(item.preco_medio)-1)*100:null;
   return `<tr><td class="ticker">${name}</td><td>${brl(item.valor_atual)}</td><td><span class="value-pill ${Number(variation||0)>=0?'positive':'negative'}">${variation==null?'—':pct(variation)} ${variation==null?'':variation>=0?'▲':'▼'}</span></td><td><span class="value-pill ${profitPositionReturnPct(item)>=0?'positive':'negative'}">${pct(profitPositionReturnPct(item))} ${profitPositionReturnPct(item)>=0?'↗':'↘'}</span></td></tr>`;
  }).join(''):rowEmpty(4,profitPositionsFilter==='lucro'?'Nenhuma posição no lucro.':'Nenhuma posição no prejuízo.');
@@ -5496,7 +5517,7 @@ async function deleteAPIProvider(id){
  catch(error){toast(error.message);}
 }
 
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos','consulta-ativos':'Consulta de ativos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
 function showPage(name){closePluggyManager();if(!document.getElementById('page-'+name))name='resumo';document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById('page-'+name).classList.remove('hidden');resetPageFilterDefaults(name);document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===name));updateDocumentIdentity(name);if(name==='distribuicao')loadDistribution();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);window.scrollTo({top:0,behavior:'smooth'})}document.getElementById('nav').addEventListener('click',e=>{let b=e.target.closest('button[data-page]');if(b)showPage(b.dataset.page)});
@@ -6875,269 +6896,354 @@ initWalletPickerPortal();
 refreshWalletPicker();
 
 
-// Consulta pública de ações B3: usa somente dados disponibilizados pelo provedor configurado.
-let stockSearchTimer=null,stockSearchController=null,stockCurrentTicker='',stockCurrentRange='1y',stockCurrentData=null;
+// Consulta de ativos de renda variável: cada classe utiliza a fonte adequada.
+let stockSearchTimer=null,stockSearchController=null,stockCurrentTicker='',stockCurrentType='acao',stockCurrentRange='1y',stockCurrentData=null,stockHistoryRequestId=0,stockRankingLoaded=false,stockRankingController=null;
 function stockNum(value){
  if(value===null||value===undefined||value==='')return null;
  if(value&&typeof value==='object')value=value.raw??value.value??value.fmt;
  if(value===null||value===undefined||value==='')return null;
  if(typeof value==='string'){
-  let text=value.trim().replace(/\s/g,'').replace(/[^0-9,\.\-+]/g,'');
+  let text=value.trim().replace(/\s/g,'').replace(/[^0-9,.\-+]/g,'');
   if(!text)return null;
   const comma=text.lastIndexOf(','),dot=text.lastIndexOf('.');
-  if(comma>=0&&dot>=0){
-   if(comma>dot)text=text.replace(/\./g,'').replace(',','.');
-   else text=text.replace(/,/g,'');
-  }else if(comma>=0){
-   text=text.replace(',','.');
-  }
+  if(comma>=0&&dot>=0){if(comma>dot)text=text.replace(/\./g,'').replace(',','.');else text=text.replace(/,/g,'');}
+  else if(comma>=0)text=text.replace(',','.');
   value=text;
  }
- const number=Number(value);
- return Number.isFinite(number)?number:null;
+ const number=Number(value);return Number.isFinite(number)?number:null;
 }
-function stockFmtMoney(value){
- const number=stockNum(value);
- return number===null?'—':number.toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:2});
+function stockFmtMoney(value,currency='BRL'){
+ const number=stockNum(value);if(number===null)return '—';
+ try{return number.toLocaleString('pt-BR',{style:'currency',currency:currency||'BRL',maximumFractionDigits:2});}catch(e){return stockFmtNumber(number,2);}
 }
-function stockFmtNumber(value,digits=2){
- const number=stockNum(value);
- return number===null?'—':number.toLocaleString('pt-BR',{maximumFractionDigits:digits});
-}
-function stockFmtPercent(value){
- let number=stockNum(value);
- if(number===null)return '—';
- if(Math.abs(number)<=1.5)number*=100;
- return number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
-}
-function stockFmtDate(value){
- if(!value)return '—';
- const text=String(value);
- const d=/^\d{4}-\d{2}-\d{2}$/.test(text)?new Date(text+'T12:00:00'):new Date(text);
- return Number.isNaN(d.getTime())?text.slice(0,10):d.toLocaleDateString('pt-BR');
-}
-function closeStockSuggestions(){
- const host=document.getElementById('stockSearchSuggestions');
- if(host){host.classList.add('hidden');host.innerHTML='';}
+function stockFmtNumber(value,digits=2){const number=stockNum(value);return number===null?'—':number.toLocaleString('pt-BR',{maximumFractionDigits:digits});}
+function stockFmtPercent(value){let number=stockNum(value);if(number===null)return '—';if(Math.abs(number)<=1.5)number*=100;return number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';}
+function stockFmtPercentPoints(value){const number=stockNum(value);return number===null?'—':number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';}
+function stockFmtDate(value){if(!value)return '—';const text=String(value);const d=/^\d{4}-\d{2}-\d{2}$/.test(text)?new Date(text+'T12:00:00'):new Date(text);return Number.isNaN(d.getTime())?text.slice(0,10):d.toLocaleDateString('pt-BR');}
+function stockTypeLabel(type){return ({acao:'Ações',fii:'FIIs',etf:'ETFs',internacional:'ETFs Internacionais',bdr:'BDRs',stocks:'Stocks',reit:'REITs',cripto:'Criptomoedas'})[type]||'Ativo';}
+function closeStockSuggestions(){const host=document.getElementById('stockSearchSuggestions');if(host){host.classList.add('hidden');host.innerHTML='';}}
+function setStockRankingVisible(visible,showBackButton=!visible){const panel=document.getElementById('stockRankingPanel'),back=document.getElementById('stockBackToRanking'),stateNode=document.getElementById('stockDetailState');panel?.classList.toggle('hidden',!visible);back?.classList.toggle('hidden',!showBackButton);if(visible){stateNode?.classList.add('hidden');}else if(stockCurrentTicker){stateNode?.classList.add('hidden');}}
+async function loadStockRanking(type='todos',force=false){
+ const host=document.getElementById('stockRankingGroups');if(!host)return;
+ if(stockRankingController)stockRankingController.abort();
+ stockRankingController=new AbortController();
+ host.innerHTML='<div class="mini">Carregando ranking de ativos…</div>';
+ try{
+  const data=await api('/api/consulta-ativos/ranking?tipo='+encodeURIComponent(type),{signal:stockRankingController.signal,timeoutMs:30000,skipAutoRefresh:true});
+  const groups=data.groups||[];
+  if(!groups.length){host.innerHTML='<div class="mini">Não há ranking disponível para esta seleção. Você pode pesquisar um ticker acima.</div>';return;}
+  host.innerHTML=groups.map(group=>`<section class="stock-ranking-group"><div class="stock-ranking-group-head"><h3>${escapeHTML(group.label||stockTypeLabel(group.tipo))}</h3><span>${group.ranking==='volume'?'Mais negociados por volume':group.ranking==='investors'?'Maior número de cotistas':'Destaques para consulta'}</span><button type="button" class="ghost" data-stock-ranking-more="${escapeHTML(group.tipo)}">Ver classe</button></div><div class="stock-ranking-items">${(group.items||[]).slice(0,8).map((item,index)=>`<button type="button" class="stock-ranking-item" data-stock-ticker="${escapeHTML(item.ticker)}" data-stock-type="${escapeHTML(item.tipo||group.tipo)}" title="Consultar ${escapeHTML(item.nome||item.ticker)}"><span class="stock-ranking-position">${index+1}</span><span class="stock-ranking-identity"><strong>${escapeHTML(item.ticker)}</strong><small>${escapeHTML(item.nome||item.ticker)}</small></span><span class="stock-ranking-price">${item.preco?stockFmtMoney(item.preco):'Consultar'}${item.pvp!=null?`<small>P/VP ${stockFmtNumber(item.pvp,2)}x</small>`:''}${item.dy12m!=null?`<small>DY ${stockFmtPercent(item.dy12m)}</small>`:''}</span></button>`).join('')}</div></section>`).join('');
+  document.getElementById('stockRankingUpdated').textContent='Consultado em '+stockFmtDate(data.requested_at)+' · Listas por volume quando disponíveis; demais classes mostram destaques de mercado.';
+ }catch(error){if(error.name==='AbortError')return;host.innerHTML='<div class="mini">Não foi possível carregar os destaques agora. A pesquisa por ticker continua disponível.</div>';}
 }
 async function searchStockSuggestions(){
- const input=document.getElementById('stockSearchInput'),host=document.getElementById('stockSearchSuggestions');
- if(!input||!host)return;
- const term=input.value.trim();
- if(term.length<2){closeStockSuggestions();return;}
- if(stockSearchController)stockSearchController.abort();
- stockSearchController=new AbortController();
- host.classList.remove('hidden');
- host.innerHTML='<div class="stock-suggestion-message">Buscando ações…</div>';
+ const input=document.getElementById('stockSearchInput'),host=document.getElementById('stockSearchSuggestions'),type=document.getElementById('stockAssetType')?.value||'acao';
+ if(!input||!host)return;const term=input.value.trim();
+ if(term.length<(type==='stocks'||type==='reit'||type==='cripto'?1:2)){closeStockSuggestions();return;}
+ if(stockSearchController)stockSearchController.abort();stockSearchController=new AbortController();
+ host.classList.remove('hidden');host.innerHTML='<div class="stock-suggestion-message">Buscando '+escapeHTML(stockTypeLabel(type).toLowerCase())+'…</div>';
  try{
-  const data=await api('/api/ativos/busca?q='+encodeURIComponent(term)+'&tipo=acao',{
-   signal:stockSearchController.signal,timeoutMs:14000,skipAutoRefresh:true
-  });
+  const data=await api('/api/consulta-ativos/busca?q='+encodeURIComponent(term)+'&tipo='+encodeURIComponent(type),{signal:stockSearchController.signal,timeoutMs:18000,skipAutoRefresh:true});
   const items=(data.itens||[]).slice(0,10);
-  if(!items.length){
-   host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(data.mensagem||'Nenhuma ação encontrada. Você pode informar o ticker diretamente.')+'</div>';
-   return;
-  }
-  host.innerHTML=items.map(item=>`<button type="button" class="stock-suggestion-item" data-stock-ticker="${escapeHTML(item.ticker)}"><strong>${escapeHTML(item.ticker)}</strong><span>${escapeHTML(item.nome||item.ticker)}</span><small>${item.preco?stockFmtMoney(item.preco):'Cotação indisponível'}</small></button>`).join('');
- }catch(error){
-  if(error.name==='AbortError')return;
-  host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(error.message||'Não foi possível pesquisar ações agora.')+'</div>';
- }
+  if(!items.length){host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(data.mensagem||'Nenhuma sugestão encontrada. Você ainda pode consultar o ticker digitando-o por completo.')+'</div>';return;}
+  host.innerHTML=items.map(item=>`<button type="button" class="stock-suggestion-item" data-stock-ticker="${escapeHTML(item.ticker)}" data-stock-type="${escapeHTML(item.tipo||type)}"><strong>${escapeHTML(item.ticker)}</strong><span>${escapeHTML(item.nome||item.ticker)}</span><small>${item.preco?stockFmtMoney(item.preco):escapeHTML(item.provider||'Consultar')}</small></button>`).join('');
+ }catch(error){if(error.name==='AbortError')return;host.innerHTML='<div class="stock-suggestion-message">'+escapeHTML(error.message||'Não foi possível pesquisar agora.')+'</div>';}
 }
-function stockQuoteValue(quote,...keys){
- for(const key of keys){const value=stockNum(quote?.[key]);if(value!==null)return value;}
- return null;
-}
+function stockQuoteValue(quote,...keys){for(const key of keys){const value=stockNum(quote?.[key]);if(value!==null)return value;}return null;}
 function stockRenderStats(data){
- const q=data.quote||{},change=stockQuoteValue(q,'regularMarketChangePercent','changePercent');
- const price=stockQuoteValue(q,'regularMarketPrice','close','price');
+ const q=data.quote||{},fii=data.fii?.indicators||{},type=data.tipo||'acao',currency=q.currency||'BRL';
+ const price=stockQuoteValue(q,'regularMarketPrice','price','close','currentPrice')??stockNum(fii.price);
+ let change=stockQuoteValue(q,'regularMarketChangePercent','changePercent','change');
+ let changeLabel='Variação do dia';
+ if(type==='fii'&&change===null){change=stockNum(fii.monthlyReturn);changeLabel='Retorno do mês';}
  const marketCap=stockQuoteValue(q,'marketCap');
  const volume=stockQuoteValue(q,'regularMarketVolume','volume');
  const high=stockQuoteValue(q,'fiftyTwoWeekHigh'),low=stockQuoteValue(q,'fiftyTwoWeekLow');
- const items=[
-  ['Variação do dia',change===null?'—':stockFmtNumber(change,2)+'%',change===null?'':change>=0?'green':'red'],
-  ['Valor de mercado',marketCap===null?'—':stockFmtMoney(marketCap),''],
-  ['Volume negociado',volume===null?'—':stockFmtNumber(volume,0),''],
-  ['Faixa de 52 semanas',(low!==null&&high!==null)?`${stockFmtMoney(low)} – ${stockFmtMoney(high)}`:'—','']
- ];
- document.getElementById('stockQuoteStats').innerHTML=items.map(([label,value,color])=>`<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div></div>`).join('');
- document.getElementById('stockCurrentPrice').textContent=price===null?'Cotação indisponível':stockFmtMoney(price);
+ let items;
+ if(type==='fii'){
+  const report=data.fii?.report||{};
+  items=[
+   [fii.priceToNavCalculated?'P/VP (calculado)':'P/VP',stockNum(fii.priceToNav)===null?'—':stockFmtNumber(fii.priceToNav,2)+'x',''],
+   ['Dividend Yield · 12 meses',stockFmtPercent(fii.dividendYield12m),''],
+   ['Cotistas',stockFmtNumber(fii.totalInvestors,0),''],
+   ['Patrimônio líquido',stockFmtMoney(fii.equity??report.equity),'']
+  ];
+ }else{
+  items=[
+   [changeLabel,change===null?'—':stockFmtNumber(change,2)+'%',change===null?'':change>=0?'green':'red'],
+   ['Valor de mercado',marketCap===null?'—':stockFmtMoney(marketCap,currency),''],
+   ['Volume negociado',volume===null?'—':stockFmtNumber(volume,0),''],
+   ['Faixa de 52 semanas',(low!==null&&high!==null)?`${stockFmtMoney(low,currency)} – ${stockFmtMoney(high,currency)}`:'—','']
+  ];
+ }
+ document.getElementById('stockQuoteStats').innerHTML=items.map(([label,value,color])=>`<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color||''}">${value}</div></div>`).join('');
+ document.getElementById('stockCurrentPrice').textContent=price===null?'Cotação indisponível':stockFmtMoney(price,currency);
  const changeNode=document.getElementById('stockCurrentChange');
- changeNode.textContent=change===null?'Variação não informada':`${change>=0?'▲':'▼'} ${stockFmtNumber(change,2)}%`;
+ const changeDisplay=change===null?'—':type==='fii'&&q.regularMarketChangePercent==null?stockFmtPercent(change):stockFmtPercentPoints(change);
+ changeNode.textContent=change===null?'Variação não informada':`${change>=0?'▲':'▼'} ${changeDisplay}`;
  changeNode.className='mini '+(change===null?'muted':change>=0?'green':'red');
- const updated=data.updated_at?stockFmtDate(data.updated_at)+' · '+new Date(data.updated_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Data de cotação não informada';
- document.getElementById('stockQuoteUpdated').textContent=(data.stale?'Cotação em cache · ':'Atualizado em ')+updated;
+ const updated=data.updated_at||q.quoteLastUpdated||q.regularMarketTime;
+ const updatedText=updated?stockFmtDate(updated)+(String(updated).includes('T')?' · '+new Date(updated).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):''):'Data de referência não informada';
+ document.getElementById('stockQuoteUpdated').textContent=(data.stale?'Dados em cache · ':'Atualizado · ')+updatedText;
 }
 function stockRenderIndicators(data){
- const q=data.quote||{},s=data.statistics||{},f=data.financial||{};
+ const q=data.quote||{},s=data.statistics||{},f=data.financial||{},type=data.tipo||'acao',fii=data.fii?.indicators||{};
  const pick=(...values)=>values.find(value=>stockNum(value)!==null);
- const groups=[
-  ['Valuation',[
-   ['P/L',pick(s.priceEarnings,s.trailingPE,q.priceEarnings),'multiple'],
-   ['P/VP',pick(s.priceToBook,s.priceToBookRatio,q.priceToBook),'multiple'],
-   ['P/Receita (PSR)',pick(s.priceToSalesTrailing12Months,s.priceToSales,q.priceToSales),'multiple'],
-   ['EV / EBITDA',pick(s.enterpriseToEbitda,s.enterpriseToEbitdaRatio),'multiple'],
-   ['EV / Receita',pick(s.enterpriseToRevenue),'multiple'],
-   ['LPA',pick(s.earningsPerShare,s.trailingEps,q.earningsPerShare),'money'],
-   ['VPA',pick(s.bookValue,q.bookValue),'money']
-  ]],
-  ['Eficiência',[
-   ['Margem bruta',pick(f.grossMargins,f.grossMargin),'percent'],
-   ['Margem EBITDA',pick(f.ebitdaMargins,f.ebitdaMargin),'percent'],
-   ['Margem operacional',pick(f.operatingMargins,f.operatingMargin),'percent'],
-   ['Margem líquida',pick(f.profitMargins,s.profitMargins),'percent'],
-   ['Giro de ativos',pick(f.assetTurnover,s.assetTurnover),'multiple']
-  ]],
-  ['Rentabilidade',[
-   ['ROE',pick(f.returnOnEquity,s.returnOnEquity),'percent'],
-   ['ROA',pick(f.returnOnAssets,s.returnOnAssets),'percent'],
-   ['ROIC',pick(f.returnOnCapital,f.returnOnInvestedCapital,s.returnOnCapital),'percent'],
-   ['ROCE',pick(f.returnOnCapitalEmployed,s.returnOnCapitalEmployed),'percent']
-  ]],
-  ['Dividendos',[
-   ['Dividend Yield',pick(s.dividendYield,s.trailingAnnualDividendYield,q.dividendYield),'percent'],
-   ['Payout',pick(s.payoutRatio,f.payoutRatio),'percent']
-  ]],
-  ['Endividamento',[
-   ['Liquidez corrente',pick(f.currentRatio,s.currentRatio),'multiple'],
-   ['Liquidez rápida',pick(f.quickRatio,s.quickRatio),'multiple'],
-   ['Dívida / patrimônio',pick(f.debtToEquity,s.debtToEquity),'multiple']
-  ]],
-  ['Crescimento',[
-   ['Crescimento da receita',pick(f.revenueGrowth,s.revenueGrowth),'percent'],
-   ['Crescimento do lucro trimestral',pick(s.earningsQuarterlyGrowth,f.earningsGrowth),'percent']
-  ]]
- ];
+ let groups=[];
+ if(type==='fii'){
+  groups=[['Indicadores do fundo',[
+   [fii.priceToNavCalculated?'P/VP (calculado)':'P/VP',pick(fii.priceToNav),'multiple'],['Dividend Yield · 12 meses',pick(fii.dividendYield12m),'percent'],
+   ['Dividend Yield · 1 mês',pick(fii.dividendYield1m),'percent'],['Retorno mensal',pick(fii.monthlyReturn),'percent'],
+   ['Valor patrimonial por cota',pick(fii.navPerShare),'money'],['Cotistas',pick(fii.totalInvestors),'integer'],
+   ['Cotas emitidas',pick(fii.sharesOutstanding),'integer'],['Patrimônio líquido',pick(fii.equity),'money'],
+   ['Ativo total',pick(fii.totalAssets),'money'],['Segmento do fundo',fii.segmentType||fii.segmentoAtuacao||null,'text']
+  ]]];
+ }else{
+  groups=[
+   ['Valuation',[
+    ['P/L',pick(s.priceEarnings,s.trailingPE,q.priceEarnings),'multiple'],['P/VP',pick(s.priceToBook,s.priceToBookRatio,q.priceToBook),'multiple'],
+    ['P/Receita (PSR)',pick(s.priceToSalesTrailing12Months,s.priceToSales,q.priceToSales),'multiple'],['EV / EBITDA',pick(s.enterpriseToEbitda,s.enterpriseToEbitdaRatio),'multiple'],
+    ['EV / Receita',pick(s.enterpriseToRevenue),'multiple'],['LPA',pick(s.earningsPerShare,s.trailingEps,q.earningsPerShare),'money'],['VPA',pick(s.bookValue,q.bookValue),'money']
+   ]],
+   ['Eficiência',[
+    ['Margem bruta',pick(f.grossMargins,f.grossMargin),'percent'],['Margem EBITDA',pick(f.ebitdaMargins,f.ebitdaMargin),'percent'],
+    ['Margem operacional',pick(f.operatingMargins,f.operatingMargin),'percent'],['Margem líquida',pick(f.profitMargins,s.profitMargins),'percent'],['Giro de ativos',pick(f.assetTurnover,s.assetTurnover),'multiple']
+   ]],
+   ['Rentabilidade',[
+    ['ROE',pick(f.returnOnEquity,s.returnOnEquity),'percent'],['ROA',pick(f.returnOnAssets,s.returnOnAssets),'percent'],
+    ['ROIC',pick(f.returnOnCapital,f.returnOnInvestedCapital,s.returnOnCapital),'percent'],['ROCE',pick(f.returnOnCapitalEmployed,s.returnOnCapitalEmployed),'percent']
+   ]],
+   ['Dividendos',[
+    ['Dividend Yield',pick(s.dividendYield,s.trailingAnnualDividendYield,q.dividendYield),'percent'],['Payout',pick(s.payoutRatio,f.payoutRatio),'percent']
+   ]],
+   ['Endividamento',[
+    ['Liquidez corrente',pick(f.currentRatio,s.currentRatio),'multiple'],['Liquidez rápida',pick(f.quickRatio,s.quickRatio),'multiple'],['Dívida / patrimônio',pick(f.debtToEquity,s.debtToEquity),'multiple']
+   ]],
+   ['Crescimento',[
+    ['Crescimento da receita',pick(f.revenueGrowth,s.revenueGrowth),'percent'],['Crescimento do lucro trimestral',pick(s.earningsQuarterlyGrowth,f.earningsGrowth),'percent']
+   ]]
+  ];
+ }
  document.getElementById('stockIndicators').innerHTML=groups.map(([title,items])=>{
   const cards=items.map(([label,value,format])=>{
-   const n=stockNum(value);
-   const shown=n===null?'—':format==='money'?stockFmtMoney(n):format==='percent'?stockFmtPercent(n):stockFmtNumber(n,2)+(format==='multiple'?'x':'');
+   const n=stockNum(value),shown=format==='text'?(value?String(value):'—'):n===null?'—':format==='money'?stockFmtMoney(n):format==='percent'?stockFmtPercent(n):format==='integer'?stockFmtNumber(n,0):stockFmtNumber(n,2)+(format==='multiple'?'x':'');
    return `<div class="stock-indicator"><span>${label}</span><strong>${shown}</strong></div>`;
   }).join('');
   return `<div class="stock-indicator-group-title">${title}</div>${cards}`;
  }).join('');
+ document.getElementById('stockIndicatorsTitle').textContent=type==='fii'?'Indicadores do FII':'Indicadores fundamentalistas';
 }
 function stockRenderProfile(data){
- const p=data.profile||{},q=data.quote||{};
- const name=p.longName||p.name||q.longName||q.shortName||data.ticker;
- const sector=p.sectorDisp||p.sector||'';
- const industry=p.industryDisp||p.industry||'';
+ const p=data.profile||{},q=data.quote||{},fii=data.fii?.indicators||{},report=data.fii?.report||{},type=data.tipo||'acao';
+ const name=(type==='fii'?(fii.name||fii.fundName||report.name):null)||p.longName||p.name||q.longName||q.shortName||data.ticker;
+ const sector=type==='fii'?(fii.segmentType||fii.segment||report.segmentType||'Fundo imobiliário'):(p.sectorDisp||p.sector||'');
+ const industry=type==='fii'?(fii.segmentoAtuacao||fii.subsegment||''):(p.industryDisp||p.industry||'');
  document.getElementById('stockCompanySymbol').textContent=data.ticker||'';
  document.getElementById('stockCompanyName').textContent=name;
- document.getElementById('stockCompanyMeta').textContent=[sector,industry].filter(Boolean).join(' · ')||'Informações cadastrais não disponíveis';
- const fields=[
-  ['CNPJ',p.cnpj],['Segmento de listagem',p.listingSegment],['Fundação',p.startDate?stockFmtDate(p.startDate):''],['Funcionários',p.fullTimeEmployees?stockFmtNumber(p.fullTimeEmployees,0):''],['Cidade',p.city],['Estado',p.state],['País',p.country],['Site',p.website]
- ].filter(([,v])=>v!==null&&v!==undefined&&String(v).trim()!=='');
- const summary=p.longBusinessSummary||p.description||'A fonte não disponibilizou uma descrição cadastral para esta empresa.';
- document.getElementById('stockProfile').innerHTML=`<p class="stock-company-summary">${escapeHTML(summary)}</p><dl class="stock-profile-list">${fields.map(([label,value])=>`<div><dt>${label}</dt><dd>${label==='Site'&&/^https?:\/\//i.test(String(value))?`<a href="${escapeHTML(value)}" target="_blank" rel="noopener noreferrer">${escapeHTML(value.replace(/^https?:\/\//i,''))}</a>`:escapeHTML(value)}</dd></div>`).join('')}</dl>`;
+ document.getElementById('stockCompanyMeta').textContent=[stockTypeLabel(type),sector,industry].filter(Boolean).join(' · ');
+ document.getElementById('stockProfileTitle').textContent=type==='fii'?'Sobre o fundo':'Informações do ativo';
+ const fields=type==='fii'?
+  [['CNPJ',fii.cnpj||report.cnpj],['Administrador',fii.administratorName||report.administratorName],['CNPJ do administrador',fii.administratorCnpj||report.administratorCnpj],['Segmento',fii.segmentType||report.segmentType],['Gestão',fii.tipoGestao||fii.managementType||report.tipoGestao||report.managementType],['Mandato',fii.mandate||report.mandate],['Site',fii.administratorWebsite||report.administratorWebsite]]:
+  [['CNPJ',p.cnpj],['Segmento de listagem',p.listingSegment],['Fundação',p.startDate?stockFmtDate(p.startDate):''],['Funcionários',p.fullTimeEmployees?stockFmtNumber(p.fullTimeEmployees,0):''],['Cidade',p.city],['Estado',p.state],['País',p.country],['Site',p.website]];
+ const filtered=fields.filter(([,v])=>v!==null&&v!==undefined&&String(v).trim()!=='');
+ const summary=type==='fii'?(fii.description||report.description||'Informações cadastrais do fundo conforme os informes e módulos disponíveis na brapi.'):(p.longBusinessSummary||p.description||'A fonte não disponibilizou uma descrição cadastral para este ativo.');
+ document.getElementById('stockProfile').innerHTML=`<p class="stock-company-summary">${escapeHTML(summary)}</p><dl class="stock-profile-list">${filtered.map(([label,value])=>`<div><dt>${label}</dt><dd>${label==='Site'&&/^https?:\/\//i.test(String(value))?`<a href="${escapeHTML(value.startsWith('http')?value:'https://'+value)}" target="_blank" rel="noopener noreferrer">${escapeHTML(String(value).replace(/^https?:\/\//i,''))}</a>`:escapeHTML(value)}</dd></div>`).join('')}</dl>`;
 }
 function stockRenderFinancials(data){
- const f=data.financial||{};
- const items=[
-  ['Receita total',f.totalRevenue,'money'],['EBITDA',f.ebitda,'money'],['Caixa total',f.totalCash,'money'],
-  ['Dívida total',f.totalDebt,'money'],['Fluxo de caixa livre',f.freeCashflow,'money'],
-  ['Crescimento da receita',f.revenueGrowth,'percent']
- ];
+ const type=data.tipo||'acao';let items=[];
+ if(type==='fii'){
+  const f=data.fii?.report||{},i=data.fii?.indicators||{};
+  items=[['Patrimônio líquido',f.equity??i.equity,'money'],['Ativo total',f.totalAssets??i.totalAssets,'money'],['Taxa de administração',f.adminFeeRate,'percent'],['Retorno patrimonial mensal',f.monthlyPatrimonialReturn,'percent'],['Caixa',f.cash,'money'],['CRI',f.cri,'money'],['LCI',f.lci,'money'],['Participações em outros FIIs',f.fiiHoldings,'money'],['Passivo total',f.totalLiabilities,'money']];
+ }else{
+  const f=data.financial||{};
+  items=[['Receita total',f.totalRevenue,'money'],['EBITDA',f.ebitda,'money'],['Caixa total',f.totalCash,'money'],['Dívida total',f.totalDebt,'money'],['Fluxo de caixa livre',f.freeCashflow,'money'],['Crescimento da receita',f.revenueGrowth,'percent']];
+ }
  const available=items.filter(([,value])=>stockNum(value)!==null);
+ document.getElementById('stockFinancialsTitle').textContent=type==='fii'?'Dados do informe mensal':'Dados financeiros';
  document.getElementById('stockFinancials').innerHTML=available.length?available.map(([label,value,format])=>`<div class="stock-financial-item"><span>${label}</span><strong>${format==='percent'?stockFmtPercent(value):stockFmtMoney(value)}</strong></div>`).join(''):'<div class="mini">Dados financeiros detalhados não disponíveis para este ativo ou plano.</div>';
 }
+function stockRawValue(value){
+ if(value===null||value===undefined)return 'Não retornado';
+ if(typeof value==='boolean')return value?'Sim':'Não';
+ if(typeof value==='number')return Number.isFinite(value)?String(value):'Não retornado';
+ if(typeof value==='string')return value.trim()===''?'Não retornado':value;
+ try{return JSON.stringify(value);}catch(_){return String(value);}
+}
+function stockDynamicTable(hostId,rows,emptyText){
+ const host=document.getElementById(hostId);if(!host)return;
+ const valid=(Array.isArray(rows)?rows:[]).filter(row=>row&&typeof row==='object'&&!Array.isArray(row));
+ if(!valid.length){host.innerHTML=`<div class="mini">${escapeHTML(emptyText||'A fonte não retornou registros para este módulo.')}</div>`;return;}
+ const keys=[...new Set(valid.flatMap(row=>Object.keys(row)))];
+ const cell=value=>{
+  if(value===null||value===undefined||value==='')return '<span class="stock-raw-null">Não retornado</span>';
+  if(typeof value==='object')return `<code class="stock-raw-inline">${escapeHTML(stockRawValue(value))}</code>`;
+  return escapeHTML(stockRawValue(value));
+ };
+ host.innerHTML=`<div class="tablewrap stock-wide-table-wrap"><table class="data stock-wide-table"><thead><tr>${keys.map(key=>`<th>${escapeHTML(key)}</th>`).join('')}</tr></thead><tbody>${valid.map(row=>`<tr>${keys.map(key=>`<td>${cell(row[key])}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="mini stock-table-count">${valid.length} registro(s) · ${keys.length} campo(s) retornado(s)</div>`;
+}
+function stockRenderFiiSections(data){
+ const root=document.getElementById('stockFiiSections'),isFii=data.tipo==='fii';root?.classList.toggle('hidden',!isFii);
+ if(!isFii)return;
+ const info=data.fii||{},properties=info.properties||{},portfolio=info.portfolio||{},portfolioSummary=portfolio.summary||{},propertySummary=properties.summary||portfolioSummary.properties||{},rows=properties.properties?.length?properties.properties:(portfolio.properties||[]),report=info.report||{};
+ const propertyDate=properties.referenceDate||portfolio.referenceDate;
+ document.getElementById('stockFiiPropertiesDate').textContent=propertyDate?'Informe trimestral · '+stockFmtDate(propertyDate):'Informe trimestral mais recente disponibilizado pela fonte.';
+ document.getElementById('stockFiiPropertyCount').textContent=propertySummary.count!==null&&propertySummary.count!==undefined?stockFmtNumber(propertySummary.count,0)+' imóveis':'';
+ const metricItems=[['Área total',propertySummary.totalArea!==null&&propertySummary.totalArea!==undefined?stockFmtNumber(propertySummary.totalArea,0)+' m²':'—'],['Vacância ponderada',propertySummary.vacancyRate!==null&&propertySummary.vacancyRate!==undefined?stockFmtPercent(propertySummary.vacancyRate):'—'],['Vacância média',propertySummary.averageVacancyRate!==null&&propertySummary.averageVacancyRate!==undefined?stockFmtPercent(propertySummary.averageVacancyRate):'—'],['Imóveis com vacância',propertySummary.propertiesWithVacancy===null||propertySummary.propertiesWithVacancy===undefined?'—':stockFmtNumber(propertySummary.propertiesWithVacancy,0)]];
+ document.getElementById('stockFiiPropertySummary').innerHTML=metricItems.map(([label,value])=>`<div class="stock-fii-metric"><span>${label}</span><strong>${value}</strong></div>`).join('');
+ const propertyRows=rows.map(row=>({...row}));
+ stockDynamicTable('stockFiiPropertiesBody',propertyRows,'A fonte não retornou imóveis para este fundo ou para o informe disponível. Fundos de papel podem não possuir imóveis físicos.');
+ const propertyHost=document.getElementById('stockFiiPropertiesBody');if(propertyHost&&propertyRows.length){const table=propertyHost.querySelector('table');if(table){table.closest('.tablewrap')?.classList.add('stock-wide-table-wrap');}}
+ document.getElementById('stockFiiReportDate').textContent=report.referenceDate?'Referência CVM · '+stockFmtDate(report.referenceDate):'Informe mensal não disponível.';
+ const reportFields=report.fields&&typeof report.fields==='object'?report.fields:{};
+ const reportMerged={...reportFields,...report};delete reportMerged.fields;delete reportMerged.raw;
+ const reportItems=Object.entries(reportMerged).filter(([key,value])=>!['symbol','ticker','requestedSymbol'].includes(key)&&value!==null&&value!==undefined&&value!=='').map(([key,value])=>[key,value]);
+ document.getElementById('stockFiiReportMetrics').innerHTML=reportItems.length?reportItems.map(([label,value])=>`<div class="stock-indicator"><span>${escapeHTML(label)}</span><strong>${escapeHTML(stockRawValue(value))}</strong></div>`).join(''):'<div class="mini">Informe CVM não disponível ou não liberado pelo plano da fonte.</div>';
+ const allocations=portfolio.allocations||[],financialAssets=portfolio.financialAssets||[],fundHoldings=portfolio.fundHoldings||[],lands=portfolio.lands||[],rights=portfolio.rights||[],positions=portfolio.positions||[];
+ const allocationHtml=allocations.map(item=>{
+  const label=String(item.assetClass||item.name||'Classe de ativo').replace(/_/g,' '),value=stockNum(item.value),count=stockNum(item.count);
+  return `<div class="stock-financial-item"><span>${escapeHTML(label)}${count!==null?' · '+stockFmtNumber(count,0)+' item(ns)':''}</span><strong>${value!==null?stockFmtMoney(value):stockNum(item.percentage)!==null?stockFmtPercent(item.percentage):'—'}</strong></div>`;
+ }).join('');
+ const allHoldings=[...financialAssets,...fundHoldings,...lands,...rights,...(portfolio.properties||[])];
+ const holdingsHtml=allHoldings.map(item=>{
+  const name=item.name||item.issuer||item.ticker||item.assetName||item.description||item.assetClass||'Ativo da carteira',value=stockNum(item.value??item.declaredValue);
+  const details=Object.entries(item).filter(([key,v])=>!['name','issuer','ticker','value','declaredValue'].includes(key)&&v!==null&&v!==undefined&&v!=='').map(([key,v])=>`${key}: ${stockRawValue(v)}`).join(' · ');
+  return `<div class="stock-financial-item"><span>${escapeHTML(name)}${item.ticker?' · '+escapeHTML(item.ticker):''}${details?`<small class="mini">${escapeHTML(details)}</small>`:''}</span><strong>${value!==null?stockFmtMoney(value):'—'}</strong></div>`;
+ }).join('');
+ const fallbackHtml=!allocationHtml&&!holdingsHtml?positions.map(item=>`<div class="stock-financial-item"><span>${escapeHTML(item.name||item.assetName||item.description||item.type||'Ativo da carteira')}<small class="mini">${escapeHTML(stockRawValue(item))}</small></span><strong>${stockNum(item.percentage??item.weight??item.share)!==null?stockFmtPercent(item.percentage??item.weight??item.share):stockNum(item.value)!==null?stockFmtMoney(item.value):'—'}</strong></div>`).join(''):'';
+ const portfolioMetrics=[['Itens declarados',portfolioSummary.totalItems],['Valor declarado',portfolioSummary.declaredValue]].filter(([,v])=>stockNum(v)!==null).map(([label,value])=>`<div class="stock-fii-metric"><span>${label}</span><strong>${label==='Valor declarado'?stockFmtMoney(value):stockFmtNumber(value,0)}</strong></div>`).join('');
+ const portfolioGroups=[portfolioMetrics?`<div class="stock-fii-metrics">${portfolioMetrics}</div>`:'',allocationHtml?'<div class="stock-indicator-group-title">Alocação por classe</div>'+allocationHtml:'',holdingsHtml?'<div class="stock-indicator-group-title">Ativos, imóveis, terrenos e direitos declarados</div>'+holdingsHtml:'',fallbackHtml].filter(Boolean);
+ document.getElementById('stockFiiPortfolioBody').innerHTML=portfolioGroups.length?portfolioGroups.join(''):'<div class="mini">Composição patrimonial não retornada para este trimestre ou não disponível no plano da fonte.</div>';
+ stockDynamicTable('stockFiiIndicatorsHistory',info.indicators_history,'A fonte não retornou histórico mensal de indicadores para este fundo.');
+ stockDynamicTable('stockFiiPropertiesHistory',info.properties_history,'A fonte não retornou histórico trimestral de imóveis e vacância.');
+ stockDynamicTable('stockFiiPortfolioHistory',info.portfolio_history,'A fonte não retornou histórico trimestral da composição patrimonial.');
+ stockDynamicTable('stockFiiMonthlyReports',info.reports,'A fonte não retornou histórico de informes mensais para este fundo.');
+ stockDynamicTable('stockFiiAnnualReports',info.annual_reports,'A fonte não retornou informes anuais para este fundo.');
+ stockDynamicTable('stockFiiFinancials',info.financials,'A fonte não retornou demonstrações financeiras auditadas para este fundo.');
+ const status=info.module_status||{},statusRows=Object.entries(status).map(([name,item])=>({modulo:name,estado:item.skipped?'Não consultado':item.available?'Dados recebidos':'Sem dados',fonte:item.source||'—',autenticacao:item.authFallback||'Credencial configurada',cache:item.stale?'Cache de contingência':'Consulta recente',paginas:item.pagesFetched||'—',registros:item.recordsReturned||'—',detalhe:item.error||item.publicFallbackError||''}));
+ stockDynamicTable('stockFiiModuleStatus',statusRows,'Status dos módulos não informado pela fonte.');
+}
+function stockRenderSourceData(data){
+ const host=document.getElementById('stockSourceDataContent');if(!host)return;
+ let raw={};
+ if(data.tipo==='fii')raw=(data.fii&&data.fii.raw_data)||{};
+ else raw=(data.raw&&data.raw.provider_payload)?data.raw.provider_payload:(data.raw||{});
+ if(!raw||!Object.keys(raw).length){
+  raw={quote:data.quote||{},profile:data.profile||{},statistics:data.statistics||{},financial:data.financial||{},dividends:data.dividends||[],history:data.history||[]};
+ }
+ const json=JSON.stringify(raw,null,2)||'{}';
+ const labels=Object.entries(raw).map(([key,value])=>`<div class="stock-source-module"><span>${escapeHTML(key)}</span><strong>${Array.isArray(value)?value.length+' registro(s)':value&&typeof value==='object'?Object.keys(value).length+' campo(s)':escapeHTML(stockRawValue(value))}</strong></div>`).join('');
+ host.innerHTML=`<div class="stock-source-modules">${labels}</div><details class="stock-raw-details"><summary>Exibir payload integral da(s) fonte(s) (${json.length.toLocaleString('pt-BR')} caracteres)</summary><pre class="stock-raw-json">${escapeHTML(json)}</pre></details>`;
+}
 function stockRenderDividends(data){
- const rows=data.dividends||[],host=document.getElementById('stockDividendsBody');
+ const rows=data.dividends||[],host=document.getElementById('stockDividendsBody'),isFii=data.tipo==='fii';
  document.getElementById('stockDividendCount').textContent=rows.length?`${rows.length} evento(s)`:'';
- if(!rows.length){host.innerHTML='<tr><td colspan="5" class="empty">Histórico de proventos não disponível para este ativo.</td></tr>';return;}
- host.innerHTML=rows.slice(0,30).map(row=>{
-  const value=stockNum(row.value);
-  const amount=value===null?'—':row.currency?stockFmtMoney(value):stockFmtNumber(value,4);
+ document.getElementById('stockDividendsTitle').textContent=isFii?'Histórico de rendimentos e amortizações':'Histórico de dividendos e JCP';
+ if(!rows.length){host.innerHTML='<tr><td colspan="5" class="empty">Histórico de proventos não disponível para este ativo ou plano.</td></tr>';return;}
+ host.innerHTML=rows.map(row=>{
+  const value=stockNum(row.value),amount=value===null?'—':row.currency?stockFmtMoney(value,row.currency):stockFmtNumber(value,4);
   return `<tr><td>${escapeHTML(row.type||'Provento')}</td><td>${escapeHTML(stockFmtDate(row.record_date))}</td><td>${escapeHTML(stockFmtDate(row.ex_date))}</td><td>${escapeHTML(stockFmtDate(row.date))}${row.remarks?' · '+escapeHTML(row.remarks):''}</td><td class="right">${amount}</td></tr>`;
  }).join('');
 }
 function stockRenderChart(data){
  const history=data.history||[];
- if(!history.length){
-  if(charts.stockHistoryChart){charts.stockHistoryChart.destroy();delete charts.stockHistoryChart;}
-  document.getElementById('stockHistoryFootnote').textContent='A fonte não disponibilizou série histórica para este período.';
-  return;
- }
+ if(!history.length){if(charts.stockHistoryChart){charts.stockHistoryChart.destroy();delete charts.stockHistoryChart;}document.getElementById('stockHistoryFootnote').textContent='A fonte não disponibilizou série histórica para este período.';return;}
  const labels=history.map(row=>stockFmtDate(row.date)),values=history.map(row=>row.close);
  chart('stockHistoryChart','line',{labels,datasets:[{label:'Fechamento ajustado',data:values,borderColor:'#2cb67d',backgroundColor:'rgba(44,183,125,.12)',fill:true,borderWidth:2,pointRadius:0,pointHitRadius:8,tension:.18}]},{
-  plugins:{legend:{display:false},tooltip:{callbacks:{label:context=>' '+stockFmtMoney(context.parsed.y)}}},
-  interaction:{mode:'index',intersect:false},
-  scales:{
-   x:{ticks:{color:'#8f99a8',maxTicksLimit:8,maxRotation:0},grid:{display:false}},
-   y:{ticks:{color:'#8f99a8',callback:value=>stockFmtMoney(value)},grid:{color:'rgba(130,145,165,.15)'}}
-  }
+  plugins:{legend:{display:false},tooltip:{callbacks:{label:context=>' '+stockFmtMoney(context.parsed.y,(data.quote||{}).currency||'BRL')}}},interaction:{mode:'index',intersect:false},
+  scales:{x:{ticks:{color:'#8f99a8',maxTicksLimit:8,maxRotation:0},grid:{display:false}},y:{ticks:{color:'#8f99a8',callback:value=>stockFmtMoney(value,(data.quote||{}).currency||'BRL')},grid:{color:'rgba(130,145,165,.15)'}}}
  });
- document.getElementById('stockHistoryFootnote').textContent='Série de '+history.length+' pregões. Fechamento ajustado utilizado quando fornecido pela fonte.';
+ document.getElementById('stockHistoryFootnote').textContent='Série de '+history.length+' pregões/períodos. Fechamento ajustado utilizado quando fornecido pela fonte.';
 }
-function stockRenderWarnings(data){
- const warnings=(data.warnings||[]);
- document.getElementById('stockWarnings').innerHTML=warnings.length?'<strong>Disponibilidade dos dados</strong><ul>'+warnings.map(w=>`<li>${escapeHTML(w)}</li>`).join('')+'</ul>':'';
-}
-async function loadStockDetail(ticker,range=stockCurrentRange){
- const symbol=String(ticker||'').trim().toUpperCase();
- if(!/^[A-Z0-9]{4,10}$/.test(symbol)){showStockState('Informe um ticker válido da B3, como PETR4.');return;}
- stockCurrentTicker=symbol;stockCurrentRange=range;
- const stateNode=document.getElementById('stockDetailState'),view=document.getElementById('stockDetailView');
- stateNode.classList.remove('hidden');stateNode.classList.add('loading');
- stateNode.innerHTML='<div class="stock-loading-spinner"></div><h2>Consultando '+escapeHTML(symbol)+'…</h2><p>Buscando cotação, histórico e fundamentos disponíveis.</p>';
- view.classList.add('hidden');
- document.querySelectorAll('[data-stock-range]').forEach(button=>button.classList.toggle('active',button.dataset.stockRange===range));
- try{
-  const data=await api('/api/acoes/'+encodeURIComponent(symbol)+'?range='+encodeURIComponent(range),{timeoutMs:45000,skipAutoRefresh:true});
-  stockCurrentData=data;
-  stockRenderProfile(data);stockRenderStats(data);stockRenderIndicators(data);stockRenderFinancials(data);stockRenderDividends(data);stockRenderChart(data);stockRenderWarnings(data);
-  const caption=document.getElementById('stockHistoryCaption');
-  if(caption)caption.textContent='Fechamento diário · '+({ '1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
-  stateNode.classList.add('hidden');stateNode.classList.remove('loading');view.classList.remove('hidden');
- }catch(error){
-  showStockState(error.message||'Não foi possível consultar os dados desta ação.');
+function stockRenderBazin(data){
+ const panel=document.getElementById('stockBazinSection'),isStock=data.tipo==='acao';panel?.classList.toggle('hidden',!isStock);if(!isStock)return;
+ const input=document.getElementById('stockBazinYield'),base=data.bazin||{},target=stockNum(input?.value)||6;
+ const average=stockNum(base.average_annual_dividend),price=stockNum(data.quote?.regularMarketPrice),ceiling=average!==null&&target>0&&target<=100?average/(target/100):null;
+ const years=base.years&&typeof base.years==='object'?base.years:{};
+ const observed=Number.isFinite(Number(base.years_observed))?Number(base.years_observed):Object.values(years).filter(value=>stockNum(value)>0).length;
+ const eventCount=Number(base.event_count||0),complete=base.coverage_complete===true;
+ const note=base.note||base.reason||'Histórico de dividendos/JCP não retornado pela fonte. O método Bazin não pode ser calculado.';
+ if(average===null||!base.available){
+  document.getElementById('stockBazinResult').innerHTML=`<div class="stock-bazin-unavailable">${escapeHTML(note)}</div>`;
+ }else{
+  const gap=price!==null&&price>0&&ceiling!==null?((ceiling/price)-1)*100:null;
+  document.getElementById('stockBazinResult').innerHTML=`<div class="stock-bazin-result-grid"><div><span>Média anual de proventos por ação</span><strong>${stockFmtMoney(average)}</strong></div><div><span>Preço-teto pelo Bazin</span><strong class="stock-bazin-price">${stockFmtMoney(ceiling)}</strong></div><div><span>Cotação consultada</span><strong>${stockFmtMoney(price)}</strong></div><div><span>Distância da cotação ao preço-teto</span><strong>${gap===null?'—':stockFmtPercentPoints(gap)}</strong></div></div><div class="stock-bazin-years">${Object.entries(years).map(([year,value])=>`<div><span>${escapeHTML(year)}</span><strong>${stockNum(value)>0?stockFmtMoney(value):'Sem provento retornado'}</strong></div>`).join('')}</div>`;
  }
+ const coverage=complete?'Cobertura completa dos cinco anos-calendário.':`Cobertura parcial: eventos retornados em ${observed}/5 anos. O preço-teto é provisório.`;
+ document.getElementById('stockBazinNote').textContent=`${note} ${coverage} Fórmula: média anual dos dividendos/JCP em dinheiro por ação dos cinco últimos anos completos ÷ ${stockFmtNumber(target,2)}% de DY mínimo. ${eventCount} evento(s) considerados. Amortizações e eventos em ações não entram no cálculo. Método educativo, não é recomendação de compra ou venda.`;
 }
-function showStockState(message){
- const node=document.getElementById('stockDetailState');
- if(!node)return;
- node.classList.remove('hidden','loading');
- node.innerHTML='<div class="stock-empty-icon">!</div><h2>Consulta indisponível</h2><p>'+escapeHTML(message)+'</p><small>Confira o ticker e a configuração da brapi na página APIs.</small>';
- document.getElementById('stockDetailView')?.classList.add('hidden');
+function stockRenderWarnings(data){const warnings=(data.warnings||[]);document.getElementById('stockWarnings').innerHTML=warnings.length?'<strong>Disponibilidade e referência dos dados</strong><ul>'+warnings.map(w=>`<li>${escapeHTML(w)}</li>`).join('')+'</ul>':'';document.getElementById('stockSourceNote').textContent='Fonte: '+(data.provider||'provedor configurado')+'. As informações podem ter atraso, lacunas ou restrições de plano. Consulta informativa; não constitui recomendação de investimento.';}
+async function loadStockDetail(ticker,type=stockCurrentType,range=stockCurrentRange){
+ const symbol=String(ticker||'').trim().toUpperCase(),assetType=String(type||'acao').toLowerCase();
+ const valid=assetType==='stocks'||assetType==='reit'?/^[A-Z0-9][A-Z0-9.^=_-]{0,19}$/.test(symbol):assetType==='cripto'?/^[A-Z0-9]{2,12}$/.test(symbol):/^[A-Z0-9]{4,12}$/.test(symbol);
+ if(!valid){showStockState('Informe um ticker válido para a classe selecionada.');return;}
+ stockCurrentTicker=symbol;stockCurrentType=assetType;stockCurrentRange=range;
+ const select=document.getElementById('stockAssetType');if(select)select.value=assetType;
+ const input=document.getElementById('stockSearchInput');if(input)input.value=symbol;
+ setStockRankingVisible(false,true);closeStockSuggestions();
+ const stateNode=document.getElementById('stockDetailState'),view=document.getElementById('stockDetailView');
+ stateNode.classList.remove('hidden');stateNode.classList.add('loading');stateNode.innerHTML='<div class="stock-loading-spinner"></div><h2>Consultando '+escapeHTML(symbol)+'…</h2><p>Buscando cotação, histórico e informações disponíveis para '+escapeHTML(stockTypeLabel(assetType))+'.</p>';
+ view.classList.add('hidden');document.querySelectorAll('[data-stock-range]').forEach(button=>button.classList.toggle('active',button.dataset.stockRange===range));
+ try{
+  const data=await api('/api/consulta-ativos/'+encodeURIComponent(assetType)+'/'+encodeURIComponent(symbol)+'?range='+encodeURIComponent(range),{timeoutMs:65000,skipAutoRefresh:true});
+  if(!data.ok)throw new Error(data.error||'Não foi possível consultar este ativo.');
+  stockCurrentData=data;stockRenderProfile(data);stockRenderStats(data);stockRenderIndicators(data);stockRenderFinancials(data);stockRenderFiiSections(data);stockRenderDividends(data);stockRenderChart(data);stockRenderBazin(data);stockRenderSourceData(data);stockRenderWarnings(data);
+  const caption=document.getElementById('stockHistoryCaption');if(caption)caption.textContent='Fechamento diário · '+({'1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
+  stateNode.classList.add('hidden');stateNode.classList.remove('loading');view.classList.remove('hidden');document.getElementById('stockBackToRanking')?.classList.remove('hidden');
+ }catch(error){showStockState(error.message||'Não foi possível consultar os dados deste ativo.');}
 }
-function submitStockSearch(){
- const input=document.getElementById('stockSearchInput');
- if(!input)return;
- const symbol=input.value.trim().toUpperCase();
- if(!/^[A-Z0-9]{4,10}$/.test(symbol)){showStockState('Digite um ticker válido ou selecione uma sugestão da lista.');return;}
- closeStockSuggestions();
- loadStockDetail(symbol,stockCurrentRange);
+function showStockState(message){const node=document.getElementById('stockDetailState');if(!node)return;node.classList.remove('hidden','loading');node.innerHTML='<div class="stock-empty-icon">!</div><h2>Consulta indisponível</h2><p>'+escapeHTML(message)+'</p><small>Confira a classe selecionada e a cobertura/credenciais do provedor em APIs.</small>';document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockBackToRanking')?.classList.remove('hidden');}
+async function updateStockHistoryOnly(range){
+ if(!stockCurrentTicker||!stockCurrentType)return;
+ const requestId=++stockHistoryRequestId;stockCurrentRange=range;
+ document.querySelectorAll('[data-stock-range]').forEach(button=>button.classList.toggle('active',button.dataset.stockRange===range));
+ const caption=document.getElementById('stockHistoryCaption'),foot=document.getElementById('stockHistoryFootnote');
+ if(caption)caption.textContent='Atualizando apenas o gráfico · '+({'1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
+ if(foot)foot.textContent='Carregando novo período. Os demais dados do ativo permanecem na tela.';
+ try{
+  const data=await api('/api/consulta-ativos/'+encodeURIComponent(stockCurrentType)+'/'+encodeURIComponent(stockCurrentTicker)+'/historico?range='+encodeURIComponent(range),{timeoutMs:40000,skipAutoRefresh:true});
+  if(requestId!==stockHistoryRequestId)return;
+  if(!data.ok)throw new Error(data.error||'Histórico indisponível.');
+  stockCurrentData={...(stockCurrentData||{}),history:data.history||[]};
+  stockRenderChart(stockCurrentData);
+  if(caption)caption.textContent='Fechamento diário · '+({'1mo':'1 mês','3mo':'3 meses','6mo':'6 meses','1y':'1 ano','2y':'2 anos','5y':'5 anos','10y':'10 anos','ytd':'Ano atual','max':'Todo o histórico'}[range]||range);
+ }catch(error){if(requestId!==stockHistoryRequestId)return;if(foot)foot.textContent='Não foi possível atualizar o gráfico: '+(error.message||'erro de consulta')+'. Os outros dados continuam disponíveis.';}
 }
+function submitStockSearch(){const input=document.getElementById('stockSearchInput'),type=document.getElementById('stockAssetType')?.value||'acao';if(!input)return;const symbol=input.value.trim().toUpperCase();closeStockSuggestions();loadStockDetail(symbol,type,stockCurrentRange);}
+function openAssetResearch(ticker,type){
+ const allowed=VARIABLE_ASSET_TYPES_FRONTEND.has(String(type||'').toLowerCase())?String(type).toLowerCase():'acao';
+ showPage('consulta-ativos');
+ const typeSelect=document.getElementById('stockAssetType');if(typeSelect)typeSelect.value=allowed;
+ const input=document.getElementById('stockSearchInput');if(input)input.value=String(ticker||'').toUpperCase();
+ loadStockDetail(ticker,allowed,stockCurrentRange);
+}
+const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional','bdr','stocks','reit','cripto']);
+function returnToStockRanking(){stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;document.getElementById('stockSearchInput').value='';document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(true,false);loadStockRanking(document.getElementById('stockRankingTypeFilter')?.value||'todos',true);}
 function initStockResearchUi(){
- const input=document.getElementById('stockSearchInput'),button=document.getElementById('stockSearchButton'),suggestions=document.getElementById('stockSearchSuggestions');
- if(!input||input.dataset.bound==='1')return;
- input.dataset.bound='1';
+ const input=document.getElementById('stockSearchInput'),button=document.getElementById('stockSearchButton'),suggestions=document.getElementById('stockSearchSuggestions'),typeSelect=document.getElementById('stockAssetType');
+ if(!input||input.dataset.bound==='1')return;input.dataset.bound='1';
  input.addEventListener('input',()=>{
-  if(stockSearchTimer)clearTimeout(stockSearchTimer);
-  stockSearchTimer=setTimeout(searchStockSuggestions,320);
+  const hasQuery=Boolean(input.value.trim());
+  if(hasQuery){stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(false,false);}
+  else{stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');setStockRankingVisible(true,false);loadStockRanking(typeSelect?.value||'todos');}
+  if(stockSearchTimer)clearTimeout(stockSearchTimer);stockSearchTimer=setTimeout(searchStockSuggestions,280);
  });
  input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();submitStockSearch();}if(event.key==='Escape')closeStockSuggestions();});
+ typeSelect?.addEventListener('change',()=>{closeStockSuggestions();stockCurrentTicker='';stockCurrentData=null;stockHistoryRequestId++;document.getElementById('stockDetailView')?.classList.add('hidden');document.getElementById('stockDetailState')?.classList.add('hidden');if(input.value.trim().length>=1){setStockRankingVisible(false,false);searchStockSuggestions();}else{setStockRankingVisible(true,false);loadStockRanking(typeSelect.value,true);}});
  button?.addEventListener('click',submitStockSearch);
- suggestions?.addEventListener('click',event=>{
-  const item=event.target.closest('[data-stock-ticker]');
-  if(!item)return;
-  input.value=item.dataset.stockTicker;
-  closeStockSuggestions();
-  loadStockDetail(item.dataset.stockTicker,stockCurrentRange);
+ suggestions?.addEventListener('click',event=>{const item=event.target.closest('[data-stock-ticker]');if(!item)return;loadStockDetail(item.dataset.stockTicker,item.dataset.stockType||typeSelect?.value||'acao',stockCurrentRange);});
+ document.querySelectorAll('[data-stock-example]').forEach(item=>item.addEventListener('click',()=>{const type=item.dataset.stockType||'acao';if(typeSelect)typeSelect.value=type;input.value=item.dataset.stockExample;loadStockDetail(item.dataset.stockExample,type,stockCurrentRange);}));
+ document.querySelectorAll('[data-stock-range]').forEach(item=>item.addEventListener('click',()=>{if(!stockCurrentTicker)return;updateStockHistoryOnly(item.dataset.stockRange);}));
+ document.getElementById('stockRankingTypeFilter')?.addEventListener('change',event=>loadStockRanking(event.target.value,true));
+ document.getElementById('stockRankingGroups')?.addEventListener('click',event=>{
+  const more=event.target.closest('[data-stock-ranking-more]');if(more){const filter=document.getElementById('stockRankingTypeFilter');if(filter){filter.value=more.dataset.stockRankingMore;loadStockRanking(filter.value,true);}return;}
+  const item=event.target.closest('[data-stock-ticker]');if(item)loadStockDetail(item.dataset.stockTicker,item.dataset.stockType||'acao',stockCurrentRange);
  });
- document.querySelectorAll('[data-stock-example]').forEach(item=>item.addEventListener('click',()=>{
-  input.value=item.dataset.stockExample;closeStockSuggestions();loadStockDetail(item.dataset.stockExample,stockCurrentRange);
- }));
- document.querySelectorAll('[data-stock-range]').forEach(item=>item.addEventListener('click',()=>{
-  if(!stockCurrentTicker)return;
-  stockCurrentRange=item.dataset.stockRange;loadStockDetail(stockCurrentTicker,stockCurrentRange);
- }));
- document.addEventListener('click',event=>{
-  if(!event.target.closest('.stock-search-row'))closeStockSuggestions();
- });
+ document.getElementById('stockBackToRanking')?.addEventListener('click',returnToStockRanking);
+ document.getElementById('stockBazinYield')?.addEventListener('input',()=>{if(stockCurrentData?.tipo==='acao')stockRenderBazin(stockCurrentData);});
+ document.addEventListener('click',event=>{if(!event.target.closest('.stock-search-row'))closeStockSuggestions();});
+ if(!stockRankingLoaded){stockRankingLoaded=true;loadStockRanking('todos');}
 }
 initStockResearchUi();
-
 </script>
 
 <style>
@@ -7205,6 +7311,22 @@ initStockResearchUi();
 #page-seguranca .security-user-grid>.full{grid-column:1/-1;}
 @media(max-width:620px){ #page-seguranca .security-user-grid{grid-template-columns:minmax(0,1fr)}#page-seguranca .security-user-grid>.full{grid-column:1}}
 </style>
+
+<style>
+/* v6.1.21 — ampliação dos campos de consulta e preservação integral dos dados de mercado. */
+body.light-theme .wallet-picker-trigger,
+html.light-theme .wallet-picker-trigger{background:var(--panel)!important;border-color:var(--line)!important;color:var(--text)!important;box-shadow:none!important;}
+body.light-theme .wallet-picker-trigger:hover,
+html.light-theme .wallet-picker-trigger:hover{background:var(--panel2)!important;}
+.asset-market-link{appearance:none;-webkit-appearance:none;display:inline;padding:0;margin:0;border:0;border-bottom:1px dotted transparent;background:transparent;color:inherit;font:inherit;font-weight:650;line-height:inherit;text-align:left;cursor:pointer;text-decoration:none;}
+.asset-market-link:hover,.asset-market-link:focus-visible{color:var(--blue);border-bottom-color:var(--blue);outline:none;}
+.asset-market-link:focus-visible{box-shadow:0 2px 0 color-mix(in srgb,var(--blue) 55%,transparent);}
+#securityUsernameEditor{align-items:stretch;}
+#securityUsernameEditor>.field{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;gap:6px;align-self:end;}
+#securityUsernameEditor>.field label{display:flex;align-items:center;min-height:34px;height:34px;line-height:1.35;box-sizing:border-box;margin:0;}
+#securityUsernameEditor>.field input{display:block;width:100%;height:44px;min-height:44px;box-sizing:border-box;margin:0;padding:10px 12px;line-height:20px;}
+</style>
+
 </body></html>
 <style>
 
@@ -7995,12 +8117,12 @@ body.light-theme #page-seguranca .security-delete-zone .danger-badge{background:
 body.light-theme #page-seguranca .security-delete-zone button.danger{background:#b42340;border-color:#9f1d36;color:#fff}
 @media(max-width:620px){ #page-seguranca .security-delete-zone{padding:14px}#page-seguranca .security-delete-zone button.danger{width:100%;white-space:normal}}
 
-/* Consulta de ações: navegação, pesquisa, fundamentos e histórico. */
+/* Consulta de ativos de renda variável: navegação, pesquisa, fundamentos e histórico. */
 .stock-search-panel{margin-bottom:16px}
 .stock-search-row{position:relative}
-.stock-search-control{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
-.stock-search-control input{min-width:0;width:100%;height:44px;padding:10px 13px;background:var(--panel2,var(--bg));border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit}
-.stock-search-control input:focus{outline:2px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
+.stock-search-control{display:grid;grid-template-columns:minmax(190px,240px) minmax(0,1fr) auto;gap:10px}
+.stock-search-control select,.stock-search-control input{min-width:0;width:100%;height:44px;padding:10px 13px;background:var(--panel2,var(--bg));border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit}
+.stock-search-control select:focus,.stock-search-control input:focus{outline:2px solid color-mix(in srgb,var(--blue) 55%,transparent);outline-offset:1px}
 .stock-search-control button{min-height:44px;white-space:nowrap}
 .stock-search-suggestions{position:absolute;z-index:120;top:calc(100% + 5px);left:0;right:0;max-height:320px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 14px 34px #0003}
 .stock-suggestion-item{display:grid;grid-template-columns:90px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:11px 14px;text-align:left;background:transparent;border:0;border-bottom:1px solid var(--line);color:var(--text);cursor:pointer}
@@ -8056,13 +8178,69 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 .stock-data-disclaimer{font-size:11px;color:var(--muted);line-height:1.5;margin:10px 2px}
 .stock-data-disclaimer ul{margin:5px 0 0;padding-left:18px}
 .stock-source-note{font-size:10px;color:var(--muted);line-height:1.5;margin:8px 2px 18px}
+.stock-ranking-panel{margin-bottom:16px}
+.stock-ranking-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.stock-ranking-group{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel2)}
+.stock-ranking-group-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.stock-ranking-group-head h3{font-size:13px;margin:0;font-weight:800}
+.stock-ranking-group-head span{font-size:10px;color:var(--muted);flex:1}
+.stock-ranking-group-head button{padding:4px 8px;font-size:10px}
+.stock-ranking-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.stock-ranking-item{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);text-align:left;cursor:pointer}
+.stock-ranking-item:hover,.stock-ranking-item:focus-visible{border-color:var(--blue);background:var(--panel2);outline:none}
+.stock-ranking-position{width:20px;flex:0 0 20px;font-size:10px;color:var(--muted);text-align:center}
+.stock-ranking-identity{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.stock-ranking-identity strong{font-size:11px;color:var(--text)}
+.stock-ranking-identity small{font-size:9px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stock-ranking-price{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:10px;font-weight:700;white-space:nowrap}
+.stock-ranking-price small{font-size:9px;color:var(--muted);font-weight:500}
+.stock-ranking-footnote{margin-top:10px}
+.stock-fii-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.stock-fii-metric{display:flex;flex-direction:column;gap:5px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-width:0}
+.stock-fii-metric span{font-size:10px;color:var(--muted)}
+.stock-fii-metric strong{font-size:14px;overflow-wrap:anywhere}
+.stock-fii-properties-panel{margin-bottom:14px}
+.stock-fii-history-layout{margin-top:14px}
+.stock-wide-data{min-width:0}
+.stock-wide-table-wrap{max-height:620px;overflow:auto}
+.stock-wide-table{min-width:100%;width:max-content;max-width:none}
+.stock-wide-table th,.stock-wide-table td{white-space:normal;min-width:105px;max-width:320px;overflow-wrap:anywhere;vertical-align:top}
+.stock-wide-table td{font-size:10px;line-height:1.4}
+.stock-wide-table code,.stock-raw-inline{white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px}
+.stock-raw-null{color:var(--muted);font-style:italic}
+.stock-table-count{margin-top:7px}
+.stock-module-status{min-width:0}
+.stock-source-data-panel{margin-top:14px}
+.stock-source-modules{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:10px}
+.stock-source-module{display:flex;flex-direction:column;gap:4px;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:7px;background:var(--panel2)}
+.stock-source-module span{font-size:10px;color:var(--muted);overflow-wrap:anywhere}
+.stock-source-module strong{font-size:12px;overflow-wrap:anywhere}
+.stock-raw-details{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel2)}
+.stock-raw-details summary{cursor:pointer;font-size:11px;font-weight:700}
+.stock-raw-json{max-height:680px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:10px;line-height:1.45;color:var(--text);margin:10px 0 0;padding:10px;border-radius:6px;background:var(--bg)}
+.stock-bazin-panel{margin-bottom:14px}
+.stock-bazin-controls{display:grid;grid-template-columns:minmax(160px,220px) minmax(0,1fr);gap:12px;align-items:end}
+.stock-bazin-formula{display:flex;flex-direction:column;gap:5px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.stock-bazin-formula span{font-size:10px;color:var(--muted)}
+.stock-bazin-formula strong{font-size:12px}
+.stock-bazin-result{margin-top:12px}
+.stock-bazin-result-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.stock-bazin-result-grid>div{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);min-width:0}
+.stock-bazin-result-grid span{font-size:10px;color:var(--muted)}
+.stock-bazin-result-grid strong{font-size:15px;overflow-wrap:anywhere}
+.stock-bazin-result-grid .stock-bazin-price{color:var(--green)}
+.stock-bazin-years{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:8px}
+.stock-bazin-years>div{display:flex;justify-content:space-between;gap:6px;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--panel2);font-size:10px}
+.stock-bazin-years span{color:var(--muted)}
+.stock-bazin-unavailable{padding:12px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:12px;line-height:1.5}
+.stock-bazin-note{display:block;margin-top:10px;line-height:1.5}
 @media(max-width:900px){
  .stock-detail-layout{grid-template-columns:minmax(0,1fr)}
  .stock-quote-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:620px){
  .stock-search-control{grid-template-columns:minmax(0,1fr)}
- .stock-search-control button{width:100%}
+ .stock-search-control select,.stock-search-control input,.stock-search-control button{width:100%}
  .stock-suggestion-item{grid-template-columns:70px minmax(0,1fr);gap:7px}
  .stock-suggestion-item small{grid-column:2}
  .stock-company-heading{align-items:flex-start;flex-direction:column;gap:10px}
@@ -8078,6 +8256,12 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
  .stock-indicators-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .stock-profile-list{grid-template-columns:1fr 1fr}
  .stock-financial-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stock-ranking-groups{grid-template-columns:minmax(0,1fr)}
+ .stock-fii-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stock-source-modules{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stock-bazin-controls{grid-template-columns:minmax(0,1fr)}
+ .stock-bazin-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .stock-bazin-years{grid-template-columns:minmax(0,1fr)}
 }
 
 </style>
