@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.22</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.24</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -96,7 +96,21 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
-### Destaques da versão 6.1.22
+### Destaques da versão 6.1.24
+- Corrigido o `NameError` de `normalize_stock_date` no processamento dos FIIs, que podia interromper a consulta de HGLG11 antes da montagem da ficha.
+- O endpoint da consulta agora devolve diagnósticos dos módulos e avisos da fonte quando uma ficha não possui dados suficientes, em vez de esconder a causa atrás de uma mensagem genérica.
+- A consulta de FIIs complementa nome, preço, volume e logo pelo catálogo público da B3, mesmo quando os módulos detalhados FII Pro não estão disponíveis. A listagem pública não substitui indicadores, relatórios ou composição detalhada.
+- O status de cada módulo FII passa a refletir registros realmente normalizados; uma resposta JSON não vazia sem dados úteis não é marcada como módulo disponível.
+- Consultas de perfil, estatísticas, finanças, demonstrações e dados específicos de fundos no Yahoo Finance são separadas por família de módulos. Uma resposta bloqueada não elimina dados retornados por outra família.
+- A ficha passa a exibir uma tabela complementar com todos os campos normalizados de cotação, perfil, estatísticas, dados financeiros e demonstrações, incluindo valores formatados e originais quando a fonte os fornece.
+- A seção de dados da fonte agora reúne os payloads brutos, os módulos independentes e o status de cada consulta, sem mostrar apenas a resposta principal.
+- Os cards estáticos do ranking também recebem logos, com o mesmo componente visual de imagens e fallback de iniciais utilizado na tabela **Meus ativos**.
+- Adicionado enriquecimento de perfil e cotação a partir do catálogo público `/api/quote/list`, incluindo nome, setor, indústria, moeda, volume, capitalização e logo quando retornados.
+- Preservadas as tabelas de rentabilidade nominal/real, o método Bazin, o ranking inicial, a busca por nome/ticker e a atualização isolada do gráfico.
+
+**Observação sobre cobertura:** os endpoints detalhados `/api/v2/fii/*` da brapi dependem do plano FII Pro, com cobertura pública limitada sem token a HGLG11 e MXRF11. O catálogo público da B3 ajuda a preencher identificação e dados de mercado básicos, mas não cria acesso aos relatórios protegidos. Para outros fundos, a completude depende do plano contratado ou de outra fonte com os respectivos dados.
+
+### Destaques da versão 6.1.23
 - Corrigida a falha de backend que impedia a transformação dos resultados do ranking e da busca em ativos exibíveis (`finite_number` ausente na importação).
 - A pesquisa por nome ou ticker na B3 utiliza o endpoint público `/api/quote/list`, com filtros por classe e subtipo; FIIs também consultam a lista dedicada quando há cobertura FII Pro.
 - Busca complementar pelo Yahoo Finance para nomes/tickers sem correspondência na brapi, aceitando apenas listagens `.SA` nas classes brasileiras e reconhecendo tickers com números como B3SA3 e B5P211.
@@ -1190,11 +1204,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.22 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.24 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.22</strong><br>
+  <strong>Lonely Wallet v6.1.24</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

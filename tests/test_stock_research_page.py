@@ -54,7 +54,7 @@ class VariableAssetResearchContractTests(unittest.TestCase):
             self.assertIn(f'id="{element_id}"', HTML)
         self.assertIn('function stockDynamicTable(', HTML)
         self.assertIn('function stockRenderSourceData(', HTML)
-        self.assertIn('Exibir payload integral da(s) fonte(s)', HTML)
+        self.assertIn('Exibir payload integral de todas as fontes', HTML)
         self.assertIn("stockRenderSourceData(data)", HTML)
         self.assertNotIn('rows.slice(0,40)', HTML)
         self.assertNotIn('rows.slice(0,30)', HTML)
@@ -143,11 +143,25 @@ class VariableAssetResearchContractTests(unittest.TestCase):
         self.assertIn('id="username" name="username"', auth)
         self.assertIn('text-align:center;text-align-last:center;direction:ltr', auth)
 
+    def test_v6124_fixes_fii_date_error_and_exposes_all_modules_and_logos(self):
+        imports = MAIN.split('from app.stock_data import (', 1)[1].split(')', 1)[0]
+        self.assertIn('normalize_stock_date', imports)
+        self.assertIn("public_catalog, public_catalog_stale, public_catalog_error = _variable_quote_list('fii', symbol, 1)", MAIN)
+        self.assertIn('stockRenderExtraFields(data)', HTML)
+        self.assertIn('function stockFlattenProviderFields(', HTML)
+        self.assertIn('quote_summary', MAIN)
+        self.assertIn("'fund_holdings': 'topHoldings'", MAIN)
+        self.assertIn("module_status = (result.get('fii')", MAIN)
+        self.assertIn('stock-ranking-logo', HTML)
+        self.assertIn('icons.brapi.dev/icons/${encodeURIComponent(ticker)}.svg', HTML)
+        self.assertIn('stockSourceStatusTable', HTML)
+        self.assertIn('data.source_status?.yahoo_modules', HTML)
+
     def test_version_is_consistent(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.22')
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.24')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "6.1.22"', compose)
-        self.assertIn('v=6.1.22', compose)
+        self.assertIn('version: "6.1.24"', compose)
+        self.assertIn('v=6.1.24', compose)
 
 
 if __name__ == '__main__':

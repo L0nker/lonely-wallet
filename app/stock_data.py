@@ -129,12 +129,19 @@ def normalize_stock_payload(payload):
     result = results[0] if results and isinstance(results[0], dict) else {}
     # Accept either a standard result or a result wrapped in a data object.
     data = result.get("data") if isinstance(result.get("data"), dict) else result
+    statement_keys = (
+        "balanceSheetHistory", "balanceSheetHistoryQuarterly",
+        "incomeStatementHistory", "incomeStatementHistoryQuarterly",
+        "cashflowHistory", "cashflowHistoryQuarterly",
+        "valueAddedHistory", "valueAddedHistoryQuarterly",
+    )
+    statements = {key: data.get(key) for key in statement_keys if data.get(key) not in (None, "", [], {})}
     quote = {
         key: value for key, value in data.items()
         if key not in {
             "historicalDataPrice", "historicalData", "dividendsData", "dividends",
             "summaryProfile", "profile", "defaultKeyStatistics", "statistics",
-            "financialData", "financial",
+            "financialData", "financial", *statement_keys,
         }
     }
     profile = data.get("summaryProfile") or data.get("profile") or {}
@@ -159,6 +166,7 @@ def normalize_stock_payload(payload):
         "profile": profile,
         "statistics": statistics,
         "financial": financial,
+        "statements": statements,
         "history": history,
         "dividends": dividends,
         # Keep every provider field not represented by the curated cards.  The
@@ -168,6 +176,7 @@ def normalize_stock_payload(payload):
             "profile": dict(profile),
             "statistics": dict(statistics),
             "financial": dict(financial),
+            "statements": dict(statements),
             "dividends": data.get("dividendsData") or data.get("dividends") or {},
             "history_count": len(data.get("historicalDataPrice") or data.get("historicalData") or []),
             "provider_payload": dict(payload) if isinstance(payload, dict) else {},
@@ -603,6 +612,7 @@ def normalize_fii_list(payload):
         result.append({
             'ticker': symbol,
             'nome': str(row.get('name') or row.get('fundName') or symbol),
+            'logo': str(row.get('logourl') or row.get('logo') or row.get('logoUrl') or ''),
             'preco': finite_number(row.get('price') if row.get('price') is not None else row.get('lastPrice')),
             'variacao': finite_number(row.get('changePercent') if row.get('changePercent') is not None else row.get('change')),
             'volume': finite_number(row.get('volume') if row.get('volume') is not None else row.get('tradedVolume')),

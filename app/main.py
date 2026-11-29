@@ -15,7 +15,7 @@ from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
     normalize_fii_history, normalize_fii_list, normalize_fii_records,
-    normalize_yahoo_chart, normalize_crypto_payload, calculate_bazin, finite_number,
+    normalize_yahoo_chart, normalize_crypto_payload, calculate_bazin, finite_number, normalize_stock_date,
 )
 
 app = Flask(__name__)
@@ -10494,7 +10494,7 @@ def _variable_quote_list(tipo, query='', limit=10):
             'valor_mercado': finite_number(row.get('market_cap') if row.get('market_cap') is not None else row.get('marketCap')),
             'tipo': tipo,
             'provider': 'brapi',
-            'logo': row.get('logo') or row.get('logoUrl') or '',
+            'logo': row.get('logourl') or row.get('logo') or row.get('logoUrl') or row.get('logoURL') or '',
             'setor': row.get('sector') or '',
             'subsetor': row.get('subsector') or '',
             'moeda': row.get('currency') or 'BRL',
@@ -10732,7 +10732,7 @@ def ranking_consulta_ativos():
                 'volume': finite_number(row.get('volume')),
                 'valor_mercado': finite_number(row.get('market_cap') if row.get('market_cap') is not None else row.get('marketCap')),
                 'tipo': key, 'provider': 'brapi',
-                'logo': row.get('logo') or row.get('logoUrl') or '',
+                'logo': row.get('logourl') or row.get('logo') or row.get('logoUrl') or row.get('logoURL') or '',
                 'moeda': row.get('currency') or 'BRL',
             }
             if key in b3_groups:
@@ -11163,6 +11163,13 @@ def _fii_detail(symbol, period):
     module_status['listing'] = {'available': bool(listing_row), 'stale': bool(list_stale),
                                 'error': list_error or '', 'source': 'brapi'}
     stale = stale or list_stale
+    public_catalog, public_catalog_stale, public_catalog_error = _variable_quote_list('fii', symbol, 1)
+    public_catalog_row = next((item for item in public_catalog if item.get('ticker') == symbol), {})
+    module_status['public_quote_catalog'] = {
+        'available': bool(public_catalog_row), 'stale': bool(public_catalog_stale),
+        'error': public_catalog_error or '', 'source': 'brapi · catálogo público',
+    }
+    stale = stale or public_catalog_stale
     if list_error and not listing_row and not indicators:
         warnings.append(f'Não foi possível obter indicadores resumidos pela listagem de FIIs: {list_error}.')
 
@@ -11227,8 +11234,22 @@ def _fii_detail(symbol, period):
         price = _first_positive_price(fallback.get('regularMarketPrice'), fallback.get('close'), fallback.get('price'))
         for key, value in fallback.items():
             quote.setdefault(key, value)
+    if price <= 0 and public_catalog_row:
+        price = _first_positive_price(public_catalog_row.get('preco'))
     if price > 0:
         quote['regularMarketPrice'] = price
+    if public_catalog_row:
+        quote = _merge_missing_market_fields(quote, {
+            'longName': public_catalog_row.get('nome'),
+            'logourl': public_catalog_row.get('logo'),
+            'currency': public_catalog_row.get('moeda') or 'BRL',
+            'volume': public_catalog_row.get('volume'),
+            'marketCap': public_catalog_row.get('valor_mercado'),
+            'sector': public_catalog_row.get('setor'),
+            'industry': public_catalog_row.get('subsetor'),
+        })
+        if not indicators.get('name'):
+            indicators['name'] = public_catalog_row.get('nome')
     if indicators.get('priceToNav') in (None, ''):
         nav_per_share = finite_number(indicators.get('navPerShare'))
         if price > 0 and nav_per_share is not None and nav_per_share > 0:
@@ -11283,6 +11304,20 @@ def _fii_detail(symbol, period):
     financials = normalize_fii_records(
         results.get('financials') or {}, symbol, 'financials', 'statements', 'fiis', 'data', 'items')
 
+    normalized_module_data = {
+        'indicators': bool(indicators), 'properties': bool(properties.get('properties') or properties.get('summary')),
+        'reports': bool(reports), 'portfolio': bool(portfolio.get('positions') or portfolio.get('allocations') or portfolio.get('properties') or portfolio.get('financialAssets') or portfolio.get('fundHoldings')),
+        'dividends': bool(dividends), 'historical': bool(history),
+        'indicators_history': bool(indicators_history), 'properties_history': bool(properties_history),
+        'portfolio_history': bool(portfolio_history), 'annual_reports': bool(annual_reports),
+        'financials': bool(financials),
+    }
+    for module_name, available in normalized_module_data.items():
+        status = module_status.setdefault(module_name, {'source': 'brapi', 'stale': False, 'error': ''})
+        status['available'] = bool(available)
+        if not available and not status.get('error'):
+            status['detail'] = 'A resposta não continha registros normalizáveis para este módulo.'
+
     # Mantém o P/VP calculado separado do valor publicado e identifica a operação.
     if indicators.get('priceToNav') in (None, ''):
         nav_per_share = finite_number(indicators.get('navPerShare'))
@@ -11329,6 +11364,8 @@ def _fii_detail(symbol, period):
     # limita ao conjunto de campos que já possui cartão formatado no frontend.
     raw_data = {key: value for key, value in results.items() if isinstance(value, dict)}
     raw_data['quote'] = quote_payload if isinstance(quote_payload, dict) else {}
+    raw_data['public_quote_catalog'] = public_catalog_row
+    raw_data['module_status'] = module_status
     if yahoo_raw:
         raw_data['yahoo_fallback'] = yahoo_raw
     has_usable_data = bool(
@@ -11359,46 +11396,391 @@ def _fii_detail(symbol, period):
     }
 
 
+def _merge_missing_market_fields(primary, secondary):
+    """Merge two provider modules without replacing values already supplied by the primary source."""
+    result = dict(primary) if isinstance(primary, dict) else {}
+    if not isinstance(secondary, dict):
+        return result
+    for key, value in secondary.items():
+        if value in (None, '', [], {}):
+            continue
+        current = result.get(key)
+        if current in (None, '', [], {}):
+            result[key] = value
+        elif isinstance(current, dict) and isinstance(value, dict):
+            result[key] = _merge_missing_market_fields(current, value)
+    return result
+
+
+def _brapi_v2_result_data(payload, symbol):
+    """Extract the requested symbol from a brapi v2 response without discarding extra fields."""
+    if not isinstance(payload, dict):
+        return {}
+    rows = payload.get('results')
+    if isinstance(rows, list):
+        selected = next((row for row in rows if isinstance(row, dict) and
+                         str(row.get('symbol') or row.get('requestedSymbol') or '').upper() == str(symbol).upper()), None)
+        if selected is None:
+            selected = next((row for row in rows if isinstance(row, dict)), {})
+        data = selected.get('data') if isinstance(selected, dict) else None
+        if isinstance(data, dict):
+            return data
+        if isinstance(data, list):
+            return {'records': data}
+        return {key: value for key, value in selected.items() if key not in ('symbol', 'requestedSymbol', 'changed')}
+    data = payload.get('data')
+    if isinstance(data, dict):
+        for key in ('profile', 'statistics', 'financialData', 'financial', 'balanceSheet', 'incomeStatement', 'cashFlow', 'valueAdded'):
+            if isinstance(data.get(key), (dict, list)):
+                return data[key] if isinstance(data[key], dict) else {'records': data[key]}
+        return data
+    if isinstance(data, list):
+        return {'records': data}
+    return {key: value for key, value in payload.items() if key not in ('requestedAt', 'took', 'pagination')}
+
+
+def _brapi_v2_stock_modules(symbol, include_statements=True):
+    """Request profile, multiples and financial statements independently.
+
+    A plan restriction in one endpoint must not erase the other successful modules.
+    """
+    specifications = {
+        'profile': ('stocks/profile', {}),
+        'statistics': ('stocks/statistics', {'mode': 'current'}),
+        'financial': ('stocks/financial-data', {'mode': 'current'}),
+    }
+    if include_statements:
+        specifications.update({
+            'balanceSheetHistory': ('stocks/balance-sheet', {}),
+            'incomeStatementHistory': ('stocks/income-statement', {}),
+            'cashflowHistory': ('stocks/cash-flow', {}),
+            'valueAddedHistory': ('stocks/value-added', {}),
+        })
+    results, statuses, raw = {}, {}, {}
+    def fetch(item):
+        key, (path, extra) = item
+        params = {'symbols': symbol, **extra}
+        payload, stale, error = _variable_market_response(
+            'brapi', _variable_brapi_url('v2/' + path), params=params,
+            headers=_variable_brapi_headers(), timeout=16,
+            cache_ttl=12 * 3600, stale_ttl=30 * 86400)
+        return key, payload, stale, error
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        for key, payload, stale, error in executor.map(fetch, specifications.items()):
+            data = _brapi_v2_result_data(payload or {}, symbol)
+            raw[key] = payload if isinstance(payload, dict) else {}
+            results[key] = data
+            statuses[key] = {
+                'available': bool(data), 'stale': bool(stale), 'error': error or '', 'source': 'brapi v2'
+            }
+    profile = results.pop('profile', {})
+    statistics = results.pop('statistics', {})
+    financial = results.pop('financial', {})
+    statements = {key: value for key, value in results.items() if value}
+    return profile, statistics, financial, statements, statuses, raw
+
+
+def _yahoo_quote_summary(symbol):
+    """Optional Yahoo quoteSummary enrichment, fetched module-by-module.
+
+    Yahoo quoteSummary is not a documented public API. Splitting module families
+    prevents an unsupported fund module from suppressing an otherwise available
+    profile/statistics/financial response. Raw responses and per-module errors
+    are retained for diagnostics and the detailed-fields view.
+    """
+    headers = {
+        'User-Agent': USER_AGENT,
+        'Accept': 'application/json',
+        'Accept-Language': 'en-US,en;q=0.9',
+    }
+    try:
+        bootstrap = _provider_get(
+            'yahoo', 'https://fc.yahoo.com', headers=headers,
+            timeout=8, cache_ttl=0, stale_ttl=0, budgeted=True)
+        cookies = bootstrap.cookies.get_dict() if hasattr(bootstrap, 'cookies') else {}
+        if not cookies:
+            set_cookie = getattr(bootstrap, 'headers', {}).get('Set-Cookie', '')
+            matches = re.findall(r'([A-Za-z0-9_]+=[^;,]+)', set_cookie)
+            if matches:
+                cookie_header = '; '.join(matches)
+            else:
+                return {}, False, 'Yahoo Finance não forneceu cookie de sessão.'
+        else:
+            cookie_header = '; '.join(f'{key}={value}' for key, value in cookies.items())
+        session_headers = {**headers, 'Cookie': cookie_header}
+        crumb_response = _provider_get(
+            'yahoo', 'https://query1.finance.yahoo.com/v1/test/getcrumb',
+            headers=session_headers, timeout=8, cache_ttl=0, stale_ttl=0, budgeted=True)
+        crumb_status = int(getattr(crumb_response, 'status_code', 0) or 0)
+        if crumb_status >= 400:
+            return {}, False, f'Yahoo Finance não liberou o token de sessão (HTTP {crumb_status}).'
+        crumb = str(crumb_response.text or '').strip()
+        if not crumb or len(crumb) > 200:
+            return {}, False, 'Yahoo Finance retornou um token de sessão inválido.'
+
+        endpoint = f'https://query1.finance.yahoo.com/v10/finance/quoteSummary/{requests.utils.quote(symbol, safe="")}'
+        specifications = {
+            'profile': 'assetProfile,summaryProfile',
+            'statistics': 'defaultKeyStatistics,summaryDetail',
+            'financial': 'financialData',
+            'statements': 'incomeStatementHistory,balanceSheetHistory,cashflowStatementHistory',
+            'fund_profile': 'fundProfile',
+            'fund_performance': 'fundPerformance',
+            'fund_holdings': 'topHoldings',
+            'price': 'price',
+        }
+
+        def request_group(item):
+            key, modules = item
+            payload, stale, error = _variable_market_response(
+                'yahoo', endpoint,
+                params={'modules': modules, 'crumb': crumb},
+                headers=session_headers, timeout=13,
+                cache_ttl=6 * 3600, stale_ttl=3 * 86400)
+            root = payload.get('quoteSummary') if isinstance(payload.get('quoteSummary'), dict) else {}
+            rows = root.get('result') if isinstance(root.get('result'), list) else []
+            result = rows[0] if rows and isinstance(rows[0], dict) else {}
+            return key, result, payload, stale, error
+
+        responses, raw, status = {}, {}, {}
+        stale_any = False
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            for key, result, payload, is_stale, error in executor.map(request_group, specifications.items()):
+                responses[key] = result if isinstance(result, dict) else {}
+                raw[key] = payload if isinstance(payload, dict) else {}
+                status[key] = {
+                    'available': bool(result), 'stale': bool(is_stale),
+                    'error': error or '', 'source': 'Yahoo Finance · quoteSummary',
+                    'modules': specifications[key],
+                }
+                stale_any = stale_any or bool(is_stale)
+
+        profile = _merge_missing_market_fields(
+            responses.get('profile', {}).get('assetProfile') or {},
+            responses.get('profile', {}).get('summaryProfile') or {})
+        profile = _merge_missing_market_fields(profile, responses.get('fund_profile', {}).get('fundProfile') or {})
+        statistics = _merge_missing_market_fields(
+            responses.get('statistics', {}).get('defaultKeyStatistics') or {},
+            responses.get('statistics', {}).get('summaryDetail') or {})
+        statistics = _merge_missing_market_fields(statistics, responses.get('fund_performance', {}).get('fundPerformance') or {})
+        financial = responses.get('financial', {}).get('financialData') or {}
+        price = responses.get('price', {}).get('price') or {}
+        statement_result = responses.get('statements', {})
+        statements = {
+            'incomeStatementHistory': statement_result.get('incomeStatementHistory'),
+            'balanceSheetHistory': statement_result.get('balanceSheetHistory'),
+            'cashflowHistory': statement_result.get('cashflowStatementHistory'),
+        }
+        statements = {key: value for key, value in statements.items() if value not in (None, '', [], {})}
+        fund_holdings = responses.get('fund_holdings', {}).get('topHoldings') or {}
+        normalized = {
+            'profile': profile if isinstance(profile, dict) else {},
+            'statistics': statistics if isinstance(statistics, dict) else {},
+            'financial': financial if isinstance(financial, dict) else {},
+            'quote': price if isinstance(price, dict) else {},
+            'statements': statements,
+            'fund_holdings': fund_holdings,
+            'raw': raw,
+            'module_status': status,
+        }
+        normalized['available'] = bool(
+            normalized['profile'] or normalized['statistics'] or normalized['financial']
+            or normalized['quote'] or statements or fund_holdings)
+        errors = [f'{key}: {value["error"]}' for key, value in status.items() if value.get('error')]
+        return normalized, stale_any, '; '.join(errors[:4])
+    except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+        return {}, False, safe_error_text(exc, 160)
+
+
 def _stock_market_detail(tipo, symbol, period):
+    """Consulta ativos listados, isolando falhas de perfil, estatísticas e finanças.
+
+    A cotação/histórico é carregada sem módulos opcionais. Cada módulo brapi é
+    consultado separadamente; Yahoo quoteSummary pode complementar campos ausentes.
+    """
     headers = _variable_brapi_headers()
     endpoint = _variable_brapi_url(f'quote/{symbol}')
     cache_ttl = _brapi_market_cache_ttl()
+    today = datetime.now(TZ).date()
     params = {'range': period, 'interval': '1d', 'dividends': 'true'}
     if tipo == 'acao':
-        # Cinco anos-calendário completos: 1º de janeiro de cinco anos antes
-        # até hoje. A consulta rolling range=5y cortaria parte do primeiro ano.
-        today = datetime.now(TZ).date()
-        params = {'startDate': date(today.year - 5, 1, 1).isoformat(),
-                  'endDate': today.isoformat(), 'interval': '1d', 'dividends': 'true',
-                  'modules': 'summaryProfile,defaultKeyStatistics,financialData'}
+        params.pop('range', None)
+        params['startDate'] = date(today.year - 5, 1, 1).isoformat()
+        params['endDate'] = today.isoformat()
+
     payload, stale, error = _variable_market_response(
         'brapi', endpoint, params=params, headers=headers,
-        timeout=18, cache_ttl=cache_ttl, stale_ttl=30 * 86400)
-    if error and tipo == 'acao':
-        # Fallback sem módulos de fundamentos, mantendo as datas completas para o Bazin.
-        fallback, stale_fallback, fallback_error = _variable_market_response(
-            'brapi', endpoint, params={'startDate': params['startDate'], 'endDate': params['endDate'],
-                                       'interval': '1d', 'dividends': 'true'},
-            headers=headers, timeout=18, cache_ttl=cache_ttl, stale_ttl=30 * 86400)
-        if fallback:
-            payload, stale, error = fallback, stale_fallback, ''
-        elif fallback_error:
-            error = fallback_error
+        timeout=20, cache_ttl=cache_ttl, stale_ttl=30 * 86400)
     normalized = normalize_stock_payload(payload or {})
     quote = normalized.get('quote') or {}
+    profile = normalized.get('profile') or {}
+    statistics = normalized.get('statistics') or {}
+    financial = normalized.get('financial') or {}
     history = normalized.get('history') or []
     dividends = normalized.get('dividends') or []
+    statements = normalized.get('statements') or {}
+    module_status = {}
+    module_raw = {}
+
+    # B3: módulos opcionais independentes. Um 403 de financialData, por exemplo,
+    # não remove summaryProfile ou defaultKeyStatistics que tenham sido liberados.
+    v1_specs = [
+        ('profile', 'summaryProfile'),
+        ('statistics', 'defaultKeyStatistics'),
+        ('financial', 'financialData'),
+    ]
+    if tipo != 'acao':
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            future_map = {
+                executor.submit(_variable_market_response, 'brapi', endpoint,
+                                {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400): (key, module_name)
+                for key, module_name in v1_specs
+            }
+            for future in as_completed(future_map):
+                key, module_name = future_map[future]
+                try:
+                    module_payload, module_stale, module_error = future.result()
+                except Exception as exc:
+                    module_payload, module_stale, module_error = {}, False, safe_error_text(exc, 140)
+                module_data = normalize_stock_payload(module_payload or {})
+                target = {'profile': module_data.get('profile'), 'statistics': module_data.get('statistics'),
+                          'financial': module_data.get('financial')}[key]
+                if key == 'profile':
+                    profile = _merge_missing_market_fields(profile, target or {})
+                elif key == 'statistics':
+                    statistics = _merge_missing_market_fields(statistics, target or {})
+                else:
+                    financial = _merge_missing_market_fields(financial, target or {})
+                module_raw[key] = module_payload if isinstance(module_payload, dict) else {}
+                module_status[key] = {'available': bool(target), 'stale': bool(module_stale),
+                                      'error': module_error or '', 'source': 'brapi v1'}
+    else:
+        # Ações: os endpoints v2 retornam cada família de dados isoladamente.
+        v2_profile, v2_statistics, v2_financial, v2_statements, v2_status, v2_raw = _brapi_v2_stock_modules(symbol, True)
+        profile = _merge_missing_market_fields(profile, v2_profile)
+        statistics = _merge_missing_market_fields(statistics, v2_statistics)
+        financial = _merge_missing_market_fields(financial, v2_financial)
+        for key, value in v2_statements.items():
+            statements.setdefault(key, value)
+        module_status.update(v2_status)
+        module_raw['brapi_v2'] = v2_raw
+        # Compatibilidade/fallback v1 para módulos v2 que não vieram no plano ou ticker.
+        fallback_specs = [('profile', 'summaryProfile'), ('statistics', 'defaultKeyStatistics'), ('financial', 'financialData')]
+        missing = [item for item in fallback_specs if not {'profile': profile, 'statistics': statistics, 'financial': financial}[item[0]]]
+        if missing:
+            with ThreadPoolExecutor(max_workers=3) as executor:
+                future_map = {
+                    executor.submit(_variable_market_response, 'brapi', endpoint,
+                                    {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400): (key, module_name)
+                    for key, module_name in missing
+                }
+                for future in as_completed(future_map):
+                    key, _module_name = future_map[future]
+                    try:
+                        module_payload, module_stale, module_error = future.result()
+                    except Exception as exc:
+                        module_payload, module_stale, module_error = {}, False, safe_error_text(exc, 140)
+                    module_data = normalize_stock_payload(module_payload or {})
+                    target = {'profile': module_data.get('profile'), 'statistics': module_data.get('statistics'),
+                              'financial': module_data.get('financial')}[key]
+                    if key == 'profile':
+                        profile = _merge_missing_market_fields(profile, target or {})
+                    elif key == 'statistics':
+                        statistics = _merge_missing_market_fields(statistics, target or {})
+                    else:
+                        financial = _merge_missing_market_fields(financial, target or {})
+                    module_raw[key + '_v1_fallback'] = module_payload if isinstance(module_payload, dict) else {}
+                    module_status[key + '_v1_fallback'] = {'available': bool(target), 'stale': bool(module_stale),
+                                                           'error': module_error or '', 'source': 'brapi v1'}
+                    stale = stale or module_stale
+
+    # Para ações, tenta também a API v1 de demonstrativos de forma independente
+    # por família. Não permite que um demonstrativo bloqueado apague os outros.
+    if tipo == 'acao' and not statements:
+        statement_modules = {
+            'balanceSheetHistory': 'balanceSheetHistory',
+            'incomeStatementHistory': 'incomeStatementHistory',
+            'cashflowHistory': 'cashflowHistory',
+            'valueAddedHistory': 'valueAddedHistory',
+        }
+        with ThreadPoolExecutor(max_workers=4) as executor:
+            futures = {
+                executor.submit(_variable_market_response, 'brapi', endpoint,
+                                {'modules': module_name}, headers, 16, 12 * 3600, 30 * 86400): key
+                for key, module_name in statement_modules.items()
+            }
+            for future in as_completed(futures):
+                key = futures[future]
+                try:
+                    statement_payload, statement_stale, statement_error = future.result()
+                except Exception as exc:
+                    statement_payload, statement_stale, statement_error = {}, False, safe_error_text(exc, 140)
+                statement_data = normalize_stock_payload(statement_payload or {}).get('statements') or {}
+                if statement_data:
+                    statements = _merge_missing_market_fields(statements, statement_data)
+                module_raw['statement_' + key] = statement_payload if isinstance(statement_payload, dict) else {}
+                module_status[key] = {'available': bool(statement_data), 'stale': bool(statement_stale),
+                                      'error': statement_error or '', 'source': 'brapi v1'}
+                stale = stale or statement_stale
+
+    # Complemento Yahoo quoteSummary: acrescenta perfil, indicadores e finanças
+    # ausentes para ativos B3 e também para Stocks/REITs, sem substituir a brapi.
+    yahoo_symbol = symbol
+    if tipo in ('acao', 'fii', 'etf', 'internacional', 'bdr') and not yahoo_symbol.endswith('.SA'):
+        yahoo_symbol += '.SA'
+    # ETFs precisam dos módulos de fundo; para outras classes o fallback é
+    # acionado quando algum dos módulos principais não veio da fonte primária.
+    need_yahoo_summary = (
+        tipo in ('etf', 'internacional', 'stocks', 'reit')
+        or not profile or not statistics or not financial
+    )
+    if need_yahoo_summary:
+        yahoo_summary, yahoo_summary_stale, yahoo_summary_error = _yahoo_quote_summary(yahoo_symbol)
+    else:
+        yahoo_summary, yahoo_summary_stale, yahoo_summary_error = {}, False, ''
+    if yahoo_summary:
+        profile = _merge_missing_market_fields(profile, yahoo_summary.get('profile') or {})
+        statistics = _merge_missing_market_fields(statistics, yahoo_summary.get('statistics') or {})
+        financial = _merge_missing_market_fields(financial, yahoo_summary.get('financial') or {})
+        statements = _merge_missing_market_fields(statements, yahoo_summary.get('statements') or {})
+        if yahoo_summary.get('fund_holdings'):
+            financial = _merge_missing_market_fields(financial, {'fundHoldings': yahoo_summary.get('fund_holdings')})
+        for key, value in (yahoo_summary.get('module_status') or {}).items():
+            module_status['yahoo_' + key] = value
+        summary_quote = yahoo_summary.get('quote') or {}
+        quote = _merge_missing_market_fields(quote, summary_quote)
+        module_status['yahoo_quote_summary'] = {'available': bool(yahoo_summary.get('available')), 'stale': bool(yahoo_summary_stale),
+                                                'error': yahoo_summary_error or '', 'source': 'Yahoo Finance · complementar'}
+        stale = stale or yahoo_summary_stale
+
+    catalog_raw = {}
+    catalog_stale = False
+    catalog_error = ''
+    if tipo in ('acao', 'fii', 'etf', 'internacional', 'bdr'):
+        catalog_items, catalog_stale, catalog_error = _variable_quote_list(tipo, symbol, 1)
+        catalog = next((item for item in catalog_items if str(item.get('ticker') or '').upper() == symbol), {})
+        if catalog:
+            catalog_raw = dict(catalog)
+            quote = _merge_missing_market_fields(quote, {
+                'longName': catalog.get('nome'), 'logourl': catalog.get('logo'),
+                'currency': catalog.get('moeda'), 'volume': catalog.get('volume'),
+                'marketCap': catalog.get('valor_mercado'), 'exchange': catalog.get('exchange'),
+            })
+            profile = _merge_missing_market_fields(profile, {
+                'longName': catalog.get('nome'), 'name': catalog.get('nome'),
+                'sector': catalog.get('setor'), 'industry': catalog.get('subsetor'),
+                'exchange': catalog.get('exchange'),
+            })
+        stale = stale or catalog_stale
+
     yahoo_raw = {}
     yahoo_stale = False
     yahoo_error = ''
-    # A consulta brapi permanece como fonte principal. Quando cotação, histórico
-    # ou proventos faltam, o Yahoo .SA pode complementar apenas esses módulos;
-    # indicadores fundamentalistas nunca são inventados nem copiados de outro ativo.
+    # Yahoo Chart complementa preço, histórico e eventos quando a brapi não entrega.
     if tipo in ('acao', 'etf', 'internacional', 'bdr') and (
         not _first_positive_price(quote.get('regularMarketPrice'), quote.get('close'), quote.get('price'))
-        or not history or (tipo == 'acao' and not dividends)
+        or not history or not dividends
     ):
-        yahoo_symbol = symbol if symbol.endswith('.SA') else symbol + '.SA'
         yahoo_payload, yahoo_stale, yahoo_error = _variable_market_response(
             'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
             params={'range': period, 'interval': '1d', 'events': 'div,splits'},
@@ -11406,80 +11788,133 @@ def _stock_market_detail(tipo, symbol, period):
             timeout=16, cache_ttl=30 * 60, stale_ttl=3 * 86400)
         yahoo_raw = normalize_yahoo_chart(yahoo_payload or {}, yahoo_symbol)
         if not _first_positive_price(quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')) and yahoo_raw.get('quote'):
-            # Campos nulos da resposta primária não podem apagar dados válidos
-            # vindos da fonte complementar. Valores primários não vazios mantêm prioridade.
-            quote = {**yahoo_raw['quote'], **{key: value for key, value in quote.items() if value not in (None, '')}}
+            quote = _merge_missing_market_fields(quote, yahoo_raw['quote'])
         if not history and yahoo_raw.get('history'):
             history = yahoo_raw['history']
         if not dividends and yahoo_raw.get('dividends'):
             dividends = yahoo_raw['dividends']
-    if not quote.get('regularMarketPrice'):
+
+    if not _first_positive_price(quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')):
         fallback_quote = cotacao_cacheada(symbol) or cotacao(symbol) or {}
-        for key, value in fallback_quote.items():
-            quote.setdefault(key, value)
+        quote = _merge_missing_market_fields(quote, fallback_quote)
     price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('close'), quote.get('price'))
     if price > 0:
         quote['regularMarketPrice'] = price
+
+    logo = (quote.get('logourl') or quote.get('logoUrl') or quote.get('logo') or
+            profile.get('companyLogoUrl') or profile.get('logoUrl') or '')
+    if not logo:
+        logo = f'https://icons.brapi.dev/icons/{requests.utils.quote(symbol, safe="")}.svg'
+    quote['logo'] = logo
+
     warnings = []
     if not payload:
-        warnings.append('A fonte não retornou os dados detalhados deste ativo. Confira o ticker, o token e a cobertura do plano.')
-    if not normalized.get('profile') and tipo == 'acao':
-        warnings.append('Perfil cadastral não retornado para este ticker ou plano.')
-    if not normalized.get('statistics') and tipo == 'acao':
-        warnings.append('Indicadores fundamentalistas indisponíveis para esta consulta.')
+        warnings.append(f'A brapi não retornou a cotação principal deste ativo{": " + error if error else "."}')
+    for key, label in (('profile', 'perfil cadastral'), ('statistics', 'indicadores fundamentalistas'), ('financial', 'dados financeiros')):
+        if not {'profile': profile, 'statistics': statistics, 'financial': financial}[key]:
+            warnings.append(f'Nenhum provedor retornou {label} para este ativo; confira a cobertura do ticker e dos planos configurados.')
+    if tipo == 'acao' and not statements:
+        warnings.append('Balanço, DRE, fluxo de caixa e DVA não foram retornados pelos módulos disponíveis.')
     if not history:
-        warnings.append('Histórico de preços não retornado.')
-    if not dividends and tipo == 'acao':
-        warnings.append('Histórico de dividendos/JCP não retornado; o método Bazin ficará indisponível.')
-    if stale or yahoo_stale:
-        warnings.append('Uma ou mais fontes retornaram dados de cache de contingência; confira a data da última atualização.')
-    if error:
-        warnings.append('brapi: ' + str(error))
+        warnings.append('Histórico de preços não retornado pela fonte para o período selecionado.')
+    if not dividends:
+        warnings.append('Histórico de dividendos/JCP não retornado pela fonte para este ativo ou período.')
+    errors = [f'{key}: {item["error"]}' for key, item in module_status.items() if item.get('error')]
+    if errors:
+        warnings.append('Alguns módulos foram bloqueados ou ficaram indisponíveis: ' + '; '.join(errors[:8]) + '.')
+    if stale or yahoo_stale or yahoo_summary_stale:
+        warnings.append('Uma ou mais fontes retornaram dados em cache de contingência; confira as datas de referência.')
     if yahoo_error:
-        warnings.append('Yahoo Finance: ' + str(yahoo_error))
-    bazin = calculate_bazin(dividends or [], 6.0, datetime.now(TZ).date()) if tipo == 'acao' else {'available': False, 'reason': 'O método Bazin é apresentado apenas para ações.'}
+        warnings.append('Yahoo Finance · histórico: ' + str(yahoo_error))
+    if yahoo_summary_error:
+        warnings.append('Yahoo Finance · módulos complementares: ' + str(yahoo_summary_error))
+    if catalog_error and not catalog_raw:
+        warnings.append('Catálogo público da B3 indisponível: ' + str(catalog_error))
+
+    bazin = calculate_bazin(dividends or [], 6.0, datetime.now(TZ).date()) if tipo == 'acao' else {
+        'available': False, 'reason': 'O método Bazin é apresentado apenas para ações.'}
+    raw = dict(normalized.get('raw') or {})
+    raw['provider_payload'] = dict(payload or {})
+    raw['module_status'] = module_status
+    raw['module_payloads'] = module_raw
+    raw['catalog_quote_list'] = catalog_raw
+    raw['module_status'] = module_status
+    if yahoo_summary:
+        raw['yahoo_quote_summary'] = yahoo_summary.get('raw') or {}
+        raw['yahoo_module_status'] = yahoo_summary.get('module_status') or {}
+        if yahoo_summary.get('fund_holdings'):
+            raw['yahoo_fund_holdings'] = yahoo_summary.get('fund_holdings')
+    if yahoo_raw:
+        raw['yahoo_fallback'] = yahoo_raw.get('raw') or yahoo_raw
     return {
-        'ok': True, 'tipo': tipo, 'ticker': symbol, 'quote': quote,
-        'profile': normalized.get('profile') or {}, 'statistics': normalized.get('statistics') or {},
-        'financial': normalized.get('financial') or {}, 'history': history,
-        'dividends': dividends, 'bazin': bazin,
-        'raw': {'brapi': normalized.get('raw') or {}, 'yahoo_fallback': yahoo_raw} if yahoo_raw else (normalized.get('raw') or {}),
+        'ok': bool(price > 0 or history or dividends or profile or statistics or financial or statements),
+        'tipo': tipo, 'ticker': symbol, 'quote': quote,
+        'profile': profile, 'statistics': statistics, 'financial': financial,
+        'statements': statements, 'history': history, 'dividends': dividends,
+        'bazin': bazin, 'raw': raw,
         'updated_at': _quote_updated_at(quote), 'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
-        'provider': 'brapi + Yahoo Finance' if yahoo_raw and (yahoo_raw.get('history') or yahoo_raw.get('dividends') or yahoo_raw.get('quote')) else 'brapi',
-        'stale': bool(stale or yahoo_stale), 'warnings': warnings,
-        'yahoo_error': yahoo_error or None,
-        'source_status': {'brapi': {'available': bool(payload), 'stale': bool(stale), 'error': error or ''},
-                          'yahoo': {'available': bool(yahoo_raw), 'stale': bool(yahoo_stale), 'error': yahoo_error or ''}},
+        'provider': 'brapi + Yahoo Finance' if yahoo_summary or yahoo_raw else 'brapi',
+        'stale': bool(stale or yahoo_stale or yahoo_summary_stale), 'warnings': list(dict.fromkeys(warnings)),
+        'source_status': {
+            'brapi': {'available': bool(payload), 'stale': bool(stale), 'error': error or ''},
+            'brapi_modules': module_status,
+            'catalog': {'available': bool(catalog_raw), 'stale': bool(catalog_stale), 'error': catalog_error or ''},
+            'yahoo': {'available': bool(yahoo_summary or yahoo_raw), 'stale': bool(yahoo_stale or yahoo_summary_stale),
+                      'error': yahoo_error or yahoo_summary_error or ''},
+        },
     }
 
 
 def _yahoo_market_detail(tipo, symbol, period):
-    url = f'https://query1.finance.yahoo.com/v8/finance/chart/{symbol}'
+    url = f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(symbol, safe="")}'
     payload, stale, error = _variable_market_response(
         'yahoo', url, params={'range': period, 'interval': '1d', 'events': 'div,splits'},
         headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'}, timeout=15,
         cache_ttl=30 * 60, stale_ttl=3 * 86400)
     normalized = normalize_yahoo_chart(payload or {}, symbol)
-    warnings = ['Fonte complementar: Yahoo Finance. O endpoint utilizado não é uma API pública oficial e pode mudar ou limitar consultas.']
-    if not normalized.get('history'):
+    summary, summary_stale, summary_error = _yahoo_quote_summary(symbol)
+    summary = summary or {}
+    quote = _merge_missing_market_fields(normalized.get('quote') or {}, summary.get('quote') or {})
+    profile = summary.get('profile') or {}
+    statistics = summary.get('statistics') or {}
+    financial = summary.get('financial') or {}
+    if summary.get('fund_holdings'):
+        financial = _merge_missing_market_fields(financial, {'fundHoldings': summary.get('fund_holdings')})
+    statements = summary.get('statements') or {}
+    history = normalized.get('history') or []
+    dividends = normalized.get('dividends') or []
+    warnings = ['Fonte complementar: Yahoo Finance. Os endpoints de fundamentos não são uma API pública oficial e podem sofrer alterações ou limitações.']
+    if not history:
         warnings.append('A fonte não retornou série histórica para este símbolo.')
+    if not profile:
+        warnings.append('Perfil cadastral não retornado pelo Yahoo Finance para este ativo.')
+    if not statistics:
+        warnings.append('Indicadores fundamentalistas não retornados pelo Yahoo Finance para este ativo.')
+    if not financial:
+        warnings.append('Dados financeiros não retornados pelo Yahoo Finance para este ativo.')
+    if summary_error:
+        warnings.append(f'Consulta de fundamentos do Yahoo Finance indisponível: {summary_error}.')
     if error:
-        warnings.append(f'Consulta ao Yahoo Finance indisponível: {error}.')
-    warnings.append('Indicadores fundamentalistas e dados cadastrais completos não estão disponíveis neste endpoint; nenhum valor é estimado.')
-    if not normalized.get('dividends'):
+        warnings.append(f'Consulta de histórico ao Yahoo Finance indisponível: {error}.')
+    if not dividends:
         warnings.append('Eventos de dividendos não retornados pelo Yahoo Finance para este símbolo/período.')
-    if stale:
+    if stale or summary_stale:
         warnings.append('A fonte retornou dados em cache de contingência.')
-    quote = normalized.get('quote') or {}
+    logo = quote.get('logo') or profile.get('companyLogoUrl') or profile.get('logoUrl')
+    if logo:
+        quote['logo'] = logo
     return {
-        'ok': bool(quote.get('regularMarketPrice') or normalized.get('history')),
-        'tipo': tipo, 'ticker': symbol, 'quote': quote, 'profile': {}, 'statistics': {},
-        'financial': {}, 'history': normalized.get('history') or [], 'dividends': normalized.get('dividends') or [],
-        'raw': normalized.get('raw') or {},
-        'updated_at': quote.get('quoteLastUpdated'), 'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
-        'provider': 'Yahoo Finance', 'stale': stale, 'warnings': warnings,
+        'ok': bool(quote.get('regularMarketPrice') or history or profile or statistics or financial),
+        'tipo': tipo, 'ticker': symbol, 'quote': quote, 'profile': profile, 'statistics': statistics,
+        'financial': financial, 'statements': statements, 'history': history, 'dividends': dividends,
+        'raw': {'chart': normalized.get('raw') or {}, 'quote_summary': summary.get('raw') or {},
+                'module_status': summary.get('module_status') or {}, 'fund_holdings': summary.get('fund_holdings') or {}},
+        'source_status': {'yahoo_modules': summary.get('module_status') or {},
+                          'yahoo': {'available': bool(summary.get('available')), 'stale': bool(summary_stale), 'error': summary_error or ''}},
+        'updated_at': quote.get('quoteLastUpdated') or quote.get('regularMarketTime'),
+        'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
+        'provider': 'Yahoo Finance', 'stale': bool(stale or summary_stale), 'warnings': warnings,
     }
-
 
 def _crypto_market_detail(symbol, period):
     headers = _variable_brapi_headers()
@@ -11569,18 +12004,30 @@ def consulta_ativo_variavel(tipo, ticker):
     period = str(request.args.get('range') or '1y').strip().lower()
     if period not in VARIABLE_ASSET_RANGES:
         period = '1y'
-    if tipo == 'fii':
-        result = _fii_detail(symbol, period)
-    elif tipo in ('stocks', 'reit'):
-        result = _yahoo_market_detail(tipo, symbol, period)
-    elif tipo == 'cripto':
-        result = _crypto_market_detail(symbol, period)
-    else:
-        result = _stock_market_detail(tipo, symbol, period)
-    if not result.get('ok'):
+    try:
+        if tipo == 'fii':
+            result = _fii_detail(symbol, period)
+        elif tipo in ('stocks', 'reit'):
+            result = _yahoo_market_detail(tipo, symbol, period)
+        elif tipo == 'cripto':
+            result = _crypto_market_detail(symbol, period)
+        else:
+            result = _stock_market_detail(tipo, symbol, period)
+    except Exception as exc:
+        app.logger.exception('Falha na consulta do ativo %s (%s).', symbol, tipo)
         return jsonify(ok=False, ticker=symbol, tipo=tipo,
-                       error='Não foi possível consultar este ativo. Confira o ticker e a disponibilidade da fonte.',
-                       warnings=result.get('warnings') or []), 502
+                       error='Falha interna ao consultar os módulos deste ativo: ' + safe_error_text(exc, 120),
+                       warnings=['A falha foi registrada no log do servidor. Os dados da carteira não foram alterados.']), 500
+    if not result.get('ok'):
+        warning_list = result.get('warnings') or []
+        module_status = (result.get('fii') or {}).get('module_status') or result.get('source_status') or {}
+        blocked = [f'{key}: {item.get("error")}' for key, item in module_status.items()
+                   if isinstance(item, dict) and item.get('error')]
+        message = blocked[0] if blocked else (warning_list[0] if warning_list else
+                   'Nenhuma fonte retornou cotação, histórico ou dados cadastrais para este ativo.')
+        return jsonify(ok=False, ticker=symbol, tipo=tipo, error=message,
+                       warnings=warning_list, source_status=result.get('source_status') or {},
+                       module_status=module_status), 502
     return jsonify(result)
 
 
