@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.30</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.31</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -95,12 +95,13 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
-### Destaques da versão 6.1.30
-- Removida a página **Consulta de ativos** e sua entrada da navegação principal. A interface deixa de oferecer pesquisa, ranking ou ficha interna de mercado.
-- Adicionado o botão **Investidor10** ao lado do seletor **Minha Carteira**, abrindo `https://investidor10.com.br/` em uma nova aba.
-- Mantida a navegação da carteira na aba atual; o atalho externo não interfere nas páginas Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, APIs e Configurações.
-- Preservados os links individuais do Investidor10 nos ativos e proventos, bem como a compatibilidade dos registros e bancos existentes.
-- Mantidos os endpoints internos de consulta no backend nesta versão para evitar remoção desnecessária de código e facilitar compatibilidade; eles não são mais acessíveis pela navegação da interface.
+### Destaques da versão 6.1.31
+
+- Tooltips de validação da tela de acesso agora usam componentes estilizados conforme a identidade visual do Lonely Wallet, sem balões nativos do navegador.
+- Removido o placeholder “Seu usuário” do campo de nome de usuário, preservando o alinhamento centralizado.
+- Atalho Investidor10 no cabeçalho acompanha as cores, bordas e fundo do seletor Minha Carteira no tema claro.
+- Removido o atributo `title` do atalho Investidor10 para não exibir tooltip ao passar o mouse.
+
 
 ### Destaques da versão 6.1.29
 - Reformulada a ficha da **Consulta de ativos** para acompanhar os cards de mercado do Investidor10: ações exibem Cotação, Variação (12M), P/L, P/VP e DY; FIIs exibem Cotação, DY (12M), P/VP, Liquidez diária e Variação (12M).
@@ -1177,11 +1178,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.30 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.31 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.30</strong><br>
+  <strong>Lonely Wallet v6.1.31</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>
