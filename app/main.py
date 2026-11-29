@@ -33,6 +33,26 @@ class WalletDeletionInProgress(RuntimeError):
     """Raised when a background task reaches storage being removed."""
 
 
+class ProviderCooldownError(RuntimeError):
+    """Raised when a provider is temporarily paused by its persisted cooldown."""
+
+    def __init__(self, provider, retry_after, status_code=0):
+        self.provider = str(provider or 'provider')
+        try:
+            self.retry_after = max(1, int(retry_after))
+        except (TypeError, ValueError, OverflowError):
+            self.retry_after = 30
+        try:
+            self.status_code = int(status_code or 0)
+        except (TypeError, ValueError, OverflowError):
+            self.status_code = 0
+        self.http_status = 429 if self.status_code == 429 else 503
+        super().__init__(
+            f'Consultas ao provedor {self.provider} pausadas por limite temporário. '
+            f'Tente novamente após {self.retry_after}s.'
+        )
+
+
 def _active_wallet_context():
     value = ACTIVE_WALLET_CONTEXT.get()
     return value if isinstance(value, dict) else None
@@ -622,11 +642,13 @@ def _provider_wait_for_gap(provider):
         ).fetchone()
         last_request = float(row[0]) if row and row[0] else None
         state = connection.execute(
-            'SELECT cooldown_until FROM api_provider_state WHERE provider=?', (provider,)
+            'SELECT cooldown_until,last_status_code FROM api_provider_state WHERE provider=?', (provider,)
         ).fetchone()
         cooldown_until = float(state[0] or 0) if state else 0
-        if cooldown_until > time.time():
-            raise ValueError(f'Consultas ao provedor {provider} pausadas por limite temporário. Tente novamente após {int(cooldown_until - time.time()) + 1}s.')
+        last_status_code = int(state[1] or 0) if state else 0
+        now = time.time()
+        if cooldown_until > now:
+            raise ProviderCooldownError(provider, math.ceil(cooldown_until - now), last_status_code)
     except sqlite3.Error:
         # Sem estado local, APIs públicas podem continuar. Pluggy permanece
         # fail-closed porque exige registro de segurança antes da chamada.
@@ -4743,6 +4765,32 @@ def pluggy_sync():
         PLUGGY_SYNC_LOCK.release()
 
 
+def _pluggy_retry_error(message, status=503, retry_after=30):
+    try:
+        delay = max(1, int(retry_after))
+    except (TypeError, ValueError, OverflowError):
+        delay = 30
+    response = jsonify(ok=False, erro=str(message), retry_after=delay)
+    response.status_code = int(status)
+    response.headers['Retry-After'] = str(delay)
+    return response
+
+
+def _pluggy_finish_failed_run(sync_run_id, error):
+    """Close only the still-running markers; already committed checkpoints remain intact."""
+    try:
+        db().execute(
+            "UPDATE pluggy_sync_runs SET status='failed',finished_at=?,error=? WHERE run_id LIKE ? AND status='running'",
+            (datetime.now(TZ).isoformat(timespec='seconds'), safe_error_text(error, 180), str(sync_run_id) + ':%')
+        )
+        db().commit()
+    except sqlite3.Error:
+        try:
+            db().rollback()
+        except sqlite3.Error:
+            pass
+
+
 def _pluggy_sync_impl():
     payload = request.get_json(silent=True) or {}
     requested_item_id = str(payload.get('item_id') or '').strip()
@@ -4877,26 +4925,64 @@ def _pluggy_sync_impl():
                 (datetime.now(TZ).isoformat(timespec='seconds'), investment_id if investments else '', sync_run_id + ':' + str(item_id))
             )
             db().commit()
+    except ProviderCooldownError as exc:
+        db().rollback()
+        _pluggy_finish_failed_run(sync_run_id, exc)
+        app.logger.info(
+            'Sincronização Pluggy pausada pelo controle local de intervalo; nova tentativa permitida em %ss.',
+            exc.retry_after
+        )
+        return _pluggy_retry_error(
+            'A Pluggy está temporariamente em pausa para respeitar o limite de consultas. A sincronização poderá ser retomada automaticamente.',
+            exc.http_status, exc.retry_after
+        )
     except requests.HTTPError as exc:
         db().rollback()
-        try:
-            db().execute("UPDATE pluggy_sync_runs SET status='failed',finished_at=?,error=? WHERE run_id LIKE ? AND status='running'",
-                         (datetime.now(TZ).isoformat(timespec='seconds'), safe_error_text(exc, 180), sync_run_id + ':%'))
-            db().commit()
-        except sqlite3.Error:
-            try: db().rollback()
-            except sqlite3.Error: pass
-        code = exc.response.status_code if exc.response is not None else 502
+        _pluggy_finish_failed_run(sync_run_id, exc)
+        response = exc.response
+        code = response.status_code if response is not None else 502
+        if code == 429 or code in (408, 425) or code >= 500:
+            default_delay = 60 if code == 429 else 30
+            minimum_delay = 60 if code == 429 else 1
+            retry_after = _retry_after_seconds(
+                (response.headers or {}).get('Retry-After') if response is not None else None,
+                default=default_delay, minimum=minimum_delay
+            )
+            app.logger.warning(
+                'Pluggy retornou HTTP %s durante a sincronização; checkpoints confirmados foram preservados e a tentativa será reagendada.',
+                code
+            )
+            return _pluggy_retry_error(
+                f'A Pluggy está temporariamente indisponível (HTTP {code}). A sincronização será tentada novamente.',
+                429 if code == 429 else 503, retry_after
+            )
         return json_error('Falha ao sincronizar Pluggy (HTTP %s). Confira itemId, autorização MeuPluggy e credenciais.' % code, 400)
+    except requests.Timeout as exc:
+        db().rollback()
+        _pluggy_finish_failed_run(sync_run_id, exc)
+        _provider_set_cooldown('pluggy', 30, 0, 'network_timeout')
+        app.logger.warning(
+            'Tempo limite excedido em uma chamada Pluggy; checkpoints confirmados foram preservados e a sincronização será retomada após o intervalo de segurança.'
+        )
+        return _pluggy_retry_error(
+            'A Pluggy demorou mais que o tempo permitido para responder. Os dados já confirmados foram preservados e a sincronização poderá ser retomada automaticamente.',
+            503, 30
+        )
+    except requests.RequestException as exc:
+        db().rollback()
+        _pluggy_finish_failed_run(sync_run_id, exc)
+        _provider_set_cooldown('pluggy', 30, 0, 'network_error')
+        app.logger.warning(
+            'Falha temporária de comunicação com a Pluggy; checkpoints confirmados foram preservados e a sincronização será retomada após o intervalo de segurança: %s',
+            safe_error_text(exc, 120)
+        )
+        return _pluggy_retry_error(
+            'Não foi possível estabelecer comunicação com a Pluggy. Os dados já confirmados foram preservados e a sincronização poderá ser retomada automaticamente.',
+            503, 30
+        )
     except Exception as exc:
         db().rollback()
-        try:
-            db().execute("UPDATE pluggy_sync_runs SET status='failed',finished_at=?,error=? WHERE run_id LIKE ? AND status='running'",
-                         (datetime.now(TZ).isoformat(timespec='seconds'), safe_error_text(exc, 180), sync_run_id + ':%'))
-            db().commit()
-        except sqlite3.Error:
-            try: db().rollback()
-            except sqlite3.Error: pass
+        _pluggy_finish_failed_run(sync_run_id, exc)
         app.logger.exception('Falha durante sincronização Pluggy; os checkpoints concluídos foram preservados e a próxima execução poderá retomar pelos IDs externos já importados.')
         return json_error('Falha na sincronização Pluggy: ' + safe_error_text(exc, 140), 400)
     # Após atualizar as posições/movimentações, reconcilia proventos dos ativos atuais.
@@ -4931,7 +5017,7 @@ def pluggy_server_scheduler_loop():
                                 retry_at = retry_at.replace(tzinfo=TZ)
                         except (TypeError, ValueError):
                             retry_at = None
-                    retry_blocked = bool(retry_at and (datetime.now(TZ) - retry_at).total_seconds() < 300)
+                    retry_blocked = bool(retry_at and datetime.now(TZ) < retry_at)
                 if active_count and interval > 0 and not retry_blocked:
                     with app.test_request_context('/api/pluggy/sync', method='POST', json={}):
                         result = pluggy_sync()
@@ -4940,9 +5026,22 @@ def pluggy_server_scheduler_loop():
                         if status == 409:
                             app.logger.info('Agendador Pluggy ignorou o ciclo porque já existe uma sincronização em andamento.')
                         elif status >= 400:
-                            db().execute("INSERT INTO app_settings(key,value) VALUES('pluggy_scheduler_retry_at',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (datetime.now(TZ).isoformat(timespec='seconds'),))
+                            response_obj = result[0] if isinstance(result, tuple) and result else result
+                            retry_header = getattr(response_obj, 'headers', {}).get('Retry-After')
+                            if status in (429, 503):
+                                retry_seconds = _retry_after_seconds(
+                                    retry_header, default=60 if status == 429 else 30,
+                                    minimum=1, maximum=2_147_483_647
+                                )
+                            else:
+                                retry_seconds = 300
+                            retry_at_value = (datetime.now(TZ) + timedelta(seconds=retry_seconds)).isoformat(timespec='seconds')
+                            db().execute("INSERT INTO app_settings(key,value) VALUES('pluggy_scheduler_retry_at',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (retry_at_value,))
                             db().commit()
-                            app.logger.warning('Agendador Pluggy não concluiu a execução (HTTP %s); nova tentativa em 5 minutos.', status)
+                            if status in (429, 503):
+                                app.logger.warning('Agendador Pluggy registrou indisponibilidade temporária (HTTP %s); nova tentativa em %s segundos.', status, retry_seconds)
+                            else:
+                                app.logger.warning('Agendador Pluggy não concluiu a execução (HTTP %s); nova tentativa em 5 minutos.', status)
                         else:
                             db().execute("DELETE FROM app_settings WHERE key='pluggy_scheduler_retry_at'")
                             db().commit()
