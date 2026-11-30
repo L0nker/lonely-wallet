@@ -45,17 +45,17 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         nav = HTML[HTML.index('<nav class="nav"'):HTML.index('</nav>', HTML.index('<nav class="nav"')) + 6]
         for page in ('resumo', 'proventos', 'patrimonio', 'lancamentos', 'distribuicao', 'apis', 'seguranca'):
             self.assertIn(f'data-page="{page}"', nav)
-        self.assertEqual(nav.count('<a '), 8)
+        self.assertEqual(nav.count('<a '), 7)
 
     def test_old_asset_query_does_not_break_page_fallback(self):
         self.assertIn("if(!document.getElementById('page-'+name))name='resumo';", HTML)
         self.assertIn("const initialPage=new URLSearchParams(window.location.search).get('page');if(initialPage&&document.getElementById('page-'+initialPage))showPage(initialPage,'none');", HTML)
 
     def test_readme_and_version_metadata_describe_the_shortcut(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.32')
-        self.assertIn('version: "6.1.32"', COMPOSE)
-        self.assertIn('v=6.1.32', COMPOSE)
-        self.assertIn('Destaques da versão 6.1.32', README)
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.31')
+        self.assertIn('version: "6.1.31"', COMPOSE)
+        self.assertIn('v=6.1.31', COMPOSE)
+        self.assertIn('Destaques da versão 6.1.31', README)
         self.assertIn('Atalho Investidor10', README)
         self.assertNotIn('### 7. Consulta de ativos', README)
 

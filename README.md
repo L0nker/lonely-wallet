@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.32</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.31</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -28,9 +28,8 @@
   - [Lançamentos](#4-lançamentos)
   - [Importação da B3](#5-importação-da-b3)
   - [Distribuição da carteira](#6-distribuição-da-carteira)
-  - [Central de Valuation](#7-central-de-valuation)
-  - [Integrações e APIs](#8-integrações-e-apis)
-  - [Segurança](#9-segurança)
+  - [Integrações e APIs](#7-integrações-e-apis)
+  - [Segurança](#8-segurança)
 - [Configuração da Pluggy](#configuração-da-pluggy)
 - [Provedores de dados](#provedores-de-dados)
 - [Configurações do container](#configurações-do-container)
@@ -96,17 +95,8 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
-### Destaques da versão 6.1.32
+### Destaques da versão 6.1.31
 
-- Adicionada a página **Central de Valuation**, com cálculos separados de Graham, Bazin e DCF, além de painel de indicadores específicos para FIIs.
-- Graham utiliza a fórmula √(22,5 × LPA × VPA), exigindo LPA e VPA positivos.
-- Bazin calcula preço-teto a partir dos dividendos/JCP por ação informados para 12 meses e do DY mínimo definido pelo usuário.
-- DCF projeta fluxo de caixa livre por até dez anos e calcula valor terminal, trazendo caixa, dívida, taxa de desconto, crescimento e quantidade de ações como premissas explícitas.
-- A análise de FIIs organiza DY 12M, P/VP, vacância, liquidez diária e rendimento mensal por cota, sem transformar indicadores isolados em nota de qualidade.
-- As análises são salvas em `valuation_snapshots`, no banco financeiro da carteira ativa, com separação por usuário e carteira. O histórico exibe até 30 registros.
-- Nenhum dado financeiro existente é migrado, alterado ou excluído. A tabela de histórico é criada sob demanda.
-- Os campos de fundamentos e premissas são manuais nesta entrega. A integração automática com provedores gratuitos e documentos CVM permanece como evolução posterior; a interface não apresenta dados não verificados como se fossem automáticos.
-- Adicionados testes unitários para fórmulas, entradas ausentes, taxas inválidas, valor patrimonial negativo e indicadores de FIIs.
 - Tooltips de validação da tela de acesso agora usam componentes estilizados conforme a identidade visual do Lonely Wallet, sem balões nativos do navegador.
 - Removido o placeholder “Seu usuário” do campo de nome de usuário, preservando o alinhamento centralizado.
 - Atalho Investidor10 no cabeçalho acompanha as cores, bordas e fundo do seletor Minha Carteira no tema claro.
@@ -639,24 +629,7 @@ Na página **Distribuição**, defina o percentual ideal para cada classe. O apl
 - Salve as alterações para persistir a configuração.
 - Alterar uma meta não compra, vende ou movimenta ativos.
 
-### 7. Central de Valuation
-
-A página **Central de Valuation** apresenta quatro blocos independentes:
-
-- **Graham:** informe LPA e VPA positivos. O preço justo é calculado por `√(22,5 × LPA × VPA)`.
-- **Bazin:** informe o total de dividendos/JCP por ação nos últimos 12 meses e o DY mínimo desejado. O preço-teto é `proventos anuais por ação ÷ (DY mínimo / 100)`. O resultado depende da qualidade e da janela dos proventos informados.
-- **DCF:** informe FCF anual atual, ações em circulação, taxa de desconto, crescimento do FCF, crescimento terminal, horizonte de 1 a 10 anos, caixa e dívida. A taxa de desconto precisa ser maior que o crescimento terminal.
-- **FIIs:** informe DY 12M, P/VP, vacância, liquidez diária e/ou rendimento mensal por cota. O bloco mostra indicadores e alertas de consistência; não calcula um preço justo universal para fundos imobiliários.
-
-Informe o preço atual para habilitar o cálculo de potencial matemático (upside). Os valores devem estar na mesma moeda e escala. Para DCF, FCF, caixa e dívida devem usar a mesma unidade monetária, e a quantidade de ações deve refletir a unidade correspondente ao FCF informado.
-
-Cada cálculo é salvo no banco da carteira ativa. O histórico é isolado por usuário e carteira e limitado aos 30 registros mais recentes. A exclusão de uma carteira segue as regras normais de exclusão dos dados daquela carteira.
-
-**Cobertura de dados nesta versão:** os campos de fundamentos, proventos e premissas são informados manualmente. A página não faz importação automática de fundamentos ou demonstrações financeiras nesta entrega. A brapi continua sendo uma fonte já configurada para cotações e dados que ela disponibiliza no plano utilizado; documentos públicos da CVM, séries do Banco Central e IBGE/SIDRA são fontes gratuitas candidatas para uma integração futura. Yahoo Finance permanece complementar e não oficial. Nenhuma API paga ou endpoint Premium foi adicionado.
-
-Os resultados são estimativas educacionais e não constituem recomendação de investimento. Compare os números com demonstrações oficiais e considere qualidade, recorrência, endividamento, governança, riscos e premissas antes de qualquer decisão.
-
-### 8. Integrações e APIs
+### 7. Integrações e APIs
 
 A página **Integrações e APIs** contém a Pluggy e os provedores de mercado/indicadores.
 
@@ -672,7 +645,7 @@ Para provedores que exigem credencial:
 
 Não informe senha da corretora, senha bancária, código de autenticação ou código temporário nesta página. A Pluggy utiliza Client ID e Client Secret de API, não a senha do banco.
 
-### 9. Segurança
+### 8. Segurança
 
 Na página **Segurança** é possível:
 
@@ -1065,8 +1038,6 @@ O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são re
 | `/api/integracoes/<provider>/test` | POST | Testar credencial/conexão quando implementado. |
 | `/api/distribuicao` | GET, PUT | Consultar/salvar alocação-alvo. |
 | `/api/benchmarks` | GET | Dados de comparação com indicadores. |
-| `/api/valuation/calculate` | POST | Calcular e salvar Graham, Bazin, DCF e análise de FIIs para a carteira ativa. |
-| `/api/valuation/history` | GET | Listar até 30 análises da carteira ativa. |
 | `/api/performance-history` | GET | Consultar processamento do histórico de rentabilidade. |
 | `/api/ativos/busca` | GET | Buscar ativos. |
 
@@ -1207,11 +1178,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.32 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote 6.1.31 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.32</strong><br>
+  <strong>Lonely Wallet v6.1.31</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>
