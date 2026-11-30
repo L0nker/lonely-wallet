@@ -76,10 +76,10 @@ class FixedIncomeReturnTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.parse_currency('-1,00')
 
-    def test_renda_fixa_summary_has_separate_variation_and_profitability_columns(self):
-        self.assertIn("['variacao_pct','Variação'", HTML)
-        self.assertIn("['lucro_pct','Rentabilidade'", HTML)
-        self.assertIn("['ticker','variacao_pct','lucro_pct','valor_atual','saldo_liquido_estimado'", HTML)
+    def test_renda_fixa_summary_shows_only_gross_and_net_profit(self):
+        self.assertIn("['lucro_bruto_rf','Lucro bruto'", HTML)
+        self.assertIn("['lucro_liquido_rf','Lucro líquido'", HTML)
+        self.assertIn("const fixedIncomeSummaryColumns=['ticker','lucro_bruto_rf','lucro_liquido_rf']", HTML)
 
     def test_missing_net_tax_estimate_renders_as_unavailable(self):
         self.assertIn("Dados insuficientes para calcular a rentabilidade líquida.", HTML)
@@ -104,17 +104,24 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertIn('if has_uncalculated_lot or not has_calculated:', MAIN)
         self.assertNotIn('total_value += principal\n            warnings.append(error)', MAIN)
 
-    def test_fixed_income_header_allocates_all_six_metrics_on_one_row(self):
-        self.assertIn('repeat(6,minmax(0,.72fr)) 28px', HTML)
-        self.assertIn('repeat(6,minmax(0,.72fr)) 26px', HTML)
+    def test_fixed_income_header_matches_variable_asset_card_dimensions(self):
+        self.assertIn('grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,.72fr)) 26px', HTML)
+        self.assertIn('gap:12px;padding:15px 4px', HTML)
+        self.assertIn('min-width:0;min-height:0;height:auto', HTML)
+        self.assertIn('data-fixed-income-summary="true"]{', HTML)
+        self.assertIn('min-width:0!important;table-layout:fixed!important', HTML)
 
     def test_fixed_income_tooltips_use_actual_gains_not_rounded_percentages(self):
         self.assertIn('Ganho bruto pelo indexador: ${brl(item.variacao_valor)}', HTML)
         self.assertIn('Lucro líquido estimado: ${brl(net-invested)}', HTML)
 
-    def test_fixed_income_class_summary_uses_capital_weighted_returns(self):
-        self.assertIn('fixedIncomeVariationComplete', HTML)
-        self.assertIn('(fixedIncomeDiscountSummary.total-fixedIncomeInvested)/fixedIncomeInvested*100', HTML)
+    def test_fixed_income_class_summary_uses_monetary_gross_and_net_profit(self):
+        self.assertIn('fixedIncomeGrossComplete', HTML)
+        self.assertIn('fixedIncomeGrossProfit', HTML)
+        self.assertIn('fixedIncomeNetProfit=fixedIncomeNetComplete?fixedIncomeDiscountSummary.total-fixedIncomeInvested:null', HTML)
+        self.assertIn('Lucro bruto<b', HTML)
+        self.assertIn('Lucro líquido<b', HTML)
+        self.assertNotIn('Valor total com descontos<b', HTML)
 
     def test_cdi_daily_series_is_completed_from_annualized_official_series(self):
         merge = load_cdi_merge_helper()

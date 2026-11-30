@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.34</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.35</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -95,6 +95,18 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
+### Destaques da versão 6.1.35
+
+**Base técnica:** Lonely Wallet v6.1.34.
+
+- Simplificado o card da categoria **Renda Fixa** para exibir somente **Lucro bruto** e **Lucro líquido**, tanto no cabeçalho quanto na tabela expandida.
+- O Lucro bruto por aplicação utiliza o ganho bruto em reais calculado pelo indexador (`variacao_valor`). O Lucro líquido utiliza o saldo líquido estimado menos o capital investido. Valores sem cálculo confiável permanecem indisponíveis.
+- O cabeçalho de Renda Fixa agora usa a mesma largura, padding, alinhamento e altura dos cards das demais classes de renda variável, sem métricas excedentes ou colunas que ultrapassem a área disponível.
+- A tabela expandida foi reduzida para Ativo, Lucro bruto e Lucro líquido, com a coluna de opções. No Resumo, a tabela ocupa a largura do card sem impor a largura mínima de 1.050 px usada pelas demais tabelas.
+- Removidos do card resumido os saldos brutos, saldos com descontos, percentuais de variação/rentabilidade, participação na carteira, percentual ideal e indicador de compra. Os tooltips detalhados deixam de ser usados nessa visualização.
+- Mantida a ordenação por lucro bruto e lucro líquido, usando os valores monetários reais.
+- Adicionados testes de regressão para conteúdo, cálculos, dimensões e responsividade do card compacto.
+
 ### Destaques da versão 6.1.34
 
 **Base técnica:** Lonely Wallet v6.1.32.
@@ -105,8 +117,7 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 - Corrigida a consolidação de renda fixa para não somar lotes calculados com lotes sem histórico válido. Se uma aplicação não puder ser calculada, o saldo calculado da posição inteira fica indisponível.
 - Indicadores consolidados de Variação e Rentabilidade da Renda Fixa passam a ser calculados sobre os ganhos e saldos efetivos em reais agregados, ponderados pelo capital investido, sem depender de percentuais arredondados por ativo.
 - Tooltips de Variação e Rentabilidade mostram o ganho bruto e o lucro líquido efetivos em reais, sem reconstruir os valores a partir de percentuais já arredondados.
-- Corrigido o cabeçalho da categoria Renda Fixa: o layout reserva espaço para as seis métricas, alinha os controles de ordenação e reduz o espaço vertical do card expandido.
-- Incluídos testes de regressão para atraso da série diária, rejeição de cálculos parciais, ponderação dos indicadores, valores dos tooltips e dimensionamento do cabeçalho.
+- Corrigido o cabeçalho da categoria Renda Fixa e incluídos testes de regressão para atraso da série diária, rejeição de cálculos parciais, ponderação dos indicadores, valores dos tooltips e dimensionamento do cabeçalho.
 
 ### Destaques da versão 6.1.32
 
@@ -1204,6 +1215,6 @@ O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distrib
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.34</strong><br>
+  <strong>Lonely Wallet v6.1.35</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

@@ -210,10 +210,11 @@ class FinancialHelperTests(unittest.TestCase):
         self.assertEqual(cost, 750.0)
         self.assertEqual(value, 900.0)
 
-    def test_fixed_income_net_column_is_present_after_gross_balance(self):
+    def test_fixed_income_summary_displays_only_gross_and_net_profit(self):
         html = (ROOT / 'app' / 'templates' / 'index.html').read_text(encoding='utf-8')
-        self.assertLess(html.index("['valor_atual','Saldo'"), html.index("['saldo_liquido_estimado','Saldo com descontos'"))
-        self.assertIn("'saldo_liquido_estimado'", html[html.index('const fixedIncomeSummaryColumns'):html.index('const shown=')])
+        summary = html[html.index('const fixedIncomeSummaryColumns'):html.index('const shown=')]
+        self.assertIn("const fixedIncomeSummaryColumns=['ticker','lucro_bruto_rf','lucro_liquido_rf']", summary)
+        self.assertNotIn("'saldo_liquido_estimado'", summary)
         self.assertIn("saldo_liquido_estimado:'saldo_com_descontos'", html.replace(' ', ''))
 
     def test_unknown_title_returns_unavailable_instead_of_guessing(self):

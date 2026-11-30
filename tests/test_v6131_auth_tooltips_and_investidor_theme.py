@@ -49,10 +49,10 @@ class AuthTooltipsAndInvestorThemeTests(unittest.TestCase):
         self.assertIn("color:var(--text)!important", rule)
 
     def test_release_metadata_is_consistent(self):
-        self.assertEqual(VERSION, "6.1.34")
-        self.assertIn('version: "6.1.34"', COMPOSE)
-        self.assertIn('v=6.1.34', COMPOSE)
-        self.assertIn("Versão 6.1.34", README)
+        self.assertEqual(VERSION, "6.1.35")
+        self.assertIn('version: "6.1.35"', COMPOSE)
+        self.assertIn('v=6.1.35', COMPOSE)
+        self.assertIn("Versão 6.1.35", README)
 
 
 if __name__ == "__main__":
