@@ -20,6 +20,7 @@ WANTED = {
     '_fixed_income_tax_amounts_for_gain',
     '_fixed_income_net_balance_estimate',
     '_fixed_income_position_value',
+    '_fixed_income_currency_number',
 }
 NAMESPACE = {
     'json': json, 'math': math, 're': re, 'unicodedata': unicodedata,

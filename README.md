@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.32</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.34</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -94,6 +94,19 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.34
+
+**Base técnica:** Lonely Wallet v6.1.32.
+
+- Corrigido o tratamento do cache de taxas SGS: respostas servidas como antigas não são promovidas a dados recém-atualizados no cache persistente.
+- O cálculo de CDI e Selic verifica a data do último registro diário. Quando a série está mais de uma sessão B3 atrasada, o valor calculado fica indisponível e informa a data do último dado, em vez de exibir um saldo subestimado como atual.
+- Lacunas recentes do CDI diário (SGS 12) são complementadas pela série CDI anualizada oficial (SGS 4389), convertida para taxa diária efetiva em base 252. O dado diário prevalece quando há observação para a mesma data. O CDI só é apresentado quando a sessão esperada está disponível.
+- Corrigida a consolidação de renda fixa para não somar lotes calculados com lotes sem histórico válido. Se uma aplicação não puder ser calculada, o saldo calculado da posição inteira fica indisponível.
+- Indicadores consolidados de Variação e Rentabilidade da Renda Fixa passam a ser calculados sobre os ganhos e saldos efetivos em reais agregados, ponderados pelo capital investido, sem depender de percentuais arredondados por ativo.
+- Tooltips de Variação e Rentabilidade mostram o ganho bruto e o lucro líquido efetivos em reais, sem reconstruir os valores a partir de percentuais já arredondados.
+- Corrigido o cabeçalho da categoria Renda Fixa: o layout reserva espaço para as seis métricas, alinha os controles de ordenação e reduz o espaço vertical do card expandido.
+- Incluídos testes de regressão para atraso da série diária, rejeição de cálculos parciais, ponderação dos indicadores, valores dos tooltips e dimensionamento do cabeçalho.
 
 ### Destaques da versão 6.1.32
 
@@ -1191,6 +1204,6 @@ O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distrib
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.32</strong><br>
+  <strong>Lonely Wallet v6.1.34</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

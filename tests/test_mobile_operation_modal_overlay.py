@@ -44,7 +44,7 @@ def test_transaction_modal_stays_in_shared_overlay_and_keeps_form_actions():
 
 
 def test_release_version_and_compose_metadata_match():
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "6.1.31"
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "6.1.34"
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert 'version: "6.1.31"' in compose
-    assert compose.count("v=6.1.31") == 2
+    assert 'version: "6.1.34"' in compose
+    assert compose.count("v=6.1.34") == 2

@@ -5719,10 +5719,74 @@ def _sgs_series(series_id, start_date, end_date):
                 continue
         cursor = chunk_end + timedelta(days=1)
     points.sort(key=lambda item: item[0])
+    # Uma resposta servida como stale pelo cache HTTP não pode ganhar um novo
+    # prazo de validade no cache SGS local. Isso fazia dados antigos parecerem
+    # recém-atualizados por mais 12 horas.
+    provider_stale = bool(response and response.headers.get('X-LonelyWallet-Cache') == 'stale')
+    if provider_stale:
+        if stale_points and (not points or stale_points[-1][0] >= points[-1][0]):
+            return stale_points
+        return points
     with SGS_CACHE_LOCK:
         SGS_CACHE[key] = (time.time(), points)
     _persist_sgs_cache()
     return points
+
+
+def _fixed_income_merge_cdi_series(daily_points, annual_points, start_date, end_date):
+    """Completa lacunas do CDI diário com a série anualizada oficial do SGS 4389.
+
+    A taxa anualizada é efetiva em base 252. Sua conversão pela raiz 252 reproduz
+    o fator diário da B3. A série SGS 12 continua prioritária quando disponível.
+    """
+    start = date.fromisoformat(str(start_date)[:10])
+    end = date.fromisoformat(str(end_date)[:10])
+    merged = {}
+    for point_date, daily_pct in (daily_points or []):
+        if start < point_date <= end and math.isfinite(float(daily_pct)):
+            merged[point_date] = float(daily_pct)
+    for point_date, annual_pct in (annual_points or []):
+        if not (start < point_date <= end) or point_date in merged:
+            continue
+        if point_date.weekday() >= 5 or point_date in b3_holidays(point_date.year):
+            continue
+        annual_rate = float(annual_pct) / 100.0
+        if annual_rate <= -1 or not math.isfinite(annual_rate):
+            continue
+        daily_rate = ((1.0 + annual_rate) ** (1.0 / 252.0) - 1.0) * 100.0
+        if math.isfinite(daily_rate):
+            merged[point_date] = daily_rate
+    return sorted(merged.items())
+
+
+def _fixed_income_daily_series_current(points, end_date, today=None, max_stale_sessions=1):
+    """Rejects CDI/SELIC series that are more than one B3 session behind.
+
+    SGS daily rates are published with a short operational delay. For today's
+    calculation, the previous B3 session is expected; one additional session
+    is tolerated. Older data must not silently understate the position.
+    """
+    try:
+        cutoff = date.fromisoformat(str(end_date)[:10])
+        current_day = today or datetime.now(TZ).date()
+        if not points:
+            return False
+        latest = max(point[0] for point in points)
+    except (TypeError, ValueError, IndexError, AttributeError):
+        return False
+
+    def previous_session(day):
+        candidate = day
+        while candidate.weekday() >= 5 or candidate in b3_holidays(candidate.year):
+            candidate -= timedelta(days=1)
+        return candidate
+
+    expected_day = cutoff - timedelta(days=1) if cutoff >= current_day else cutoff
+    expected_day = previous_session(expected_day)
+    minimum_acceptable = expected_day
+    for _ in range(max(0, int(max_stale_sessions))):
+        minimum_acceptable = previous_session(minimum_acceptable - timedelta(days=1))
+    return latest >= minimum_acceptable
 
 
 def _fixed_income_currency_number(value):
@@ -5768,7 +5832,26 @@ def _fixed_income_factor(details, start_date, end_date):
     factor = 1.0
     try:
         if indexer == 'CDI':
-            for _, daily_pct in _sgs_series(12, start + timedelta(days=1), end):
+            series_start = start + timedelta(days=1)
+            try:
+                daily_points = _sgs_series(12, series_start, end)
+            except (requests.RequestException, ValueError, TypeError) as exc:
+                app.logger.warning('CDI diário SGS 12 indisponível; tentando completar pela série anualizada: %s', type(exc).__name__)
+                daily_points = []
+            # A SGS 12 pode publicar com defasagem maior que a série CDI
+            # anualizada (SGS 4389). Completa somente os dias úteis ausentes,
+            # sem substituir observações diárias já disponíveis.
+            try:
+                annual_points = _sgs_series(4389, series_start, end)
+            except (requests.RequestException, ValueError, TypeError) as exc:
+                app.logger.warning('CDI anualizado SGS 4389 indisponível para completar lacunas: %s', type(exc).__name__)
+                annual_points = []
+            daily_points = _fixed_income_merge_cdi_series(daily_points, annual_points, start, end)
+            if not _fixed_income_daily_series_current(daily_points, end, max_stale_sessions=0):
+                latest = max((point[0] for point in daily_points), default=None)
+                latest_label = latest.strftime('%d/%m/%Y') if latest else 'indisponível'
+                return None, f'Histórico diário do CDI desatualizado (último dado: {latest_label}); atualize a consulta.'
+            for _, daily_pct in daily_points:
                 daily = max(0.0, daily_pct) / 100.0
                 if hybrid:
                     spread_daily = (1 + rate / 100.0) ** (1 / 252) - 1
@@ -5776,9 +5859,14 @@ def _fixed_income_factor(details, start_date, end_date):
                 else:
                     factor *= 1 + daily * (rate / 100.0)
         elif indexer in ('SELIC', 'SELIC OVER'):
-            for _, daily_pct in _sgs_series(11, start + timedelta(days=1), end):
+            daily_points = _sgs_series(11, start + timedelta(days=1), end)
+            if not _fixed_income_daily_series_current(daily_points, end):
+                latest = max((point[0] for point in daily_points), default=None)
+                latest_label = latest.strftime('%d/%m/%Y') if latest else 'indisponível'
+                return None, f'Histórico diário da Selic desatualizado (último dado: {latest_label}); atualize a consulta.'
+            for _, daily_pct in daily_points:
                 daily = max(0.0, daily_pct) / 100.0
-                factor *= (1 + daily * (rate / 100.0))
+                factor *= 1 + daily * (rate / 100.0)
         elif indexer in ('IPCA', 'IGP-M'):
             series_id = 433 if indexer == 'IPCA' else 189
             # Índices de inflação são mensais: só entram competências completas
@@ -5908,6 +5996,7 @@ def _fixed_income_position_value(ticker, invested_cost, fallback_value, as_of=No
     total_cost = sum(max(0.0, lot['principal']) for lot in lots)
     total_value = 0.0
     has_calculated = False
+    has_uncalculated_lot = False
     warnings = []
     for lot in lots:
         principal = max(0.0, lot['principal'])
@@ -5920,16 +6009,18 @@ def _fixed_income_position_value(ticker, invested_cost, fallback_value, as_of=No
             continue
         factor, error = _fixed_income_factor(lot['details'], lot['date'], cutoff)
         if factor is None:
-            total_value += principal
+            has_uncalculated_lot = True
             warnings.append(error)
         else:
             total_value += principal * factor
             has_calculated = True
     if not lots:
         return invested_cost, fallback_value, False, 'Sem histórico de aplicação'
-    if not has_calculated and warnings:
-        return total_cost, fallback_value if fallback_value > 0 else total_cost, False, warnings[0]
-    return total_cost, total_value, True, (warnings[0] if warnings else None)
+    if has_uncalculated_lot or not has_calculated:
+        # Não mistura o saldo de lotes calculados com o principal dos lotes
+        # sem histórico válido: essa soma parcial aparentava ser um saldo real.
+        return total_cost, fallback_value if fallback_value > 0 else total_cost, False, warnings[0] if warnings else 'Histórico insuficiente'
+    return total_cost, total_value, True, ' | '.join(warnings) if warnings else None
 
 
 def _rolling_monthly_arithmetic_average(monthly_returns, window=12):

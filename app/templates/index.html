@@ -3363,19 +3363,21 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryRows=rows.filter(item=>item.tipo===cat.key),total=categoryRows.reduce((sum,item)=>sum+Number(item.valor_atual||0),0),allCategoryItems=sortCategoryItems(categoryRows,cat.key,totalPortfolio),categoryPages=Math.max(1,Math.ceil(allCategoryItems.length/SUMMARY_ASSETS_PAGE_SIZE)),categoryPage=summaryMode?Math.min(Math.max(1,Number(summaryCategoryPages[cat.key]||1)),categoryPages):1,items=summaryMode?allCategoryItems.slice((categoryPage-1)*SUMMARY_ASSETS_PAGE_SIZE,categoryPage*SUMMARY_ASSETS_PAGE_SIZE):allCategoryItems,invested=allCategoryItems.reduce((sum,item)=>sum+Number(item.investido||0),0);
   if(summaryMode)summaryCategoryPages[cat.key]=categoryPage;
   const validVariationItems=allCategoryItems.filter(item=>item.variacao_pct!==null&&item.variacao_pct!==undefined&&Number.isFinite(Number(item.variacao_pct)));const variation=validVariationItems.length?validVariationItems.reduce((sum,item)=>sum+Number(item.variacao_pct),0)/validVariationItems.length:null;
-  // Rentabilidade da classe: média aritmética simples das rentabilidades
-  // individuais. Cada ativo tem peso igual, independentemente do capital alocado.
-  const validProfitabilityItems=allCategoryItems.filter(item=>item.lucro_pct!==null&&item.lucro_pct!==undefined&&item.lucro_pct!==''&&Number.isFinite(Number(item.lucro_pct)));
-  const profitabilityComplete=validProfitabilityItems.length===allCategoryItems.length;
-  const profitability=cat.key==='renda_fixa'
-   ? (profitabilityComplete&&validProfitabilityItems.length?validProfitabilityItems.reduce((sum,item)=>sum+Number(item.lucro_pct),0)/validProfitabilityItems.length:null)
-   : (allCategoryItems.length?allCategoryItems.reduce((sum,item)=>sum+Number(item.lucro_pct||0),0)/allCategoryItems.length:0);
-  // Total com descontos da Renda Fixa: soma todas as linhas da categoria,
-  // independentemente da paginação. Se qualquer aplicação não tiver estimativa
-  // confiável, não apresentar um total parcial como se fosse completo.
+  // Na renda fixa, o retorno consolidado é ponderado pelo capital aplicado,
+  // não uma média simples que atribui o mesmo peso a investimentos diferentes.
+  const fixedIncomeInvested=allCategoryItems.reduce((sum,item)=>sum+Number(item.investido||0),0);
+  const fixedIncomeVariationComplete=allCategoryItems.length>0&&allCategoryItems.every(item=>Number.isFinite(Number(item.variacao_valor))&&Number(item.investido||0)>0);
+  const fixedIncomeVariation=fixedIncomeVariationComplete&&fixedIncomeInvested>0
+   ? allCategoryItems.reduce((sum,item)=>sum+Number(item.variacao_valor||0),0)/fixedIncomeInvested*100
+   : null;
+  // Total líquido: usa os saldos em reais, não percentuais arredondados por ativo.
   const fixedIncomeDiscountSummary=cat.key==='renda_fixa'
    ? getFixedIncomeDiscountSummary(allCategoryItems)
    : {complete:false,total:null};
+  const fixedIncomeNetComplete=allCategoryItems.length>0&&fixedIncomeDiscountSummary.complete&&fixedIncomeInvested>0;
+  const profitability=cat.key==='renda_fixa'
+   ? (fixedIncomeNetComplete?(fixedIncomeDiscountSummary.total-fixedIncomeInvested)/fixedIncomeInvested*100:null)
+   : (allCategoryItems.length?allCategoryItems.reduce((sum,item)=>sum+Number(item.lucro_pct||0),0)/allCategoryItems.length:0);
   const fixedIncomeDiscountMetric=cat.key==='renda_fixa'
    ? `<span class="asset-category-metric fixed-income-discount-total">Valor total com descontos<b class="${fixedIncomeDiscountSummary.complete?'':'category-empty-value'}">${fixedIncomeDiscountSummary.complete?brl(fixedIncomeDiscountSummary.total):'—'}</b></span>`
    : '';
@@ -3392,7 +3394,9 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const widthTotal=widthKeys.reduce((sum,key)=>sum+(columnWeights[key]||.9),0);
   const proportionalCols=`<colgroup>${widthKeys.map(key=>`<col style="width:${((columnWeights[key]||.9)/widthTotal*100).toFixed(3)}%">`).join('')}</colgroup>`;
   const body=items.length?`<div class="tablewrap"><table class="data proportional-assets-table" data-position-table ${summaryMode&&cat.key==='renda_fixa'?'data-fixed-income-summary="true"':''}>${proportionalCols}<thead><tr>${shown.map(([key,label])=>{const sort=positionSortState[cat.key]||{key:'valor_atual',direction:'desc'};const active=sort.key===key;const arrow=active?(sort.direction==='desc'?'▼':'▲'):'';return `<th data-col="${key}" class="position-sort-th"><button type="button" class="position-sort-button ${active?'is-sorted':''}" onclick='sortPositionAssets(${jsArg(cat.key)},${jsArg(key)})'  title="Ordenar por ${escapeHTML(label)}">${label}<span class="position-sort-indicator" aria-hidden="true">${arrow}</span></button></th>`;}).join('')}<th data-col="opcoes">Opções</th></tr></thead><tbody>${items.map(i=>`<tr>${shown.map(([,label,renderCell])=>renderCell(i)).join('')}<td data-col="opcoes" class="asset-options-cell"><button type="button" class="asset-options-trigger" aria-label="Opções de ${escapeHTML(i.ticker)}" onclick='openAssetMenu(event,${jsArg(i.ticker)})'>•••</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${summaryMode&&allCategoryItems.length?"Os ativos desta classe estão em outra página.":"Nenhum ativo cadastrado nesta categoria."}</div>`;
-  const categoryMetrics=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span><span class="asset-category-metric">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}<span class="asset-category-metric">Variação<b class="${validVariationItems.length?'metric-change '+(variation>=0?'green':'red'):'category-empty-value'}">${validVariationItems.length?`${variation>=0?'▲':'▼'} ${pct(variation)}`:'-'}</b></span><span class="asset-category-metric">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
+  const categoryVariation=cat.key==='renda_fixa'?fixedIncomeVariation:variation;
+  const categoryVariationAvailable=cat.key==='renda_fixa'?fixedIncomeVariation!==null:validVariationItems.length>0;
+  const categoryMetrics=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span><span class="asset-category-metric">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}<span class="asset-category-metric">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >↑</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >↓</button>`:''}</div>`;
   const fixedIncomeHeadClass=cat.key==='renda_fixa'?' fixed-income-category-head':'';
   const header=summaryMode
@@ -3479,14 +3483,19 @@ function quoteUpdatedHint(value){
 }
 
 function variationMoneyHint(item,change){
- // O valor monetário do tooltip usa exatamente o Saldo exibido na tabela.
+ if(String(item?.tipo||'').toLowerCase()==='renda_fixa'&&Number.isFinite(Number(item?.variacao_valor))){
+  return `Variação bruta de ${pct(change)}\nGanho bruto pelo indexador: ${brl(item.variacao_valor)}\nSaldo bruto: ${brl(item.valor_atual)}\nNão desconta IOF, IR ou outros encargos.`;
+ }
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(change||0)/100:0;
  return `Quanto uma variação de ${pct(change)} representa?\n${brl(amount)}`;
 }
 
 function profitabilityMoneyHint(item,profitability){
- // O valor monetário do tooltip usa exatamente o Saldo exibido na tabela.
+ if(String(item?.tipo||'').toLowerCase()==='renda_fixa'&&item?.saldo_com_descontos!==null&&item?.saldo_com_descontos!==undefined&&Number.isFinite(Number(item.saldo_com_descontos))){
+  const net=Number(item.saldo_com_descontos),invested=Number(item.investido||0);
+  return `Rentabilidade líquida de ${pct(profitability)}\nLucro líquido estimado: ${brl(net-invested)}\nSaldo líquido estimado: ${brl(net)}\nSaldo bruto: ${brl(item.valor_atual||0)}`;
+ }
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(profitability||0)/100:0;
  return `Quanto uma rentabilidade de ${pct(profitability)} representa?\n${brl(amount)}`;
@@ -7685,10 +7694,10 @@ body.light-theme .launch-distribution-row,body.light-theme .launch-distribution-
 
 /* v4.2.29 — cabeçalho de Renda Fixa alinhado e sem coluna fantasma. */
 .asset-category-head.fixed-income-category-head{
-  grid-template-columns:minmax(180px,1.3fr) repeat(5,minmax(0,.72fr)) 28px;
+  grid-template-columns:minmax(180px,1.3fr) repeat(6,minmax(0,.72fr)) 28px;
 }
 .summary-position-groups .summary-category-toggle.fixed-income-category-head{
-  grid-template-columns:minmax(180px,1.3fr) repeat(5,minmax(0,.72fr)) 26px;
+  grid-template-columns:minmax(180px,1.3fr) repeat(6,minmax(0,.72fr)) 26px;
 }
 .fixed-income-category-head .fixed-income-discount-total b{
   font-variant-numeric:tabular-nums;
@@ -7700,8 +7709,16 @@ body.light-theme .launch-distribution-row,body.light-theme .launch-distribution-
   align-items:center;
   box-sizing:border-box;
 }
-.fixed-income-category-head .asset-category-metric{white-space:nowrap;line-height:1.25}
-.fixed-income-category-head .asset-category-metric b{white-space:nowrap;line-height:1.25}
+.fixed-income-category-head .asset-category-metric{white-space:nowrap;line-height:1.15}
+.fixed-income-category-head .asset-category-metric b{white-space:nowrap;line-height:1.15}
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head) .position-category-move{
+  flex-direction:row!important;gap:3px!important;width:auto!important;height:25px!important;
+}
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head) .position-category-arrow{
+  width:23px!important;height:23px!important;flex-basis:23px!important;
+}
+.summary-position-groups .summary-category-toggle.fixed-income-category-head{padding:9px 4px!important;gap:8px}
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head){min-height:0!important}
 @media(max-width:1100px){
   .asset-category-head.fixed-income-category-head,
   .summary-position-groups .summary-category-toggle.fixed-income-category-head{

@@ -1,6 +1,7 @@
 import ast
 import math
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,30 @@ def load_percentage_helper():
                 and item.name == '_fixed_income_return_percentages')
     module = ast.Module(body=[node], type_ignores=[])
     namespace = {'math': math}
+    exec(compile(module, 'app/main.py', 'exec'), namespace)
+    return namespace[node.name]
+
+
+def load_daily_series_freshness_helper():
+    tree = ast.parse(MAIN)
+    node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                and item.name == '_fixed_income_daily_series_current')
+    module = ast.Module(body=[node], type_ignores=[])
+    namespace = {
+        'date': date, 'timedelta': timedelta,
+        'datetime': type('FixedDatetime', (), {'now': staticmethod(lambda _tz=None: None)}),
+        'TZ': None, 'b3_holidays': lambda _year: set(),
+    }
+    exec(compile(module, 'app/main.py', 'exec'), namespace)
+    return namespace[node.name]
+
+
+def load_cdi_merge_helper():
+    tree = ast.parse(MAIN)
+    node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                and item.name == '_fixed_income_merge_cdi_series')
+    module = ast.Module(body=[node], type_ignores=[])
+    namespace = {'date': date, 'math': math, 'b3_holidays': lambda _year: set()}
     exec(compile(module, 'app/main.py', 'exec'), namespace)
     return namespace[node.name]
 
@@ -58,12 +83,53 @@ class FixedIncomeReturnTests(unittest.TestCase):
 
     def test_missing_net_tax_estimate_renders_as_unavailable(self):
         self.assertIn("Dados insuficientes para calcular a rentabilidade líquida.", HTML)
-        self.assertIn("profitabilityComplete=validProfitabilityItems.length===allCategoryItems.length", HTML)
+        self.assertIn('fixedIncomeNetComplete=allCategoryItems.length>0&&fixedIncomeDiscountSummary.complete&&fixedIncomeInvested>0', HTML)
 
     def test_optional_additional_redemption_discount_is_recorded_and_applied(self):
         self.assertIn("field('desconto_resgate','Outros descontos no resgate (R$)','0,00')", HTML)
         self.assertIn("total_extra_discount = sum", MAIN)
         self.assertIn("gross_balance - total_iof - total_ir - total_extra_discount", MAIN)
+
+    def test_cdi_series_allows_one_session_publication_delay_but_rejects_older_data(self):
+        current = date(2026, 11, 30)
+        check = load_daily_series_freshness_helper()
+        self.assertTrue(check([(date(2026, 11, 26), 0.05)], '2026-11-30', current))
+        self.assertTrue(check([(date(2026, 11, 27), 0.05)], '2026-11-30', current))
+        self.assertFalse(check([(date(2026, 11, 25), 0.05)], '2026-11-30', current))
+        self.assertFalse(check([(date(2026, 11, 26), 0.05)], '2026-11-30', current, max_stale_sessions=0))
+        self.assertTrue(check([(date(2026, 11, 27), 0.05)], '2026-11-30', current, max_stale_sessions=0))
+
+    def test_fixed_income_does_not_mix_calculated_and_uncalculated_lots(self):
+        self.assertIn('has_uncalculated_lot = False', MAIN)
+        self.assertIn('if has_uncalculated_lot or not has_calculated:', MAIN)
+        self.assertNotIn('total_value += principal\n            warnings.append(error)', MAIN)
+
+    def test_fixed_income_header_allocates_all_six_metrics_on_one_row(self):
+        self.assertIn('repeat(6,minmax(0,.72fr)) 28px', HTML)
+        self.assertIn('repeat(6,minmax(0,.72fr)) 26px', HTML)
+
+    def test_fixed_income_tooltips_use_actual_gains_not_rounded_percentages(self):
+        self.assertIn('Ganho bruto pelo indexador: ${brl(item.variacao_valor)}', HTML)
+        self.assertIn('Lucro líquido estimado: ${brl(net-invested)}', HTML)
+
+    def test_fixed_income_class_summary_uses_capital_weighted_returns(self):
+        self.assertIn('fixedIncomeVariationComplete', HTML)
+        self.assertIn('(fixedIncomeDiscountSummary.total-fixedIncomeInvested)/fixedIncomeInvested*100', HTML)
+
+    def test_cdi_daily_series_is_completed_from_annualized_official_series(self):
+        merge = load_cdi_merge_helper()
+        start = date(2026, 11, 25)
+        daily = [(date(2026, 11, 26), 0.050788)]
+        annual = [(date(2026, 11, 27), 13.65)]
+        result = merge(daily, annual, start, date(2026, 11, 30))
+        self.assertEqual([point[0] for point in result], [date(2026, 11, 26), date(2026, 11, 27)])
+        self.assertAlmostEqual(result[-1][1], 0.050788, places=5)
+
+    def test_daily_cdi_observation_wins_over_annualized_fallback(self):
+        merge = load_cdi_merge_helper()
+        day = date(2026, 11, 27)
+        result = merge([(day, 0.051)], [(day, 13.65)], date(2026, 11, 26), day)
+        self.assertEqual(result, [(day, 0.051)])
 
 
 if __name__ == '__main__':
