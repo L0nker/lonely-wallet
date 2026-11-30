@@ -11,6 +11,7 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session, redirect, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
+from app.valuation import calculate_all as calculate_valuation_all
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
@@ -6565,6 +6566,59 @@ def valid_operation(data):
         return (ticker,tipo,lado,qtd,preco,execution.date().isoformat(),custos,status,now.isoformat(timespec='minutes'),execution.isoformat(timespec='minutes'),json.dumps(details,ensure_ascii=False)),None
     except Exception:
         return None,'Confira ativo, tipo, quantidade, preço, custos e data da operação.'
+
+
+@app.route('/api/valuation/calculate', methods=['POST'])
+def api_valuation_calculate():
+    """Calcula os quatro métodos com os dados explicitamente fornecidos pelo usuário."""
+    payload = request.get_json(silent=True) or {}
+    ticker = str(payload.get('ticker') or '').strip().upper()[:24]
+    asset_type = str(payload.get('asset_type') or 'acao').strip().lower()[:24]
+    inputs = payload.get('inputs') if isinstance(payload.get('inputs'), dict) else {}
+    if not ticker:
+        return jsonify(ok=False, error='Informe o ticker ou identificador do ativo.'), 400
+    result = calculate_valuation_all(inputs)
+    result.update({'ticker': ticker, 'asset_type': asset_type,
+                   'reference_date': datetime.now(TZ).date().isoformat(),
+                   'disclaimer': 'Estimativas educacionais, dependentes da qualidade dos dados e das premissas. Não constituem recomendação de investimento.'})
+    try:
+        con = db()
+        con.execute("""CREATE TABLE IF NOT EXISTS valuation_snapshots (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, wallet_id TEXT NOT NULL,
+            ticker TEXT NOT NULL, asset_type TEXT NOT NULL, reference_date TEXT NOT NULL,
+            payload_json TEXT NOT NULL, created_at TEXT NOT NULL
+        )""")
+        con.execute("""INSERT INTO valuation_snapshots
+            (user_id,wallet_id,ticker,asset_type,reference_date,payload_json,created_at)
+            VALUES(?,?,?,?,?,?,?)""",
+            (str(session.get('user_id') or ''), str(session.get('wallet_id') or ''), ticker, asset_type,
+             result['reference_date'], json.dumps(result, ensure_ascii=False, allow_nan=False),
+             datetime.now(TZ).isoformat(timespec='seconds')))
+        con.commit()
+    except Exception:
+        app.logger.exception('Não foi possível salvar o histórico de valuation.')
+        return jsonify(ok=False, error='Os cálculos foram interrompidos porque não foi possível registrar o histórico com segurança.'), 500
+    return jsonify(ok=True, result=result)
+
+
+@app.route('/api/valuation/history', methods=['GET'])
+def api_valuation_history():
+    con = db()
+    con.execute("""CREATE TABLE IF NOT EXISTS valuation_snapshots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, wallet_id TEXT NOT NULL,
+        ticker TEXT NOT NULL, asset_type TEXT NOT NULL, reference_date TEXT NOT NULL,
+        payload_json TEXT NOT NULL, created_at TEXT NOT NULL
+    )""")
+    rows = con.execute("""SELECT id,ticker,asset_type,reference_date,payload_json,created_at
+        FROM valuation_snapshots WHERE user_id=? AND wallet_id=? ORDER BY id DESC LIMIT 30""",
+        (str(session.get('user_id') or ''), str(session.get('wallet_id') or ''))).fetchall()
+    items = []
+    for row in rows:
+        try: payload = json.loads(row['payload_json'])
+        except (TypeError, ValueError): payload = {}
+        items.append({'id': row['id'], 'ticker': row['ticker'], 'asset_type': row['asset_type'],
+                      'reference_date': row['reference_date'], 'created_at': row['created_at'], 'result': payload})
+    return jsonify(ok=True, items=items)
 
 
 @app.route('/api/health', methods=['GET'])
