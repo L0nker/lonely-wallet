@@ -99,25 +99,14 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 
 **Base técnica:** Lonely Wallet v6.1.34.
 
-- Simplificado o card da categoria **Renda Fixa** para exibir somente **Lucro bruto** e **Lucro líquido**, tanto no cabeçalho quanto na tabela expandida.
-- O Lucro bruto por aplicação utiliza o ganho bruto em reais calculado pelo indexador (`variacao_valor`). O Lucro líquido utiliza o saldo líquido estimado menos o capital investido. Valores sem cálculo confiável permanecem indisponíveis.
-- O cabeçalho de Renda Fixa agora usa a mesma largura, padding, alinhamento e altura dos cards das demais classes de renda variável, sem métricas excedentes ou colunas que ultrapassem a área disponível.
-- A tabela expandida foi reduzida para Ativo, Lucro bruto e Lucro líquido, com a coluna de opções. No Resumo, a tabela ocupa a largura do card sem impor a largura mínima de 1.050 px usada pelas demais tabelas.
-- Removidos do card resumido os saldos brutos, saldos com descontos, percentuais de variação/rentabilidade, participação na carteira, percentual ideal e indicador de compra. Os tooltips detalhados deixam de ser usados nessa visualização.
-- Mantida a ordenação por lucro bruto e lucro líquido, usando os valores monetários reais.
-- Adicionados testes de regressão para conteúdo, cálculos, dimensões e responsividade do card compacto.
-
-### Destaques da versão 6.1.34
-
-**Base técnica:** Lonely Wallet v6.1.32.
-
 - Corrigido o tratamento do cache de taxas SGS: respostas servidas como antigas não são promovidas a dados recém-atualizados no cache persistente.
 - O cálculo de CDI e Selic verifica a data do último registro diário. Quando a série está mais de uma sessão B3 atrasada, o valor calculado fica indisponível e informa a data do último dado, em vez de exibir um saldo subestimado como atual.
 - Lacunas recentes do CDI diário (SGS 12) são complementadas pela série CDI anualizada oficial (SGS 4389), convertida para taxa diária efetiva em base 252. O dado diário prevalece quando há observação para a mesma data. O CDI só é apresentado quando a sessão esperada está disponível.
 - Corrigida a consolidação de renda fixa para não somar lotes calculados com lotes sem histórico válido. Se uma aplicação não puder ser calculada, o saldo calculado da posição inteira fica indisponível.
 - Indicadores consolidados de Variação e Rentabilidade da Renda Fixa passam a ser calculados sobre os ganhos e saldos efetivos em reais agregados, ponderados pelo capital investido, sem depender de percentuais arredondados por ativo.
-- Tooltips de Variação e Rentabilidade mostram o ganho bruto e o lucro líquido efetivos em reais, sem reconstruir os valores a partir de percentuais já arredondados.
-- Corrigido o cabeçalho da categoria Renda Fixa e incluídos testes de regressão para atraso da série diária, rejeição de cálculos parciais, ponderação dos indicadores, valores dos tooltips e dimensionamento do cabeçalho.
+- Tooltips de Variação e Rentabilidade exibem somente o valor do **Lucro bruto** e do **Lucro líquido**, respectivamente, sem percentuais, saldos ou detalhamento de tributos. O tooltip do saldo líquido também mostra apenas o lucro líquido.
+- Reorganizado o cabeçalho da categoria Renda Fixa para acomodar as seis métricas sem ultrapassar a largura do card. Rótulos podem quebrar em linhas, os valores permanecem alinhados e os controles de ordenação ficam em coluna própria. Em telas menores, métricas secundárias são ocultadas de forma controlada. A tabela expandida ocupa toda a largura disponível do card em desktop; em telas estreitas, a rolagem horizontal fica confinada à própria tabela, sem alargar a página ou o card.
+- Mantidas as colunas e informações financeiras da tabela expandida; a mudança de conteúdo se restringe aos tooltips. Incluídos testes de regressão para os textos compactos dos tooltips e a grade responsiva do cabeçalho.
 
 ### Destaques da versão 6.1.32
 
