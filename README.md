@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.35</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.36</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -95,18 +95,36 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
-### Destaques da versão 6.1.35
+### Destaques da versão 6.1.36
 
-**Base técnica:** Lonely Wallet v6.1.34.
+**Base de código:** pacote oficial `Lonely-Wallet-v6.1.34(1).zip`.
+
+- Revisado o cálculo de CDI e Selic para priorizar as séries diárias oficiais do Banco Central (SGS 12 e SGS 11). As séries anualizadas (SGS 4389 e SGS 1178) são usadas somente para preencher datas úteis sem observação diária.
+- O fator DI segue a metodologia publicada pela B3: taxa anual DI com duas casas, conversão pela base de 252 dias úteis, fator diário com oito casas e percentual contratual com quatro casas. A acumulação usa o intervalo inicial inclusivo e final exclusivo.
+- Ampliado o catálogo de indexadores públicos: CDI, Selic, IPCA, IPCA-15, IGP-M, IGP-DI, INPC, TR, IPC-Fipe, INCC, prefixado, poupança, dólar e euro. Os índices mensais são consultados no SGS/BCB; IPCA e INPC têm fallback público no IBGE SIDRA.
+- A taxa contratual reconhece periodicidade anual, mensal ou diária. Estruturas híbridas como `IPCA + 6% a.a.` e `CDI + 1% a.m.` mantêm o indexador e o spread separados para evitar converter taxas mensais como se fossem anuais.
+- O cadastro de renda fixa passou a oferecer tipos adicionais de títulos. A classificação tributária permanece conservadora: títulos desconhecidos não recebem alíquota presumida. As regras da LCA foram mantidas sem alteração.
+- O seletor de títulos inclui Tesouro Selic (LFT), Tesouro Prefixado (LTN), Tesouro Prefixado com Juros Semestrais (NTN-F), Tesouro IPCA+ (NTN-B Principal), Tesouro IPCA+ com Juros Semestrais (NTN-B) e Tesouro IGP-M+ com Juros Semestrais (NTN-C). A acumulação pelo indexador não substitui a marcação a mercado, o cálculo de cupons ou taxas de custódia específicas do Tesouro Direto.
+- Para compras manuais e importações B3, cada lote utiliza a data própria da operação, evitando que uma data copiada nos metadados do produto seja aplicada a vários aportes. Snapshots Pluggy continuam utilizando a data contratual informada pela instituição; a data do snapshot nunca é tratada automaticamente como data de aplicação.
+- Tooltips de renda fixa exibem somente `Lucro bruto: R$ ...` e `Lucro líquido: R$ ...`, sem repetir saldo bruto, saldo líquido ou composição tributária.
+- O cabeçalho do card Renda Fixa passa a usar altura de 64 px, a mesma referência dos outros cards de classes, com quebra controlada dos rótulos e ajustes responsivos para não cortar métricas.
+- Adicionado o espelho JSON público da série SGS 4389 como fallback exclusivo do CDI anualizado, somente para datas que faltem no SGS oficial. As observações diárias SGS 12 continuam prioritárias e a validação de atualidade permanece obrigatória.
+- Utilizadas apenas fontes públicas gratuitas (BCB/SGS, IBGE/SIDRA e espelho aberto da série oficial), sem tokens Premium ou novas assinaturas. A metodologia de acumulação DI segue a documentação pública da B3.
+
+**Observação de atualização:** as APIs oficiais publicam os indexadores com suas próprias datas de referência. Quando uma observação ainda não foi divulgada, a aplicação não inventa uma taxa nem estende silenciosamente o saldo para um pregão sem dado.
+
+### Destaques da versão 6.1.34
+
+**Base técnica:** Lonely Wallet v6.1.32.
 
 - Corrigido o tratamento do cache de taxas SGS: respostas servidas como antigas não são promovidas a dados recém-atualizados no cache persistente.
 - O cálculo de CDI e Selic verifica a data do último registro diário. Quando a série está mais de uma sessão B3 atrasada, o valor calculado fica indisponível e informa a data do último dado, em vez de exibir um saldo subestimado como atual.
 - Lacunas recentes do CDI diário (SGS 12) são complementadas pela série CDI anualizada oficial (SGS 4389), convertida para taxa diária efetiva em base 252. O dado diário prevalece quando há observação para a mesma data. O CDI só é apresentado quando a sessão esperada está disponível.
 - Corrigida a consolidação de renda fixa para não somar lotes calculados com lotes sem histórico válido. Se uma aplicação não puder ser calculada, o saldo calculado da posição inteira fica indisponível.
 - Indicadores consolidados de Variação e Rentabilidade da Renda Fixa passam a ser calculados sobre os ganhos e saldos efetivos em reais agregados, ponderados pelo capital investido, sem depender de percentuais arredondados por ativo.
-- Tooltips de Variação e Rentabilidade exibem somente o valor do **Lucro bruto** e do **Lucro líquido**, respectivamente, sem percentuais, saldos ou detalhamento de tributos. O tooltip do saldo líquido também mostra apenas o lucro líquido.
-- Reorganizado o cabeçalho da categoria Renda Fixa para acomodar as seis métricas sem ultrapassar a largura do card. Rótulos podem quebrar em linhas, os valores permanecem alinhados e os controles de ordenação ficam em coluna própria. Em telas menores, métricas secundárias são ocultadas de forma controlada. A tabela expandida ocupa toda a largura disponível do card em desktop; em telas estreitas, a rolagem horizontal fica confinada à própria tabela, sem alargar a página ou o card.
-- Mantidas as colunas e informações financeiras da tabela expandida; a mudança de conteúdo se restringe aos tooltips. Incluídos testes de regressão para os textos compactos dos tooltips e a grade responsiva do cabeçalho.
+- Tooltips de Variação e Rentabilidade mostram o ganho bruto e o lucro líquido efetivos em reais, sem reconstruir os valores a partir de percentuais já arredondados.
+- Corrigido o cabeçalho da categoria Renda Fixa: o layout reserva espaço para as seis métricas, alinha os controles de ordenação e reduz o espaço vertical do card expandido.
+- Incluídos testes de regressão para atraso da série diária, rejeição de cálculos parciais, ponderação dos indicadores, valores dos tooltips e dimensionamento do cabeçalho.
 
 ### Destaques da versão 6.1.32
 
@@ -271,6 +289,8 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 
 > **Importante:** o Lonely Wallet é uma ferramenta de organização e acompanhamento. Não é corretora, custodiante, instituição financeira, serviço de recomendação de investimentos ou sistema oficial de apuração tributária.
 
+
+- O cadastro de renda fixa também identifica títulos públicos Tesouro Selic (LFT), Tesouro Prefixado (LTN), Tesouro Prefixado com Juros Semestrais (NTN-F), Tesouro IPCA+ (NTN-B Principal), Tesouro IPCA+ com Juros Semestrais (NTN-B) e Tesouro IGP-M+ com Juros Semestrais (NTN-C). A atualização por indexador utiliza Selic, Prefixado, IPCA ou IGP-M conforme o título e as informações contratuais registradas.
 
 ## Principais recursos
 
@@ -1204,6 +1224,6 @@ O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distrib
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.35</strong><br>
+  <strong>Lonely Wallet v6.1.36</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

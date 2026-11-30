@@ -3342,10 +3342,9 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   ['valor_atual','Saldo',i=>`<td data-col="valor_atual">${brl(i.valor_atual)}</td>`],
   ['saldo_liquido_estimado','Saldo com descontos',i=>{
    const available=i.saldo_com_descontos!==null&&i.saldo_com_descontos!==undefined&&Number.isFinite(Number(i.saldo_com_descontos));
-   const invested=Number(i.investido);
-   const hint=available&&Number.isFinite(invested)
-    ? `Lucro líquido: ${brl(Number(i.saldo_com_descontos)-invested)}`
-    : 'Lucro líquido: —';
+   const hint=available
+    ? `Lucro líquido: ${brl(Number(i.saldo_com_descontos)-Number(i.investido||0))}`
+    : String(i.aviso_saldo_com_descontos||'Dados insuficientes para estimar os descontos.');
    return `<td data-col="saldo_liquido_estimado"><span class="fixed-income-net-value" data-hint="${escapeHTML(hint)}" aria-label="${escapeHTML(hint.replace(/\n/g,' '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${available?brl(i.saldo_com_descontos):'—'}</span></td>`;
   }],
   ['buyhold','Pontuação Buy and Hold',i=>`<td data-col="buyhold">—</td>`],
@@ -3380,7 +3379,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
    ? (fixedIncomeNetComplete?(fixedIncomeDiscountSummary.total-fixedIncomeInvested)/fixedIncomeInvested*100:null)
    : (allCategoryItems.length?allCategoryItems.reduce((sum,item)=>sum+Number(item.lucro_pct||0),0)/allCategoryItems.length:0);
   const fixedIncomeDiscountMetric=cat.key==='renda_fixa'
-   ? `<span class="asset-category-metric fixed-income-discount-total fixed-income-net-total">Valor total com descontos<b class="${fixedIncomeDiscountSummary.complete?'':'category-empty-value'}">${fixedIncomeDiscountSummary.complete?brl(fixedIncomeDiscountSummary.total):'—'}</b></span>`
+   ? `<span class="asset-category-metric fixed-income-discount-total">Valor total com descontos<b class="${fixedIncomeDiscountSummary.complete?'':'category-empty-value'}">${fixedIncomeDiscountSummary.complete?brl(fixedIncomeDiscountSummary.total):'—'}</b></span>`
    : '';
   const target=distributionItems.find(x=>categoryKeyFromName(x.nome)===cat.key),ideal=Number(target?.percentual||0),portfolioPct=totalPortfolio?total/totalPortfolio*100:0;
   const expanded=summaryMode
@@ -3397,8 +3396,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const body=items.length?`<div class="tablewrap"><table class="data proportional-assets-table" data-position-table ${summaryMode&&cat.key==='renda_fixa'?'data-fixed-income-summary="true"':''}>${proportionalCols}<thead><tr>${shown.map(([key,label])=>{const sort=positionSortState[cat.key]||{key:'valor_atual',direction:'desc'};const active=sort.key===key;const arrow=active?(sort.direction==='desc'?'▼':'▲'):'';return `<th data-col="${key}" class="position-sort-th"><button type="button" class="position-sort-button ${active?'is-sorted':''}" onclick='sortPositionAssets(${jsArg(cat.key)},${jsArg(key)})'  title="Ordenar por ${escapeHTML(label)}">${label}<span class="position-sort-indicator" aria-hidden="true">${arrow}</span></button></th>`;}).join('')}<th data-col="opcoes">Opções</th></tr></thead><tbody>${items.map(i=>`<tr>${shown.map(([,label,renderCell])=>renderCell(i)).join('')}<td data-col="opcoes" class="asset-options-cell"><button type="button" class="asset-options-trigger" aria-label="Opções de ${escapeHTML(i.ticker)}" onclick='openAssetMenu(event,${jsArg(i.ticker)})'>•••</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${summaryMode&&allCategoryItems.length?"Os ativos desta classe estão em outra página.":"Nenhum ativo cadastrado nesta categoria."}</div>`;
   const categoryVariation=cat.key==='renda_fixa'?fixedIncomeVariation:variation;
   const categoryVariationAvailable=cat.key==='renda_fixa'?fixedIncomeVariation!==null:validVariationItems.length>0;
-  const fixedIncomeCategory=cat.key==='renda_fixa';
-  const categoryMetrics=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span><span class="asset-category-metric ${fixedIncomeCategory?'fixed-income-count':''}">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric ${fixedIncomeCategory?'fixed-income-gross-total':''}">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}<span class="asset-category-metric ${fixedIncomeCategory?'fixed-income-variation':''}">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric ${fixedIncomeCategory?'fixed-income-profitability':''}">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric ${fixedIncomeCategory?'fixed-income-allocation':''}">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
+  const categoryMetrics=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span><span class="asset-category-metric">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}<span class="asset-category-metric">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >↑</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >↓</button>`:''}</div>`;
   const fixedIncomeHeadClass=cat.key==='renda_fixa'?' fixed-income-category-head':'';
   const header=summaryMode
@@ -3485,10 +3483,8 @@ function quoteUpdatedHint(value){
 }
 
 function variationMoneyHint(item,change){
- if(String(item?.tipo||'').toLowerCase()==='renda_fixa'){
-  const raw=item?.variacao_valor;
-  const gross=raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw))?Number(raw):null;
-  return `Lucro bruto: ${gross===null?'—':brl(gross)}`;
+ if(String(item?.tipo||'').toLowerCase()==='renda_fixa'&&Number.isFinite(Number(item?.variacao_valor))){
+  return `Lucro bruto: ${brl(item.variacao_valor)}`;
  }
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(change||0)/100:0;
@@ -3496,16 +3492,15 @@ function variationMoneyHint(item,change){
 }
 
 function profitabilityMoneyHint(item,profitability){
- if(String(item?.tipo||'').toLowerCase()==='renda_fixa'){
-  const raw=item?.saldo_com_descontos,invested=Number(item?.investido);
-  const available=raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw))&&Number.isFinite(invested);
-  return `Lucro líquido: ${available?brl(Number(raw)-invested):'—'}`;
+ if(String(item?.tipo||'').toLowerCase()==='renda_fixa'&&item?.saldo_com_descontos!==null&&item?.saldo_com_descontos!==undefined&&Number.isFinite(Number(item.saldo_com_descontos))){
+  const net=Number(item.saldo_com_descontos),invested=Number(item.investido||0);
+  return `Lucro líquido: ${brl(net-invested)}`;
  }
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(profitability||0)/100:0;
  return `Quanto uma rentabilidade de ${pct(profitability)} representa?\n${brl(amount)}`;
 }
- 
+
 window.hideVariationMoneyTooltip=function hideVariationMoneyTooltip(){
  const tip=document.getElementById('variationMoneyFloatingTooltip');
  if(tip)tip.remove();
@@ -5493,7 +5488,7 @@ function renderSpecificFields(type){
  const field=(name,label,placeholder='',kind='text')=>`<div class="field"><label>${label}</label><input name="detail_${name}" type="${kind}" placeholder="${placeholder}"></div>`;
  const select=(name,label,options)=>`<div class="field"><label>${label}</label><select name="detail_${name}">${options.map(x=>`<option>${x}</option>`).join('')}</select></div>`;
  let html='';
- if(type==='renda_fixa') html=field('emissor','Emissor','Ex.: Nubank')+select('titulo','Tipo de título',['CDB','LCI','LCA','LC','LF','RDB','Debênture','CRI','CRA','CCB','Outro'])+select('indexador','Indexador',['CDI','IPCA','Prefixado','IGP-M','Selic'])+field('taxa','Taxa / percentual','Ex.: 110% do CDI')+select('forma','Forma',['Pós-fixado','Prefixado','Híbrido'])+field('vencimento','Vencimento','','date')+select('liquidez','Liquidez',['Diária','No vencimento','Carência / prazo'])+field('desconto_resgate','Outros descontos no resgate (R$)','0,00');
+ if(type==='renda_fixa') html=field('emissor','Emissor','Ex.: Nubank')+select('titulo','Tipo de título',['CDB','RDB','LC','LCI','LCA','LF','LH','LIG','Debênture','Debênture Incentivada','CRI','CRA','CDCA','CCB','DPGE','COE','Tesouro Selic (LFT)','Tesouro Prefixado (LTN)','Tesouro Prefixado com Juros Semestrais (NTN-F)','Tesouro IPCA+ (NTN-B Principal)','Tesouro IPCA+ com Juros Semestrais (NTN-B)','Tesouro IGP-M+ com Juros Semestrais (NTN-C)','Poupança','Outro'])+select('indexador','Indexador',['CDI','Selic','IPCA','IPCA-15','IGP-M','IGP-DI','INPC','TR','IPC-Fipe','INCC','Prefixado','Poupança','Dólar','Euro'])+field('taxa','Taxa / percentual','Ex.: 110% do CDI')+select('forma','Forma',['Pós-fixado','Prefixado','Híbrido'])+field('vencimento','Vencimento','','date')+select('liquidez','Liquidez',['Diária','No vencimento','Carência / prazo'])+field('desconto_resgate','Outros descontos no resgate (R$)','0,00');
  else if(type==='tesouro') html=select('titulo','Título',['Tesouro Selic','Tesouro Prefixado','Tesouro IPCA+','Tesouro RendA+','Tesouro Educa+'])+field('vencimento','Vencimento','','date')+field('taxa','Taxa contratada','Ex.: IPCA + 6,5%');
  else if(type==='fundo') html=field('gestora','Gestora','Nome da gestora')+field('cnpj','CNPJ','00.000.000/0000-00')+field('cotas','Quantidade de cotas','0,0000')+field('valor_investido','Valor investido','0,00');
  else if(type==='stocks'||type==='internacional'||type==='reit') html=select('moeda','Moeda',['USD','EUR','BRL'])+field('cambio','Câmbio utilizado','Ex.: 5,20');
@@ -7697,107 +7692,52 @@ body.light-theme .launch-distribution-row,body.light-theme .launch-distribution-
 }
 
 
-/* v6.1.35 — Renda Fixa: cabeçalho contido, métricas legíveis e proporção consistente. */
+/* v4.2.29 — cabeçalho de Renda Fixa alinhado e sem coluna fantasma. */
+.asset-category-head.fixed-income-category-head{
+  grid-template-columns:minmax(180px,1.3fr) repeat(6,minmax(0,.72fr)) 28px;
+}
+.summary-position-groups .summary-category-toggle.fixed-income-category-head{
+  grid-template-columns:minmax(180px,1.3fr) repeat(6,minmax(0,.72fr)) 26px;
+}
+.fixed-income-category-head .fixed-income-discount-total b{
+  font-variant-numeric:tabular-nums;
+}
 .asset-category-head.fixed-income-category-head,
 .summary-position-groups .summary-category-toggle.fixed-income-category-head{
-  display:grid;
-  grid-template-columns:minmax(150px,1.35fr) repeat(6,minmax(0,1fr)) 24px!important;
+  min-height:0!important;
+  height:auto!important;
   align-items:center;
-  gap:clamp(5px,.65vw,10px);
-  column-gap:clamp(5px,.65vw,10px)!important;row-gap:0!important;
-  width:100%;max-width:100%;min-width:0;min-height:64px;height:auto;
-  padding:14px 12px!important;
-  box-sizing:border-box;overflow:hidden;
+  box-sizing:border-box;
 }
-.fixed-income-category-head .asset-category-title{
-  min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2;
-}
-.fixed-income-category-head .asset-category-metric{
-  min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;
-  text-align:right;font-size:10px;line-height:1.2;
-}
-.fixed-income-category-head .asset-category-metric b{
-  display:block;min-width:0;max-width:100%;margin-top:4px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  font-size:12px;line-height:1.2;font-variant-numeric:tabular-nums;
-}
-.fixed-income-category-head .asset-category-chevron{min-width:0;justify-self:center}
-.fixed-income-category-head .fixed-income-net-total b{font-size:11px}
-.summary-position-groups .summary-category-head:has(.fixed-income-category-head){
-  min-width:0;min-height:0;align-items:stretch;
-}
+.fixed-income-category-head .asset-category-metric{white-space:nowrap;line-height:1.15}
+.fixed-income-category-head .asset-category-metric b{white-space:nowrap;line-height:1.15}
 .summary-position-groups .summary-category-head:has(.fixed-income-category-head) .position-category-move{
-  flex-direction:column!important;gap:3px!important;width:28px!important;height:auto!important;
+  flex-direction:row!important;gap:3px!important;width:auto!important;height:25px!important;
 }
 .summary-position-groups .summary-category-head:has(.fixed-income-category-head) .position-category-arrow{
-  width:25px!important;height:24px!important;flex:0 0 24px!important;
+  width:23px!important;height:23px!important;flex-basis:23px!important;
 }
-.summary-position-groups .asset-category:has(.fixed-income-category-head){width:100%;max-width:100%;min-width:0;overflow:hidden}
-.summary-position-groups .asset-category:has(.fixed-income-category-head) .asset-category-body,
-.summary-position-groups .asset-category:has(.fixed-income-category-head) .tablewrap{
-  width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;
-}
-.summary-position-groups .asset-category:has(.fixed-income-category-head) .data{
-  width:100%;max-width:100%;table-layout:fixed;
-}
-/* No resumo desktop, a tabela de Renda Fixa ocupa a largura real do card.
-   Em telas estreitas, mantém rolagem apenas dentro da tabela. */
-.summary-position-groups .asset-category:has(.fixed-income-category-head) .data[data-fixed-income-summary="true"]{
-  min-width:100%!important;
-}
-@media(max-width:700px){
-  .summary-position-groups .asset-category:has(.fixed-income-category-head) .data[data-fixed-income-summary="true"]{
-    min-width:1050px!important;
-  }
-}
-/* No resumo desktop, a tabela de Renda Fixa ocupa a largura real do card.
-   Em telas estreitas, mantém rolagem apenas dentro da tabela. */
-.summary-position-groups .asset-category:has(.fixed-income-category-head) .data[data-fixed-income-summary="true"]{
-  min-width:100%!important;
-}
-@media(max-width:700px){
-  .summary-position-groups .asset-category:has(.fixed-income-category-head) .data[data-fixed-income-summary="true"]{
-    min-width:1050px!important;
-  }
-}
+.summary-position-groups .summary-category-toggle.fixed-income-category-head{padding:9px 4px!important;gap:8px}
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head){min-height:0!important}
 @media(max-width:1100px){
   .asset-category-head.fixed-income-category-head,
   .summary-position-groups .summary-category-toggle.fixed-income-category-head{
-    grid-template-columns:minmax(125px,1.25fr) repeat(4,minmax(0,1fr)) 22px!important;
-    gap:7px;column-gap:7px!important;padding:12px 9px!important;
+    grid-template-columns:minmax(110px,1fr) repeat(3,minmax(0,.72fr)) 22px;
+    gap:7px;
   }
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-count,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-allocation{display:none}
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-gross-total,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-net-total,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-variation,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-profitability{display:block}
+  .fixed-income-category-head .asset-category-metric:nth-of-type(n+5){display:none}
 }
 @media(max-width:620px){
   .asset-category-head.fixed-income-category-head,
   .summary-position-groups .summary-category-toggle.fixed-income-category-head{
-    grid-template-columns:minmax(88px,1.1fr) repeat(3,minmax(0,1fr)) 18px!important;
-    gap:5px;column-gap:5px!important;padding:11px 7px!important;min-height:62px;
+    grid-template-columns:minmax(90px,1fr) minmax(0,.85fr) minmax(0,1fr) 20px;
+    gap:5px;
+    padding:12px 7px;
   }
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-count,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-variation,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-allocation{display:none}
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-gross-total,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-net-total,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-profitability{display:block}
-  .fixed-income-category-head .asset-category-title{font-size:12px;gap:6px}
-  .fixed-income-category-head .asset-category-icon{width:24px;height:24px;flex:0 0 24px}
-  .fixed-income-category-head .asset-category-metric{font-size:9px}
-  .fixed-income-category-head .asset-category-metric b{font-size:10px}
-}
-@media(max-width:420px){
-  .asset-category-head.fixed-income-category-head,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head{
-    grid-template-columns:minmax(85px,1.15fr) repeat(2,minmax(0,1fr)) 18px!important;
-  }
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-profitability{display:none}
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-gross-total,
-  .summary-position-groups .summary-category-toggle.fixed-income-category-head .fixed-income-net-total{display:block}
+  .fixed-income-category-head .asset-category-metric:nth-of-type(2),
+  .fixed-income-category-head .asset-category-metric:nth-of-type(n+5){display:none}
+  .fixed-income-category-head .asset-category-metric{font-size:9px;line-height:1.2}
+  .fixed-income-category-head .asset-category-metric b{font-size:11px}
 }
 
 </style>
@@ -7823,3 +7763,76 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 <style id="v6-1-30-navigation-focus">
 .nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-3px;border-radius:6px}
 </style>
+
+<style id="v6-1-36-fixed-income-card-alignment">
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head){
+  min-height:64px!important;
+  height:64px!important;
+  align-items:stretch!important;
+}
+.summary-position-groups .summary-category-toggle.fixed-income-category-head,
+.asset-category-head.fixed-income-category-head{
+  box-sizing:border-box!important;
+  min-height:64px!important;
+  height:64px!important;
+  max-height:64px!important;
+  padding:15px 4px!important;
+  align-items:center!important;
+  overflow:hidden;
+}
+.summary-position-groups .summary-category-toggle.fixed-income-category-head{
+  grid-template-columns:minmax(0,1.35fr) repeat(6,minmax(0,.72fr)) 26px!important;
+  gap:10px!important;
+}
+.asset-category-head.fixed-income-category-head{
+  grid-template-columns:minmax(0,1.35fr) repeat(6,minmax(0,.72fr)) 28px!important;
+  gap:10px!important;
+}
+.fixed-income-category-head .asset-category-title,
+.fixed-income-category-head .asset-category-metric{
+  min-width:0!important;
+  white-space:normal!important;
+  overflow-wrap:anywhere!important;
+  line-height:1.15!important;
+}
+.fixed-income-category-head .asset-category-metric b{
+  white-space:nowrap!important;
+  overflow:hidden!important;
+  text-overflow:ellipsis!important;
+  line-height:1.15!important;
+}
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head) .position-category-move{
+  align-self:center!important;
+  min-height:64px!important;
+  height:64px!important;
+  justify-content:center!important;
+}
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head) .position-category-arrow{
+  width:23px!important;height:23px!important;flex-basis:23px!important;
+}
+@media(max-width:1100px){
+ .summary-position-groups .summary-category-toggle.fixed-income-category-head,
+ .asset-category-head.fixed-income-category-head{
+  grid-template-columns:minmax(0,1.15fr) repeat(3,minmax(0,.72fr)) 22px!important;
+  gap:7px!important;
+ }
+ .fixed-income-category-head .asset-category-metric:nth-of-type(n+5){display:none!important}
+}
+@media(max-width:620px){
+ .summary-position-groups .summary-category-head:has(.fixed-income-category-head),
+ .summary-position-groups .summary-category-toggle.fixed-income-category-head,
+ .asset-category-head.fixed-income-category-head{
+  min-height:64px!important;height:64px!important;max-height:64px!important;
+ }
+ .summary-position-groups .summary-category-toggle.fixed-income-category-head,
+ .asset-category-head.fixed-income-category-head{
+  grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1fr) 20px!important;
+  gap:5px!important;padding:12px 7px!important;
+ }
+ .fixed-income-category-head .asset-category-metric:nth-of-type(2),
+ .fixed-income-category-head .asset-category-metric:nth-of-type(n+5){display:none!important}
+ .fixed-income-category-head .asset-category-metric{font-size:9px!important;line-height:1.2!important}
+ .fixed-income-category-head .asset-category-metric b{font-size:11px!important}
+}
+</style>
+

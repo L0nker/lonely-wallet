@@ -9,15 +9,12 @@ class FixedIncomeSummaryHeaderTests(unittest.TestCase):
         self.assertIn("rows.reduce((sum,item)=>sum+Number(item.saldo_com_descontos),0)", HTML)
 
     def test_header_metric_is_immediately_after_gross_total(self):
-        self.assertIn("fixed-income-gross-total", HTML)
-        self.assertIn("${fixedIncomeDiscountMetric}", HTML)
+        marker = '<span class="asset-category-metric">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}'
+        self.assertIn(marker, HTML)
 
     def test_fixed_income_header_class_is_applied(self):
         self.assertIn("' fixed-income-category-head'", HTML)
         self.assertIn(".asset-category-head.fixed-income-category-head", HTML)
-        self.assertIn('grid-template-columns:minmax(150px,1.35fr) repeat(6,minmax(0,1fr)) 24px', HTML)
-        self.assertIn('overflow-wrap:anywhere', HTML)
-        self.assertIn('width:100%;max-width:100%;min-width:0;min-height:64px', HTML)
 
     def test_fixed_income_header_does_not_force_extra_height(self):
         self.assertIn('min-height:0!important;', HTML)

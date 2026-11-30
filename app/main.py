@@ -1,8 +1,9 @@
-import os, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, zipfile, contextvars
+import os, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, zipfile, contextvars, calendar
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import Counter
 from datetime import date, datetime, time as clock_time, timedelta, timezone
+from decimal import Decimal, localcontext, ROUND_DOWN, ROUND_HALF_UP
 from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 import requests
@@ -5733,61 +5734,436 @@ def _sgs_series(series_id, start_date, end_date):
     return points
 
 
-def _fixed_income_merge_cdi_series(daily_points, annual_points, start_date, end_date):
-    """Completa lacunas do CDI diário com a série anualizada oficial do SGS 4389.
-
-    A taxa anualizada é efetiva em base 252. Sua conversão pela raiz 252 reproduz
-    o fator diário da B3. A série SGS 12 continua prioritária quando disponível.
-    """
+def _fixed_income_expected_business_sessions(start_date, end_date):
+    """Pregões B3 no intervalo [início, fim), respeitando fins de semana e feriados."""
     start = date.fromisoformat(str(start_date)[:10])
     end = date.fromisoformat(str(end_date)[:10])
-    merged = {}
-    for point_date, daily_pct in (daily_points or []):
-        if start < point_date <= end and math.isfinite(float(daily_pct)):
-            merged[point_date] = float(daily_pct)
-    for point_date, annual_pct in (annual_points or []):
-        if not (start < point_date <= end) or point_date in merged:
-            continue
-        if point_date.weekday() >= 5 or point_date in b3_holidays(point_date.year):
-            continue
-        annual_rate = float(annual_pct) / 100.0
-        if annual_rate <= -1 or not math.isfinite(annual_rate):
-            continue
-        daily_rate = ((1.0 + annual_rate) ** (1.0 / 252.0) - 1.0) * 100.0
-        if math.isfinite(daily_rate):
-            merged[point_date] = daily_rate
-    return sorted(merged.items())
+    sessions = []
+    current = start
+    holidays_by_year = {}
+    while current < end:
+        if current.year not in holidays_by_year:
+            holidays_by_year[current.year] = set(b3_holidays(current.year))
+        if current.weekday() < 5 and current not in holidays_by_year[current.year]:
+            sessions.append(current)
+        current += timedelta(days=1)
+    return sessions
 
 
 def _fixed_income_daily_series_current(points, end_date, today=None, max_stale_sessions=1):
-    """Rejects CDI/SELIC series that are more than one B3 session behind.
-
-    SGS daily rates are published with a short operational delay. For today's
-    calculation, the previous B3 session is expected; one additional session
-    is tolerated. Older data must not silently understate the position.
-    """
+    """Valida a última observação de uma série diária no intervalo [início, fim)."""
     try:
         cutoff = date.fromisoformat(str(end_date)[:10])
         current_day = today or datetime.now(TZ).date()
         if not points:
             return False
         latest = max(point[0] for point in points)
+        expected = _fixed_income_expected_business_sessions(cutoff - timedelta(days=20), cutoff)
+        if not expected:
+            return True
+        expected_day = expected[-1]
     except (TypeError, ValueError, IndexError, AttributeError):
         return False
-
-    def previous_session(day):
-        candidate = day
-        while candidate.weekday() >= 5 or candidate in b3_holidays(candidate.year):
-            candidate -= timedelta(days=1)
-        return candidate
-
-    expected_day = cutoff - timedelta(days=1) if cutoff >= current_day else cutoff
-    expected_day = previous_session(expected_day)
     minimum_acceptable = expected_day
+    sessions = _fixed_income_expected_business_sessions(cutoff - timedelta(days=20), cutoff)
     for _ in range(max(0, int(max_stale_sessions))):
-        minimum_acceptable = previous_session(minimum_acceptable - timedelta(days=1))
-    return latest >= minimum_acceptable
+        try:
+            minimum_acceptable = sessions[sessions.index(minimum_acceptable) - 1]
+        except (ValueError, IndexError):
+            break
+    # Para uma data histórica, a série também precisa terminar no último pregão
+    # anterior ao fim exclusivo, nunca no próprio dia de encerramento.
+    return latest >= minimum_acceptable and latest <= expected_day
 
+
+def _fixed_income_b3_daily_index_factor(annual_rate_percent):
+    """Fator diário de CDI/Selic conforme a precisão publicada pela B3.
+
+    A taxa DI é informada em % a.a. com duas casas. A base 1 + taxa/100 é
+    truncada a seis casas, 1/252 a nove casas e o fator diário é arredondado
+    a oito casas decimais.
+    """
+    with localcontext() as ctx:
+        ctx.prec = 40
+        rate = Decimal(str(annual_rate_percent)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
+        base = (Decimal('1') + rate / Decimal('100')).quantize(Decimal('0.000001'), rounding=ROUND_DOWN)
+        exponent = (Decimal('1') / Decimal('252')).quantize(Decimal('0.000000001'), rounding=ROUND_DOWN)
+        if base <= 0:
+            raise ValueError('Taxa anual inválida')
+        return ((base ** exponent) - Decimal('1')).quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)
+
+
+def _fixed_income_b3_accumulate_rate_points(points, index_percent=100, spread_percent=0, spread_periodicity='annual'):
+    """Acumula fator diário B3, com truncamento de 16 casas a cada pregão."""
+    with localcontext() as ctx:
+        ctx.prec = 40
+        pct = Decimal(str(index_percent)).quantize(Decimal('0.0001'), rounding=ROUND_HALF_UP) / Decimal('100')
+        spread = Decimal(str(spread_percent or 0))
+        spread_daily = _fixed_income_periodic_daily_factor(spread, spread_periodicity) if spread else Decimal('0')
+        accumulated = Decimal('1')
+        for point in points or []:
+            if len(point) >= 3 and str(point[2]).lower() == 'daily':
+                daily_index = (Decimal(str(point[1])) / Decimal('100')).quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)
+            else:
+                daily_index = _fixed_income_b3_daily_index_factor(point[1])
+            daily_multiplier = Decimal('1') + daily_index * pct
+            if spread:
+                daily_multiplier *= (Decimal('1') + spread_daily)
+            accumulated = (accumulated * daily_multiplier).quantize(
+                Decimal('0.0000000000000001'), rounding=ROUND_DOWN
+            )
+        return float(accumulated.quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP))
+
+
+def _fixed_income_rate_terms(indexer, form, rate_text):
+    """Interpreta percentuais indexados e estruturas híbridas."""
+    raw = str(rate_text or '').strip()
+    normalized = unicodedata.normalize('NFKD', raw).encode('ascii', 'ignore').decode('ascii').upper()
+    form_normalized = unicodedata.normalize('NFKD', str(form or '')).encode('ascii', 'ignore').decode('ascii').lower()
+    parts = re.split(r'\s*\+\s*', normalized, maxsplit=1)
+    if len(parts) == 2:
+        left, right = parts
+        left_number = _rate_number(left)
+        right_number = _rate_number(right)
+        index_token = str(indexer or '').upper().replace('-', '').replace(' ', '')
+        tokens = tuple(token for token in (index_token, 'CDI', 'DI', 'SELIC', 'IPCA', 'IPCA15', 'IGPM', 'IGPDI', 'INPC', 'TR', 'INCC', 'IPCFIPE', 'POUPANCA', 'DOLAR', 'USD', 'EURO', 'EUR') if token)
+        left_compact = left.replace('-', '').replace(' ', '')
+        right_compact = right.replace('-', '').replace(' ', '')
+        left_has_index = any(token in left_compact for token in tokens)
+        right_has_index = any(token in right_compact for token in tokens)
+        if right_has_index and not left_has_index:
+            return 100.0, left_number, True
+        return (left_number if left_number > 0 else 100.0), right_number, True
+    rate = _rate_number(normalized)
+    explicit_index_percentage = bool(re.search(
+        r'(CDI|\bDI\b|SELIC|IPCA|IGP\s*-?\s*M|IGP\s*-?\s*DI|INPC|\bTR\b|INCC|IPC\s*-?\s*FIPE|POUPANCA|DOLAR|\bUSD\b|EURO|\bEUR\b)',
+        normalized
+    ))
+    if form_normalized in ('hibrido', 'hibrida') and not explicit_index_percentage:
+        return 100.0, rate, True
+    return rate, 0.0, False
+
+
+def _fixed_income_rate_periodicity(rate_text, default='annual'):
+    """Identifica a unidade contratual da taxa: anual, mensal ou diária."""
+    normalized = unicodedata.normalize('NFKD', str(rate_text or '')).encode('ascii', 'ignore').decode('ascii').upper()
+    if re.search(r'(?:\bA\.?M\.?\b|AO\s+MES|MENSAL)', normalized):
+        return 'monthly'
+    if re.search(r'(?:\bA\.?D\.?\b|AO\s+DIA|DIARIA)', normalized):
+        return 'daily'
+    if re.search(r'(?:\bA\.?A\.?\b|AO\s+ANO|ANUAL)', normalized):
+        return 'annual'
+    return default if default in ('annual', 'monthly', 'daily') else 'annual'
+
+
+def _fixed_income_periodic_daily_factor(rate_percent, periodicity='annual'):
+    """Converte taxa contratual em fator por pregão sem confundir a periodicidade."""
+    if periodicity == 'annual':
+        return _fixed_income_b3_daily_index_factor(rate_percent)
+    with localcontext() as ctx:
+        ctx.prec = 40
+        rate = Decimal(str(rate_percent)).quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)
+        if periodicity == 'monthly':
+            base = (Decimal('1') + rate / Decimal('100')).quantize(Decimal('0.00000001'), rounding=ROUND_DOWN)
+            exponent = (Decimal('1') / Decimal('21')).quantize(Decimal('0.000000001'), rounding=ROUND_DOWN)
+            if base <= 0:
+                raise ValueError('Taxa mensal inválida')
+            return ((base ** exponent) - Decimal('1')).quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)
+        if periodicity == 'daily':
+            return (rate / Decimal('100')).quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)
+    raise ValueError('Periodicidade contratual inválida')
+
+
+def _fixed_income_monthly_spread_factor(spread_percent, business_days, periodicity='annual'):
+    """Acumula spread com periodicidade informada sobre os pregões do período."""
+    try:
+        days = max(0, int(business_days))
+        if days == 0 or float(spread_percent or 0) == 0:
+            return 1.0
+        daily = _fixed_income_periodic_daily_factor(spread_percent, periodicity)
+        acc = Decimal('1')
+        with localcontext() as ctx:
+            ctx.prec = 40
+            for _ in range(days):
+                acc = (acc * (Decimal('1') + daily)).quantize(
+                    Decimal('0.0000000000000001'), rounding=ROUND_DOWN
+                )
+            return float(acc.quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP))
+    except (TypeError, ValueError, ArithmeticError):
+        return None
+
+
+def _fixed_income_add_months(value, months):
+    month_index = value.year * 12 + value.month - 1 + int(months)
+    year, month_zero = divmod(month_index, 12)
+    month = month_zero + 1
+    return date(year, month, min(value.day, calendar.monthrange(year, month)[1]))
+
+
+def _fixed_income_savings_factor(start_date, end_date, index_percent=100.0):
+    """Usa o rendimento mensal por data de início do período (BCB SGS 195)."""
+    start = date.fromisoformat(str(start_date)[:10])
+    end = date.fromisoformat(str(end_date)[:10])
+    if start.day >= 29:
+        anchor = date(start.year + (start.month == 12), 1 if start.month == 12 else start.month + 1, 1)
+    else:
+        anchor = start
+    if end <= anchor:
+        return 1.0, None
+    points = _sgs_series(195, anchor, end)
+    by_date = {day: float(value) for day, value in points if math.isfinite(float(value))}
+    factor = Decimal('1')
+    current = anchor
+    applied = 0
+    pct = Decimal(str(index_percent)) / Decimal('100')
+    while True:
+        next_anniversary = _fixed_income_add_months(current, 1)
+        if next_anniversary > end:
+            break
+        rate = by_date.get(current)
+        if rate is None:
+            return None, f'Histórico da poupança incompleto na data {current:%d/%m/%Y}'
+        with localcontext() as ctx:
+            ctx.prec = 40
+            daily_period_factor = Decimal('1') + (Decimal(str(rate)) / Decimal('100')) * pct
+            factor = (factor * daily_period_factor).quantize(Decimal('0.0000000000000001'), rounding=ROUND_DOWN)
+        current = next_anniversary
+        applied += 1
+    return float(factor.quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)), None
+
+
+def _fixed_income_currency_factor(series_id, start_date, end_date, index_percent=100.0, spread_percent=0.0, spread_periodicity='annual'):
+    """Acumula variação cambial oficial BCB e eventual spread contratual."""
+    start = date.fromisoformat(str(start_date)[:10])
+    end = date.fromisoformat(str(end_date)[:10])
+    if end <= start:
+        return 1.0, None
+    query_start = start - timedelta(days=10)
+    last_included = end - timedelta(days=1)
+    points = _sgs_series(series_id, query_start, last_included)
+    by_date = {day: float(value) for day, value in points if float(value) > 0 and math.isfinite(float(value))}
+    reference_dates = [day for day in by_date if day <= start]
+    if not reference_dates:
+        return None, 'Cotação cambial anterior à aplicação não disponível'
+    previous = max(reference_dates)
+    previous_value = by_date[previous]
+    sessions = _fixed_income_expected_business_sessions(start, end)
+    if not sessions:
+        return 1.0, None
+    factor = Decimal('1')
+    index_pct = Decimal(str(index_percent)) / Decimal('100')
+    spread_daily = _fixed_income_periodic_daily_factor(spread_percent, spread_periodicity) if spread_percent else Decimal('0')
+    with localcontext() as ctx:
+        ctx.prec = 40
+        for day in sessions:
+            current_value = by_date.get(day)
+            if current_value is None:
+                return None, f'Cotação cambial indisponível em {day:%d/%m/%Y}'
+            daily_change = Decimal(str(current_value)) / Decimal(str(previous_value)) - Decimal('1')
+            multiplier = Decimal('1') + daily_change * index_pct
+            if spread_percent:
+                multiplier *= Decimal('1') + spread_daily
+            factor = (factor * multiplier).quantize(Decimal('0.0000000000000001'), rounding=ROUND_DOWN)
+            previous_value = current_value
+    return float(factor.quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)), None
+
+
+def _fixed_income_sidra_monthly_series(indexer, start_date, end_date):
+    """Fallback gratuito do IBGE SIDRA para IPCA e INPC mensais."""
+    start = date.fromisoformat(str(start_date)[:10])
+    end = date.fromisoformat(str(end_date)[:10])
+    if end < start:
+        return []
+    sidra = {'IPCA': (1737, 63), 'IPCA-15': (7062, 355), 'INPC': (1736, 44)}
+    table, variable = sidra.get(indexer, (None, None))
+    if not table:
+        raise ValueError(f'IBGE SIDRA não possui fallback configurado para {indexer}')
+    period = f'{start:%Y%m}-{end:%Y%m}'
+    url = f'https://apisidra.ibge.gov.br/values/t/{table}/n1/1/v/{variable}/p/{period}'
+    payload, response = _provider_json_get(
+        'ibge', url, headers={'Accept': 'application/json'}, timeout=18,
+        cache_ttl=12 * 3600, stale_ttl=7 * 86400, expected_type=list, invalid_retries=1
+    )
+    results = []
+    rows = payload or []
+    # A resposta do SIDRA pode trazer uma primeira linha de cabeçalho, mas
+    # também há formatos e caches que entregam diretamente as observações.
+    if rows and isinstance(rows[0], dict):
+        first_code = str(rows[0].get('D3C') or rows[0].get('Mês (Código)') or '').strip()
+        if not re.fullmatch(r'\d{6}', first_code):
+            rows = rows[1:]
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        code = str(row.get('D3C') or row.get('Mês (Código)') or '').strip()
+        value = str(row.get('V') or row.get('Valor') or '').strip()
+        if not re.fullmatch(r'\d{6}', code) or value in ('', '-', '...', '..'):
+            continue
+        try:
+            point_date = date(int(code[:4]), int(code[4:]), 1)
+            point_value = float(value.replace(',', '.'))
+            if start <= point_date <= end and math.isfinite(point_value):
+                results.append((point_date, point_value))
+        except (TypeError, ValueError, OverflowError):
+            continue
+    results.sort(key=lambda item: item[0])
+    if not results:
+        raise ValueError(f'IBGE SIDRA não retornou competências de {indexer} válidas')
+    return results
+
+
+def _fixed_income_cdi_mirror_annual_points(start_date, end_date):
+    """Fallback gratuito e espelhado da série SGS 4389 (CDI anualizado).
+
+    O espelho publica os mesmos registros do BCB/SGS; não é tratado como fonte
+    primária e não substitui observações diárias da série SGS 12.
+    """
+    start = date.fromisoformat(str(start_date)[:10])
+    end = date.fromisoformat(str(end_date)[:10])
+    url = 'https://observatoriodetaxas.tec.br/data/4389_history.json'
+    payload, response = _provider_json_get(
+        'bcb_cdi_mirror', url, headers={'Accept': 'application/json'}, timeout=18,
+        cache_ttl=6 * 3600, stale_ttl=24 * 3600, expected_type=list, invalid_retries=1
+    )
+    results = []
+    for row in payload or []:
+        if not isinstance(row, dict):
+            continue
+        try:
+            point_date = datetime.strptime(str(row.get('data') or '').strip(), '%d/%m/%Y').date()
+            value = float(str(row.get('valor') or '').replace(',', '.'))
+        except (TypeError, ValueError):
+            continue
+        if start <= point_date < end and math.isfinite(value):
+            results.append((point_date, value))
+    results.sort(key=lambda item: item[0])
+    if not results:
+        raise ValueError('O espelho público da série SGS 4389 não contém observações no intervalo')
+    return results, response
+
+
+def _fixed_income_get_annual_index_points(annual_series_id, daily_series_id, start_date, end_date):
+    """Prioriza o CDI/SELIC diário e usa a série anualizada oficial só nas lacunas.
+
+    As séries são públicas do SGS/BCB. O intervalo é [início, fim), conforme a
+    convenção de acumulação do DI da B3. Cada pregão precisa ter uma observação
+    diária ou anualizada; não se interpola nem se inventa taxa ausente.
+    """
+    start = date.fromisoformat(str(start_date)[:10])
+    end = date.fromisoformat(str(end_date)[:10])
+    last_included = end - timedelta(days=1)
+    if last_included < start:
+        return [], None
+    expected = _fixed_income_expected_business_sessions(start, end)
+    if not expected:
+        return [], None
+
+    daily = {}
+    annual = {}
+    daily_error = None
+    annual_error = None
+    if daily_series_id:
+        try:
+            daily = {
+                day: float(value)
+                for day, value in _sgs_series(daily_series_id, start, last_included)
+                if math.isfinite(float(value))
+            }
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            daily_error = exc
+            app.logger.warning('BCB SGS diário %s indisponível: %s', daily_series_id, type(exc).__name__)
+
+    missing_daily = [day for day in expected if day not in daily]
+    if missing_daily:
+        try:
+            annual = {
+                day: float(value)
+                for day, value in _sgs_series(annual_series_id, start, last_included)
+                if math.isfinite(float(value))
+            }
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            annual_error = exc
+            app.logger.warning('BCB SGS anualizado %s indisponível para completar lacunas: %s', annual_series_id, type(exc).__name__)
+        # O espelho é usado apenas para a série CDI anualizada (4389), somente
+        # nas datas que faltarem no SGS oficial. A verificação de atualidade
+        # abaixo continua obrigatória e rejeita um espelho atrasado.
+        if annual_series_id == 4389:
+            missing_annual = [day for day in expected if day not in annual]
+            if missing_annual or annual_error:
+                try:
+                    mirror_points, _mirror_response = _fixed_income_cdi_mirror_annual_points(start, end)
+                    for day, value in mirror_points:
+                        if day not in annual:
+                            annual[day] = value
+                except (requests.RequestException, ValueError, TypeError) as exc:
+                    app.logger.warning('Espelho público do CDI indisponível para completar lacunas: %s', type(exc).__name__)
+
+    points = []
+    unresolved = []
+    for day in expected:
+        # SGS 12/11 publica a taxa diária observada. Ela tem prioridade sobre
+        # a conversão da taxa anualizada SGS 4389/1178.
+        if day in daily:
+            points.append((day, daily[day], 'daily'))
+        elif day in annual:
+            points.append((day, annual[day], 'annual'))
+        else:
+            unresolved.append(day)
+
+    if unresolved:
+        first = unresolved[0].strftime('%d/%m/%Y')
+        details = ' (fontes diária e anualizada indisponíveis)' if daily_error and annual_error else ''
+        return points, f'Histórico do indexador incompleto: falta a observação de {first}{details}'
+
+    if not _fixed_income_daily_series_current([(day, value) for day, value, _kind in points], end, max_stale_sessions=0):
+        latest = max((point[0] for point in points), default=None)
+        latest_label = latest.strftime('%d/%m/%Y') if latest else 'indisponível'
+        return points, f'Histórico do indexador desatualizado (último dado: {latest_label})'
+    return points, None
+
+def _fixed_income_monthly_index_points(indexer, start_date, end_date):
+    """Consulta índices mensais do BCB, com fallback IBGE para IPCA/IPCA-15/INPC."""
+    series_ids = {'IPCA': 433, 'IPCA-15': 7478, 'IGP-M': 189, 'IGP-DI': 190, 'INPC': 188, 'IPC-FIPE': 193, 'INCC': 192, 'TR': 7811}
+    series_id = series_ids.get(indexer)
+    if not series_id:
+        raise ValueError(f'Indexador mensal {indexer} não possui série pública configurada')
+    start = date.fromisoformat(str(start_date)[:10])
+    end = date.fromisoformat(str(end_date)[:10])
+    expected = []
+    current = date(start.year, start.month, 1)
+    last = date(end.year, end.month, 1)
+    while current <= last:
+        expected.append(current)
+        current = date(current.year + (current.month == 12), 1 if current.month == 12 else current.month + 1, 1)
+    try:
+        points = _sgs_series(series_id, start, end)
+        by_month = {day.replace(day=1): float(value) for day, value in points}
+        if any(month not in by_month for month in expected):
+            raise ValueError('Série SGS mensal incompleta')
+        return [(month, by_month[month]) for month in expected]
+    except (requests.RequestException, ValueError, TypeError) as exc:
+        if indexer not in ('IPCA', 'IPCA-15', 'INPC'):
+            raise
+        app.logger.warning('BCB SGS %s indisponível/incompleto; utilizando IBGE SIDRA como fallback: %s', series_id, type(exc).__name__)
+        sidra = _fixed_income_sidra_monthly_series(indexer, start_date, end_date)
+        by_month = {day.replace(day=1): float(value) for day, value in sidra}
+        if any(month not in by_month for month in expected):
+            raise ValueError('BCB SGS e IBGE SIDRA não cobrem todas as competências de IPCA necessárias')
+        return [(month, by_month[month]) for month in expected]
+
+
+def _fixed_income_merge_cdi_series(daily_points, annual_points, start_date, end_date):
+    """Combina CDI diário e anualizado, priorizando o diário em cada pregão."""
+    start = date.fromisoformat(str(start_date)[:10])
+    end = date.fromisoformat(str(end_date)[:10])
+    merged = {}
+    for point_date, value in (annual_points or []):
+        if start <= point_date < end and math.isfinite(float(value)):
+            merged[point_date] = (float(value), 'annual')
+    for point_date, value in (daily_points or []):
+        if start <= point_date < end and math.isfinite(float(value)):
+            merged[point_date] = (float(value), 'daily')
+    return [(day, value, kind) for day, (value, kind) in sorted(merged.items())]
 
 def _fixed_income_currency_number(value):
     """Converte valores monetários digitados no padrão brasileiro ou internacional."""
@@ -5813,13 +6189,23 @@ def _rate_number(value):
 
 
 def _fixed_income_factor(details, start_date, end_date):
-    """Fator bruto de acumulação; não desconta IR/IOF nem taxas do emissor."""
+    """Fator bruto de acumulação por indexador, sem impostos ou descontos de resgate."""
     details = details if isinstance(details, dict) else {}
-    indexer = str(details.get('indexador') or '').strip().upper()
-    form = str(details.get('forma') or '').strip().lower()
+    raw_indexer = str(details.get('indexador') or '').strip().upper()
+    indexer_aliases = {
+        'DI': 'CDI', 'DI OVER': 'CDI', 'CDI OVER': 'CDI',
+        'SELIC OVER': 'SELIC', 'TAXA REFERENCIAL': 'TR',
+        'IGPM': 'IGP-M', 'IGP M': 'IGP-M', 'IGP DI': 'IGP-DI',
+        'IPC FIPE': 'IPC-FIPE', 'IPCA 15': 'IPCA-15', 'PRÉ-FIXADO': 'PREFIXADO',
+        'PRE-FIXADO': 'PREFIXADO', 'POUPANÇA': 'POUPANCA', 'USD': 'DOLAR',
+        'DÓLAR': 'DOLAR', 'US DOLLAR': 'DOLAR', 'DOLAR COMERCIAL': 'DOLAR', 'EURO COMERCIAL': 'EURO', 'EUR': 'EURO', 'IPCA 15': 'IPCA-15', 'IPC FIPE': 'IPC-FIPE', 'IGP M': 'IGP-M', 'IGP DI': 'IGP-DI', 'PRE-FIXADO': 'PREFIXADO'
+    }
+    indexer = indexer_aliases.get(raw_indexer, raw_indexer)
+    form = str(details.get('forma') or '').strip()
     rate_text = str(details.get('taxa') or '').strip()
-    rate = _rate_number(rate_text)
-    if not indexer or not rate_text or rate <= 0:
+    index_percent, spread_percent, hybrid = _fixed_income_rate_terms(indexer, form, rate_text)
+    spread_periodicity = _fixed_income_rate_periodicity(rate_text, 'annual')
+    if not indexer or not rate_text or (index_percent <= 0 and spread_percent <= 0):
         return None, 'Indexador ou taxa não informado'
     try:
         start = date.fromisoformat(str(start_date)[:10])
@@ -5828,81 +6214,65 @@ def _fixed_income_factor(details, start_date, end_date):
         return None, 'Data da aplicação inválida'
     if end <= start:
         return 1.0, None
-    hybrid = form == 'híbrido' or '+' in rate_text
-    factor = 1.0
+
     try:
-        if indexer == 'CDI':
-            series_start = start + timedelta(days=1)
-            try:
-                daily_points = _sgs_series(12, series_start, end)
-            except (requests.RequestException, ValueError, TypeError) as exc:
-                app.logger.warning('CDI diário SGS 12 indisponível; tentando completar pela série anualizada: %s', type(exc).__name__)
-                daily_points = []
-            # A SGS 12 pode publicar com defasagem maior que a série CDI
-            # anualizada (SGS 4389). Completa somente os dias úteis ausentes,
-            # sem substituir observações diárias já disponíveis.
-            try:
-                annual_points = _sgs_series(4389, series_start, end)
-            except (requests.RequestException, ValueError, TypeError) as exc:
-                app.logger.warning('CDI anualizado SGS 4389 indisponível para completar lacunas: %s', type(exc).__name__)
-                annual_points = []
-            daily_points = _fixed_income_merge_cdi_series(daily_points, annual_points, start, end)
-            if not _fixed_income_daily_series_current(daily_points, end, max_stale_sessions=0):
-                latest = max((point[0] for point in daily_points), default=None)
-                latest_label = latest.strftime('%d/%m/%Y') if latest else 'indisponível'
-                return None, f'Histórico diário do CDI desatualizado (último dado: {latest_label}); atualize a consulta.'
-            for _, daily_pct in daily_points:
-                daily = max(0.0, daily_pct) / 100.0
-                if hybrid:
-                    spread_daily = (1 + rate / 100.0) ** (1 / 252) - 1
-                    factor *= (1 + daily) * (1 + spread_daily)
-                else:
-                    factor *= 1 + daily * (rate / 100.0)
-        elif indexer in ('SELIC', 'SELIC OVER'):
-            daily_points = _sgs_series(11, start + timedelta(days=1), end)
-            if not _fixed_income_daily_series_current(daily_points, end):
-                latest = max((point[0] for point in daily_points), default=None)
-                latest_label = latest.strftime('%d/%m/%Y') if latest else 'indisponível'
-                return None, f'Histórico diário da Selic desatualizado (último dado: {latest_label}); atualize a consulta.'
-            for _, daily_pct in daily_points:
-                daily = max(0.0, daily_pct) / 100.0
-                factor *= 1 + daily * (rate / 100.0)
-        elif indexer in ('IPCA', 'IGP-M'):
-            series_id = 433 if indexer == 'IPCA' else 189
-            # Índices de inflação são mensais: só entram competências completas
-            # posteriores ao mês da aplicação, evitando aplicar mês cheio em data parcial.
+        factor = 1.0
+        if indexer in ('CDI', 'SELIC'):
+            annual_series, daily_series = (4389, 12) if indexer == 'CDI' else (1178, 11)
+            points, error = _fixed_income_get_annual_index_points(annual_series, daily_series, start, end)
+            if error:
+                return None, error
+            if not points:
+                return None, f'Histórico do {indexer} indisponível'
+            factor = _fixed_income_b3_accumulate_rate_points(points, index_percent or 100.0, spread_percent, spread_periodicity)
+        elif indexer in ('IPCA', 'IPCA-15', 'IGP-M', 'IGP-DI', 'INPC', 'IPC-FIPE', 'INCC', 'TR'):
+            # Índices mensais entram somente após a competência completa posterior
+            # ao mês da aplicação. Isso evita creditar inflação de mês parcial.
             first_month = date(start.year + (start.month == 12), 1 if start.month == 12 else start.month + 1, 1)
             last_complete_month = date(end.year, end.month, 1) - timedelta(days=1)
             if first_month <= last_complete_month:
-                for point_date, monthly_pct in _sgs_series(series_id, first_month, last_complete_month):
-                    monthly = max(-99.0, monthly_pct) / 100.0
-                    if hybrid:
-                        spread_month = (1 + rate / 100.0) ** (1 / 12) - 1
-                        factor *= (1 + monthly) * (1 + spread_month)
-                    else:
-                        factor *= 1 + monthly * (rate / 100.0)
-        elif indexer in ('PREFIXADO', 'PRÉ-FIXADO', 'PRE-FIXADO'):
-            # Taxa anual efetiva composta em dias úteis (base 252).
-            business_days = 0
-            current = start + timedelta(days=1)
-            holidays = set()
-            for year in range(start.year, end.year + 1):
-                try:
-                    holidays.update(b3_holidays(year))
-                except Exception:
-                    pass
-            while current <= end:
-                if current.weekday() < 5 and current not in holidays:
-                    business_days += 1
-                current += timedelta(days=1)
-            factor = (1 + rate / 100.0) ** (business_days / 252)
+                monthly_points = _fixed_income_monthly_index_points(indexer, first_month, last_complete_month)
+                holidays_by_year = {}
+                for point_date, monthly_pct in monthly_points:
+                    if point_date < first_month or point_date > last_complete_month:
+                        continue
+                    current = point_date
+                    month_end = date(point_date.year + (point_date.month == 12), 1 if point_date.month == 12 else point_date.month + 1, 1)
+                    business_days = 0
+                    while current < month_end:
+                        holidays = holidays_by_year.setdefault(current.year, set(b3_holidays(current.year)))
+                        if current.weekday() < 5 and current not in holidays:
+                            business_days += 1
+                        current += timedelta(days=1)
+                    monthly_index_factor = 1 + (max(-99.0, float(monthly_pct)) / 100.0) * (index_percent / 100.0)
+                    spread_factor = _fixed_income_monthly_spread_factor(spread_percent, business_days, spread_periodicity) if spread_percent else 1.0
+                    if spread_factor is None or monthly_index_factor <= 0:
+                        return None, 'Taxa híbrida inválida para o período'
+                    factor *= monthly_index_factor * spread_factor
+        elif indexer == 'PREFIXADO':
+            # Taxas prefixadas: anual (base 252), mensal (base 21) ou diária,
+            # respeitando a unidade escrita no cadastro do título.
+            business_days = len(_fixed_income_expected_business_sessions(start, end))
+            factor = _fixed_income_monthly_spread_factor(index_percent, business_days, spread_periodicity)
+            if factor is None:
+                return None, 'Taxa prefixada inválida para o período'
+        elif indexer == 'POUPANCA':
+            factor, error = _fixed_income_savings_factor(start, end, index_percent or 100.0)
+            if error:
+                return None, error
+        elif indexer in ('DOLAR', 'EURO'):
+            series_id = 1 if indexer == 'DOLAR' else 21619
+            factor, error = _fixed_income_currency_factor(series_id, start, end, index_percent or 100.0, spread_percent, spread_periodicity)
+            if error:
+                return None, error
         else:
-            return None, f'Indexador {indexer} ainda não suportado'
+            return None, f'Indexador {indexer} ainda não suportado; escolha CDI, Selic, IPCA, IPCA-15, IGP-M, IGP-DI, INPC, IPC-Fipe, INCC, TR, Prefixado, Poupança, Dólar ou Euro.'
     except Exception as exc:
         app.logger.warning('Falha ao calcular renda fixa (%s): %s', indexer, exc)
-        return None, 'Não foi possível consultar o histórico do indexador'
-    return max(0.01, factor), None
-
+        return None, 'Não foi possível consultar ou calcular o histórico do indexador'
+    if not math.isfinite(float(factor)) or factor <= 0:
+        return None, 'O fator de atualização calculado é inválido'
+    return max(0.01, float(factor)), None
 
 def _fixed_income_return_percentages(invested, gross_balance, net_balance):
     """Separa a variação bruta da rentabilidade líquida de renda fixa."""
@@ -6111,16 +6481,16 @@ def _fixed_income_tax_profile(details, ticker=''):
     if re.search(r'\b(LCA|CRA|CRI|CDCA)\b', normalized):
         title = next(token for token in ('LCA', 'CRA', 'CRI', 'CDCA') if re.search(rf'\b{token}\b', normalized))
         profile = {'titulo': title, 'ir': False, 'iof': False}
-    elif re.search(r'\b(LCI|LH)\b', normalized):
-        title = next(token for token in ('LCI', 'LH') if re.search(rf'\b{token}\b', normalized))
+    elif re.search(r'\b(LCI|LH|LIG)\b', normalized):
+        title = next(token for token in ('LCI', 'LH', 'LIG') if re.search(rf'\b{token}\b', normalized))
         profile = {'titulo': title, 'ir': False, 'iof': True}
     elif 'DEBENTURE' in normalized:
         incentivada = any(token in normalized for token in ('INCENTIVADA', 'INFRAESTRUTURA', 'LEI 12431'))
         profile = {'titulo': 'Debênture', 'ir': not incentivada, 'iof': False}
     elif re.search(r'\bLF\b', normalized):
         profile = {'titulo': 'LF', 'ir': True, 'iof': False}
-    elif re.search(r'\b(CDB|RDB|LC|CCB)\b', normalized):
-        title = next((token for token in ('CDB', 'RDB', 'LC', 'CCB') if re.search(rf'\b{token}\b', normalized)), 'Renda fixa')
+    elif re.search(r'\b(CDB|RDB|LC|CCB|DPGE|COE)\b', normalized):
+        title = next((token for token in ('CDB', 'RDB', 'LC', 'CCB', 'DPGE', 'COE') if re.search(rf'\b{token}\b', normalized)), 'Renda fixa')
         profile = {'titulo': title, 'ir': True, 'iof': True}
     elif any(token in normalized for token in ('TESOURO', 'LFT', 'LTN', 'NTN')):
         profile = {'titulo': 'Tesouro', 'ir': True, 'iof': True}
@@ -6140,8 +6510,21 @@ def _fixed_income_tax_profile(details, ticker=''):
 
 
 def _fixed_income_application_date(details, operation_date=''):
-    """Retorna a data real da aplicação; não confunde snapshot Pluggy com aplicação."""
+    """Usa a data contratual explícita; na ausência, usa a data da compra manual.
+
+    Datas de snapshots Pluggy não são tratadas como datas de aplicação.
+    """
     details = details if isinstance(details, dict) else {}
+    is_pluggy = bool(details.get('pluggy_snapshot')) or str(details.get('origem') or '').strip().lower() == 'pluggy'
+    # Operações manuais/B3 têm uma data própria por lançamento. Ela precisa ter
+    # precedência sobre metadados de contrato copiados do cadastro do ativo, pois
+    # esses metadados podem repetir a data de outra aplicação do mesmo ticker.
+    if not is_pluggy:
+        try:
+            return date.fromisoformat(str(operation_date or '')[:10])
+        except (TypeError, ValueError):
+            pass
+
     sources = [details]
     for nested_key in ('contract', 'contrato', 'investment', 'aplicacao'):
         nested = details.get(nested_key)
@@ -6170,15 +6553,11 @@ def _fixed_income_application_date(details, operation_date=''):
                     return parsed.date()
             except (TypeError, ValueError):
                 continue
-    # Uma linha sintética da Pluggy é criada na data do snapshot. Essa data não
-    # representa necessariamente a contratação e não pode definir faixa de IR.
-    if details.get('pluggy_snapshot'):
+    # Uma linha sintética da Pluggy é criada na data do snapshot. Sem data
+    # contratual explícita, ela não pode definir o prazo de IR/IOF.
+    if is_pluggy:
         return None
-    try:
-        return date.fromisoformat(str(operation_date or '')[:10])
-    except (TypeError, ValueError):
-        return None
-
+    return None
 
 def _fixed_income_tax_amounts_for_gain(gain, days, profile):
     """Calcula IOF primeiro e IR sobre o rendimento líquido de IOF."""
@@ -9466,7 +9845,8 @@ def build_portfolio_performance(operations, dividends, history=None, imported_po
                     details = json.loads(op.get('detalhes') or '{}') if isinstance(op.get('detalhes'), str) else (op.get('detalhes') or {})
                 except (TypeError, ValueError):
                     details = {}
-                lots.append({'principal': amount + op['_costs'], 'date': op['_date'].isoformat(), 'details': details})
+                application_date = _fixed_income_application_date(details, op['_date'].isoformat())
+                lots.append({'principal': amount + op['_costs'], 'date': application_date.isoformat() if application_date else op['_date'].isoformat(), 'details': details})
             else:
                 remaining = amount
                 for lot in lots:

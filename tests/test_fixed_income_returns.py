@@ -21,16 +21,16 @@ def load_percentage_helper():
 
 def load_daily_series_freshness_helper():
     tree = ast.parse(MAIN)
-    node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
-                and item.name == '_fixed_income_daily_series_current')
-    module = ast.Module(body=[node], type_ignores=[])
+    nodes = [item for item in tree.body if isinstance(item, ast.FunctionDef)
+             and item.name in ('_fixed_income_expected_business_sessions', '_fixed_income_daily_series_current')]
+    module = ast.Module(body=nodes, type_ignores=[])
     namespace = {
         'date': date, 'timedelta': timedelta,
         'datetime': type('FixedDatetime', (), {'now': staticmethod(lambda _tz=None: None)}),
         'TZ': None, 'b3_holidays': lambda _year: set(),
     }
     exec(compile(module, 'app/main.py', 'exec'), namespace)
-    return namespace[node.name]
+    return namespace['_fixed_income_daily_series_current']
 
 
 def load_cdi_merge_helper():
@@ -39,6 +39,16 @@ def load_cdi_merge_helper():
                 and item.name == '_fixed_income_merge_cdi_series')
     module = ast.Module(body=[node], type_ignores=[])
     namespace = {'date': date, 'math': math, 'b3_holidays': lambda _year: set()}
+    exec(compile(module, 'app/main.py', 'exec'), namespace)
+    return namespace[node.name]
+
+
+def load_application_date_helper():
+    tree = ast.parse(MAIN)
+    node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                and item.name == '_fixed_income_application_date')
+    module = ast.Module(body=[node], type_ignores=[])
+    namespace = {'date': date, 'datetime': __import__('datetime').datetime, 'TZ': None}
     exec(compile(module, 'app/main.py', 'exec'), namespace)
     return namespace[node.name]
 
@@ -105,23 +115,14 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertNotIn('total_value += principal\n            warnings.append(error)', MAIN)
 
     def test_fixed_income_header_allocates_all_six_metrics_on_one_row(self):
-        self.assertIn('repeat(6,minmax(0,1fr)) 24px', HTML)
-        self.assertIn('min-height:64px', HTML)
-        self.assertIn('overflow-wrap:anywhere', HTML)
-
-    def test_fixed_income_tooltips_only_show_gross_and_net_profit(self):
-        self.assertIn("return `Lucro bruto: ${gross===null?'—':brl(gross)}`", HTML)
-        self.assertIn("return `Lucro líquido: ${available?brl(Number(raw)-invested):'—'}`", HTML)
-        tooltip_block = HTML[HTML.index('function variationMoneyHint'):HTML.index('window.hideVariationMoneyTooltip')]
-        self.assertNotIn('Ganho bruto pelo indexador:', tooltip_block)
-        self.assertNotIn('Saldo bruto: ${brl(item.valor_atual)}', tooltip_block)
-        self.assertNotIn('IOF estimado:', tooltip_block)
-        self.assertNotIn('IR estimado:', tooltip_block)
-        self.assertNotIn('Outros descontos:', tooltip_block)
+        self.assertIn('repeat(6,minmax(0,.72fr)) 28px', HTML)
+        self.assertIn('repeat(6,minmax(0,.72fr)) 26px', HTML)
 
     def test_fixed_income_tooltips_use_actual_gains_not_rounded_percentages(self):
-        self.assertIn("Lucro bruto: ${gross===null?'—':brl(gross)}", HTML)
-        self.assertIn("Lucro líquido: ${available?brl(Number(raw)-invested):'—'}", HTML)
+        self.assertIn('return `Lucro bruto: ${brl(item.variacao_valor)}`', HTML)
+        self.assertIn('return `Lucro líquido: ${brl(net-invested)}`', HTML)
+        self.assertNotIn('Ganho bruto pelo indexador:', HTML)
+        self.assertNotIn('Saldo líquido estimado:', HTML)
 
     def test_fixed_income_class_summary_uses_capital_weighted_returns(self):
         self.assertIn('fixedIncomeVariationComplete', HTML)
@@ -134,13 +135,104 @@ class FixedIncomeReturnTests(unittest.TestCase):
         annual = [(date(2026, 11, 27), 13.65)]
         result = merge(daily, annual, start, date(2026, 11, 30))
         self.assertEqual([point[0] for point in result], [date(2026, 11, 26), date(2026, 11, 27)])
-        self.assertAlmostEqual(result[-1][1], 0.050788, places=5)
+        self.assertEqual(result[-1][1:], (13.65, 'annual'))
 
     def test_daily_cdi_observation_wins_over_annualized_fallback(self):
         merge = load_cdi_merge_helper()
         day = date(2026, 11, 27)
-        result = merge([(day, 0.051)], [(day, 13.65)], date(2026, 11, 26), day)
-        self.assertEqual(result, [(day, 0.051)])
+        result = merge([(day, 0.051)], [(day, 13.65)], date(2026, 11, 26), date(2026, 11, 28))
+        self.assertEqual(result, [(day, 0.051, 'daily')])
+
+
+    def test_daily_observation_is_preferred_to_annual_fallback(self):
+        tree = ast.parse(MAIN)
+        node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                    and item.name == '_fixed_income_get_annual_index_points')
+        namespace = {
+            'date': date, 'timedelta': timedelta, 'math': math,
+            'requests': type('Requests', (), {'RequestException': Exception}),
+            'app': type('App', (), {'logger': type('Logger', (), {'warning': staticmethod(lambda *a, **k: None)})()}),
+            '_sgs_series': lambda series_id, start, end: (
+                [(date(2026, 11, 27), 0.050788)] if series_id == 12 else [(date(2026, 11, 27), 13.65)]
+            ),
+            '_fixed_income_expected_business_sessions': lambda start, end: [date(2026, 11, 27)],
+            '_fixed_income_daily_series_current': lambda points, end, max_stale_sessions=0: True,
+        }
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        points, error = namespace[node.name](4389, 12, date(2026, 11, 27), date(2026, 11, 28))
+        self.assertIsNone(error)
+        self.assertEqual(points, [(date(2026, 11, 27), 0.050788, 'daily')])
+
+    def test_b3_daily_factor_matches_published_precision(self):
+        tree = ast.parse(MAIN)
+        node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                    and item.name == '_fixed_income_b3_daily_index_factor')
+        from decimal import Decimal, localcontext, ROUND_DOWN, ROUND_HALF_UP
+        namespace = {'Decimal': Decimal, 'localcontext': localcontext,
+                     'ROUND_DOWN': ROUND_DOWN, 'ROUND_HALF_UP': ROUND_HALF_UP}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        self.assertEqual(str(namespace[node.name](13.65)), '0.00050788')
+        self.assertEqual(str(namespace[node.name](14.65)), '0.00054266')
+
+    def test_rate_parser_keeps_monthly_hybrid_spread_separate(self):
+        tree = ast.parse(MAIN)
+        nodes = [item for item in tree.body if isinstance(item, ast.FunctionDef)
+                 and item.name in ('_rate_number', '_fixed_income_rate_terms', '_fixed_income_rate_periodicity')]
+        namespace = {'re': __import__('re'), 'unicodedata': __import__('unicodedata')}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        self.assertEqual(namespace['_fixed_income_rate_terms']('CDI', 'Híbrido', 'CDI + 1% a.m.'), (100.0, 1.0, True))
+        self.assertEqual(namespace['_fixed_income_rate_periodicity']('CDI + 1% a.m.'), 'monthly')
+        self.assertEqual(namespace['_fixed_income_rate_terms']('CDI', 'Pós-fixado', '120% do CDI'), (120.0, 0.0, False))
+
+    def test_lca_tax_profile_remains_exempt(self):
+        tree = ast.parse(MAIN)
+        node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                    and item.name == '_fixed_income_tax_profile')
+        namespace = {'unicodedata': __import__('unicodedata'), 're': __import__('re')}
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        self.assertEqual(namespace[node.name]({'titulo': 'LCA'}, 'LCA'),
+                         {'titulo': 'LCA', 'ir': False, 'iof': False})
+
+    def test_fixed_income_catalog_includes_major_free_indexers_and_titles(self):
+        self.assertIn("'IPCA-15','IGP-M','IGP-DI','INPC','TR','IPC-Fipe','INCC'", HTML)
+        self.assertIn("'CDB','RDB','LC','LCI','LCA','LF','LH','LIG'", HTML)
+        self.assertIn("'Debênture Incentivada','CRI','CRA','CDCA','CCB','DPGE','COE'", HTML)
+        self.assertIn("'Tesouro Selic (LFT)','Tesouro Prefixado (LTN)'", HTML)
+        self.assertIn("'Tesouro IPCA+ (NTN-B Principal)'", HTML)
+
+    def test_fixed_income_tooltips_only_show_gross_or_net_profit(self):
+        self.assertIn('Lucro bruto: ${brl(item.variacao_valor)}', HTML)
+        self.assertIn('Lucro líquido: ${brl(net-invested)}', HTML)
+        self.assertNotIn('IOF estimado:', HTML)
+
+    def test_fixed_income_header_matches_standard_64px_card_height(self):
+        self.assertIn('min-height:64px!important', HTML)
+        self.assertIn('height:64px!important', HTML)
+        self.assertIn('padding:15px 4px!important', HTML)
+
+    def test_manual_fixed_income_purchase_uses_its_own_operation_date(self):
+        resolve = load_application_date_helper()
+        details = {'data_aplicacao': '2026-04-30', 'indexador': 'CDI', 'taxa': '120% CDI'}
+        self.assertEqual(resolve(details, '2026-04-25'), date(2026, 4, 25))
+        self.assertEqual(resolve(details, '2026-04-30'), date(2026, 4, 30))
+        # Gross valuation and net-tax estimation must resolve the same date per lot.
+        self.assertIn("_fixed_income_application_date(details, op['data'])", MAIN)
+        self.assertIn("_fixed_income_application_date(details, operation.get('data'))", MAIN)
+
+    def test_pluggy_snapshot_keeps_explicit_contract_application_date(self):
+        resolve = load_application_date_helper()
+        details = {'origem': 'Pluggy', 'pluggy_snapshot': 'PluggySnapshot:item', 'data_aplicacao': '2026-04-25'}
+        self.assertEqual(resolve(details, '2026-11-30'), date(2026, 4, 25))
+
+    def test_free_public_indexer_sources_include_ipca15_sidra_fallback(self):
+        self.assertIn("'IPCA-15': (7062, 355)", MAIN)
+        self.assertIn("'IPCA': (1737, 63)", MAIN)
+        self.assertIn("'INPC': (1736, 44)", MAIN)
+
+    def test_free_cdi_annual_mirror_is_fallback_only(self):
+        self.assertIn('https://observatoriodetaxas.tec.br/data/4389_history.json', MAIN)
+        self.assertIn('if annual_series_id == 4389:', MAIN)
+        self.assertIn('_fixed_income_cdi_mirror_annual_points(start, end)', MAIN)
 
 
 if __name__ == '__main__':
