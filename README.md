@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.31</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.32</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -95,7 +95,15 @@ A aplicação reúne em uma única interface:
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
 
-### Destaques da versão 6.1.31
+### Destaques da versão 6.1.32
+
+- Separados os indicadores de renda fixa: **Variação** representa o crescimento bruto do saldo pelo indexador e taxa contratada, antes de IOF, IR e outros descontos; **Rentabilidade** representa o crescimento líquido sobre o valor investido, após os descontos estimados.
+- A tabela Renda Fixa passou a exibir as colunas Variação e Rentabilidade lado a lado, mantendo o Saldo bruto e o Saldo com descontos para conferência.
+- O cálculo de Rentabilidade líquida fica indisponível quando não há dados confiáveis para identificar o título, a data de aplicação ou os tributos, em vez de reutilizar o percentual bruto.
+- Adicionado ao cadastro de renda fixa o campo opcional **Outros descontos no resgate (R$)**. O valor informado é aplicado ao saldo líquido estimado e rateado proporcionalmente quando há resgate parcial do lote.
+- Os tooltips de Variação e Rentabilidade usam o valor investido como base para demonstrar o efeito monetário dos percentuais.
+- Preservados os saldos brutos, os descontos estimados, os lançamentos existentes e as integrações. Nenhuma migração destrutiva foi adicionada.
+
 
 - Tooltips de validação da tela de acesso agora usam componentes estilizados conforme a identidade visual do Lonely Wallet, sem balões nativos do navegador.
 - Removido o placeholder “Seu usuário” do campo de nome de usuário, preservando o alinhamento centralizado.
@@ -556,7 +564,7 @@ A página **Patrimônio** mostra:
 - distribuição atual do valor por classe;
 - composição detalhada da carteira.
 
-Renda fixa possui tratamento próprio. A estimativa de saldo pode depender do tipo de título, indexador, taxa contratada, datas e histórico do índice correspondente. Quando os dados necessários não existem ou não permitem estimar o valor, a interface pode apresentar aviso ou cálculo indisponível.
+Renda fixa possui tratamento próprio. A **Variação** é calculada sobre o saldo bruto atualizado pelo tipo de título, indexador, taxa e período, sem IOF, IR ou outros descontos. A **Rentabilidade** usa o saldo líquido estimado após IOF, IR e os outros descontos de resgate informados no lançamento, sempre em relação ao valor investido (incluindo os custos de aquisição registrados). Quando os dados tributários não permitem uma estimativa confiável, a rentabilidade aparece como indisponível; o percentual bruto não é reaproveitado. Penalidades, deságios ou taxas de resgate que não tenham sido informados não são presumidos nem inventados.
 
 ### 4. Lançamentos
 
@@ -570,7 +578,7 @@ A página **Lançamentos** concentra as operações registradas:
 - exportação dos lançamentos;
 - gerenciamento e edição de operações.
 
-Para criar uma operação, use **Adicionar lançamento**, selecione compra ou venda, classe, ativo, data, quantidade, preço e custos opcionais. Para renda fixa, o formulário apresenta informações específicas, como emissor, título, indexador, taxa, forma de remuneração, vencimento e liquidez.
+Para criar uma operação, use **Adicionar lançamento**, selecione compra ou venda, classe, ativo, data, quantidade, preço e custos opcionais. Para renda fixa, o formulário apresenta informações específicas, como emissor, título, indexador, taxa, forma de remuneração, vencimento e liquidez. Também permite informar outros descontos conhecidos no resgate; esse campo deve ser preenchido somente quando houver um valor contratual ou estimado confiável.
 
 #### Datas e execução
 
@@ -1178,11 +1186,11 @@ O volume `/data` contém informações financeiras e segredos. Trate-o como dado
 
 ## Licença
 
-O pacote 6.1.31 não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
+O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distribuição e reutilização do projeto ainda precisa ser definida pelo mantenedor antes de uma publicação pública no GitHub ou em uma loja de aplicativos. Não presuma que o código esteja sob MIT, Apache-2.0 ou outra licença sem a inclusão de um arquivo de licença válido.
 
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.31</strong><br>
+  <strong>Lonely Wallet v6.1.32</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

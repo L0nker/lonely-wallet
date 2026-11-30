@@ -5725,6 +5725,22 @@ def _sgs_series(series_id, start_date, end_date):
     return points
 
 
+def _fixed_income_currency_number(value):
+    """Converte valores monetários digitados no padrão brasileiro ou internacional."""
+    if value is None or value == '':
+        return 0.0
+    raw = str(value).strip().replace('R$', '').replace(' ', '')
+    if ',' in raw:
+        raw = raw.replace('.', '').replace(',', '.')
+    try:
+        amount = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError('Desconto adicional inválido')
+    if not math.isfinite(amount) or amount < 0:
+        raise ValueError('Desconto adicional inválido')
+    return amount
+
+
 def _rate_number(value):
     """Extrai a primeira taxa numérica de campos como '120% do CDI' ou '6,5% a.a.'."""
     raw = str(value or '').strip().replace(',', '.')
@@ -5798,6 +5814,24 @@ def _fixed_income_factor(details, start_date, end_date):
         app.logger.warning('Falha ao calcular renda fixa (%s): %s', indexer, exc)
         return None, 'Não foi possível consultar o histórico do indexador'
     return max(0.01, factor), None
+
+
+def _fixed_income_return_percentages(invested, gross_balance, net_balance):
+    """Separa a variação bruta da rentabilidade líquida de renda fixa."""
+    try:
+        principal = float(invested or 0)
+        gross = float(gross_balance or 0)
+        if not all(math.isfinite(value) for value in (principal, gross)) or principal <= 0:
+            return None, None
+        gross_pct = round((gross / principal - 1.0) * 100.0, 2)
+        if net_balance is None or net_balance == '':
+            return gross_pct, None
+        net = float(net_balance)
+        if not math.isfinite(net):
+            return gross_pct, None
+        return gross_pct, round((net / principal - 1.0) * 100.0, 2)
+    except (TypeError, ValueError, OverflowError):
+        return None, None
 
 
 def _fixed_income_position_value(ticker, invested_cost, fallback_value, as_of=None):
@@ -6124,6 +6158,7 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
                     'quantity': quantity,
                     'principal': quantity * unit_price + costs,
                     'details': details,
+                    'extra_discount': _fixed_income_currency_number(details.get('desconto_resgate')),
                     'date': _fixed_income_application_date(details, operation.get('data'))
                 })
             elif operation.get('lado') == 'venda':
@@ -6139,6 +6174,7 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
                     consumed = min(lot_quantity, remaining_quantity)
                     remaining_fraction = max(0.0, (lot_quantity - consumed) / lot_quantity)
                     lot['principal'] = max(0.0, float(lot.get('principal') or 0) * remaining_fraction)
+                    lot['extra_discount'] = max(0.0, float(lot.get('extra_discount') or 0) * remaining_fraction)
                     lot['quantity'] = lot_quantity - consumed
                     remaining_quantity -= consumed
 
@@ -6160,10 +6196,13 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
                     'nome': imported.get('nome') or '',
                     'titulo': imported.get('titulo') or '',
                     'emissor': imported.get('emissor') or '',
-                    'origem': imported.get('origem') or ''
+                    'origem': imported.get('origem') or '',
+                    'desconto_resgate': imported.get('desconto_resgate') or 0
                 }
                 lots.append({'quantity': imported_qty, 'principal': imported_principal,
-                             'details': legacy_details, 'date': None})
+                             'details': legacy_details,
+                             'extra_discount': _fixed_income_currency_number(legacy_details.get('desconto_resgate')),
+                             'date': None})
         apply_operations(post_rows, lots)
     else:
         rows = operation_rows('AND data<=?', (cutoff.isoformat(),))
@@ -6173,6 +6212,7 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
     if not lots:
         return {'saldo': None, 'iof': None, 'ir': None, 'mensagem': 'Histórico dos aportes insuficiente para estimar os descontos.'}
 
+    total_extra_discount = sum(max(0.0, float(lot.get('extra_discount') or 0)) for lot in lots)
     profiles = [_fixed_income_tax_profile(lot.get('details') or {}, symbol) for lot in lots]
     if any(profile is None for profile in profiles):
         return {'saldo': None, 'iof': None, 'ir': None, 'mensagem': 'Tipo de título não identificado; confira o título e o emissor.'}
@@ -6183,8 +6223,10 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
     # Títulos integralmente isentos não exigem reconstruir o rendimento para o
     # cálculo tributário: o saldo bruto conhecido também é o saldo líquido.
     if all(not profile.get('ir') and not profile.get('iof') for profile in profiles):
-        return {'saldo': round(gross_balance, 2), 'iof': 0.0, 'ir': 0.0,
-                'mensagem': 'Título classificado como isento de IR e IOF para pessoa física.'}
+        net = max(0.0, gross_balance - total_extra_discount)
+        return {'saldo': round(net, 2), 'iof': 0.0, 'ir': 0.0,
+                'outros': round(total_extra_discount, 2),
+                'mensagem': 'Título classificado como isento de IR e IOF; outros descontos informados foram aplicados.'}
 
     # Para produtos sujeitos apenas a IOF (ex.: LCI conforme contrato), após 30
     # dias não há desconto. O prazo precisa estar disponível para confirmar isso.
@@ -6199,8 +6241,10 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
     active_iof = any(profile.get('iof') and days < 30 for profile, (_, days) in zip(profiles, lot_dates))
     active_ir = any(profile.get('ir') for profile in profiles)
     if not active_iof and not active_ir:
-        return {'saldo': round(gross_balance, 2), 'iof': 0.0, 'ir': 0.0,
-                'mensagem': 'Sem IR ou IOF estimado para os prazos atuais.'}
+        net = max(0.0, gross_balance - total_extra_discount)
+        return {'saldo': round(net, 2), 'iof': 0.0, 'ir': 0.0,
+                'outros': round(total_extra_discount, 2),
+                'mensagem': 'Sem IR ou IOF estimado para os prazos atuais; outros descontos informados foram aplicados.'}
 
     total_iof = total_ir = estimated_gross = 0.0
     for lot, profile, (start_date, days) in zip(lots, profiles, lot_dates):
@@ -6227,10 +6271,11 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
     if abs(estimated_gross - gross_balance) > tolerance:
         return {'saldo': None, 'iof': None, 'ir': None,
                 'mensagem': 'O histórico dos aportes não reconcilia com o saldo atual; confira os lançamentos.'}
-    net = max(0.0, gross_balance - total_iof - total_ir)
+    net = max(0.0, gross_balance - total_iof - total_ir - total_extra_discount)
     return {
         'saldo': round(net, 2), 'iof': round(total_iof, 2), 'ir': round(total_ir, 2),
-        'mensagem': 'Estimativa de resgate hoje. Não inclui deságio, spread ou penalidade contratual de resgate antecipado.'
+        'outros': round(total_extra_discount, 2),
+        'mensagem': 'Estimativa de resgate hoje. Inclui os descontos adicionais informados no lançamento; não estima descontos contratuais que não tenham sido cadastrados.'
     }
 
 
@@ -6562,6 +6607,10 @@ def valid_operation(data):
             return None,'A venda deixaria a posição negativa em uma data posterior, considerando compras, vendas agendadas e saldos importados.'
         details=data.get('detalhes') or {}
         if isinstance(details,str): details=json.loads(details)
+        if not isinstance(details, dict):
+            details = {}
+        if tipo == 'renda_fixa' and lado == 'compra':
+            details['desconto_resgate'] = round(_fixed_income_currency_number(details.get('desconto_resgate')), 2)
         return (ticker,tipo,lado,qtd,preco,execution.date().isoformat(),custos,status,now.isoformat(timespec='minutes'),execution.isoformat(timespec='minutes'),json.dumps(details,ensure_ascii=False)),None
     except Exception:
         return None,'Confira ativo, tipo, quantidade, preço, custos e data da operação.'
@@ -7501,29 +7550,35 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
         invested += cost; actual += value; received += (0.0 if kind == 'renda_fixa' else dividends)
         default_name = imported.get('nome') if imported else ticker
         daily_variation = quote.get('regularMarketChangePercent') if quote.get('regularMarketChangePercent') is not None else quote.get('changePercent')
-        # Variação individual: diferença entre último preço conhecido e preço médio.
-        # Rentabilidade individual: essa diferença somada apenas aos proventos pagos.
-        # Não usamos retorno histórico da Pluggy aqui para manter percentual e reais na mesma base.
+        # Variação individual: crescimento bruto do capital, antes de tributos/descontos.
+        # Rentabilidade da renda fixa: crescimento líquido estimado após IOF/IR.
+        # Nas demais classes, preserva-se a regra de preço + proventos recebidos.
         has_usable_valuation = price_reference_available or snapshot_balance_available or (kind == 'renda_fixa' and fixed_calc_ok)
         if kind == 'renda_fixa' and fixed_calc_ok:
             variation_value = value - cost
-            variation_pct = round(variation_value / cost * 100, 2) if cost else None
+            variation_pct, profitability_pct = _fixed_income_return_percentages(
+                cost, value, fixed_tax_estimate.get('saldo')
+            )
+            net_profit_value = (float(fixed_tax_estimate['saldo']) - cost
+                                if fixed_tax_estimate.get('saldo') is not None else None)
         elif price_reference_available and avg > 0:
             variation_value = (observed_price - avg) * qty
             variation_pct = round((observed_price / avg - 1) * 100, 2)
+            price_result = variation_value
+            profitability_pct = round((price_result + dividends) / cost * 100, 2) if cost else 0.0
+            net_profit_value = variation_value + dividends
         else:
             variation_value = None
             variation_pct = None
-        price_result = variation_value if variation_value is not None else 0.0
-        total_return_value = price_result + (0.0 if kind == 'renda_fixa' else dividends)
-        profitability_pct = round(total_return_value / cost * 100, 2) if cost else 0.0
+            profitability_pct = None if kind == 'renda_fixa' else 0.0
+            net_profit_value = None
         if kind == 'renda_fixa' and fixed_calc_ok:
             display_price = price
         elif price_reference_available:
             display_price = observed_price
         else:
             display_price = None
-        itens.append({'ticker':ticker,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2),'preco_atual':round(display_price,2) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':not has_usable_valuation,'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(variation_value,2) if variation_value is not None else None,'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
+        itens.append({'ticker':ticker,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2),'preco_atual':round(display_price,2) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
     allocation={}
     for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
     return jsonify(itens=itens,resumo={'investido':round(invested,2),'atual':round(actual,2),'lucro':round(actual-invested,2),'lucro_pct':round((actual/invested-1)*100,2) if invested else 0,'proventos':round(received,2),'ativos':len(itens)},alocacao=allocation)

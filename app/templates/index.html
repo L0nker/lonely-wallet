@@ -3234,7 +3234,7 @@ const positionSortState=Object.create(null);
 function positionSortValue(item,key,totalPortfolio){
  const numeric={
   quantidade:'quantidade',preco_medio:'preco_medio',preco_atual:'preco_atual',
-  variacao_dia:'variacao_dia',lucro_pct:'lucro_pct',valor_atual:'valor_atual',
+  variacao_dia:'variacao_dia',variacao_pct:'variacao_pct',lucro_pct:'lucro_pct',valor_atual:'valor_atual',
   saldo_liquido_estimado:'saldo_com_descontos',proventos:'proventos',nota:'nota',pl:'pl',pvp:'pvp',portfolioPct:null,
   idealPct:null,comprar:null
  };
@@ -3337,12 +3337,13 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   ['preco_graham','Preço Justo (Graham)',i=>`<td data-col="preco_graham">—</td>`],
   ['preco_teto_bazin','Preço-teto (Bazin)',i=>`<td data-col="preco_teto_bazin">${i.preco_teto_bazin?brl(i.preco_teto_bazin):'—'}</td>`],
   ['variacao_dia','Variação',i=>`<td data-col="variacao_dia">${i.variacao_dia==null?'<span class="muted">—</span>':`<span class="variation-pill ${Number(i.variacao_dia)>=0?'positive':'negative'} value-hint variation-money-trigger" data-hint="${escapeHTML(variationMoneyHint(i,i.variacao_dia))}" aria-label="${escapeHTML(variationMoneyHint(i,i.variacao_dia).replace(/\n/g,' '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${Number(i.variacao_dia)>=0?'▲':'▼'} ${pct(i.variacao_dia)}</span>`}</td>`],
-  ['lucro_pct','Rentabilidade',i=>{const hint=profitabilityMoneyHint(i,i.lucro_pct);return `<td data-col="lucro_pct"><span class="variation-pill ${Number(i.lucro_pct)>=0?'positive':'negative'} profitability-money-trigger" data-hint="${escapeHTML(hint)}" aria-label="${escapeHTML(hint.replace(/\n/g,' '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${Number(i.lucro_pct)>=0?'↗':'↘'} ${pct(i.lucro_pct)}</span></td>`;}],
+  ['variacao_pct','Variação',i=>{const available=i.variacao_pct!==null&&i.variacao_pct!==undefined&&Number.isFinite(Number(i.variacao_pct));if(!available)return `<td data-col="variacao_pct"><span class="muted">—</span></td>`;const hint=variationMoneyHint(i,i.variacao_pct);return `<td data-col="variacao_pct"><span class="variation-pill ${Number(i.variacao_pct)>=0?'positive':'negative'} value-hint variation-money-trigger" data-hint="${escapeHTML(hint)}" aria-label="${escapeHTML(hint.replace(/\n/g,' '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${Number(i.variacao_pct)>=0?'▲':'▼'} ${pct(i.variacao_pct)}</span></td>`;}],
+  ['lucro_pct','Rentabilidade',i=>{const available=i.lucro_pct!==null&&i.lucro_pct!==undefined&&i.lucro_pct!==''&&Number.isFinite(Number(i.lucro_pct));const hint=available?profitabilityMoneyHint(i,i.lucro_pct):String(i.aviso_saldo_com_descontos||'Dados insuficientes para calcular a rentabilidade líquida.');return `<td data-col="lucro_pct">${available?`<span class="variation-pill ${Number(i.lucro_pct)>=0?'positive':'negative'} profitability-money-trigger" data-hint="${escapeHTML(hint)}" aria-label="${escapeHTML(hint.replace(/\n/g,' '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${Number(i.lucro_pct)>=0?'↗':'↘'} ${pct(i.lucro_pct)}</span>`:'<span class="muted" title="Rentabilidade líquida indisponível">—</span>'}</td>`;}],
   ['valor_atual','Saldo',i=>`<td data-col="valor_atual">${brl(i.valor_atual)}</td>`],
   ['saldo_liquido_estimado','Saldo com descontos',i=>{
    const available=i.saldo_com_descontos!==null&&i.saldo_com_descontos!==undefined&&Number.isFinite(Number(i.saldo_com_descontos));
    const hint=available
-    ? `Saldo bruto: ${brl(i.valor_atual)}\nIOF estimado: ${brl(i.desconto_iof_estimado||0)}\nIR estimado: ${brl(i.desconto_ir_estimado||0)}\nSaldo com descontos: ${brl(i.saldo_com_descontos)}\nEstimativa de resgate hoje; não inclui deságio ou penalidade contratual.`
+    ? `Saldo bruto: ${brl(i.valor_atual)}\nIOF estimado: ${brl(i.desconto_iof_estimado||0)}\nIR estimado: ${brl(i.desconto_ir_estimado||0)}\nOutros descontos: ${brl(i.desconto_outros_estimado||0)}\nSaldo com descontos: ${brl(i.saldo_com_descontos)}\nEstimativa de resgate hoje; não inclui deságio ou penalidade contratual.`
     : String(i.aviso_saldo_com_descontos||'Dados insuficientes para estimar os descontos.');
    return `<td data-col="saldo_liquido_estimado"><span class="fixed-income-net-value" data-hint="${escapeHTML(hint)}" aria-label="${escapeHTML(hint.replace(/\n/g,' '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${available?brl(i.saldo_com_descontos):'—'}</span></td>`;
   }],
@@ -3364,9 +3365,11 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const validVariationItems=allCategoryItems.filter(item=>item.variacao_pct!==null&&item.variacao_pct!==undefined&&Number.isFinite(Number(item.variacao_pct)));const variation=validVariationItems.length?validVariationItems.reduce((sum,item)=>sum+Number(item.variacao_pct),0)/validVariationItems.length:null;
   // Rentabilidade da classe: média aritmética simples das rentabilidades
   // individuais. Cada ativo tem peso igual, independentemente do capital alocado.
-  const profitability=allCategoryItems.length
-   ? allCategoryItems.reduce((sum,item)=>sum+Number(item.lucro_pct||0),0)/allCategoryItems.length
-   : 0;
+  const validProfitabilityItems=allCategoryItems.filter(item=>item.lucro_pct!==null&&item.lucro_pct!==undefined&&item.lucro_pct!==''&&Number.isFinite(Number(item.lucro_pct)));
+  const profitabilityComplete=validProfitabilityItems.length===allCategoryItems.length;
+  const profitability=cat.key==='renda_fixa'
+   ? (profitabilityComplete&&validProfitabilityItems.length?validProfitabilityItems.reduce((sum,item)=>sum+Number(item.lucro_pct),0)/validProfitabilityItems.length:null)
+   : (allCategoryItems.length?allCategoryItems.reduce((sum,item)=>sum+Number(item.lucro_pct||0),0)/allCategoryItems.length:0);
   // Total com descontos da Renda Fixa: soma todas as linhas da categoria,
   // independentemente da paginação. Se qualquer aplicação não tiver estimativa
   // confiável, não apresentar um total parcial como se fosse completo.
@@ -3380,16 +3383,16 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const expanded=summaryMode
    ? summaryExpandedAssetGroups[cat.key]===true
    : (expandedAssetGroups[cat.key]!==undefined?expandedAssetGroups[cat.key]:items.length>0);
-  const fixedIncomeSummaryColumns=['ticker','lucro_pct','valor_atual','saldo_liquido_estimado','nota','portfolioPct','idealPct','comprar'];
+  const fixedIncomeSummaryColumns=['ticker','variacao_pct','lucro_pct','valor_atual','saldo_liquido_estimado','nota','portfolioPct','idealPct','comprar'];
   const shown=summaryMode&&cat.key==='renda_fixa'
    ? defs.filter(([key])=>fixedIncomeSummaryColumns.includes(key))
    : defs.filter(([key])=>(prefs[key] || (cat.key==='renda_fixa'&&key==='saldo_liquido_estimado')) && !(cat.key==='renda_fixa' && ['proventos','variacao_dia'].includes(key)));
-  const columnWeights={ticker:2.25,quantidade:.72,preco_medio:1.05,preco_atual:1.05,preco_alvo:1.05,preco_graham:1.1,preco_teto_bazin:1.05,variacao_dia:.85,lucro_pct:1.0,valor_atual:1.05,saldo_liquido_estimado:1.18,buyhold:1.0,media_avaliacoes:1.0,proventos:1.0,dy:.75,yoc:.9,dy_medio:.95,payout:.8,pl:.7,pvp:.7,roe:.8,margem_liquida:1.0,margem_bruta:1.0,cagr_receitas:1.1,cagr_lucros:1.05,nota:.62,portfolioPct:.72,idealPct:.72,comprar:.82,opcoes:.52};
+  const columnWeights={ticker:2.25,quantidade:.72,preco_medio:1.05,preco_atual:1.05,preco_alvo:1.05,preco_graham:1.1,preco_teto_bazin:1.05,variacao_dia:.85,variacao_pct:.9,lucro_pct:1.0,valor_atual:1.05,saldo_liquido_estimado:1.18,buyhold:1.0,media_avaliacoes:1.0,proventos:1.0,dy:.75,yoc:.9,dy_medio:.95,payout:.8,pl:.7,pvp:.7,roe:.8,margem_liquida:1.0,margem_bruta:1.0,cagr_receitas:1.1,cagr_lucros:1.05,nota:.62,portfolioPct:.72,idealPct:.72,comprar:.82,opcoes:.52};
   const widthKeys=[...shown.map(([key])=>key),'opcoes'];
   const widthTotal=widthKeys.reduce((sum,key)=>sum+(columnWeights[key]||.9),0);
   const proportionalCols=`<colgroup>${widthKeys.map(key=>`<col style="width:${((columnWeights[key]||.9)/widthTotal*100).toFixed(3)}%">`).join('')}</colgroup>`;
   const body=items.length?`<div class="tablewrap"><table class="data proportional-assets-table" data-position-table ${summaryMode&&cat.key==='renda_fixa'?'data-fixed-income-summary="true"':''}>${proportionalCols}<thead><tr>${shown.map(([key,label])=>{const sort=positionSortState[cat.key]||{key:'valor_atual',direction:'desc'};const active=sort.key===key;const arrow=active?(sort.direction==='desc'?'▼':'▲'):'';return `<th data-col="${key}" class="position-sort-th"><button type="button" class="position-sort-button ${active?'is-sorted':''}" onclick='sortPositionAssets(${jsArg(cat.key)},${jsArg(key)})'  title="Ordenar por ${escapeHTML(label)}">${label}<span class="position-sort-indicator" aria-hidden="true">${arrow}</span></button></th>`;}).join('')}<th data-col="opcoes">Opções</th></tr></thead><tbody>${items.map(i=>`<tr>${shown.map(([,label,renderCell])=>renderCell(i)).join('')}<td data-col="opcoes" class="asset-options-cell"><button type="button" class="asset-options-trigger" aria-label="Opções de ${escapeHTML(i.ticker)}" onclick='openAssetMenu(event,${jsArg(i.ticker)})'>•••</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${summaryMode&&allCategoryItems.length?"Os ativos desta classe estão em outra página.":"Nenhum ativo cadastrado nesta categoria."}</div>`;
-  const categoryMetrics=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span><span class="asset-category-metric">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}${cat.key==='renda_fixa'?'':`<span class="asset-category-metric">Variação<b class="${validVariationItems.length?'metric-change '+(variation>=0?'green':'red'):'category-empty-value'}">${validVariationItems.length?`${variation>=0?'▲':'▼'} ${pct(variation)}`:'-'}</b></span>`}<span class="asset-category-metric">Rentabilidade<b>${allCategoryItems.length?`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`:'<span class="category-empty-pill">-</span>'}</b></span><span class="asset-category-metric">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
+  const categoryMetrics=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span><span class="asset-category-metric">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}<span class="asset-category-metric">Variação<b class="${validVariationItems.length?'metric-change '+(variation>=0?'green':'red'):'category-empty-value'}">${validVariationItems.length?`${variation>=0?'▲':'▼'} ${pct(variation)}`:'-'}</b></span><span class="asset-category-metric">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >↑</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >↓</button>`:''}</div>`;
   const fixedIncomeHeadClass=cat.key==='renda_fixa'?' fixed-income-category-head':'';
   const header=summaryMode
@@ -3477,14 +3480,14 @@ function quoteUpdatedHint(value){
 
 function variationMoneyHint(item,change){
  // O valor monetário do tooltip usa exatamente o Saldo exibido na tabela.
- const base=Number(item?.valor_atual??0);
+ const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(change||0)/100:0;
  return `Quanto uma variação de ${pct(change)} representa?\n${brl(amount)}`;
 }
 
 function profitabilityMoneyHint(item,profitability){
  // O valor monetário do tooltip usa exatamente o Saldo exibido na tabela.
- const base=Number(item?.valor_atual??0);
+ const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(profitability||0)/100:0;
  return `Quanto uma rentabilidade de ${pct(profitability)} representa?\n${brl(amount)}`;
 }
@@ -5476,7 +5479,7 @@ function renderSpecificFields(type){
  const field=(name,label,placeholder='',kind='text')=>`<div class="field"><label>${label}</label><input name="detail_${name}" type="${kind}" placeholder="${placeholder}"></div>`;
  const select=(name,label,options)=>`<div class="field"><label>${label}</label><select name="detail_${name}">${options.map(x=>`<option>${x}</option>`).join('')}</select></div>`;
  let html='';
- if(type==='renda_fixa') html=field('emissor','Emissor','Ex.: Nubank')+select('titulo','Tipo de título',['CDB','LCI','LCA','LC','LF','RDB','Debênture','CRI','CRA','CCB','Outro'])+select('indexador','Indexador',['CDI','IPCA','Prefixado','IGP-M','Selic'])+field('taxa','Taxa / percentual','Ex.: 110% do CDI')+select('forma','Forma',['Pós-fixado','Prefixado','Híbrido'])+field('vencimento','Vencimento','','date')+select('liquidez','Liquidez',['Diária','No vencimento','Carência / prazo']);
+ if(type==='renda_fixa') html=field('emissor','Emissor','Ex.: Nubank')+select('titulo','Tipo de título',['CDB','LCI','LCA','LC','LF','RDB','Debênture','CRI','CRA','CCB','Outro'])+select('indexador','Indexador',['CDI','IPCA','Prefixado','IGP-M','Selic'])+field('taxa','Taxa / percentual','Ex.: 110% do CDI')+select('forma','Forma',['Pós-fixado','Prefixado','Híbrido'])+field('vencimento','Vencimento','','date')+select('liquidez','Liquidez',['Diária','No vencimento','Carência / prazo'])+field('desconto_resgate','Outros descontos no resgate (R$)','0,00');
  else if(type==='tesouro') html=select('titulo','Título',['Tesouro Selic','Tesouro Prefixado','Tesouro IPCA+','Tesouro RendA+','Tesouro Educa+'])+field('vencimento','Vencimento','','date')+field('taxa','Taxa contratada','Ex.: IPCA + 6,5%');
  else if(type==='fundo') html=field('gestora','Gestora','Nome da gestora')+field('cnpj','CNPJ','00.000.000/0000-00')+field('cotas','Quantidade de cotas','0,0000')+field('valor_investido','Valor investido','0,00');
  else if(type==='stocks'||type==='internacional'||type==='reit') html=select('moeda','Moeda',['USD','EUR','BRL'])+field('cambio','Câmbio utilizado','Ex.: 5,20');
