@@ -7,7 +7,6 @@ import importlib.util
 import json
 import io
 import contextlib
-from urllib.error import HTTPError
 from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace

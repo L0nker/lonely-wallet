@@ -1,7 +1,5 @@
 """Regression coverage for transient Pluggy cooldowns and timeouts."""
 import ast
-import json
-import math
 from pathlib import Path
 import unittest
 

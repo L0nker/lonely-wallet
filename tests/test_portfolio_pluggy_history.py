@@ -1,5 +1,4 @@
 """Regression coverage for Pluggy-only positions in the portfolio history."""
-import ast
 from pathlib import Path
 import unittest
 

@@ -373,7 +373,6 @@ class MultiUserRuntimeIsolationTests(unittest.TestCase):
         from datetime import datetime
         from zoneinfo import ZoneInfo
         from types import SimpleNamespace
-        import time as time_module
 
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row

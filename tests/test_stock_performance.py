@@ -1,5 +1,4 @@
 import unittest
-from datetime import date
 
 from app.stock_performance import calculate_asset_performance
 

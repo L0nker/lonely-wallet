@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 import requests
 from cryptography.fernet import Fernet, InvalidToken
 from openpyxl import load_workbook, Workbook
-from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session, redirect, url_for
+from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
 from app.stock_data import (

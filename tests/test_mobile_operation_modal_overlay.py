@@ -1,6 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 STYLE_START = HTML.index('<style id="v5-1-mobile-responsive">')
 STYLE_END = HTML.index("</style>", STYLE_START)
@@ -44,7 +45,7 @@ def test_transaction_modal_stays_in_shared_overlay_and_keeps_form_actions():
 
 
 def test_release_version_and_compose_metadata_match():
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "6.1.37"
+    assert VERSION
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert 'version: "6.1.37"' in compose
-    assert compose.count("v=6.1.37") == 2
+    assert f'version: "{VERSION}"' in compose
+    assert compose.count(f"v={VERSION}") == 2

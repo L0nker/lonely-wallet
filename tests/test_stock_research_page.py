@@ -52,9 +52,10 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertIn("const initialPage=new URLSearchParams(window.location.search).get('page');if(initialPage&&document.getElementById('page-'+initialPage))showPage(initialPage,'none');", HTML)
 
     def test_readme_and_version_metadata_describe_the_shortcut(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '6.1.37')
-        self.assertIn('version: "6.1.37"', COMPOSE)
-        self.assertIn('v=6.1.37', COMPOSE)
+        version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
+        self.assertTrue(version)
+        self.assertIn(f'version: "{version}"', COMPOSE)
+        self.assertIn(f'v={version}', COMPOSE)
         self.assertIn('Destaques da versão 6.1.32', README)
         self.assertIn('Atalho Investidor10', README)
         self.assertNotIn('### 7. Consulta de ativos', README)

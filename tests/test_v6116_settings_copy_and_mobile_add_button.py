@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
@@ -40,8 +39,8 @@ def test_permissions_and_backend_are_not_changed_by_copy_removal():
 
 
 def test_release_version_metadata_is_consistent():
-    assert VERSION == "6.1.37"
-    assert 'version: "6.1.37"' in COMPOSE
-    assert 'v=6.1.37' in COMPOSE
-    assert "Versão 6.1.37" in README
+    assert VERSION
+    assert f'version: "{VERSION}"' in COMPOSE
+    assert f'v={VERSION}' in COMPOSE
+    assert f"Versão {VERSION}" in README
     assert "Destaques da versão 6.1.17" in README

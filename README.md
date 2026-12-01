@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.38</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.39</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -1103,6 +1103,8 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 .
 ├── app/
 │   ├── main.py                  # Backend Flask, autenticação, carteiras, cálculos e integrações
+│   ├── stock_data.py            # Normalização e validação dos dados de mercado
+│   ├── stock_performance.py     # Cálculos puros de rentabilidade dos ativos
 │   ├── templates/
 │   │   ├── index.html           # Interface principal, seletor de carteiras e Segurança
 │   │   └── auth.html            # Login username + PIN e configuração inicial
@@ -1112,7 +1114,7 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 │       ├── lonely-wallet-logotype.png
 │       ├── lonely-wallet-logotype-light.png
 │       ├── lonely-wallet-favicon.png
-│       └── lonely-wallet-favicon-light.png
+│       ├── lonely-wallet-favicon-light.png
 │       └── vendor/
 │           ├── chart-fallback.js
 │           └── chartjs-build-status.json
