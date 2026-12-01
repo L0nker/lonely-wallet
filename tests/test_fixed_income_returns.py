@@ -118,11 +118,20 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertIn('repeat(6,minmax(0,.72fr)) 28px', HTML)
         self.assertIn('repeat(6,minmax(0,.72fr)) 26px', HTML)
 
-    def test_fixed_income_tooltips_use_actual_gains_not_rounded_percentages(self):
-        self.assertIn('return `Lucro bruto: ${brl(item.variacao_valor)}`', HTML)
-        self.assertIn('return `Lucro líquido: ${brl(net-invested)}`', HTML)
-        self.assertNotIn('Ganho bruto pelo indexador:', HTML)
-        self.assertNotIn('Saldo líquido estimado:', HTML)
+    def test_fixed_income_tooltips_match_variable_asset_copy(self):
+        self.assertIn('return `Quanto uma variação de ${pct(change)} representa?\\n${brl(amount)}`', HTML)
+        self.assertIn('return `Quanto uma rentabilidade de ${pct(profitability)} representa?\\n${brl(amount)}`', HTML)
+        self.assertNotIn('return `Lucro bruto:', HTML)
+        self.assertNotIn('return `Lucro líquido:', HTML)
+
+    def test_net_balance_cell_has_no_redundant_tooltip(self):
+        marker = "['saldo_liquido_estimado','Saldo com descontos',i=>{"
+        start = HTML.index(marker)
+        end = HTML.index("  }],", start)
+        cell = HTML[start:end]
+        self.assertIn('return `<td data-col=\"saldo_liquido_estimado\">${available?brl(i.saldo_com_descontos):\'—\'}</td>`;', cell)
+        self.assertNotIn('data-hint', cell)
+        self.assertNotIn('showVariationMoneyTooltip', cell)
 
     def test_fixed_income_class_summary_uses_capital_weighted_returns(self):
         self.assertIn('fixedIncomeVariationComplete', HTML)
@@ -200,10 +209,16 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertIn("'Tesouro Selic (LFT)','Tesouro Prefixado (LTN)'", HTML)
         self.assertIn("'Tesouro IPCA+ (NTN-B Principal)'", HTML)
 
-    def test_fixed_income_tooltips_only_show_gross_or_net_profit(self):
-        self.assertIn('Lucro bruto: ${brl(item.variacao_valor)}', HTML)
-        self.assertIn('Lucro líquido: ${brl(net-invested)}', HTML)
+    def test_fixed_income_percentage_tooltips_use_the_same_prompts_as_variable_assets(self):
+        self.assertIn('Quanto uma variação de ${pct(change)} representa?', HTML)
+        self.assertIn('Quanto uma rentabilidade de ${pct(profitability)} representa?', HTML)
+        self.assertNotIn('Lucro bruto: ${brl(item.variacao_valor)}', HTML)
+        self.assertNotIn('Lucro líquido: ${brl(net-invested)}', HTML)
         self.assertNotIn('IOF estimado:', HTML)
+
+    def test_fixed_income_discount_summary_precedes_asset_count(self):
+        marker = '<span class=\"asset-category-title\"><span class=\"asset-category-icon\">${cat.icon}</span>${cat.name}</span>${fixedIncomeDiscountMetric}<span class=\"asset-category-metric\">Ativos'
+        self.assertIn(marker, HTML)
 
     def test_fixed_income_header_matches_standard_64px_card_height(self):
         self.assertIn('min-height:64px!important', HTML)

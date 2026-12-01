@@ -8,8 +8,8 @@ class FixedIncomeSummaryHeaderTests(unittest.TestCase):
         self.assertIn("getFixedIncomeDiscountSummary(allCategoryItems)", HTML)
         self.assertIn("rows.reduce((sum,item)=>sum+Number(item.saldo_com_descontos),0)", HTML)
 
-    def test_header_metric_is_immediately_after_gross_total(self):
-        marker = '<span class="asset-category-metric">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}'
+    def test_discount_total_is_before_asset_count_like_reference(self):
+        marker = '<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span>${fixedIncomeDiscountMetric}<span class="asset-category-metric">Ativos'
         self.assertIn(marker, HTML)
 
     def test_fixed_income_header_class_is_applied(self):

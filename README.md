@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.36</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.37</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -94,6 +94,15 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.37
+
+**Base de código:** Lonely Wallet v6.1.36.
+
+- Os tooltips das colunas Variação e Rentabilidade da Renda Fixa usam os mesmos textos e o mesmo padrão visual das demais classes: “Quanto uma variação de X% representa?” e “Quanto uma rentabilidade de X% representa?”, acompanhados do valor em reais calculado sobre o capital investido.
+- Removido o tooltip redundante da célula “Saldo com descontos”; o valor líquido permanece visível na tabela.
+- Reordenado o cabeçalho da Renda Fixa para exibir “Valor total com descontos” imediatamente antes de “Ativos”, mantendo a ordem das métricas compartilhadas com as demais classes.
+- Adicionados testes de regressão para o texto dos tooltips, remoção do balão redundante e ordem das métricas.
 
 ### Destaques da versão 6.1.36
 
@@ -1224,6 +1233,6 @@ O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distrib
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.36</strong><br>
+  <strong>Lonely Wallet v6.1.37</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

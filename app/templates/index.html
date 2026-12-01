@@ -3342,10 +3342,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   ['valor_atual','Saldo',i=>`<td data-col="valor_atual">${brl(i.valor_atual)}</td>`],
   ['saldo_liquido_estimado','Saldo com descontos',i=>{
    const available=i.saldo_com_descontos!==null&&i.saldo_com_descontos!==undefined&&Number.isFinite(Number(i.saldo_com_descontos));
-   const hint=available
-    ? `Lucro líquido: ${brl(Number(i.saldo_com_descontos)-Number(i.investido||0))}`
-    : String(i.aviso_saldo_com_descontos||'Dados insuficientes para estimar os descontos.');
-   return `<td data-col="saldo_liquido_estimado"><span class="fixed-income-net-value" data-hint="${escapeHTML(hint)}" aria-label="${escapeHTML(hint.replace(/\n/g,' '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${available?brl(i.saldo_com_descontos):'—'}</span></td>`;
+   return `<td data-col="saldo_liquido_estimado">${available?brl(i.saldo_com_descontos):'—'}</td>`;
   }],
   ['buyhold','Pontuação Buy and Hold',i=>`<td data-col="buyhold">—</td>`],
   ['media_avaliacoes','Média de Avaliações',i=>`<td data-col="media_avaliacoes">—</td>`],
@@ -3396,7 +3393,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const body=items.length?`<div class="tablewrap"><table class="data proportional-assets-table" data-position-table ${summaryMode&&cat.key==='renda_fixa'?'data-fixed-income-summary="true"':''}>${proportionalCols}<thead><tr>${shown.map(([key,label])=>{const sort=positionSortState[cat.key]||{key:'valor_atual',direction:'desc'};const active=sort.key===key;const arrow=active?(sort.direction==='desc'?'▼':'▲'):'';return `<th data-col="${key}" class="position-sort-th"><button type="button" class="position-sort-button ${active?'is-sorted':''}" onclick='sortPositionAssets(${jsArg(cat.key)},${jsArg(key)})'  title="Ordenar por ${escapeHTML(label)}">${label}<span class="position-sort-indicator" aria-hidden="true">${arrow}</span></button></th>`;}).join('')}<th data-col="opcoes">Opções</th></tr></thead><tbody>${items.map(i=>`<tr>${shown.map(([,label,renderCell])=>renderCell(i)).join('')}<td data-col="opcoes" class="asset-options-cell"><button type="button" class="asset-options-trigger" aria-label="Opções de ${escapeHTML(i.ticker)}" onclick='openAssetMenu(event,${jsArg(i.ticker)})'>•••</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${summaryMode&&allCategoryItems.length?"Os ativos desta classe estão em outra página.":"Nenhum ativo cadastrado nesta categoria."}</div>`;
   const categoryVariation=cat.key==='renda_fixa'?fixedIncomeVariation:variation;
   const categoryVariationAvailable=cat.key==='renda_fixa'?fixedIncomeVariation!==null:validVariationItems.length>0;
-  const categoryMetrics=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span><span class="asset-category-metric">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric">Valor total<b>${brl(total)}</b></span>${fixedIncomeDiscountMetric}<span class="asset-category-metric">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
+  const categoryMetrics=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span>${fixedIncomeDiscountMetric}<span class="asset-category-metric">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric">Valor total<b>${brl(total)}</b></span><span class="asset-category-metric">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >↑</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >↓</button>`:''}</div>`;
   const fixedIncomeHeadClass=cat.key==='renda_fixa'?' fixed-income-category-head':'';
   const header=summaryMode
@@ -3483,19 +3480,12 @@ function quoteUpdatedHint(value){
 }
 
 function variationMoneyHint(item,change){
- if(String(item?.tipo||'').toLowerCase()==='renda_fixa'&&Number.isFinite(Number(item?.variacao_valor))){
-  return `Lucro bruto: ${brl(item.variacao_valor)}`;
- }
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(change||0)/100:0;
  return `Quanto uma variação de ${pct(change)} representa?\n${brl(amount)}`;
 }
 
 function profitabilityMoneyHint(item,profitability){
- if(String(item?.tipo||'').toLowerCase()==='renda_fixa'&&item?.saldo_com_descontos!==null&&item?.saldo_com_descontos!==undefined&&Number.isFinite(Number(item.saldo_com_descontos))){
-  const net=Number(item.saldo_com_descontos),invested=Number(item.investido||0);
-  return `Lucro líquido: ${brl(net-invested)}`;
- }
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(profitability||0)/100:0;
  return `Quanto uma rentabilidade de ${pct(profitability)} representa?\n${brl(amount)}`;
