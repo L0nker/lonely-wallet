@@ -11,7 +11,10 @@ STATUS = json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_
 
 def test_release_metadata_uses_version_file_as_single_source_of_truth():
     assert re.fullmatch(r"\d+\.\d+\.\d+", VERSION)
-    assert f"<strong>Versão {VERSION}</strong>" in README
+    assert "## Principais recursos" in README
+    assert "Destaques da versão" not in README
+    assert "Versão " not in README
+    assert "Lonely Wallet v" not in README
     assert f'version: "{VERSION}"' in COMPOSE
     assert COMPOSE.count(f"v={VERSION}") == 2
     assert STATUS["application_version"] == VERSION
@@ -19,5 +22,5 @@ def test_release_metadata_uses_version_file_as_single_source_of_truth():
 
 def test_release_metadata_contains_no_previous_current_release_version():
     assert "6.1.38" not in COMPOSE
-    assert "6.1.38" not in README[:500]
+    assert "Destaques da versão" not in README
     assert STATUS["application_version"] != "6.1.4"

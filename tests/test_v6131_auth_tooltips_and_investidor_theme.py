@@ -52,7 +52,8 @@ class AuthTooltipsAndInvestorThemeTests(unittest.TestCase):
         self.assertTrue(VERSION)
         self.assertIn(f'version: "{VERSION}"', COMPOSE)
         self.assertIn(f'v={VERSION}', COMPOSE)
-        self.assertIn(f"Versão {VERSION}", README)
+        self.assertNotIn(f"Versão {VERSION}", README)
+        self.assertNotIn("Destaques da versão", README)
 
 
 if __name__ == "__main__":

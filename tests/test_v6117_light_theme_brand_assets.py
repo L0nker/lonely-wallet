@@ -45,7 +45,7 @@ class LightThemeBrandAssetsTests(unittest.TestCase):
         self.assertTrue(version)
         self.assertIn(f'version: "{version}"', COMPOSE)
         self.assertIn(f'v={version}', COMPOSE)
-        self.assertIn("Destaques da versão 6.1.17", README)
+        self.assertNotIn("Destaques da versão", README)
         self.assertIn("lonely-wallet-logotype-light.png", README)
         self.assertIn("lonely-wallet-favicon-light.png", README)
 

@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.45</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -269,7 +269,7 @@ Quando o Chart.js oficial não está disponível ou não passa na verificação,
 
 ### Primeiro acesso após atualizar uma instalação antiga
 
-A primeira pessoa que configurar a v6.1.14 torna-se o **Master da instalação** e recebe a carteira existente como **Padrão**. O banco atual `ativos.db` e o cofre legado `tokens.db` são associados a essa conta, preservando operações, proventos, posições, credenciais de API e conexões Pluggy legadas.
+A primeira pessoa que configurar uma instalação atualizada torna-se o **Master da instalação** e recebe a carteira existente como **Padrão**. O banco atual `ativos.db` e o cofre legado `tokens.db` são associados a essa conta, preservando operações, proventos, posições, credenciais de API e conexões Pluggy legadas.
 
 1. Abra o endereço do Lonely Wallet no navegador.
 2. Na tela inicial, informe um username (3 a 24 caracteres) e crie um PIN de 6 a 12 números.
@@ -390,7 +390,7 @@ Principais áreas:
 
 Eventos futuros são estimativas. A quantidade usada no cálculo considera os dados de posição disponíveis para a data-com; confirme os valores finais nos comunicados da empresa/fundo, na corretora ou na B3.
 
-**Renda Fixa e Tesouro Direto não são classes exibidas na página Proventos da versão 6.1.14.** A existência de juros ou rendimento contratual de um título não significa que ele seja um provento de renda variável nesta tela.
+**Renda Fixa e Tesouro Direto não são classes exibidas na página Proventos.** A existência de juros ou rendimento contratual de um título não significa que ele seja um provento de renda variável nesta tela.
 
 ### 3. Patrimônio
 
@@ -564,7 +564,7 @@ As credenciais Client ID/Secret são armazenadas criptografadas no servidor. A c
 
 ## Provedores de dados
 
-A lista abaixo descreve o papel dos serviços conforme o catálogo e as chamadas existentes no código da versão 6.1.14. A presença de um serviço na página não significa cobertura integral de todos os ativos ou endpoints.
+A lista abaixo descreve o papel dos serviços conforme o catálogo e as chamadas existentes no código do projeto. A presença de um serviço na página não significa cobertura integral de todos os ativos ou endpoints.
 
 | Provedor | Credencial | Utilização/observações |
 |---|---|---|
@@ -848,7 +848,7 @@ Isso é o comportamento esperado. Cada usuário acessa apenas suas próprias car
 
 ## API HTTP interna
 
-O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são referências internas da versão 6.1.14, não uma promessa de API pública estável para integrações de terceiros.
+O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são referências internas do projeto, não uma promessa de API pública estável para integrações de terceiros.
 
 | Endpoint | Métodos | Finalidade |
 |---|---|---|
@@ -1083,6 +1083,6 @@ O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distrib
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.45</strong><br>
+  <strong>Lonely Wallet</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

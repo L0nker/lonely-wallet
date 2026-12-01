@@ -98,7 +98,8 @@ class FixedIncomeReturnTests(unittest.TestCase):
             self.assertIn('variation-money-trigger', row)
             self.assertNotIn('value-hint', row)
             self.assertIn('showVariationMoneyTooltip(event,this)', row)
-        self.assertIn('.variation-pill.variation-money-trigger{cursor:help;border:0!important;text-decoration:none!important;', HTML)
+        self.assertIn('.variation-pill.variation-money-trigger{cursor:default;border:0!important;text-decoration:none!important;', HTML)
+        self.assertNotIn('cursor:help!important', HTML[HTML.index('v6.1.46: tooltips de Variação'):])
 
     def test_missing_net_tax_estimate_renders_as_unavailable(self):
         self.assertIn("Dados insuficientes para calcular a rentabilidade líquida.", HTML)

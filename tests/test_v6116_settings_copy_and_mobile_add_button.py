@@ -42,5 +42,5 @@ def test_release_version_metadata_is_consistent():
     assert VERSION
     assert f'version: "{VERSION}"' in COMPOSE
     assert f'v={VERSION}' in COMPOSE
-    assert f"Versão {VERSION}" in README
-    assert "Destaques da versão 6.1.17" in README
+    assert f"Versão {VERSION}" not in README
+    assert "Destaques da versão" not in README

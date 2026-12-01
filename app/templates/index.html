@@ -459,7 +459,7 @@ body.light-theme .value-hint::after{box-shadow:0 10px 30px #26344a20}
 .variation-pill.positive{background:rgba(0,190,145,.17);color:#00d4a0}
 .variation-pill.negative{background:rgba(232,91,121,.18);color:#ff7894}
 .variation-pill.value-hint{border-bottom:0}
-.variation-pill.variation-money-trigger{cursor:help;border:0!important;text-decoration:none!important;box-shadow:none!important}
+.variation-pill.variation-money-trigger{cursor:default;border:0!important;text-decoration:none!important;box-shadow:none!important}
 .variation-pill.variation-money-trigger:focus-visible{outline:2px solid var(--accent,#4b9cff);outline-offset:3px}
 
 
@@ -2074,7 +2074,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 }
 .asset-category .data.proportional-assets-table td[data-col="variacao_dia"] .variation-money-trigger,
 .asset-category .data.proportional-assets-table td[data-col="variacao_dia"] .variation-pill.value-hint {
-  cursor: help !important; background: inherit !important;
+  cursor: default !important; background: inherit !important;
   box-shadow: none !important; filter: none !important;
 }
 .asset-category .data.proportional-assets-table td[data-col="variacao_dia"] .variation-pill.value-hint::after,
@@ -7807,7 +7807,7 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 <style>
 /* v3.3.17: tooltip da variação em camada global, fora do overflow da tabela. */
 .asset-category .data.proportional-assets-table td[data-col="variacao_dia"] .variation-money-trigger{
- cursor:help!important;
+ cursor:default!important;
  border:0!important;
  outline:0!important;
  text-decoration:none!important;
@@ -8923,4 +8923,12 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
   .position-insights .insight-ranking-item .insight-highlight-pill{padding:3px 5px;font-size:9px}
 }
 
+</style>
+
+<style>
+/* v6.1.46: tooltips de Variação preservam o cursor de seta padrão. */
+.variation-pill.variation-money-trigger,
+.asset-category .data.proportional-assets-table td[data-col="variacao_dia"] .variation-money-trigger {
+  cursor: default !important;
+}
 </style>
