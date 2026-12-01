@@ -50,7 +50,7 @@ def test_release_version_and_financial_cache_contract_are_consistent():
     version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
     assert version
     main = (ROOT / 'app/main.py').read_text(encoding='utf-8')
-    assert 'DASHBOARD_CACHE_FORMAT = 28' in main
+    assert 'DASHBOARD_CACHE_FORMAT = 29' in main
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     assert f'version: "{version}"' in compose
     assert f'v={version}' in compose

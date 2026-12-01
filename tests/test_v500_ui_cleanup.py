@@ -30,7 +30,7 @@ class V500UICleanupTests(unittest.TestCase):
         version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
         self.assertTrue(version)
         main = (ROOT / 'app' / 'main.py').read_text(encoding='utf-8')
-        self.assertIn('DASHBOARD_CACHE_FORMAT = 28', main)
+        self.assertIn('DASHBOARD_CACHE_FORMAT = 29', main)
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
         self.assertIn(f'v={version}', compose)
 

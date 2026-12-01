@@ -31,10 +31,13 @@ def test_main_modal_locks_background_without_disabling_modal_scroll():
     assert "overflow-y: auto !important" in MOBILE_CSS
     assert "touch-action: pan-y" in MOBILE_CSS
     assert "overscroll-behavior: contain" in MOBILE_CSS
-    for function in ("openGoalWizard", "openModal", "closeModal", "editOperation"):
+    for function in ("openModal", "closeModal", "editOperation"):
         assert f"function {function}" in HTML or f"async function {function}" in HTML
     assert "setMainModalViewportLock(true)" in HTML
     assert "setMainModalViewportLock(false)" in HTML
+    assert "openGoalWizard" not in HTML
+    assert "id=\"provForm\"" not in HTML
+    assert "id=\"metaForm\"" not in HTML
 
 
 def test_transaction_modal_stays_in_shared_overlay_and_keeps_form_actions():
@@ -49,3 +52,16 @@ def test_release_version_and_compose_metadata_match():
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     assert f'version: "{VERSION}"' in compose
     assert compose.count(f"v={VERSION}") == 2
+
+
+def test_confirmation_dialog_is_above_the_transaction_modal():
+    assert '#appConfirmBack{position:fixed!important;z-index:30000!important;}' in HTML
+    assert '#modalback>.modal' in HTML
+    assert 'overflow:hidden!important' in HTML
+
+
+def test_operation_form_has_its_own_scroll_area_and_sticky_actions():
+    assert '#opForm.operation-form' in HTML
+    assert 'overflow-y:auto!important' in HTML
+    assert 'position:sticky;bottom:0;z-index:5' in HTML
+    assert 'id="operationSaveError"' in HTML

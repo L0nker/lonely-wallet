@@ -115,7 +115,7 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 
 O cadastro de operações reconhece as seguintes classes: Ações, FIIs, ETFs, BDRs, ETFs Internacionais, Stocks, REITs, Criptomoedas, Renda Fixa, Tesouro Direto, Fundos de Investimentos e Outros.
 
-A disponibilidade de cotação, histórico, indicadores e cálculo de saldo varia conforme a classe e os dados disponibilizados pelas fontes configuradas. A página **Proventos** é destinada a ativos com eventos de proventos elegíveis; títulos de renda fixa e Tesouro não são apresentados nessa página na versão atual.
+A disponibilidade de cotação, histórico, indicadores e cálculo de saldo varia conforme a classe e os dados disponibilizados pelas fontes configuradas. A página **Proventos** é destinada a ativos com eventos de proventos elegíveis; títulos de renda fixa e Tesouro não são apresentados nessa página.
 
 ## Como os dados são obtidos
 
@@ -470,9 +470,9 @@ O botão **Editar importações da B3** permite consultar lotes e excluir lotes 
 Na página **Distribuição**, defina o percentual ideal para cada classe. O aplicativo compara a composição atual com os percentuais-alvo e apresenta diferenças de alocação.
 
 - Os percentuais-alvo são preferências de organização, não recomendações automáticas.
-- A soma das metas é tratada pela própria interface.
-- Salve as alterações para persistir a configuração.
-- Alterar uma meta não compra, vende ou movimenta ativos.
+- A soma dos percentuais-alvo é tratada pela própria interface.
+- Salve as alterações para persistir a alocação planejada.
+- Alterar percentuais-alvo não compra, vende ou movimenta ativos.
 
 ### 7. Integrações e APIs
 
@@ -547,7 +547,7 @@ A atualização dos dados depende de etapas diferentes, que não acontecem neces
 1. **Instituição financeira → Pluggy:** o banco ou a corretora precisa disponibilizar os dados e a conexão da Pluggy precisa ser atualizada. A Pluggy informa que novas transações não ficam disponíveis em tempo real; elas só podem ser consultadas depois que a conexão é atualizada. Em conectores Open Finance regulados, novas transações podem levar até **24 horas** para ficarem disponíveis, conforme a documentação da Pluggy ([FAQ oficial](https://v2.docs.pluggy.ai/pt/docs/get-started/faq)).
 2. **Pluggy → Lonely Wallet:** depois que os dados já estiverem disponíveis na Pluggy, o Lonely Wallet precisa consultar a API e importar as informações para o banco local.
 
-**O que o botão “Sincronizar” faz nesta versão:** consulta novamente os dados que já estão disponíveis na API Pluggy e atualiza a cópia local do Lonely Wallet. A sincronização manual ignora o intervalo mínimo da última consulta local, mas não força uma nova coleta na instituição financeira nem inicia a atualização manual do Item na Pluggy. Na implementação atual, essa rotina lê o Item, os investimentos e suas movimentações pela API; não executa a operação de atualização do Item na Pluggy. Portanto, clicar repetidamente em **Sincronizar tudo** não faz o banco liberar os dados mais rápido.
+**O que o botão “Sincronizar” faz:** consulta novamente os dados que já estão disponíveis na API Pluggy e atualiza a cópia local do Lonely Wallet. A sincronização manual ignora o intervalo mínimo da última consulta local, mas não força uma nova coleta na instituição financeira nem inicia a atualização manual do Item na Pluggy. Na implementação atual, essa rotina lê o Item, os investimentos e suas movimentações pela API; não executa a operação de atualização do Item na Pluggy. Portanto, clicar repetidamente em **Sincronizar tudo** não faz o banco liberar os dados mais rápido.
 
 A frequência configurada em **Gerenciar API** (240 minutos por padrão) controla de quanto em quanto tempo o Lonely Wallet consulta novamente a Pluggy. Ela **não** é uma garantia de atualização da instituição nesse mesmo intervalo e não altera a agenda de atualização própria da Pluggy. A atualização de um Item pela Pluggy possui seu próprio processamento e pode passar por estados como `UPDATING` até chegar a `UPDATED` ([ciclo de vida do Item](https://docs.pluggy.ai/pt/docs/connections/item-lifecycle)).
 
@@ -628,7 +628,7 @@ O volume `/data` é obrigatório para preservar a carteira entre recriações do
 | `/data/tokens.db` | Cofre compartilhado de tokens de API do primeiro usuário migrado, preservado no caminho legado. |
 | `/data/users/<user_id>/wallets/<wallet_id>/ativos.db` | Banco financeiro de cada carteira adicional ou de novos usuários. |
 | `/data/users/<user_id>/tokens.db` | Cofre compartilhado de credenciais de API de todas as carteiras daquele usuário; não é compartilhado com outros usuários. |
-| `/data/users/<user_id>/wallets/<wallet_id>/tokens.db` | Arquivo legado das versões 6.0.0; se existir, suas credenciais são mescladas no cofre do usuário considerando `updated_at`. O arquivo antigo é preservado para recuperação, mas não é mais usado em operação normal. |
+| `/data/users/<user_id>/wallets/<wallet_id>/tokens.db` | Arquivo legado de versões anteriores; se existir, suas credenciais são mescladas no cofre do usuário considerando `updated_at`. O arquivo antigo é preservado para recuperação, mas não é mais usado em operação normal. |
 | `/data/cache/<user_id>/<wallet_id>/dashboard_cache.json` | Snapshot de dashboard isolado por usuário e carteira. |
 | `/data/carteira.db` | Banco legado que pode ser usado como origem na migração inicial, se o banco novo ainda não existir. |
 | `/data/.api-credentials.key` | Chave necessária para decifrar credenciais de API armazenadas em `tokens.db`. |
@@ -871,7 +871,7 @@ O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são re
 | `/api/importar-b3` | POST | Analisar/importar planilha B3. |
 | `/api/importar-b3/lotes` | GET | Listar lotes de importação. |
 | `/api/importar-b3/lotes/<lote_id>` | DELETE | Excluir lote com vínculo seguro. |
-| `/api/proventos` | GET, POST | Consultar ou registrar provento manual. |
+| `/api/proventos` | GET | Consultar o histórico de proventos registrado por importações e integrações. |
 | `/api/proventos/sincronizar` | POST | Solicitar atualização de eventos de proventos. |
 | `/api/proventos/sincronizar/status` | GET | Consultar status da sincronização em segundo plano. |
 | `/api/pluggy/state` | GET | Consultar conexões e dados Pluggy. |

@@ -149,7 +149,7 @@ main{max-width:1500px;margin:26px auto;padding:0 4.5%}.pagehead{display:flex;jus
 @keyframes spin{to{transform:rotate(360deg)}}@keyframes logoPulse{50%{transform:scale(1.035);filter:brightness(1.12)}}
 @media(max-width:700px){.asset-category-head{grid-template-columns:minmax(110px,1fr) repeat(2,minmax(65px,.6fr)) 24px;gap:7px;padding:12px}.asset-category-head .asset-category-metric:nth-of-type(4){display:none}.asset-category-title{font-size:13px}.asset-category-metric{font-size:10px}.asset-category-metric b{font-size:12px}}
 
-.full{grid-column:1/-1}.modalactions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.goal{padding:17px;margin-bottom:12px}.goalrow{display:flex;justify-content:space-between;gap:10px}.progress{height:9px;background:#11141b;border-radius:20px;overflow:hidden;margin:15px 0}.progress span{display:block;height:100%;background:var(--blue);border-radius:20px}.goalmeta{display:flex;gap:22px;flex-wrap:wrap;color:var(--muted);font-size:12px}.goalmeta b{display:block;color:var(--text);margin-top:5px}.notice{border:1px solid #4b4536;background:#28251f;padding:14px;border-radius:9px;color:#d8c49d;margin-bottom:16px;font-size:12px}.footer{text-align:center;color:#737d8d;padding:45px 0 28px;font-size:11px}.hidden{display:none!important}.mini{font-size:11px;color:var(--muted)}
+.full{grid-column:1/-1}.modalactions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.progress{height:9px;background:#11141b;border-radius:20px;overflow:hidden;margin:15px 0}.progress span{display:block;height:100%;background:var(--blue);border-radius:20px}.notice{border:1px solid #4b4536;background:#28251f;padding:14px;border-radius:9px;color:#d8c49d;margin-bottom:16px;font-size:12px}.footer{text-align:center;color:#737d8d;padding:45px 0 28px;font-size:11px}.hidden{display:none!important}.mini{font-size:11px;color:var(--muted)}
 @media(max-width:900px){.distribution-layout{grid-template-columns:1fr}.distribution-chart,.distribution-editor{min-height:unset}.distribution-chartbox{height:280px}.stats{grid-template-columns:repeat(2,1fr)}.charts{grid-template-columns:1fr}.top{padding:0 16px}main{padding:0 16px}.nav{padding:0 12px}.chartbox{height:230px}}@media(max-width:520px){.stats{grid-template-columns:1fr 1fr;gap:8px}.stat{padding:13px}.statvalue{font-size:18px}.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.pagehead{align-items:flex-start;gap:10px;flex-direction:column}}
 
 .position-insights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:14px auto 18px;max-width:1500px}.position-insights>.insight-card:nth-child(4){grid-column:2}
@@ -505,17 +505,6 @@ body.light-theme .value-hint::after{box-shadow:0 10px 30px #26344a20}
 .launch-distribution-row b{white-space:nowrap;align-self:center;line-height:1.2;text-align:right}
 @media(max-width:700px){.launch-distribution-layout{grid-template-columns:1fr}.launch-distribution-chart{height:280px}.launch-distribution-legend{max-height:240px}}
 
-.goal-dashboard-card{padding:20px;margin-bottom:14px}
-.goal-dashboard-card .goal-title{display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700}
-.goal-icon{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);color:var(--blue);font-size:18px}
-.goal-progress-head{display:flex;align-items:baseline;gap:8px;margin:12px 0 10px}
-.goal-progress-head strong{font-size:23px}
-.goal-progress-head span{color:var(--muted);font-size:12px}
-.goal-dashboard-card .progress{height:12px;margin:0 0 18px}
-.goal-dashboard-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
-.goal-dashboard-metric{background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:12px;font-size:11px;color:var(--muted);min-width:0}
-.goal-dashboard-metric b{display:block;color:var(--text);font-size:14px;margin-top:7px;overflow-wrap:anywhere}
-@media(max-width:850px){.patrimony-overview,.patrimony-category-content{grid-template-columns:1fr}.goal-dashboard-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.patrimony-category-chart{height:220px}}
 
 
 /* Side-by-side Investor10-style dashboards for Earnings and Returns */
@@ -526,8 +515,6 @@ body.light-theme .value-hint::after{box-shadow:0 10px 30px #26344a20}
 .earnings-summary-block{padding:17px 0;border-bottom:1px solid var(--line);display:grid;gap:9px}
 .summary-label{font-size:12px;color:var(--muted)}
 .earnings-summary-value{font-size:20px;font-weight:750}
-.earnings-progress{height:5px;background:var(--panel2);border-radius:10px;overflow:hidden}
-.earnings-progress span{display:block;height:100%;background:#e6e9ef;border-radius:10px}
 .earnings-distribution{padding-top:17px;display:grid;gap:10px}
 .earnings-distribution .chartbox{height:175px}
 .earnings-distribution>.ghost{justify-self:end}
@@ -1657,9 +1644,6 @@ body.light-theme .insight-highlight-pill.negative{background:var(--panel2);color
 body.light-theme .segmented button.active{background:#fff;color:#202633;border:1px solid #cbd4e1;box-shadow:0 1px 2px #1d29390d}
 body:not(.light-theme) .segmented button.active{background:#303744;color:var(--text);border:1px solid #596578}
 .prov-average-line{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
-.prov-goal-link{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:var(--text);font:inherit;font-size:14px;padding:0;cursor:pointer}
-.prov-goal-link:hover{text-decoration:underline}
-.prov-goal-percent{margin-left:auto;font-size:14px;white-space:nowrap}
 .prov-total-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;min-height:28px}
 .prov-total-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:28px;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
 .prov-total-chevron{font-size:15px;line-height:1;transition:transform .15s}
@@ -1720,29 +1704,7 @@ body.light-theme .prov-total-menu button:hover,body.light-theme .prov-total-menu
 .earnings-main-chart canvas{display:block!important;width:100%!important;height:100%!important;max-width:none!important}
 .earnings-dashboard{align-items:stretch}
 @media(max-width:900px){.earnings-main>.panel{height:auto;min-height:0}.earnings-main-chart{height:300px;min-height:250px;flex:none}}
-.goal-wizard-choice{display:flex;align-items:center;gap:16px;width:100%;padding:20px 18px;margin:0 0 14px;border:1px solid var(--muted);border-radius:13px;background:var(--panel);color:var(--text);text-align:left;cursor:pointer}
-.goal-wizard-choice:hover{border-color:var(--blue);background:var(--panel2)}
-.goal-wizard-choice .goal-icon{width:42px;height:42px;flex:none}
-.goal-wizard-choice strong{display:block;font-size:18px;margin-bottom:6px}
-.goal-wizard-choice small{display:block;color:var(--muted);font-size:13px;line-height:1.5}
-.goal-wizard-body{padding:8px 22px 22px}
-#modalback .modal.goal-wizard-modal{width:min(820px,100%)}
-.goal-wizard-back{border:0;background:transparent;color:var(--muted);font:inherit;font-size:20px;cursor:pointer;margin-right:12px}
-.goal-wizard-tag{display:inline-block;background:var(--panel2);color:var(--muted);border-radius:6px;padding:6px 9px;font-size:12px;margin:4px 0 18px}
-.goal-wizard-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
-.goal-wizard-grid.two{grid-template-columns:1fr 1fr}
-.goal-wizard-field{display:grid;gap:7px;min-width:0;margin-bottom:14px}
-.goal-wizard-field label{font-size:13px;font-weight:650}
-.goal-wizard-field input,.goal-wizard-field select{width:100%;min-height:42px;border:1px solid var(--muted);border-radius:8px;background:var(--panel);color:var(--text);padding:9px 12px;font:inherit}
-.goal-input-prefix{display:flex;align-items:stretch;border:1px solid var(--muted);border-radius:8px;overflow:hidden;background:var(--panel)}
-.goal-input-prefix span{display:grid;place-items:center;min-width:48px;padding:0 10px;background:var(--panel2);border-right:1px solid var(--line);font-size:13px;font-weight:650}
-.goal-input-prefix input{border:0;border-radius:0;outline:none;min-width:0}
-.goal-input-prefix.suffix span{order:2;border-right:0;border-left:1px solid var(--line)}
-.goal-wizard-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:18px}
-.goal-wizard-classes{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 18px}
-.goal-wizard-classes label{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--muted);border-radius:9px;padding:8px 12px;cursor:pointer}
-.goal-wizard-classes input{accent-color:var(--blue)}
-@media(max-width:650px){.goal-wizard-grid,.goal-wizard-grid.two{grid-template-columns:1fr}.goal-wizard-body{padding:8px 14px 18px}.goal-wizard-choice{padding:15px 12px}.prov-average-line{gap:5px}}
+@media(max-width:650px){.prov-average-line{gap:5px}}
 
 
 /* v2.0.50 — 30 registros por página e filtros alinhados em Meus proventos */
@@ -3186,7 +3148,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 
   /* Páginas secundárias: filtros, cards e formulários fluem em uma coluna. */
   .earnings-summary, .earnings-distribution, .return-investor-sidebar,
-  .return-sidebar, .patrimony-overview-metrics, .goal-dashboard-metrics,
+  .return-sidebar, .patrimony-overview-metrics,
   .distribution-comparison, .distribution-editor, .distribution-chart,
   .launch-distribution-chart, .launch-distribution-legend,
   .api-grid, .security-user-grid, .security-panel-grid,
@@ -3215,9 +3177,9 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
   .distribution-row button { width: 34px !important; height: 34px !important; min-height: 34px !important; }
   .distribution-add { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; }
   .distribution-add > * { width: 100% !important; min-width: 0 !important; }
-  .formgrid, .goal-wizard-grid, .goal-wizard-grid.two, .api-credential-fields,
+  .formgrid, .api-credential-fields,
   .security-user-grid, .security-pin-grid { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
-  .formgrid > .full, .operation-form .full, .goal-wizard-grid > .full { grid-column: 1 / -1 !important; }
+  .formgrid > .full, .operation-form .full { grid-column: 1 / -1 !important; }
   .field, .field label, .field input, .field select, .field textarea { width: 100%; min-width: 0 !important; max-width: 100% !important; }
   .api-provider-card, .security-panel, .pluggy-manager-section { min-width: 0 !important; width: 100%; padding: 12px !important; }
   .api-provider-head { flex-wrap: wrap !important; align-items: flex-start !important; }
@@ -3382,6 +3344,73 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 }
 </style>
 
+
+<style id="v6-1-49-operation-modal-layout">
+/* Modal principal: cabeçalho fixo, formulário como área rolável e ações sempre acessíveis. */
+#modalback{overflow:hidden!important;overscroll-behavior:contain;padding:18px;}
+#modalback>.modal{
+  display:flex;flex-direction:column;min-width:0;min-height:0;
+  width:min(680px,calc(100vw - 36px));max-height:calc(100dvh - 36px);
+  padding:0;overflow:hidden!important;
+}
+#modalback>.modal>.modalhead{
+  flex:0 0 auto;position:sticky;top:0;z-index:6;margin:0;
+  padding:17px 22px 12px;background:var(--panel);
+  border-bottom:1px solid var(--line);
+}
+#opForm.operation-form{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+  flex:1 1 auto;min-width:0;min-height:0;gap:12px;
+  padding:14px 22px 16px;overflow-x:hidden;overflow-y:auto!important;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+}
+#opForm.operation-form>.field,#opForm.operation-form .total-preview{min-width:0;}
+#opForm.operation-form input,#opForm.operation-form select{min-width:0;max-width:100%;}
+#opForm.operation-form .modalactions{
+  position:sticky;bottom:0;z-index:5;grid-column:1/-1;
+  display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;
+  margin:4px 0 0;padding:12px 0 3px;background:var(--panel);
+  border-top:1px solid var(--line);
+}
+#opForm.operation-form .modalactions button{min-width:112px;min-height:42px;}
+#operationSaveError{color:var(--red);padding:8px 0;line-height:1.45;}
+#operationSaveError[hidden]{display:none!important;}
+/* Overlay de confirmação com prioridade acima do modal que iniciou a ação. */
+#appConfirmBack{position:fixed!important;z-index:30000!important;}
+#appConfirmBack>.modal{max-height:calc(100dvh - 32px);overflow-y:auto;}
+/* Regras de grade antigas não podem reexibir controles/formulários ocultos. */
+.hidden,[hidden]{display:none!important;}
+@media(max-width:700px){
+  #modalback{padding:8px max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));overflow:hidden!important;}
+  #modalback>.modal{
+    display:flex!important;flex-direction:column!important;
+    width:100%!important;max-width:620px!important;
+    height:auto;max-height:calc(var(--lw-mobile-visual-height,100dvh) - 16px)!important;
+    min-height:0;padding:0!important;overflow:hidden!important;
+    border-radius:18px 18px 12px 12px;
+  }
+  #modalback>.modal>.modalhead{flex:0 0 auto;padding:10px 15px 9px;top:0;}
+  #opForm.operation-form{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+    flex:1 1 auto;min-width:0;min-height:0;max-height:none;
+    gap:10px;padding:10px 15px max(12px,env(safe-area-inset-bottom));
+    overflow-x:hidden!important;overflow-y:auto!important;
+  }
+  #opForm.operation-form .full{grid-column:1/-1!important;}
+  #opForm.operation-form .modalactions{
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:8px;margin:5px 0 0;padding:11px 0 max(5px,env(safe-area-inset-bottom));
+  }
+  #opForm.operation-form .modalactions button{width:100%;min-width:0;min-height:44px;white-space:normal;}
+  #opForm .total-preview{align-items:center;}
+}
+@media(max-width:360px){
+  #opForm.operation-form{padding-left:11px;padding-right:11px;}
+  #modalback>.modal>.modalhead{padding-left:12px;padding-right:12px;}
+  #opForm.operation-form .modalactions button{font-size:12px;padding:9px 6px;}
+}
+</style>
+
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -3411,7 +3440,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
  <aside class="panel earnings-sidebar">
   <div class="earnings-summary">
    <div class="panelhead"><h2>Resumo</h2></div>
-   <div class="earnings-summary-block"><span class="summary-label">Média mensal (últimos 12 meses)</span><div class="prov-average-line"><div class="earnings-summary-value" id="provAverage">R$ 0,00</div><strong id="provGoalPercent" class="prov-goal-percent hidden"></strong></div><div class="earnings-progress"><span id="provAverageProgress"></span></div></div>
+   <div class="earnings-summary-block"><span class="summary-label">Média mensal (últimos 12 meses)</span><div class="earnings-summary-value" id="provAverage">R$ 0,00</div></div>
    <div class="earnings-summary-block"><div class="prov-total-heading">
     <button type="button" id="provTotalTrigger" class="prov-total-trigger" aria-haspopup="true" aria-expanded="false" onclick="toggleProvTotalMenu()"><span id="provTotalLabel">Total últimos 12 meses</span><span class="prov-total-chevron">⌄</span></button>
     <div id="provTotalMenu" class="prov-total-menu hidden" role="menu">
@@ -3479,7 +3508,6 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 </section>
-<div id="goalRows" class="hidden"></div>
 <section id="page-apis" class="page hidden"><div class="pagehead"><div><h1>Integrações e APIs</h1><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></section>
 <section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
 <div id="securityUsersPanel" class="security-users-panel" hidden><div class="security-divider"></div><div class="panelhead"><div><h2>Gerenciar usuários</h2></div><button class="ghost" type="button" onclick="loadManagedUsers()">↻ Atualizar</button></div><div id="securityUsersList" class="security-users-list"><div class="mini">Carregando usuários…</div></div><div id="securityUsersMessage" class="mini" role="status" aria-live="polite"></div></div>
@@ -3512,10 +3540,10 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
  <div class="field" id="costsField"><label>Outros custos (opcional)</label><input name="custos" id="opCosts" type="text" inputmode="decimal" placeholder="0,00" value="0,00"></div>
  <div id="assetSpecificFields" class="formgrid full"></div>
  <div class="total-preview full"><span>Valor total <small>Quantidade × preço + outros custos</small></span><strong id="opTotal">R$ 0,00</strong></div>
+ <div id="operationSaveError" class="mini full" role="alert" hidden></div>
  <div class="modalactions full"><button type="button" class="ghost" onclick="closeModal()">Cancelar</button><button class="primary">＋ Adicionar lançamento</button></div>
 </form>
-<form id="provForm" class="formgrid hidden"><div class="field"><label>Ticker</label><input name="ticker" placeholder="Ex.: HGLG11" required></div><div class="field"><label>Valor recebido (R$)</label><input name="valor_total" type="number" min="0.01" step="0.01" required></div><div class="field"><label>Data do recebimento</label><input name="data" type="date" required></div><div class="modalactions full"><button type="button" class="ghost" onclick="closeModal()">Cancelar</button><button class="primary">Salvar provento</button></div></form>
-<form id="metaForm" class="formgrid hidden"><div class="field full"><label>Nome da meta</label><input name="nome" placeholder="Ex.: Patrimônio de R$ 100 mil" required></div><div class="field"><label>Valor objetivo (R$)</label><input name="objetivo" type="number" min="1" step="0.01" required></div><div class="field"><label>Aporte mensal planejado (R$)</label><div class="goal-input-prefix"><span>R$</span><div class="goal-input-prefix"><span>R$</span><div class="goal-input-prefix"><span>R$</span><input name="aporte" type="number" min="0" step="0.01" value="0"></div></div></div></div><div class="field"><label>Tipo</label><select name="tipo"><option value="patrimonio">Patrimônio</option><option value="proventos">Renda passiva mensal</option></select></div><div class="modalactions full"><button type="button" class="ghost" onclick="closeModal()">Cancelar</button><button class="primary">Criar meta</button></div></form><div id="goalWizard" class="hidden"></div></div></div>
+</div></div>
 <div class="modalback" id="taxModalBack" onclick="if(event.target===this)closeTaxModal()">
  <div class="modal tax-entry-modal">
   <div class="modalhead"><div><h2 id="taxModalTitle">Novo registro</h2><div class="sub" id="taxModalSubtitle">Organização de dados da carteira</div></div><button class="close" onclick="closeTaxModal()">×</button></div>
@@ -3589,7 +3617,7 @@ if(window.visualViewport){
 }
 syncMobileModalViewport();
 const brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}), pct=v=>`${Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%`;
-const labels={acao:'Ações',fii:'FIIs',etf:'ETFs',bdr:'BDRs',internacional:'ETFs Internacionais',renda_fixa:'Renda Fixa',cripto:'Criptomoedas',stocks:'Stocks',reit:'REITs',tesouro:'Tesouro Direto',fundo:'Fundos de Investimentos',outros:'Outros'};let state={itens:[],resumo:{},alocacao:{},operacoes:[],proventos:[],metas:[]};let charts={};let operationGroupPages={};let operationGroupsData=[];const OPERATION_GROUP_PAGE_SIZE=15;let provGroupPages={};let provGroupedRows={};let provDistributionData={ativo:[],tipo:[]};let provDistributionMode="ativo";let provDistributionStatus="Pago";let provTotalPeriod="12m";let provChartRange="todos";let editingOperationId=null;let irpfData={posicoes:[],rendimentos:[],operacoes:[],resumo:{}};let darfItems=[];let activeIRPFTab='bens';
+const labels={acao:'Ações',fii:'FIIs',etf:'ETFs',bdr:'BDRs',internacional:'ETFs Internacionais',renda_fixa:'Renda Fixa',cripto:'Criptomoedas',stocks:'Stocks',reit:'REITs',tesouro:'Tesouro Direto',fundo:'Fundos de Investimentos',outros:'Outros'};let state={itens:[],resumo:{},alocacao:{},operacoes:[],proventos:[]};let charts={};let operationGroupPages={};let operationGroupsData=[];const OPERATION_GROUP_PAGE_SIZE=15;let provGroupPages={};let provGroupedRows={};let provDistributionData={ativo:[],tipo:[]};let provDistributionMode="ativo";let provDistributionStatus="Pago";let provTotalPeriod="12m";let provChartRange="todos";let editingOperationId=null;let irpfData={posicoes:[],rendimentos:[],operacoes:[],resumo:{}};let darfItems=[];let activeIRPFTab='bens';
 let expandedAssetGroups={};
 // Estado independente dos grupos exibidos na página Resumo.
 let summaryExpandedAssetGroups={};
@@ -4908,16 +4936,7 @@ function renderProventosDashboard(){
  const average=Number(d.media_mensal||0),total12=Number(d.total_12m||0);
  const averageEl=document.getElementById('provAverage'),totalEl=document.getElementById('provTotal12'),portfolioEl=document.getElementById('provPortfolioTotal');
  if(portfolioEl)portfolioEl.textContent=brl(receivedRows.reduce((sum,x)=>sum+Number(x.valor_total||0),0));
- const activeIncomeGoal=(state.metas||[]).filter(m=>m.tipo==='proventos').sort((a,b)=>Number(b.id)-Number(a.id))[0];
- let goalAverage=average;
- if(activeIncomeGoal){try{const classes=JSON.parse(activeIncomeGoal.classes||'[]');if(classes.length){const cutoff=new Date();cutoff.setDate(1);cutoff.setMonth(cutoff.getMonth()-11);goalAverage=receivedRows.filter(x=>{const dt=new Date(String(x.data_pagamento||'')+'T12:00:00');const kind=x.tipo_ativo||((state.itens||[]).find(i=>i.ticker===x.ticker)||{}).tipo;return dt>=cutoff&&classes.includes(kind)&&!String(x.tipo_evento||x.tipo||'').toUpperCase().includes('AMORTIZA');}).reduce((sum,x)=>sum+Number(x.valor_total||0),0)/12;}}catch(e){}}
- const displayAverage=activeIncomeGoal?goalAverage:average;if(averageEl)averageEl.textContent=brl(displayAverage);
- const goalTarget=Number(activeIncomeGoal?.objetivo||0),goalPercent=goalTarget>0?goalAverage/goalTarget*100:0;
- const goalLink=document.getElementById('provGoalLink'),goalTargetEl=document.getElementById('provGoalTarget'),goalPercentEl=document.getElementById('provGoalPercent');
- if(goalLink){goalLink.classList.toggle('hidden',!activeIncomeGoal);if(activeIncomeGoal&&goalTargetEl)goalTargetEl.textContent=brl(goalTarget);}
- if(goalPercentEl){goalPercentEl.classList.toggle('hidden',!activeIncomeGoal);goalPercentEl.textContent=activeIncomeGoal?pct(goalPercent):'';}
- const progress=document.getElementById('provAverageProgress');
- if(progress)progress.style.width=`${Math.min(100,activeIncomeGoal&&goalTarget>0?goalPercent:0)}%`;
+ if(averageEl)averageEl.textContent=brl(average);
  const totalPeriod=provTotalPeriod||'12m';
  const today=new Date(),monthStart=new Date(today.getFullYear(),today.getMonth(),1),yearStart=new Date(today.getFullYear(),0,1),rollingStart=new Date(today.getFullYear(),today.getMonth()-11,1);
  const periodStart=totalPeriod==='mes'?monthStart:totalPeriod==='ano'?yearStart:rollingStart;
@@ -6009,24 +6028,7 @@ renderProventosDashboard();
 const allOps=[...(state.operacoes||[]),...(state.agendadas||[])].sort((a,b)=>String(b.data_execucao||b.data).localeCompare(String(a.data_execucao||a.data)));renderOperationsByType(allOps);
 renderRentabilidadePage();
 
-document.getElementById('goalRows').innerHTML=(state.metas||[]).length?state.metas.map(m=>{
- let current=0,currentLabel='Patrimônio atual';
- const target=Number(m.objetivo||0),monthly=Number(m.aporte||0),annual=Number(m.variacao_anual||0);
- if(m.tipo==='proventos'){
-  currentLabel='Média mensal recebida';let classes=[];try{classes=JSON.parse(m.classes||'[]')}catch(e){}
-  const received=state.proventos_dashboard?.recebidos||[],cutoff=new Date();cutoff.setDate(1);cutoff.setMonth(cutoff.getMonth()-11);
-  const sum=received.filter(x=>{const dt=new Date(String(x.data_pagamento||'')+'T12:00:00');const kind=x.tipo_ativo||((state.itens||[]).find(i=>i.ticker===x.ticker)||{}).tipo;return dt>=cutoff&&(!classes.length||classes.includes(kind))&&!String(x.tipo_evento||x.tipo||'').toUpperCase().includes('AMORTIZA');}).reduce((a,x)=>a+Number(x.valor_total||0),0);current=sum/12;
- }else if(m.tipo==='ativos'){
-  currentLabel='Valor atual do ativo';const holding=(state.itens||[]).find(x=>x.ticker===m.ticker);current=Number(holding?.valor_atual??(Number(holding?.quantidade||0)*Number(holding?.preco_atual||holding?.preco_medio||0)));
- }else{
-  const cat=m.categoria||'total';const aliases={acao:['acao'],fii:['fii'],etf:['etf'],internacional:['internacional'],renda_fixa:['renda_fixa'],stocks:['stocks'],bdr:['bdr'],cripto:['cripto'],tesouro:['tesouro'],fundo:['fundo'],outros:['outros']};
-  if(cat==='total')current=Number(r.atual||0);else if(cat==='brasil')current=(state.itens||[]).filter(x=>x.tipo!=='internacional'&&x.tipo!=='stocks'&&x.tipo!=='reit').reduce((a,x)=>a+Number(x.investido||0),0);else if(cat==='exterior')current=(state.itens||[]).filter(x=>['internacional','stocks','reit'].includes(x.tipo)).reduce((a,x)=>a+Number(x.investido||0),0);else current=(state.itens||[]).filter(x=>(aliases[cat]||[cat]).includes(x.tipo)).reduce((a,x)=>a+Number(x.investido||0),0);
- }
- const progress=target>0?Math.max(0,Math.min(100,current/target*100)):0,remaining=Math.max(0,target-current);
- let months=null;if(monthly>0&&remaining>0){const rate=Math.pow(1+Math.max(-99,annual)/100,1/12)-1;let projected=current;months=0;while(projected<target&&months<1200){projected=projected*(1+rate)+monthly;months++;}if(months>=1200&&projected<target)months=null;}const eta=remaining<=0?'Concluída':months?new Date(new Date().getFullYear(),new Date().getMonth()+months,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}):'Não estimada';
- const title=m.nome||'Meta';const typeLabel=m.tipo==='proventos'?'Meta de Proventos':m.tipo==='ativos'?'Meta de Ativo':'Meta de Patrimônio';
- return `<div class="panel goal-dashboard-card"><div class="goalrow"><div class="goal-title"><span class="goal-icon">${m.tipo==='proventos'?'◉':m.tipo==='ativos'?'▣':'◎'}</span><span><small class="mini">${typeLabel}</small><br>${escapeHTML(title)}</span></div><button class="ghost" onclick="removeGoal(${Number(m.id)})">Excluir</button></div><div class="goal-progress-head"><strong>${pct(progress)}</strong><span>do objetivo alcançado</span></div><div class="progress"><span style="width:${progress}%"></span></div><div class="goal-dashboard-metrics"><div class="goal-dashboard-metric">${currentLabel}<b>${brl(current)}</b></div>${m.tipo!=='proventos'?`<div class="goal-dashboard-metric">Aporte mensal<b>${brl(monthly)}</b></div>`:''}<div class="goal-dashboard-metric">Faltam<b>${brl(remaining)}</b></div><div class="goal-dashboard-metric">Conclusão estimada<b>${eta}</b></div><div class="goal-dashboard-metric">Objetivo<b>${brl(target)}${m.tipo==='proventos'?'/mês':''}</b></div>${m.ticker?`<div class="goal-dashboard-metric">Ativo<b>${escapeHTML(m.ticker)}</b></div>`:''}${annual?`<div class="goal-dashboard-metric">Variação anual estimada<b>${pct(annual)}</b></div>`:''}</div></div>`;
- }).join(''):'<div class="panel empty">Você ainda não criou metas. Defina um objetivo para acompanhar seu progresso.</div>';
+
 }
 const API_PROVIDER_FALLBACK=[
  {id:'pluggy',name:'Pluggy',connected:false,category:'Open Finance · contas e investimentos',description:'Integração principal para conectar bancos e corretoras via Open Finance. Contas, posições e transações dependem dos produtos e dados disponibilizados por cada instituição.',auth:true,credentialType:'pluggy',url:'https://dashboard.pluggy.ai/',docs:'https://docs.pluggy.ai/'},
@@ -6462,32 +6464,39 @@ async function syncProventosHistory(){
  finally{if(button){button.disabled=false;button.textContent='↻ Atualizar histórico';}}
 }
 
-let goalWizardType='';
-const goalCategories=[['total','Total de patrimônio'],['brasil','Total investido no Brasil'],['exterior','Total investido no exterior'],['acao','Total investido em Ações'],['fundo','Total investido em Fundos de Investimentos'],['fii','Total investido em FIIs'],['etf','Total investido em ETFs'],['internacional','Total investido em ETFs Internacionais'],['stocks','Total investido em Stocks'],['bdr','Total investido em BDRs'],['cripto','Total investido em Criptomoedas'],['tesouro','Total investido em Tesouro Direto'],['renda_fixa','Total investido em Renda Fixa'],['outros','Total em Outros']];
-const goalAssetTypes=[['acao','Ações'],['fii','FIIs'],['stocks','Stocks'],['bdr','BDRs'],['etf','ETFs'],['internacional','ETFs Internacionais'],['cripto','Criptomoedas'],['renda_fixa','Renda Fixa'],['tesouro','Tesouro Direto'],['fundo','Fundos de Investimentos'],['reit','REITs'],['outros','Outros']];
-const goalIncomeTypes=[['acao','Ações'],['fii','FIIs'],['stocks','Stocks'],['bdr','BDRs'],['etf','ETFs'],['internacional','ETFs Internacionais'],['reit','REITs'],['renda_fixa','Renda Fixa'],['fundo','Fundos de Investimentos']];
-function openGoalWizard(){editingOperationId=null;document.getElementById('modalback').querySelector('.modal').classList.add('goal-wizard-modal');document.querySelector('#modalback .modal > .modalhead').classList.remove('hidden');document.getElementById('modalback').style.display='flex';setMainModalViewportLock(true);['opForm','provForm','metaForm'].forEach(id=>document.getElementById(id).classList.add('hidden'));document.getElementById('modalTitle').textContent='Criar Meta';document.getElementById('goalWizard').classList.remove('hidden');goalWizardType='';renderGoalWizard();}
-function renderGoalWizard(){const host=document.getElementById('goalWizard');if(!host)return;
- if(!goalWizardType){document.querySelector('#modalback .modal > .modalhead').classList.remove('hidden');host.innerHTML=`<div class="goal-wizard-body"><button type="button" class="goal-wizard-choice" onclick="chooseGoalType('patrimonio')"><span class="goal-icon">◎</span><span><strong>Meta de Patrimônio</strong><small>Defina uma meta de patrimônio que melhor se alinhe com seu perfil de investimento e seus objetivos pessoais.</small></span></button><button type="button" class="goal-wizard-choice" onclick="chooseGoalType('ativos')"><span class="goal-icon">▣</span><span><strong>Meta de Ativos</strong><small>Estabeleça metas por tipos de ativos de acordo com seu perfil.</small></span></button><button type="button" class="goal-wizard-choice" onclick="chooseGoalType('proventos')"><span class="goal-icon">▤</span><span><strong>Meta de Proventos</strong><small>Estabeleça a média de proventos que deseja receber mensalmente por tipo de ativo.</small></span></button></div>`;return;}
- document.querySelector('#modalback .modal > .modalhead').classList.add('hidden');
- const typeName=goalWizardType==='patrimonio'?'Meta de Patrimônio':goalWizardType==='ativos'?'Meta de ativos':'Meta de proventos';
- let fields='';
- if(goalWizardType==='patrimonio')fields=`<div class="goal-wizard-grid"><div class="goal-wizard-field"><label>Escolha uma categoria para sua meta</label><select name="categoria" required>${goalCategories.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div><div class="goal-wizard-field"><label>Valor total</label><div class="goal-input-prefix"><span>R$</span><input name="objetivo" type="number" min="0.01" step="0.01" placeholder="0,00" required></div></div></div><h3>Como você planeja alcançar essa meta?</h3><div class="goal-wizard-grid two"><div class="goal-wizard-field"><label>Aporte mensal</label><div class="goal-input-prefix"><span>R$</span><input name="aporte" type="number" min="0" step="0.01" value="0"></div></div><div class="goal-wizard-field"><label>Estimativa de variação anual</label><div class="goal-input-prefix suffix"><input name="variacao_anual" type="number" step="0.01" value="0"><span>%</span></div></div></div>`;
- if(goalWizardType==='ativos')fields=`<div class="goal-wizard-grid two"><div class="goal-wizard-field"><label>Tipo de ativo</label><select name="categoria" id="goalAssetType" onchange="updateGoalAssetOptions()">${goalAssetTypes.map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div><div class="goal-wizard-field"><label>Ativo</label><select name="ticker" id="goalAssetTicker" required><option value="">Selecione</option></select></div></div><h3>Como você planeja alcançar essa meta?</h3><div class="goal-wizard-grid two"><div class="goal-wizard-field"><label>Aporte mensal</label><div class="goal-input-prefix"><span>R$</span><input name="aporte" type="number" min="0" step="0.01" value="0"></div></div><div class="goal-wizard-field"><label>Estimativa de variação anual</label><div class="goal-input-prefix suffix"><input name="variacao_anual" type="number" step="0.01" value="10"><span>%</span></div></div><div class="goal-wizard-field"><label>Valor final da meta (R$)</label><div class="goal-input-prefix"><span>R$</span><input name="objetivo" type="number" min="0.01" step="0.01" required></div></div></div>`;
- if(goalWizardType==='proventos')fields=`<div class="goal-wizard-field"><label>Selecione os tipos de ativos</label><div class="goal-wizard-classes">${goalIncomeTypes.map(([v,l])=>`<label><input type="checkbox" name="classes" value="${v}" checked> ${l}</label>`).join('')}</div></div><div class="goal-wizard-field"><label>Média de proventos que deseja receber mensalmente</label><div class="goal-input-prefix"><span>R$</span><input name="objetivo" type="number" min="0.01" step="0.01" placeholder="0,00" required></div><small class="mini">Consideramos a média de proventos recebidos nos últimos 12 meses.</small></div>`;
- host.innerHTML=`<div class="modalhead"><div><button type="button" class="goal-wizard-back" onclick="goalWizardType='';renderGoalWizard()">←</button><h2 style="display:inline">Criar Meta</h2></div><button class="close" onclick="closeModal()">×</button></div><div class="goal-wizard-body"><span class="goal-wizard-tag">${typeName}</span><form id="goalWizardForm">${fields}<div class="goal-wizard-actions"><button type="button" class="ghost" onclick="closeModal()">Cancelar</button><button type="submit" class="primary">Criar Meta</button></div></form></div>`;
- if(goalWizardType==='ativos')updateGoalAssetOptions();
- document.getElementById('goalWizardForm').addEventListener('submit',saveGoalWizard);
+function openModal(type='op'){
+ if(type!=='op')return;
+ editingOperationId=null;
+ const modal=document.getElementById('modalback');
+ const form=document.getElementById('opForm');
+ document.getElementById('modalTitle').textContent='Adicionar lançamento';
+ const submit=form.querySelector('.modalactions button.primary');
+ if(submit){submit.textContent='＋ Adicionar lançamento';submit.disabled=false;}
+ form.reset();
+ document.getElementById('operationSaveError')?.setAttribute('hidden','');
+ modal.style.display='flex';
+ setMainModalViewportLock(true);
+ syncAssetTypeOptions();
+ setOperationSide('compra');
+ quantityInput.value='1';unitPriceInput.value='';costsInput.value='0,00';
+ updateOperationTotal();
+ const now=new Date();
+ const local=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ document.getElementById('opDateTime').value=local.slice(0,10);
+ document.getElementById('opDate').value=local.slice(0,10);
+ renderSpecificFields(assetType.value);
 }
-function chooseGoalType(type){goalWizardType=type;renderGoalWizard();}
-function updateGoalAssetOptions(){const type=document.getElementById('goalAssetType')?.value,select=document.getElementById('goalAssetTicker');if(!select)return;const assets=(state.itens||[]).filter(x=>x.tipo===type);select.innerHTML='<option value="">Selecione</option>'+assets.map(x=>`<option value="${escapeHTML(x.ticker)}">${escapeHTML(x.ticker)}${x.nome&&x.nome!==x.ticker?' — '+escapeHTML(x.nome):''}</option>`).join('');}
-async function saveGoalWizard(event){event.preventDefault();const form=event.currentTarget,data=new FormData(form),type=goalWizardType;const objective=Number(data.get('objetivo')||0);if(!(objective>0)){toast('Informe um valor objetivo válido.');return;}let category=String(data.get('categoria')||''),ticker=String(data.get('ticker')||''),classes=data.getAll('classes');if(type==='ativos'&&!ticker){toast('Selecione um ativo para a meta.');return;}if(type==='proventos'&&!classes.length){toast('Selecione pelo menos um tipo de ativo.');return;}let name='';if(type==='patrimonio')name='Meta de Patrimônio · '+(goalCategories.find(x=>x[0]===category)?.[1]||category);if(type==='ativos')name='Meta de Ativo · '+ticker;if(type==='proventos')name='Meta de Proventos Mensais';const payload={nome:name,objetivo,aporte:Number(data.get('aporte')||0),tipo:type==='ativos'?'ativos':type,categoria:category,ticker,variacao_anual:Number(data.get('variacao_anual')||0),classes:JSON.stringify(classes)};if(!await appConfirm('Criar meta','A nova meta será salva e passará a aparecer no acompanhamento da carteira.','Criar meta'))return;try{await api('/api/metas',{method:'POST',body:JSON.stringify(payload)});closeModal();await refresh();toast('Meta criada com sucesso.');}catch(error){toast(error.message||'Não foi possível criar a meta.')}}
-
-function openModal(type){if(type==='meta'){openGoalWizard();return;}document.querySelector('#modalback .modal').classList.remove('goal-wizard-modal');document.querySelector('#modalback .modal > .modalhead').classList.remove('hidden');editingOperationId=null;const opSubmit=document.querySelector('#opForm .modalactions button.primary');if(opSubmit)opSubmit.textContent='＋ Adicionar lançamento';document.getElementById('modalback').style.display='flex';setMainModalViewportLock(true);document.getElementById('goalWizard')?.classList.add('hidden');if(type==='op'){syncAssetTypeOptions();setOperationSide('compra');quantityInput.value='1';unitPriceInput.value='';costsInput.value='0,00';updateOperationTotal();}document.getElementById('opForm').classList.toggle('hidden',type!=='op');document.getElementById('provForm').classList.toggle('hidden',type!=='prov');document.getElementById('metaForm').classList.toggle('hidden',type!=='meta');document.getElementById('modalTitle').textContent=type==='op'?'Adicionar lançamento':type==='prov'?'Registrar provento':'Criar meta';const now=new Date();const local=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,16);document.getElementById('opDateTime').value=local.slice(0,10);document.getElementById('opDate').value=local.slice(0,10);renderSpecificFields(assetType.value)}function closeModal(){
- editingOperationId=null;const opSubmit=document.querySelector('#opForm .modalactions button.primary');if(opSubmit)opSubmit.textContent='＋ Adicionar lançamento';
- document.getElementById('modalback').style.display='none';setMainModalViewportLock(false);document.getElementById('goalWizard')?.classList.add('hidden');document.querySelector('#modalback .modal').classList.remove('goal-wizard-modal');document.querySelector('#modalback .modal > .modalhead').classList.remove('hidden');
- ['opForm','provForm','metaForm'].forEach(id=>document.getElementById(id).reset());
- quantityInput.value='1';unitPriceInput.value='';costsInput.value='0,00';setOperationSide('compra');updateOperationTotal();selectedAsset=null;closeSuggestions();
+function closeModal(){
+ editingOperationId=null;
+ const form=document.getElementById('opForm');
+ const submit=form.querySelector('.modalactions button.primary');
+ if(submit){submit.textContent='＋ Adicionar lançamento';submit.disabled=false;}
+ document.getElementById('modalback').style.display='none';
+ setMainModalViewportLock(false);
+ document.getElementById('operationSaveError')?.setAttribute('hidden','');
+ form.reset();
+ quantityInput.value='1';unitPriceInput.value='';costsInput.value='0,00';
+ setOperationSide('compra');updateOperationTotal();selectedAsset=null;closeSuggestions();
  assetHint.textContent='Digite pelo menos 2 caracteres para buscar na B3.';
 }
 
@@ -6685,10 +6694,78 @@ assetInput.addEventListener('blur',()=>{
  },180);
 });
 
-async function submitForm(id,url){document.getElementById(id).addEventListener('submit',async e=>{e.preventDefault();const isEdit=id==='opForm'&&!!editingOperationId;const labelsConfirm={opForm:isEdit?'Salvar alterações do lançamento':'Adicionar lançamento',provForm:'Registrar provento',metaForm:'Salvar meta'};const messagesConfirm={opForm:isEdit?'As alterações deste lançamento serão gravadas e os cálculos da carteira serão atualizados.':'O novo lançamento será adicionado à carteira e afetará os cálculos e gráficos.',provForm:'O registro de provento será salvo e poderá atualizar os totais e gráficos.',metaForm:'As informações da meta serão salvas.'};if(!await appConfirm(labelsConfirm[id]||'Confirmar alteração',messagesConfirm[id]||'Deseja salvar estas alterações?','Confirmar'))return;let data=Object.fromEntries(new FormData(e.target));if(id==='opForm'&&data.lado==='venda'&&!editingOperationId){await loadSellableAssets();const ticker=String(data.ticker||'').trim().toUpperCase();if(!sellableAssets.some(item=>item.ticker.toUpperCase()===ticker)){toast('Só é permitido vender ativos que já estão na sua carteira.');return;}const holding=sellableAssets.find(item=>item.ticker.toUpperCase()===ticker);if(Number(data.quantidade)>Number(holding.quantidade)+1e-8){toast('A quantidade informada é maior que a quantidade disponível na carteira.');return;}}if(id==='opForm'){data.preco=String(parseLocalizedNumber(data.preco));data.custos=String(parseLocalizedNumber(data.custos));data.data=data.data_hora.slice(0,10);data.detalhes=Object.fromEntries(Object.entries(data).filter(([k])=>k.startsWith('detail_')).map(([k,v])=>[k.slice(7),v]));Object.keys(data).filter(k=>k.startsWith('detail_')).forEach(k=>delete data[k]);}try{const saved=await api(id==='opForm'&&editingOperationId?`/api/operacoes/${editingOperationId}`:url,{method:id==='opForm'&&editingOperationId?'PUT':'POST',body:JSON.stringify(data)});if(id==='opForm')editingOperationId=null;e.target.reset();if(id==='opForm'){quantityInput.value='1';updateOperationTotal();}closeModal();await refresh();if(id==='opForm'&&saved.status==='agendada'){toast('Operação agendada para '+new Date(saved.data_execucao).toLocaleString('pt-BR')+'.')}else if(id==='opForm'){toast('Lançamento salvo. Carteira, posições e gráficos atualizados.')}else toast('Registro salvo com sucesso.')}catch(err){toast(err.message)}})}submitForm('opForm','/api/operacoes');submitForm('provForm','/api/proventos');submitForm('metaForm','/api/metas');
+async function submitForm(id,url){
+ const form=document.getElementById(id);
+ if(!form)return;
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(id!=='opForm')return;
+  const isEdit=Boolean(editingOperationId),operationId=editingOperationId;
+  const submit=form.querySelector('.modalactions button.primary');
+  if(submit?.disabled)return;
+  const errorBox=document.getElementById('operationSaveError');
+  const showError=message=>{
+   if(errorBox){errorBox.textContent=message;errorBox.hidden=false;}
+   toast(message);
+  };
+  if(errorBox){errorBox.hidden=true;errorBox.textContent='';}
+  if(submit){submit.disabled=true;submit.textContent='Validando…';}
+  try{
+   const data=Object.fromEntries(new FormData(form));
+   // The visible date control is authoritative; keep the hidden legacy field in sync.
+   data.data=String(data.data_hora||'').slice(0,10);
+   if(!data.ticker||!data.data||!Number.isFinite(Number(data.quantidade))||Number(data.quantidade)<=0){
+    showError('Confira ativo, data e quantidade antes de continuar.');return;
+   }
+   data.preco=String(parseLocalizedNumber(data.preco));
+   data.custos=String(parseLocalizedNumber(data.custos));
+   if(!Number.isFinite(Number(data.preco))||Number(data.preco)<0||!Number.isFinite(Number(data.custos))||Number(data.custos)<0){
+    showError('Confira o preço e os custos informados.');return;
+   }
+   if(data.lado==='venda'&&!isEdit){
+    await loadSellableAssets();
+    const ticker=String(data.ticker||'').trim().toUpperCase();
+    const holding=(sellableAssets||[]).find(item=>String(item.ticker||'').toUpperCase()===ticker);
+    if(!holding){showError('Só é permitido vender ativos que já estão na sua carteira.');return;}
+    if(Number(data.quantidade)>Number(holding.quantidade)+1e-8){showError('A quantidade informada é maior que a quantidade disponível na carteira.');return;}
+   }
+   data.detalhes=Object.fromEntries(Object.entries(data).filter(([key])=>key.startsWith('detail_')).map(([key,value])=>[key.slice(7),value]));
+   Object.keys(data).filter(key=>key.startsWith('detail_')).forEach(key=>delete data[key]);
+   const label=isEdit?'Salvar alterações':'Adicionar lançamento';
+   const message=isEdit?'As alterações deste lançamento serão gravadas e os cálculos da carteira serão atualizados.':'O novo lançamento será adicionado à carteira e afetará os cálculos e gráficos.';
+   if(submit)submit.textContent='Aguardando confirmação…';
+   const confirmed=await appConfirm(label,message,'Confirmar');
+   if(!confirmed)return;
+   if(submit)submit.textContent='Salvando…';
+   const saved=await api(operationId?`/api/operacoes/${operationId}`:url,{
+    method:operationId?'PUT':'POST',body:JSON.stringify(data),skipAutoRefresh:true
+   });
+   editingOperationId=null;
+   closeModal();
+   // Saving and refreshing are separate outcomes: a refresh failure must not imply
+   // that the already committed transaction was lost or invite duplicate submission.
+   try{
+    await refresh();
+    if(saved.status==='agendada')toast('Operação agendada para '+new Date(saved.data_execucao).toLocaleString('pt-BR')+'.');
+    else toast('Lançamento salvo. Carteira, posições e gráficos atualizados.');
+   }catch(refreshError){
+    toast('Lançamento salvo. Não foi possível atualizar o painel agora; atualize a página para conferir.');
+   }
+  }catch(error){
+   showError(error?.message||'Não foi possível salvar o lançamento. Confira os dados e tente novamente.');
+  }finally{
+   if(submit&&document.getElementById('modalback').style.display!=='none'){
+    submit.disabled=false;
+    submit.textContent=isEdit?'Salvar alterações':'＋ Adicionar lançamento';
+   }
+  }
+ });
+}
+submitForm('opForm','/api/operacoes');
+
 function isPluggyOperation(op){try{const meta=typeof op?.detalhes==='string'?JSON.parse(op.detalhes||'{}'):(op?.detalhes||{});return String(meta?.origem||'').trim().toLowerCase()==='pluggy';}catch{return false;}}
-async function editOperation(id){const op=(state.operacoes||[]).find(x=>Number(x.id)===Number(id));if(!op){toast('Lançamento não encontrado.');return;}if(isPluggyOperation(op)){toast('Lançamentos importados pela Pluggy são somente leitura.');return;}editingOperationId=Number(id);document.getElementById('modalback').style.display='flex';setMainModalViewportLock(true);document.getElementById('opForm').classList.remove('hidden');document.getElementById('provForm').classList.add('hidden');document.getElementById('metaForm').classList.add('hidden');document.getElementById('modalTitle').textContent='Editar lançamento';syncAssetTypeOptions();const typeSelect=document.getElementById('assetType');if(![...typeSelect.options].some(option=>option.value===(op.tipo||'acao'))){const option=document.createElement('option');option.value=op.tipo||'acao';option.textContent=labels[op.tipo]||op.tipo;typeSelect.appendChild(option);}typeSelect.value=op.tipo||'acao';document.getElementById('operationSide').value=op.lado||'compra';document.querySelectorAll('.operation-side').forEach(button=>button.classList.toggle('active',button.dataset.side===(op.lado||'compra')));selectedAsset=null;closeSuggestions();document.getElementById('assetTicker').value=op.ticker||'';const stamp=op.data_execucao||op.data||new Date().toISOString().slice(0,10);document.getElementById('opDateTime').value=String(stamp).slice(0,10);document.getElementById('opDate').value=String(stamp).slice(0,10);try{const details=typeof op.detalhes==='string'?JSON.parse(op.detalhes||'{}'):(op.detalhes||{});renderSpecificFields(op.tipo||'acao');Object.entries(details).forEach(([key,value])=>{const field=document.querySelector(`#opForm [name="detail_${CSS.escape(key)}"]`);if(field)field.value=value;});}catch(e){renderSpecificFields(op.tipo||'acao')}document.getElementById('opQuantity').value=op.quantidade??1;document.getElementById('opUnitPrice').value=String(op.preco??0).replace('.',',');document.getElementById('opCosts').value=String(op.custos??0).replace('.',',');updateOperationTotal();const submit=document.querySelector('#opForm .modalactions button.primary');if(submit)submit.textContent='Salvar alterações';}
-async function removeOperation(id){const op=(state.operacoes||[]).find(x=>Number(x.id)===Number(id));if(op&&isPluggyOperation(op)){toast('Lançamentos importados pela Pluggy são somente leitura.');return;}if(!await appConfirm('Excluir lançamento','Tem certeza de que deseja excluir este lançamento? Esta ação não pode ser desfeita.','Excluir lançamento'))return;try{await api('/api/operacoes/'+id,{method:'DELETE'});await refresh();toast('Lançamento excluído.')}catch(e){toast(e.message)}}async function removeGoal(id){if(!await appConfirm('Excluir meta','Esta meta será removida permanentemente.','Excluir meta'))return;try{await api('/api/metas/'+id,{method:'DELETE'});await refresh();toast('Meta excluída.')}catch(e){toast(e.message)}}
+async function editOperation(id){const op=(state.operacoes||[]).find(x=>Number(x.id)===Number(id));if(!op){toast('Lançamento não encontrado.');return;}if(isPluggyOperation(op)){toast('Lançamentos importados pela Pluggy são somente leitura.');return;}editingOperationId=Number(id);document.getElementById('modalback').style.display='flex';setMainModalViewportLock(true);document.getElementById('opForm').classList.remove('hidden');document.getElementById('operationSaveError')?.setAttribute('hidden','');document.getElementById('modalTitle').textContent='Editar lançamento';syncAssetTypeOptions();const typeSelect=document.getElementById('assetType');if(![...typeSelect.options].some(option=>option.value===(op.tipo||'acao'))){const option=document.createElement('option');option.value=op.tipo||'acao';option.textContent=labels[op.tipo]||op.tipo;typeSelect.appendChild(option);}typeSelect.value=op.tipo||'acao';document.getElementById('operationSide').value=op.lado||'compra';document.querySelectorAll('.operation-side').forEach(button=>button.classList.toggle('active',button.dataset.side===(op.lado||'compra')));selectedAsset=null;closeSuggestions();document.getElementById('assetTicker').value=op.ticker||'';const stamp=op.data_execucao||op.data||new Date().toISOString().slice(0,10);document.getElementById('opDateTime').value=String(stamp).slice(0,10);document.getElementById('opDate').value=String(stamp).slice(0,10);try{const details=typeof op.detalhes==='string'?JSON.parse(op.detalhes||'{}'):(op.detalhes||{});renderSpecificFields(op.tipo||'acao');Object.entries(details).forEach(([key,value])=>{const field=document.querySelector(`#opForm [name="detail_${CSS.escape(key)}"]`);if(field)field.value=value;});}catch(e){renderSpecificFields(op.tipo||'acao')}document.getElementById('opQuantity').value=op.quantidade??1;document.getElementById('opUnitPrice').value=String(op.preco??0).replace('.',',');document.getElementById('opCosts').value=String(op.custos??0).replace('.',',');updateOperationTotal();const submit=document.querySelector('#opForm .modalactions button.primary');if(submit)submit.textContent='Salvar alterações';}
+async function removeOperation(id){const op=(state.operacoes||[]).find(x=>Number(x.id)===Number(id));if(op&&isPluggyOperation(op)){toast('Lançamentos importados pela Pluggy são somente leitura.');return;}if(!await appConfirm('Excluir lançamento','Tem certeza de que deseja excluir este lançamento? Esta ação não pode ser desfeita.','Excluir lançamento'))return;try{await api('/api/operacoes/'+id,{method:'DELETE'});await refresh();toast('Lançamento excluído.')}catch(e){toast(e.message)}}
 
 // IRPF e DARFs: registros auxiliares separados das operações da carteira.
 function localISODate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -8765,7 +8842,6 @@ body.light-theme .asset-category-icon{background:#e9edf3!important;color:#8b681e
 body.light-theme .asset-category-metric .category-empty-pill{background:#f5d77a!important;color:#60470b!important}
 body.light-theme .asset-category .buy-yes,body.light-theme .opportunity-table .buy-yes{background:#dff5eb!important;color:#08764f!important}
 body.light-theme .asset-category .buy-no,body.light-theme .opportunity-table .buy-no{background:#e8edf4!important;color:#455166!important}
-body.light-theme .progress{background:#e5e9f0!important}
 body.light-theme .notice{background:#fff6e6!important;border-color:#efd7a7!important;color:#76551d!important}
 body.light-theme .tag{background:#e8edf4!important;color:#455166!important}
 body.light-theme .asset-action-menu{background:#fff!important;color:#202633!important;border-color:#d8dee8!important}
@@ -8780,7 +8856,6 @@ body.light-theme .launch-distribution-row,body.light-theme .launch-distribution-
 
 /* Privacidade: cobre números e valores monetários inseridos por renderizações dinâmicas. */
 body.privacy-mode .privacy-sensitive-value{filter:blur(7px)!important;user-select:none!important}
-body.privacy-mode .goal-dashboard-metric b,body.privacy-mode .goal-progress-head strong,
 body.privacy-mode .launch-distribution-total,body.privacy-mode .launch-distribution-row b,
 body.privacy-mode .prov-distribution-item b,body.privacy-mode .prov-distribution-total,
 body.privacy-mode .return-summary-card strong,body.privacy-mode .return-stat-card strong,
@@ -8946,7 +9021,7 @@ body.light-theme .opportunity-note{background:#edf2f8!important;color:#33445e!im
 body.light-theme .tag{background:#e8edf4!important;color:#34445d!important;}
 body.light-theme .asset-category-icon,body.light-theme .insight-icon{background:#e9eef5!important;color:#34445d!important;border-color:#d2dae6!important;}
 body.light-theme .asset-category-head:hover{background:#edf2f8!important;}
-body.light-theme .progress,body.light-theme .insight-bar{background:#e3e9f1!important;}
+body.light-theme .insight-bar{background:#e3e9f1!important;}
 body.light-theme .notice{background:#fff6e6!important;border-color:#efcf91!important;color:#67470f!important;}
 body.light-theme #page-seguranca .security-panel .toolbar button,
 body.light-theme #page-seguranca .security-panel .toolbar button.ghost{background:#f5f7fa!important;color:#26364d!important;border-color:#cbd5e1!important;}

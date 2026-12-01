@@ -257,7 +257,7 @@ QUOTE_HISTORY_PATH = os.environ.get('QUOTE_HISTORY_PATH', '/data/quotes_last_val
 QUOTE_HISTORY_LOCK = threading.RLock()
 DASHBOARD_CACHE_PATH = os.environ.get('DASHBOARD_CACHE_PATH', '/data/dashboard_cache.json')
 DASHBOARD_CACHE_LOCK = threading.RLock()
-DASHBOARD_CACHE_FORMAT = 28
+DASHBOARD_CACHE_FORMAT = 29
 PORTFOLIO_HISTORY_CACHE, PORTFOLIO_HISTORY_TTL = {}, 1800
 PORTFOLIO_HISTORY_EMPTY_TTL = 120
 def _dashboard_cache_signature():
@@ -323,11 +323,18 @@ def _checkpoint_dashboard_cache_sources():
 def _read_dashboard_snapshot():
     """Carrega apenas um snapshot completo que ainda corresponde aos dados persistidos."""
     try:
+        cache_path = active_dashboard_cache_path()
         with DASHBOARD_CACHE_LOCK:
-            with open(active_dashboard_cache_path(), 'r', encoding='utf-8') as handle:
+            with open(cache_path, 'r', encoding='utf-8') as handle:
                 record = json.load(handle)
-        if not isinstance(record, dict) or record.get('format') != DASHBOARD_CACHE_FORMAT:
-            return None
+            if not isinstance(record, dict) or record.get('format') != DASHBOARD_CACHE_FORMAT:
+                # A troca de contrato invalida snapshots antigos, inclusive campos
+                # de recursos aposentados que não devem continuar persistidos em cache.
+                try:
+                    os.unlink(cache_path)
+                except FileNotFoundError:
+                    pass
+                return None
         if record.get('signature') != _dashboard_cache_signature():
             return None
         payload = record.get('payload')
@@ -1517,6 +1524,31 @@ def _migrate_unconfirmed_proventos_api_status(connection):
     return reset_count
 
 
+def _drop_retired_feature_tables(con):
+    """Remove dados persistidos de recursos aposentados sem tocar no histórico financeiro."""
+    retired_tables = {
+        'metas', 'favoritos', 'favorites', 'favoritos_ativos',
+        'ativos_favoritos', 'favorite_assets',
+    }
+    legacy_tables = con.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'"
+    ).fetchall()
+    for (table_name,) in legacy_tables:
+        normalized = str(table_name or '').strip().lower()
+        if normalized not in retired_tables:
+            continue
+        quoted_name = '"' + str(table_name).replace('"', '""') + '"'
+        try:
+            old_rows = int(con.execute(f'SELECT COUNT(*) FROM {quoted_name}').fetchone()[0])
+        except sqlite3.DatabaseError:
+            old_rows = 0
+        con.execute(f'DROP TABLE {quoted_name}')
+        app.logger.info(
+            'Tabela de recurso descontinuado removida: %s (%s registro(s)).',
+            table_name, old_rows,
+        )
+
+
 def init_db():
     database_path = active_db_path()
     os.makedirs(os.path.dirname(database_path) or '.', exist_ok=True)
@@ -1538,11 +1570,7 @@ def init_db():
       id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL,
       valor_total REAL NOT NULL, data TEXT NOT NULL
     );
-    CREATE TABLE IF NOT EXISTS metas (
-      id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL,
-      objetivo REAL NOT NULL, aporte REAL DEFAULT 0, tipo TEXT DEFAULT 'patrimonio',
-      categoria TEXT DEFAULT '', ticker TEXT DEFAULT '', variacao_anual REAL DEFAULT 0, classes TEXT DEFAULT '[]'
-    );
+    -- Standalone goals are retired; legacy goal/favorites tables are removed by the cleanup migration below.
     CREATE TABLE IF NOT EXISTS distribuicao_alvo (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nome TEXT NOT NULL,
@@ -1746,11 +1774,12 @@ def init_db():
       created_at TEXT NOT NULL
     );
     ''')
+    # Remove tabelas pertencentes somente a recursos aposentados. A tabela
+    # distribuicao_alvo continua ativa e o histórico financeiro de proventos e
+    # operações é preservado.
+    _drop_retired_feature_tables(con)
+
     # Preserve all Pluggy history and account cache across restarts and upgrades.
-    goal_columns = [row[1] for row in con.execute('PRAGMA table_info(metas)').fetchall()]
-    for name, definition in [('categoria', "TEXT DEFAULT ''"), ('ticker', "TEXT DEFAULT ''"), ('variacao_anual', 'REAL DEFAULT 0'), ('classes', "TEXT DEFAULT '[]'")]:
-        if name not in goal_columns:
-            con.execute(f'ALTER TABLE metas ADD COLUMN {name} {definition}')
     columns = [row[1] for row in con.execute('PRAGMA table_info(operacoes)').fetchall()]
     if 'custos' not in columns:
         con.execute('ALTER TABLE operacoes ADD COLUMN custos REAL NOT NULL DEFAULT 0')
@@ -7466,18 +7495,10 @@ def delete_operacao(op_id):
         return json_error('Confira ativo, tipo, operação, quantidade, preço, custos e data do lançamento.')
 
 
-@app.route('/api/proventos', methods=['GET','POST'])
+@app.route('/api/proventos', methods=['GET'])
 def proventos():
-    if request.method == 'GET':
-        rows = db().execute('SELECT * FROM proventos ORDER BY data DESC,id DESC').fetchall()
-        return jsonify(itens=[dict(r) for r in rows])
-    j = request.get_json(silent=True) or {}
-    try:
-        ticker = str(j['ticker']).strip().upper(); valor = float(j['valor_total']); dt = str(j['data']); date.fromisoformat(dt)
-        if not ticker or not math.isfinite(valor) or valor <= 0: raise ValueError()
-    except Exception: return json_error('Confira ticker, valor e data.')
-    db().execute('INSERT INTO proventos(ticker,valor_total,data) VALUES(?,?,?)', (ticker,valor,dt)); db().commit()
-    return jsonify(ok=True)
+    rows = db().execute('SELECT * FROM proventos ORDER BY data DESC,id DESC').fetchall()
+    return jsonify(itens=[dict(r) for r in rows])
 
 
 @app.route('/api/proventos/sincronizar', methods=['POST'])
@@ -7802,32 +7823,6 @@ def importar_b3():
     except Exception as exc:
         app.logger.exception('Falha ao importar planilha B3: %s', exc)
         return json_error('Não foi possível ler a planilha B3. Confira o arquivo e tente novamente.')
-
-
-@app.route('/api/metas', methods=['GET','POST'])
-def metas():
-    if request.method == 'GET':
-        return jsonify(itens=[dict(r) for r in db().execute('SELECT * FROM metas ORDER BY id DESC').fetchall()])
-    j = request.get_json(silent=True) or {}
-    try:
-        nome = str(j['nome']).strip(); objetivo = float(j['objetivo']); aporte = float(j.get('aporte',0)); tipo = str(j.get('tipo','patrimonio'))
-        categoria = str(j.get('categoria','')); ticker = str(j.get('ticker','')).strip().upper(); variacao = float(j.get('variacao_anual',0)); classes = j.get('classes','[]')
-        if not all(math.isfinite(v) for v in (objetivo, aporte, variacao)) or not nome or objetivo <= 0 or aporte < 0 or not -100 <= variacao <= 1000: raise ValueError()
-        if isinstance(classes, list): classes = json.dumps(classes, ensure_ascii=False)
-        else:
-            parsed = json.loads(str(classes or '[]'))
-            if not isinstance(parsed, list): raise ValueError()
-            classes = json.dumps(parsed, ensure_ascii=False)
-        if tipo == 'ativos' and not ticker: raise ValueError()
-        if tipo == 'proventos' and not json.loads(classes): raise ValueError()
-    except Exception: return json_error('Informe os dados da meta corretamente.')
-    db().execute('INSERT INTO metas(nome,objetivo,aporte,tipo,categoria,ticker,variacao_anual,classes) VALUES(?,?,?,?,?,?,?,?)',(nome,objetivo,aporte,tipo,categoria,ticker,variacao,classes)); db().commit()
-    return jsonify(ok=True)
-
-
-@app.route('/api/metas/<int:meta_id>', methods=['DELETE'])
-def delete_meta(meta_id):
-    db().execute('DELETE FROM metas WHERE id=?',(meta_id,)); db().commit(); return jsonify(ok=True)
 
 
 def _pluggy_total_return(ticker, current_value, dividends=0.0):
@@ -10576,7 +10571,9 @@ def _persist_performance_history_snapshot(signature, result):
         with DASHBOARD_CACHE_LOCK:
             with open(active_dashboard_cache_path(), 'r', encoding='utf-8') as handle:
                 record = json.load(handle)
-            payload = record.get('payload') if isinstance(record, dict) else None
+            if not isinstance(record, dict) or record.get('format') != DASHBOARD_CACHE_FORMAT:
+                return False
+            payload = record.get('payload')
             if not isinstance(payload, dict) or payload.get('performance_history_signature') != signature:
                 return False
             if record.get('signature') != _dashboard_cache_signature():
@@ -10975,7 +10972,6 @@ def dashboard():
     dashboard_response = jsonify(**portfolio, operacoes=ops, agendadas=scheduled, proventos=manual_rows,
         saldos_importados=imported_rows, data_base_snapshot=base_date,
         aportes_mensais=monthly, proventos_mensais=received_by_month,
-        metas=[dict(r) for r in db().execute('SELECT * FROM metas').fetchall()],
         rentabilidade_historica=performance, rentabilidade_por_tipo=performance_by_type,
         performance_history_pending=performance_pending, performance_history_signature=performance_signature,
         integridade_dados={
