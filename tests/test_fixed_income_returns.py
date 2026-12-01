@@ -147,6 +147,85 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertIn('fixedIncomeVariationComplete', HTML)
         self.assertIn('(fixedIncomeDiscountSummary.total-fixedIncomeInvested)/fixedIncomeInvested*100', HTML)
 
+
+
+    def test_fixed_income_factor_uses_published_rates_and_preserves_publication_warning(self):
+        tree = ast.parse(MAIN)
+        node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                    and item.name == '_fixed_income_factor')
+        warning = 'Último pregão do indexador ainda não publicado (30/11/2026); cálculo atualizado até a última observação oficial (27/11/2026).'
+        namespace = {
+            'unicodedata': __import__('unicodedata'), 're': __import__('re'),
+            'date': date, 'timedelta': timedelta, 'math': math,
+            '_fixed_income_rate_terms': lambda indexer, form, rate: (120.0, 0.0, False),
+            '_fixed_income_rate_periodicity': lambda rate, default='annual': 'annual',
+            '_fixed_income_get_annual_index_points': lambda *args: ([(date(2026, 11, 27), 13.65, 'annual')], warning),
+            '_fixed_income_b3_accumulate_rate_points': lambda *args: 1.0042,
+            'app': type('App', (), {'logger': type('Logger', (), {'warning': staticmethod(lambda *a, **k: None)})()}),
+        }
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        factor, calculation_warning = namespace[node.name](
+            {'indexador': 'CDI', 'forma': 'Pós-fixado', 'taxa': '120% do CDI'},
+            '2026-11-26', '2026-12-01'
+        )
+        self.assertEqual(factor, 1.0042)
+        self.assertEqual(calculation_warning, warning)
+
+    def test_calculated_fixed_income_positions_keep_the_lag_warning_visible(self):
+        self.assertIn("if error:\n                warnings.append(error)", MAIN)
+        self.assertIn("return max(0.01, float(factor)), calculation_warning", MAIN)
+
+    def test_cdi_daily_series_accepts_only_one_missing_trailing_publication(self):
+        tree = ast.parse(MAIN)
+        node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                    and item.name == '_fixed_income_get_annual_index_points')
+        expected = [date(2026, 11, 26), date(2026, 11, 27), date(2026, 11, 30)]
+        freshness_calls = []
+        namespace = {
+            'date': date, 'timedelta': timedelta, 'math': math,
+            'requests': type('Requests', (), {'RequestException': Exception}),
+            'app': type('App', (), {'logger': type('Logger', (), {'warning': staticmethod(lambda *a, **k: None)})()}),
+            '_sgs_series': lambda series_id, start, end: (
+                [(expected[0], 0.0507), (expected[1], 0.0508)] if series_id == 12
+                else [(expected[0], 13.65), (expected[1], 13.65)]
+            ),
+            '_fixed_income_expected_business_sessions': lambda start, end: expected,
+            '_fixed_income_cdi_mirror_annual_points': lambda start, end: ([], None),
+            '_fixed_income_daily_series_current': lambda points, end, max_stale_sessions=0: (
+                freshness_calls.append(max_stale_sessions) or max_stale_sessions == 1
+            ),
+        }
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        points, warning = namespace[node.name](4389, 12, date(2026, 11, 26), date(2026, 12, 1))
+        self.assertEqual([point[0] for point in points], expected[:2])
+        self.assertIn('cálculo atualizado até a última observação oficial (27/11/2026)', warning)
+        self.assertEqual(freshness_calls, [1])
+
+    def test_cdi_daily_series_still_rejects_internal_or_multiple_missing_sessions(self):
+        tree = ast.parse(MAIN)
+        node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
+                    and item.name == '_fixed_income_get_annual_index_points')
+        expected = [date(2026, 11, 26), date(2026, 11, 27), date(2026, 11, 30)]
+        namespace = {
+            'date': date, 'timedelta': timedelta, 'math': math,
+            'requests': type('Requests', (), {'RequestException': Exception}),
+            'app': type('App', (), {'logger': type('Logger', (), {'warning': staticmethod(lambda *a, **k: None)})()}),
+            '_sgs_series': lambda series_id, start, end: (
+                [(expected[0], 0.0507), (expected[2], 0.0509)] if series_id == 12
+                else [(expected[0], 13.65), (expected[2], 13.65)]
+            ),
+            '_fixed_income_expected_business_sessions': lambda start, end: expected,
+            '_fixed_income_cdi_mirror_annual_points': lambda start, end: ([], None),
+            '_fixed_income_daily_series_current': lambda *a, **k: True,
+        }
+        exec(compile(ast.Module(body=[node], type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        _points, warning = namespace[node.name](4389, 12, date(2026, 11, 26), date(2026, 12, 1))
+        self.assertIsNotNone(warning)
+        self.assertIn('Histórico do indexador incompleto', warning)
+
+    def test_fixed_income_header_does_not_convert_null_variation_to_zero(self):
+        self.assertIn("item.variacao_valor!==null&&item.variacao_valor!==undefined&&item.variacao_valor!==''", HTML)
+
     def test_cdi_daily_series_is_completed_from_annualized_official_series(self):
         merge = load_cdi_merge_helper()
         start = date(2026, 11, 25)

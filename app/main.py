@@ -6139,16 +6139,30 @@ def _fixed_income_get_annual_index_points(annual_series_id, daily_series_id, sta
         else:
             unresolved.append(day)
 
+    publication_warning = None
     if unresolved:
-        first = unresolved[0].strftime('%d/%m/%Y')
-        details = ' (fontes diária e anualizada indisponíveis)' if daily_error and annual_error else ''
-        return points, f'Histórico do indexador incompleto: falta a observação de {first}{details}'
+        # O BCB/SGS pode publicar o CDI/Selic do último pregão somente depois
+        # da abertura do dia seguinte. Aceitamos exclusivamente um pregão
+        # ausente no fim da série e calculamos até a última taxa efetivamente
+        # publicada. Lacunas intermediárias ou atraso maior continuam bloqueados.
+        is_trailing_gap = bool(points) and len(unresolved) == 1 and expected[-1] == unresolved[0]
+        if not is_trailing_gap:
+            first = unresolved[0].strftime('%d/%m/%Y')
+            details = ' (fontes diária e anualizada indisponíveis)' if daily_error and annual_error else ''
+            return points, f'Histórico do indexador incompleto: falta a observação de {first}{details}'
+        latest = max((point[0] for point in points), default=None)
+        latest_label = latest.strftime('%d/%m/%Y') if latest else 'indisponível'
+        missing_label = unresolved[0].strftime('%d/%m/%Y')
+        publication_warning = (
+            f'Último pregão do indexador ainda não publicado ({missing_label}); '
+            f'cálculo atualizado até a última observação oficial ({latest_label}).'
+        )
 
-    if not _fixed_income_daily_series_current([(day, value) for day, value, _kind in points], end, max_stale_sessions=0):
+    if not _fixed_income_daily_series_current([(day, value) for day, value, _kind in points], end, max_stale_sessions=1):
         latest = max((point[0] for point in points), default=None)
         latest_label = latest.strftime('%d/%m/%Y') if latest else 'indisponível'
         return points, f'Histórico do indexador desatualizado (último dado: {latest_label})'
-    return points, None
+    return points, publication_warning
 
 def _fixed_income_monthly_index_points(indexer, start_date, end_date):
     """Consulta índices mensais do BCB, com fallback IBGE para IPCA/IPCA-15/INPC."""
@@ -6244,13 +6258,17 @@ def _fixed_income_factor(details, start_date, end_date):
     if end <= start:
         return 1.0, None
 
+    calculation_warning = None
     try:
         factor = 1.0
         if indexer in ('CDI', 'SELIC'):
             annual_series, daily_series = (4389, 12) if indexer == 'CDI' else (1178, 11)
             points, error = _fixed_income_get_annual_index_points(annual_series, daily_series, start, end)
             if error:
-                return None, error
+                if str(error).startswith('Último pregão do indexador ainda não publicado'):
+                    calculation_warning = error
+                else:
+                    return None, error
             if not points:
                 return None, f'Histórico do {indexer} indisponível'
             factor = _fixed_income_b3_accumulate_rate_points(points, index_percent or 100.0, spread_percent, spread_periodicity)
@@ -6301,7 +6319,7 @@ def _fixed_income_factor(details, start_date, end_date):
         return None, 'Não foi possível consultar ou calcular o histórico do indexador'
     if not math.isfinite(float(factor)) or factor <= 0:
         return None, 'O fator de atualização calculado é inválido'
-    return max(0.01, float(factor)), None
+    return max(0.01, float(factor)), calculation_warning
 
 def _fixed_income_return_percentages(invested, gross_balance, net_balance):
     """Separa a variação bruta da rentabilidade líquida de renda fixa."""
@@ -6413,6 +6431,8 @@ def _fixed_income_position_value(ticker, invested_cost, fallback_value, as_of=No
         else:
             total_value += principal * factor
             has_calculated = True
+            if error:
+                warnings.append(error)
     if not lots:
         return invested_cost, fallback_value, False, 'Sem histórico de aplicação'
     if has_uncalculated_lot or not has_calculated:
@@ -8009,7 +8029,22 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
                                 if fixed_calc_warning and 'saldo atual informado pela instituição' in str(fixed_calc_warning).lower()
                                 else 'Indexador' if fixed_calc_ok else 'Sem indexador')
                 if fixed_calc_ok and not quote.get('quoteLastUpdated'):
-                    quote['quoteLastUpdated'] = datetime.now(TZ).isoformat(timespec='seconds')
+                    # Quando o último pregão ainda não foi publicado, identifica
+                    # a data real da última observação usada no cálculo, sem
+                    # carimbar o resultado como se tivesse sido atualizado agora.
+                    last_official_match = re.search(
+                        r'observação oficial \((\d{2}/\d{2}/\d{4})\)',
+                        str(fixed_calc_warning or ''), re.IGNORECASE
+                    )
+                    if last_official_match:
+                        try:
+                            quote['quoteLastUpdated'] = datetime.strptime(
+                                last_official_match.group(1), '%d/%m/%Y'
+                            ).date().isoformat()
+                        except ValueError:
+                            quote['quoteLastUpdated'] = None
+                    if not quote.get('quoteLastUpdated'):
+                        quote['quoteLastUpdated'] = datetime.now(TZ).isoformat(timespec='seconds')
                 fixed_tax_estimate = _fixed_income_net_balance_estimate(ticker, value)
         pluggy_return = _pluggy_total_return(ticker, value, dividends) if pluggy_position else None
         invested += cost; actual += value; received += (0.0 if kind == 'renda_fixa' else dividends)

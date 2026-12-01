@@ -4263,7 +4263,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   // Na renda fixa, o retorno consolidado é ponderado pelo capital aplicado,
   // não uma média simples que atribui o mesmo peso a investimentos diferentes.
   const fixedIncomeInvested=allCategoryItems.reduce((sum,item)=>sum+Number(item.investido||0),0);
-  const fixedIncomeVariationComplete=allCategoryItems.length>0&&allCategoryItems.every(item=>Number.isFinite(Number(item.variacao_valor))&&Number(item.investido||0)>0);
+  const fixedIncomeVariationComplete=allCategoryItems.length>0&&allCategoryItems.every(item=>item.variacao_valor!==null&&item.variacao_valor!==undefined&&item.variacao_valor!==''&&Number.isFinite(Number(item.variacao_valor))&&Number(item.investido||0)>0);
   const fixedIncomeVariation=fixedIncomeVariationComplete&&fixedIncomeInvested>0
    ? allCategoryItems.reduce((sum,item)=>sum+Number(item.variacao_valor||0),0)/fixedIncomeInvested*100
    : null;
