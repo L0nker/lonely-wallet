@@ -3232,7 +3232,15 @@ function renderPositionInsights(rows){
  const returnPct=x=>x&&x.pluggy_retorno_pct!==null&&x.pluggy_retorno_pct!==undefined?Number(x.pluggy_retorno_pct):Number(x?.lucro_pct||0);
  const returnValue=x=>x&&x.pluggy_retorno_valor!==null&&x.pluggy_retorno_valor!==undefined?Number(x.pluggy_retorno_valor):Number(x?.lucro||0);
  const sorted=rows.filter(x=>Number.isFinite(returnPct(x))).slice().sort((a,b)=>returnPct(b)-returnPct(a));
- const best=sorted[0],worst=sorted[sorted.length-1];
+ const bestPositions=sorted.slice(0,2);
+ const worstPositions=sorted.slice(-2).reverse();
+ const renderPositionHighlight=item=>{
+  const value=returnPct(item),positive=value>=0;
+  const signClass=positive?'positive':'negative';
+  const arrow=positive?'↗':'↘';
+  const title=`Rentabilidade desde a primeira compra (${item.pluggy_primeira_compra||'histórico disponível'}): ${brl(returnValue(item))}`;
+  return `<div class="insight-ranking-item"><b>${escapeHTML(item.ticker)}</b><span class="insight-highlight-pill ${signClass}" title="${escapeHTML(title)}">${pct(value)} <span aria-hidden="true">${arrow}</span></span></div>`;
+ };
  // A classificação considera rentabilidade total (inclui proventos), mas
  // somente ativos de renda variável com cotação atual válida chegam a este ponto.
  const countableRows=rows.filter(x=>Number(x.preco_atual)>0&&Number(x.valor_atual)>0);
@@ -3261,10 +3269,10 @@ function renderPositionInsights(rows){
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Consideramos como destaque da carteira os ativos dos seguintes tipos: Ações, FIIs, Stocks, BDRs, REITs, ETFs e Criptomoedas.">i</span></div>
-   <div class="insight-split">
-    <div class="insight-highlight-column"><span class="insight-sub">Melhor posição</span><b>${best?escapeHTML(best.ticker):'—'}</b><span class="insight-highlight-pill positive" title="${best?`Rentabilidade desde a primeira compra (${best.pluggy_primeira_compra||'histórico disponível'}): ${brl(returnValue(best))}`:'Sem histórico suficiente'}">${best?pct(returnPct(best)):'—'} <span aria-hidden="true">${best&&returnPct(best)<0?'↘':'↗'}</span></span></div>
-    <div class="insight-highlight-column"><span class="insight-sub">Pior posição</span><b>${worst?escapeHTML(worst.ticker):'—'}</b><span class="insight-highlight-pill negative" title="${worst?`Rentabilidade desde a primeira compra (${worst.pluggy_primeira_compra||'histórico disponível'}): ${brl(returnValue(worst))}`:'Sem histórico suficiente'}">${worst?pct(returnPct(worst)):'—'} <span aria-hidden="true">${worst&&returnPct(worst)>=0?'↗':'↘'}</span></span></div>
+   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Entre Ações, FIIs, Stocks, BDRs, REITs, ETFs e Criptomoedas, exibimos as duas maiores e as duas menores rentabilidades totais, incluindo proventos.">i</span></div>
+   <div class="insight-split insight-ranking-split">
+    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Melhores posições</span><div class="insight-ranking-items">${bestPositions.length?bestPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
+    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Piores posições</span><div class="insight-ranking-items">${worstPositions.length?worstPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
    </div>
   </article>
   <article class="insight-card">
@@ -8844,6 +8852,73 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 }
 .position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
   align-self:flex-end;
+}
+
+
+
+/* v6.1.44 — duas melhores e duas piores posições no card Destaques da carteira. */
+.position-insights .insight-ranking-split{
+  min-height:104px;
+  align-items:stretch;
+  gap:16px;
+  padding-top:12px;
+  padding-bottom:2px;
+}
+.position-insights .insight-ranking-column,
+.position-insights .insight-ranking-column:nth-child(2){
+  align-items:stretch;
+  justify-content:flex-start;
+  gap:8px;
+  min-width:0;
+  padding:0;
+  text-align:left;
+}
+.position-insights .insight-ranking-items{
+  display:grid;
+  align-content:start;
+  gap:8px;
+  min-width:0;
+  width:100%;
+}
+.position-insights .insight-ranking-item{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:6px;
+  min-width:0;
+  width:100%;
+}
+.position-insights .insight-ranking-item b{
+  display:block;
+  min-width:0;
+  margin:0;
+  overflow:hidden;
+  color:var(--text);
+  font-size:13px;
+  line-height:1.2;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.position-insights .insight-ranking-item .insight-highlight-pill,
+.position-insights .insight-ranking-column:nth-child(2) .insight-ranking-item .insight-highlight-pill{
+  align-self:center;
+  flex:0 0 auto;
+  margin:0;
+  padding:3px 7px;
+  font-size:10px;
+  line-height:1.2;
+  white-space:nowrap;
+}
+.position-insights .insight-ranking-empty{
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.4;
+}
+@media(max-width:560px){
+  .position-insights .insight-ranking-split{gap:14px;min-height:96px}
+  .position-insights .insight-ranking-item{gap:4px}
+  .position-insights .insight-ranking-item b{font-size:12px}
+  .position-insights .insight-ranking-item .insight-highlight-pill{padding:3px 5px;font-size:9px}
 }
 
 </style>

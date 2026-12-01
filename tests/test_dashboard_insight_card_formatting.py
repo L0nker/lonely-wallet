@@ -47,6 +47,22 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertIn('align-items:flex-end', right)
         self.assertIn('text-align:right', right)
 
+    def test_highlights_show_two_best_and_two_worst_positions(self):
+        start = HTML.index("function renderPositionInsights(rows){")
+        end = HTML.index("\nfunction ", start + 1)
+        renderer = HTML[start:end]
+        self.assertIn("const bestPositions=sorted.slice(0,2);", renderer)
+        self.assertIn("const worstPositions=sorted.slice(-2).reverse();", renderer)
+        self.assertIn("bestPositions.map(renderPositionHighlight)", renderer)
+        self.assertIn("worstPositions.map(renderPositionHighlight)", renderer)
+        self.assertIn("Melhores posições", renderer)
+        self.assertIn("Piores posições", renderer)
+
+    def test_highlight_pills_follow_the_actual_return_sign(self):
+        self.assertIn("const signClass=positive?'positive':'negative';", HTML)
+        self.assertIn("const arrow=positive?'↗':'↘';", HTML)
+        self.assertIn(".position-insights .insight-ranking-item .insight-highlight-pill", HTML)
+
 
 if __name__ == '__main__':
     unittest.main()
