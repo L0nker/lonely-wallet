@@ -3314,6 +3314,12 @@ function calculatePatrimonyWithDiscountedFixedIncome(items,grossPatrimony){
  return Number((base-fixedGross+discounted.total).toFixed(2));
 }
 
+function calculatePatrimonyDiscountReturn(patrimonyWithDiscounts,invested){
+ const patrimony=Number(patrimonyWithDiscounts),capital=Number(invested);
+ if(patrimonyWithDiscounts===null||patrimonyWithDiscounts===undefined||patrimonyWithDiscounts===''||!Number.isFinite(patrimony)||!Number.isFinite(capital)||capital<=0)return null;
+ return Number((((patrimony/capital)-1)*100).toFixed(2));
+}
+
 function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
  const categories=[
   {key:'acao',name:'Ações',icon:'▣'},{key:'fii',name:'FIIs',icon:'▥'},{key:'stocks',name:'Stocks',icon:'◎'},
@@ -5132,9 +5138,10 @@ const portfolioReturn=summaryApplied>0?(summaryCapitalGain/summaryApplied)*100:n
 const topDividendPayers=getTopPaidDividendPayers(provDash.maiores_pagadores||[],state.itens||[]);
 const summaryPatrimony=Number((summaryApplied+summaryCapitalGain).toFixed(2));
 const summaryPatrimonyWithDiscounts=calculatePatrimonyWithDiscountedFixedIncome(state.itens||[],summaryPatrimony);
+const summaryPatrimonyWithDiscountsReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied);
 const totalProfit=calculateTotalProfit(summaryCapitalGain,r.proventos||0);
 document.getElementById('stats').innerHTML=`
- <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total<span class="info-tip" tabindex="0" aria-label="Sobre o patrimônio total" data-tip="Valor atual de todos os seus ativos na carteira, considerando a cotação atual de cada posição.">i</span></div><div class="statvalue statvalue-inline">${brl(summaryPatrimony)} <small class="${summaryCapitalGain>=0?'green':'red'}" title="Ganho de capital de ${brl(summaryCapitalGain)} sobre ${brl(summaryApplied)} investidos">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio total com descontos</span><b>${summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
+ <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total<span class="info-tip" tabindex="0" aria-label="Sobre o patrimônio total" data-tip="Valor atual de todos os seus ativos na carteira, considerando a cotação atual de cada posição.">i</span></div><div class="statvalue statvalue-inline">${brl(summaryPatrimony)} <small class="${summaryCapitalGain>=0?'green':'red'}" title="Ganho de capital de ${brl(summaryCapitalGain)} sobre ${brl(summaryApplied)} investidos">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio total com descontos</span><b class="statdetail-value-inline">${summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)}${summaryPatrimonyWithDiscountsReturn===null?'':` <small class="${summaryPatrimonyWithDiscountsReturn>=0?'green':'red'}">${pct(summaryPatrimonyWithDiscountsReturn)} ${summaryPatrimonyWithDiscountsReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Lucro total<span class="info-tip" tabindex="0" aria-label="Sobre o lucro total" data-tip="Seu resultado acumulado na carteira: ganho de capital (valorização dos ativos) somado aos dividendos e proventos recebidos.">i</span></div><div class="statvalue ${totalProfit>=0?'green':'red'}">${brl(totalProfit)}</div><div class="statdetail"><span>Ganho de capital</span><b>${brl(summaryCapitalGain)}</b></div><div class="statdetail"><span>Dividendos recebidos</span><b>${brl(r.proventos||0)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Proventos recebidos (12M)<span class="info-tip" tabindex="0" aria-label="Sobre os proventos recebidos e confirmados" data-tip="O valor principal considera os pagamentos recebidos nos últimos 12 meses. O Total confirmado soma esses recebimentos aos proventos já anunciados, com pagamento previsto para os próximos 12 meses.">i</span></div><div class="statvalue">${brl(provDash.total_12m||0)}</div><div class="statdetail"><span>Total confirmado</span><b>${brl(provDash.total_confirmado_12m??provDash.total_12m??0)}</b></div></div>
  <div class="card stat top-dividend-payers-card"><div class="statlabel-row">Ranking de proventos<span class="info-tip" tabindex="0" aria-label="Sobre o ranking de proventos" data-tip="Os dois ativos com maior total acumulado de dividendos, JCP e rendimentos efetivamente recebidos. Considera somente pagamentos confirmados até a data atual.">i</span></div><div class="insight-recent-list">${topDividendPayers.length?topDividendPayers.map(item=>`<div class="insight-recent-row"><div><b>${escapeHTML(item.ticker)}</b><span>${escapeHTML(labels[item.tipo]||item.tipo||'Ativo')}</span></div><strong class="top-dividend-payer-total">${brl(item.total)}</strong></div>`).join(''):'<div class="insight-recent-empty">Nenhum provento recebido.</div>'}</div></div>`;
@@ -7981,4 +7988,56 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
   .summary-investor10>.patrimony-stat-card>.statdetail span{font-size:10px;line-height:1.25}
 }
 
+
+
+/* v6.1.41 — alinhamento dos detalhes dos cards e variação líquida do patrimônio. */
+.summary-investor10>.patrimony-stat-card>.statdetail,
+.summary-investor10>.stat:nth-child(2)>.statdetail{
+  align-items:flex-start;
+  justify-content:flex-end;
+  padding-left:0;
+  padding-right:0;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail .statdetail-value-inline{
+  display:inline-flex;
+  align-items:baseline;
+  justify-content:flex-start;
+  flex-wrap:wrap;
+  gap:7px;
+  white-space:normal;
+  font-variant-numeric:tabular-nums;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail .statdetail-value-inline small{
+  font-size:11px;
+  line-height:1.2;
+  font-weight:700;
+  white-space:nowrap;
+}
+.position-insights .insight-split{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:16px;
+  padding-left:0;
+  padding-right:0;
+}
+.position-insights .insight-highlight-column{
+  min-width:0;
+  padding-left:0;
+  padding-right:0;
+}
+.position-insights .insight-recent-card .insight-recent-list{
+  flex:1 1 auto;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-evenly;
+  margin-top:8px;
+}
+.position-insights .insight-recent-card .insight-recent-row{
+  flex:1 1 0;
+  display:flex;
+  align-items:center;
+  min-height:40px;
+  padding:8px 0;
+}
 </style>

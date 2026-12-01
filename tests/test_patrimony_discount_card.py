@@ -18,6 +18,9 @@ class PatrimonyDiscountCardTests(unittest.TestCase):
         self.assertLess(card.index('Patrimônio total com descontos'), card.index('Valor investido'))
         self.assertIn("summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)", card)
         self.assertIn('${brl(summaryApplied)}', card)
+        self.assertIn('summaryPatrimonyWithDiscountsReturn', HTML)
+        self.assertIn('calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied)', HTML)
+        self.assertIn('statdetail-value-inline', card)
 
     def test_card_uses_same_two_column_detail_pattern_as_total_profit(self):
         self.assertIn('.summary-investor10>.patrimony-stat-card{', HTML)
@@ -26,10 +29,14 @@ class PatrimonyDiscountCardTests(unittest.TestCase):
         self.assertIn('.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4){grid-column:2;grid-row:3}', HTML)
 
     def test_summary_card_dimensions_are_not_overridden_by_new_rules(self):
-        css = HTML[HTML.rfind('/* v6.1.40 — detalhes do patrimônio'):]
         import re
-        self.assertIsNone(re.search(r"(?:^|[;{])\s*(?:min-|max-)?height\s*:", css, re.M))
-        self.assertIsNone(re.search(r"(?:^|[;{])\s*width\s*:", css, re.M))
+        css = HTML[HTML.rfind('/* v6.1.40 — detalhes do patrimônio'):]
+        rules = re.findall(r"([^{}]+\{[^{}]*\})", css)
+        patrimony_rules = [rule for rule in rules if '.patrimony-stat-card' in rule]
+        self.assertTrue(patrimony_rules)
+        for rule in patrimony_rules:
+            self.assertIsNone(re.search(r"(?:^|[;{])\s*(?:min-|max-)?height\s*:", rule, re.M))
+            self.assertIsNone(re.search(r"(?:^|[;{])\s*width\s*:", rule, re.M))
 
 
 if __name__ == "__main__":

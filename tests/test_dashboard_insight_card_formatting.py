@@ -21,6 +21,21 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertIn('.position-insights .insight-recent-card .insight-recent-list{\n  margin-top:8px;', HTML)
         self.assertIn('.position-insights .insight-recent-card .insight-recent-row{\n  min-height:40px;\n  padding:8px 0;', HTML)
 
+    def test_highlight_columns_have_symmetric_horizontal_insets(self):
+        self.assertIn('.position-insights .insight-split{', HTML)
+        split = HTML.split('.position-insights .insight-split{', 1)[1].split('}', 1)[0]
+        self.assertIn('padding-left:0', split)
+        self.assertIn('padding-right:0', split)
+        self.assertIn('.position-insights .insight-highlight-column{', HTML)
+        column = HTML.split('.position-insights .insight-highlight-column{', 1)[1].split('}', 1)[0]
+        self.assertIn('padding-left:0', column)
+        self.assertIn('padding-right:0', column)
+
+    def test_latest_assets_list_balances_vertical_spacing(self):
+        self.assertIn('justify-content:space-evenly', HTML)
+        self.assertIn('flex:1 1 0', HTML)
+        self.assertIn('align-items:center', HTML)
+
     def test_target_cards_are_all_present(self):
         for title in ('Destaques da carteira', 'Posições no lucro', 'Oportunidades de compra'):
             self.assertIn(f'<div class="insight-title">{title}', HTML)
