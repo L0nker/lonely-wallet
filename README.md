@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.44</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.45</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -95,6 +95,252 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.43
+
+**Base de código:** Lonely Wallet v6.1.42.
+
+- Corrigido o alinhamento horizontal dos detalhes inferiores do card Patrimônio total: “Patrimônio total com descontos” fica ancorado à esquerda e “Valor investido” à direita, com margens internas simétricas.
+- Corrigido o card Lucro total para manter “Ganho de capital” à esquerda e “Dividendos recebidos” à direita, seguindo o mesmo alinhamento.
+- Corrigido o card Destaques da carteira: “Melhor posição” alinhada à esquerda e “Pior posição” à direita, ambas respeitando as mesmas margens internas.
+- Preservadas as dimensões dos cards, tipografia, cores e cálculos financeiros.
+
+### Destaques da versão 6.1.42
+
+**Base de código:** Lonely Wallet v6.1.41.
+
+- Documentado o preparo de dependências Python para instalação e validação offline, usando PowerShell e Docker Desktop.
+- Os comandos geram um `wheelhouse` com os pacotes de `requirements.txt` e suas dependências, em formato wheel, para Linux `amd64` e Python 3.12, a mesma versão declarada no Dockerfile.
+- Incluídas instruções para compactar, transferir e instalar as dependências sem acesso ao PyPI.
+- Atualizado `.dockerignore` para manter a pasta `wheelhouse/` e o ZIP temporário fora do contexto de build do Docker.
+
+Esta versão documenta o procedimento de preparação offline; ela não inclui os pacotes baixados dentro do ZIP da aplicação.
+
+### Destaques da versão 6.1.41
+
+**Base de código:** Lonely Wallet v6.1.40.
+
+- O card “Patrimônio total” passou a exibir também a variação percentual do “Patrimônio total com descontos” em relação ao valor investido. O percentual usa o saldo líquido consolidado e fica indisponível quando o saldo ajustado ou o capital investido não são confiáveis.
+- As legendas e os valores inferiores dos cards “Patrimônio total” e “Lucro total” foram alinhados à esquerda dentro de cada coluna, mantendo a mesma distância das margens internas.
+- O card “Destaques da carteira” passou a usar espaçamento lateral simétrico para “Melhor posição” e “Pior posição”.
+- O conteúdo do card “Últimos ativos lançados” passou a distribuir verticalmente os lançamentos, equilibrando os espaços superior e inferior sem alterar as dimensões dos cards.
+- Adicionados testes para a variação percentual do patrimônio com descontos e para as regras de alinhamento e espaçamento dos cards.
+
+### Destaques da versão 6.1.40
+
+**Base de código:** Lonely Wallet v6.1.39.
+
+- O card “Patrimônio total” ganhou a métrica secundária “Patrimônio total com descontos”, calculada a partir do patrimônio total atual, substituindo somente o saldo bruto de Renda Fixa pela soma dos respectivos saldos líquidos estimados.
+- A métrica considera todas as posições de Renda Fixa da carteira, não apenas as linhas visíveis ou a página atual. Se alguma aplicação não possuir saldo líquido confiável, o total ajustado é exibido como indisponível, sem somar valores parciais.
+- “Patrimônio total com descontos” fica na coluna esquerda e “Valor investido” na coluna direita, com tipografia e disposição em duas colunas equivalentes aos detalhes do card “Lucro total”.
+- Mantidas as dimensões dos cards de resumo; a alteração reorganiza somente o conteúdo interno do card Patrimônio total.
+- Adicionados testes de regressão para substituição do saldo bruto de renda fixa pelo líquido, carteiras sem renda fixa, saldos incompletos e apresentação das duas métricas.
+
+### Destaques da versão 6.1.38
+
+**Base de código:** Lonely Wallet v6.1.36.
+
+- Os tooltips das colunas Variação e Rentabilidade da Renda Fixa usam os mesmos textos e o mesmo padrão visual das demais classes: “Quanto uma variação de X% representa?” e “Quanto uma rentabilidade de X% representa?”, acompanhados do valor em reais calculado sobre o capital investido.
+- Removido o tooltip redundante da célula “Saldo com descontos”; o valor líquido permanece visível na tabela.
+- Reordenado o cabeçalho da Renda Fixa para exibir “Valor total com descontos” imediatamente antes de “Ativos”, mantendo a ordem das métricas compartilhadas com as demais classes.
+- Adicionados testes de regressão para o texto dos tooltips, remoção do balão redundante e ordem das métricas.
+
+### Destaques da versão 6.1.36
+
+**Base de código:** pacote oficial `Lonely-Wallet-v6.1.34(1).zip`.
+
+- Revisado o cálculo de CDI e Selic para priorizar as séries diárias oficiais do Banco Central (SGS 12 e SGS 11). As séries anualizadas (SGS 4389 e SGS 1178) são usadas somente para preencher datas úteis sem observação diária.
+- O fator DI segue a metodologia publicada pela B3: taxa anual DI com duas casas, conversão pela base de 252 dias úteis, fator diário com oito casas e percentual contratual com quatro casas. A acumulação usa o intervalo inicial inclusivo e final exclusivo.
+- Ampliado o catálogo de indexadores públicos: CDI, Selic, IPCA, IPCA-15, IGP-M, IGP-DI, INPC, TR, IPC-Fipe, INCC, prefixado, poupança, dólar e euro. Os índices mensais são consultados no SGS/BCB; IPCA e INPC têm fallback público no IBGE SIDRA.
+- A taxa contratual reconhece periodicidade anual, mensal ou diária. Estruturas híbridas como `IPCA + 6% a.a.` e `CDI + 1% a.m.` mantêm o indexador e o spread separados para evitar converter taxas mensais como se fossem anuais.
+- O cadastro de renda fixa passou a oferecer tipos adicionais de títulos. A classificação tributária permanece conservadora: títulos desconhecidos não recebem alíquota presumida. As regras da LCA foram mantidas sem alteração.
+- O seletor de títulos inclui Tesouro Selic (LFT), Tesouro Prefixado (LTN), Tesouro Prefixado com Juros Semestrais (NTN-F), Tesouro IPCA+ (NTN-B Principal), Tesouro IPCA+ com Juros Semestrais (NTN-B) e Tesouro IGP-M+ com Juros Semestrais (NTN-C). A acumulação pelo indexador não substitui a marcação a mercado, o cálculo de cupons ou taxas de custódia específicas do Tesouro Direto.
+- Para compras manuais e importações B3, cada lote utiliza a data própria da operação, evitando que uma data copiada nos metadados do produto seja aplicada a vários aportes. Snapshots Pluggy continuam utilizando a data contratual informada pela instituição; a data do snapshot nunca é tratada automaticamente como data de aplicação.
+- Tooltips de renda fixa exibem somente `Lucro bruto: R$ ...` e `Lucro líquido: R$ ...`, sem repetir saldo bruto, saldo líquido ou composição tributária.
+- O cabeçalho do card Renda Fixa passa a usar altura de 64 px, a mesma referência dos outros cards de classes, com quebra controlada dos rótulos e ajustes responsivos para não cortar métricas.
+- Adicionado o espelho JSON público da série SGS 4389 como fallback exclusivo do CDI anualizado, somente para datas que faltem no SGS oficial. As observações diárias SGS 12 continuam prioritárias e a validação de atualidade permanece obrigatória.
+- Utilizadas apenas fontes públicas gratuitas (BCB/SGS, IBGE/SIDRA e espelho aberto da série oficial), sem tokens Premium ou novas assinaturas. A metodologia de acumulação DI segue a documentação pública da B3.
+
+**Observação de atualização:** as APIs oficiais publicam os indexadores com suas próprias datas de referência. Quando uma observação ainda não foi divulgada, a aplicação não inventa uma taxa nem estende silenciosamente o saldo para um pregão sem dado.
+
+### Destaques da versão 6.1.34
+
+**Base técnica:** Lonely Wallet v6.1.32.
+
+- Corrigido o tratamento do cache de taxas SGS: respostas servidas como antigas não são promovidas a dados recém-atualizados no cache persistente.
+- O cálculo de CDI e Selic verifica a data do último registro diário. Quando a série está mais de uma sessão B3 atrasada, o valor calculado fica indisponível e informa a data do último dado, em vez de exibir um saldo subestimado como atual.
+- Lacunas recentes do CDI diário (SGS 12) são complementadas pela série CDI anualizada oficial (SGS 4389), convertida para taxa diária efetiva em base 252. O dado diário prevalece quando há observação para a mesma data. O CDI só é apresentado quando a sessão esperada está disponível.
+- Corrigida a consolidação de renda fixa para não somar lotes calculados com lotes sem histórico válido. Se uma aplicação não puder ser calculada, o saldo calculado da posição inteira fica indisponível.
+- Indicadores consolidados de Variação e Rentabilidade da Renda Fixa passam a ser calculados sobre os ganhos e saldos efetivos em reais agregados, ponderados pelo capital investido, sem depender de percentuais arredondados por ativo.
+- Tooltips de Variação e Rentabilidade mostram o ganho bruto e o lucro líquido efetivos em reais, sem reconstruir os valores a partir de percentuais já arredondados.
+- Corrigido o cabeçalho da categoria Renda Fixa: o layout reserva espaço para as seis métricas, alinha os controles de ordenação e reduz o espaço vertical do card expandido.
+- Incluídos testes de regressão para atraso da série diária, rejeição de cálculos parciais, ponderação dos indicadores, valores dos tooltips e dimensionamento do cabeçalho.
+
+### Destaques da versão 6.1.32
+
+- Separados os indicadores de renda fixa: **Variação** representa o crescimento bruto do saldo pelo indexador e taxa contratada, antes de IOF, IR e outros descontos; **Rentabilidade** representa o crescimento líquido sobre o valor investido, após os descontos estimados.
+- A tabela Renda Fixa passou a exibir as colunas Variação e Rentabilidade lado a lado, mantendo o Saldo bruto e o Saldo com descontos para conferência.
+- O cálculo de Rentabilidade líquida fica indisponível quando não há dados confiáveis para identificar o título, a data de aplicação ou os tributos, em vez de reutilizar o percentual bruto.
+- Adicionado ao cadastro de renda fixa o campo opcional **Outros descontos no resgate (R$)**. O valor informado é aplicado ao saldo líquido estimado e rateado proporcionalmente quando há resgate parcial do lote.
+- Os tooltips de Variação e Rentabilidade usam o valor investido como base para demonstrar o efeito monetário dos percentuais.
+- Preservados os saldos brutos, os descontos estimados, os lançamentos existentes e as integrações. Nenhuma migração destrutiva foi adicionada.
+
+
+- Tooltips de validação da tela de acesso agora usam componentes estilizados conforme a identidade visual do Lonely Wallet, sem balões nativos do navegador.
+- Removido o placeholder “Seu usuário” do campo de nome de usuário, preservando o alinhamento centralizado.
+- Atalho Investidor10 no cabeçalho acompanha as cores, bordas e fundo do seletor Minha Carteira no tema claro.
+- Removido o atributo `title` do atalho Investidor10 para não exibir tooltip ao passar o mouse.
+
+
+### Destaques da versão 6.1.29
+- Reformulada a ficha da **Consulta de ativos** para acompanhar os cards de mercado do Investidor10: ações exibem Cotação, Variação (12M), P/L, P/VP e DY; FIIs exibem Cotação, DY (12M), P/VP, Liquidez diária e Variação (12M).
+- Para FIIs, adicionada a grade cadastral/patrimonial com Razão Social, CNPJ, Público-alvo, Mandato, Segmento, Tipo de fundo, Prazo de duração, Tipo de gestão, Taxa de administração, Vacância, número de cotistas, cotas emitidas, valor patrimonial por cota, patrimônio e último rendimento. Campos ausentes continuam como indisponíveis, sem estimativas.
+- Adicionado o **Preço Justo de Graham** para ações, pela fórmula √(22,5 × LPA × VPA), com preço atual, preço justo, upside e aviso quando LPA/VPA não forem positivos ou estiverem ausentes. O Método Bazin continua disponível para ações.
+- Corrigida a tabela **Rentabilidade** para buscar retorno total a partir de séries históricas com fechamento ajustado por dividendos/proventos e eventos societários, quando o provedor fornece essa série. Para ações e FIIs brasileiros sem ajuste completo na brapi, a rotina tenta obter `adjclose` do Yahoo Finance como fonte complementar. A falta de série ajustada é identificada como fallback de variação de preço, sem apresentar esse resultado como retorno total.
+- Mantida separada a **Variação (12M)** dos cards: esse indicador compara o preço efetivamente negociado atual com o preço negociado de 12 meses atrás e não incorpora proventos. A rentabilidade da tabela, por outro lado, usa preços ajustados e representa retorno total quando a fonte fornece a série.
+- A rentabilidade real usa IPCA (BRL) ou CPI-U (USD) no intervalo, sem preencher competências ausentes. A defasagem de publicação do índice não desloca a data final da cotação.
+- Os tickers na tabela **Meus proventos** agora abrem a página do ativo no Investidor10 em nova aba, preservando a tela da carteira na aba atual.
+- A navegação principal foi convertida em links reais com `href` e restauração do estado por `?page=`. Clique normal continua na aplicação; botão do meio, Ctrl/Cmd+clique e abrir link em nova guia usam o comportamento nativo do navegador.
+- Os tickers da tabela **Meus proventos** abrem o Investidor10 em nova aba, sem fechar ou navegar a aba do Lonely Wallet.
+- Os itens da navegação principal são links reais: clique normal mantém a navegação interna, enquanto clique do meio/scroll, Ctrl/Cmd+clique e abrir em nova guia funcionam nativamente.
+- Incluídos testes para os cards por classe, painel FII, fórmula de Graham, retorno ajustado, fallback de séries incompletas, links de proventos e navegação em nova aba.
+
+### Destaques da versão 6.1.28
+- Corrigido o cálculo inicial da tabela **Rentabilidade**: a data final passou a usar a última cotação disponível, sem ser deslocada pela competência do IPCA/CPI. Na v6.1.29, a metodologia evoluiu para retorno total com preços ajustados quando fornecidos pela fonte.
+- Preservados separadamente o fechamento negociado (`raw_close`) e o fechamento ajustado (`adjusted_close`), pois a variação de preço dos cards e a rentabilidade total da tabela têm conceitos diferentes.
+- A pesquisa do preço histórico usa a observação de negociação mais próxima da data-alvo, incluindo fins de semana e feriados, com tolerância máxima de sete dias. Períodos sem histórico suficiente permanecem indisponíveis, sem extrapolação.
+- A rentabilidade real aplica os índices mensais oficiais disponíveis (IPCA para BRL e CPI-U para USD) sobre os meses completos alinhados ao período. Ausências na série de inflação continuam identificadas, sem preenchimento artificial.
+- A tabela exibe no tooltip de cada período o preço inicial, a data correspondente e a cotação final utilizada no cálculo, facilitando a conferência dos resultados.
+- A rota de rentabilidade recebe a cotação atual e a data de referência já carregadas na ficha, evitando usar automaticamente o último dia de competência da inflação como se fosse o último pregão.
+- Incluídos testes de regressão para confirmar que o preço negociado é usado em vez do fechamento ajustado e que a data final permanece na data da última cotação mesmo quando o IPCA está defasado.
+
+### Destaques da versão 6.1.27
+- Corrigido o erro `RuntimeError: Working outside of application context` nas consultas paralelas dos módulos brapi v2. O token e os cabeçalhos são resolvidos na thread da requisição Flask antes da abertura do pool; os workers recebem cabeçalhos imutáveis e apenas o contexto isolado da carteira, sem copiar `flask.g`.
+- Padronizada a propagação do contexto de carteira nas tarefas paralelas de consulta de FIIs, ações, módulos Yahoo Finance e complementos de mercado. O cache de cada tarefa continua associado ao banco da carteira correta.
+- Corrigida a normalização do histórico de criptomoedas para aceitar campos de preço `price` e `value`, além de `close`, e datas em `date`, `datetime` ou `timestamp`. O volume também reconhece `totalVolume`.
+- Adicionada integração opcional com CoinGecko Demo para complementar criptomoedas com capitalização de mercado, oferta circulante/total/máxima, ranking, imagem, variações e histórico. A chave é cadastrada e criptografada na página **APIs**; a consulta continua tentando brapi e Yahoo Finance quando CoinGecko não estiver configurado.
+- O campo de credencial CoinGecko utiliza o cabeçalho `x-cg-demo-api-key`; a credencial não é enviada ao navegador nem registrada em texto claro no cache.
+- O histórico CoinGecko Demo é limitado a 365 dias por solicitação. Para períodos de 2, 5 ou 10 anos e máximo, a interface recebe um aviso explícito de cobertura limitada, preservando um histórico mais longo de outra fonte quando disponível.
+- Incluídos detalhes cripto específicos para capitalização, volume de 24 horas, ranking, variação percentual e oferta, sem preencher capitalização com o valor zero de placeholder informado pela brapi.
+- Restaurados os links dos tickers de renda variável na tabela **Meus ativos** e no resumo de posições para abrir a página correspondente do Investidor10 em nova aba.
+- Reduzida a ficha de **Consulta de ativos** aos dados de identificação/cotação, quatro indicadores de mercado, gráfico histórico, rentabilidade nominal/real e Método Bazin para ações. Os painéis de fundamentos, dados cadastrais extensos, relatórios, proventos e payloads deixaram de aparecer nessa ficha.
+- Cada clique em 1M, 3M, 6M, 1A, 5A ou Máx. agora solicita ao backend a janela exata e atualiza somente o gráfico. A série é ordenada por data antes de ser desenhada.
+- Ampliado o fallback de histórico para Yahoo Finance quando a brapi, os módulos de FIIs ou as fontes cripto entregarem uma série vazia ou curta para o período pedido.
+- Adicionado teste de regressão para histórico cripto com `price`, `value`, `timestamp` e `totalVolume`.
+
+**Configuração opcional de criptomoedas:** crie uma chave gratuita CoinGecko Demo no portal oficial e cadastre-a em **APIs → CoinGecko**. Sem essa chave, preço e histórico ainda podem ser obtidos pelas fontes alternativas quando disponíveis; dados de capitalização, oferta e ranking podem permanecer indisponíveis.
+
+### Destaques da versão 6.1.24
+- Corrigido o `NameError` de `normalize_stock_date` no processamento dos FIIs, que podia interromper a consulta de HGLG11 antes da montagem da ficha.
+- O endpoint da consulta agora devolve diagnósticos dos módulos e avisos da fonte quando uma ficha não possui dados suficientes, em vez de esconder a causa atrás de uma mensagem genérica.
+- A consulta de FIIs complementa nome, preço, volume e logo pelo catálogo público da B3, mesmo quando os módulos detalhados FII Pro não estão disponíveis. A listagem pública não substitui indicadores, relatórios ou composição detalhada.
+- O status de cada módulo FII passa a refletir registros realmente normalizados; uma resposta JSON não vazia sem dados úteis não é marcada como módulo disponível.
+- Consultas de perfil, estatísticas, finanças, demonstrações e dados específicos de fundos no Yahoo Finance são separadas por família de módulos. Uma resposta bloqueada não elimina dados retornados por outra família.
+- A ficha passa a exibir uma tabela complementar com todos os campos normalizados de cotação, perfil, estatísticas, dados financeiros e demonstrações, incluindo valores formatados e originais quando a fonte os fornece.
+- A seção de dados da fonte agora reúne os payloads brutos, os módulos independentes e o status de cada consulta, sem mostrar apenas a resposta principal.
+- Os cards estáticos do ranking também recebem logos, com o mesmo componente visual de imagens e fallback de iniciais utilizado na tabela **Meus ativos**.
+- Adicionado enriquecimento de perfil e cotação a partir do catálogo público `/api/quote/list`, incluindo nome, setor, indústria, moeda, volume, capitalização e logo quando retornados.
+- Preservadas as tabelas de rentabilidade nominal/real, o método Bazin, o ranking inicial, a busca por nome/ticker e a atualização isolada do gráfico.
+
+**Observação sobre cobertura:** os endpoints detalhados `/api/v2/fii/*` da brapi dependem do plano FII Pro, com cobertura pública limitada sem token a HGLG11 e MXRF11. O catálogo público da B3 ajuda a preencher identificação e dados de mercado básicos, mas não cria acesso aos relatórios protegidos. Para outros fundos, a completude depende do plano contratado ou de outra fonte com os respectivos dados.
+
+### Destaques da versão 6.1.23
+- Corrigida a falha de backend que impedia a transformação dos resultados do ranking e da busca em ativos exibíveis (`finite_number` ausente na importação).
+- A pesquisa por nome ou ticker na B3 utiliza o endpoint público `/api/quote/list`, com filtros por classe e subtipo; FIIs também consultam a lista dedicada quando há cobertura FII Pro.
+- Busca complementar pelo Yahoo Finance para nomes/tickers sem correspondência na brapi, aceitando apenas listagens `.SA` nas classes brasileiras e reconhecendo tickers com números como B3SA3 e B5P211.
+- O ranking mostra destaques de referência imediatamente, inclusive quando os provedores estão indisponíveis, e substitui a lista pelos dados da fonte quando a consulta retorna resultados. Listas de referência são identificadas como destaques, não como ranking quantitativo.
+- Adicionada a tabela **Rentabilidade** com retornos nominais e reais para 1 mês, 3 meses, 1 ano, 2 anos, 5 anos e 10 anos, usando preços ajustados e IPCA do IBGE/SIDRA para ativos em reais ou CPI-U do BLS para ativos em dólares. Períodos sem histórico/inflação completa permanecem indisponíveis.
+- O painel de rentabilidade consulta até 10 anos de histórico e informa a fonte dos preços e do índice de inflação.
+- Ajustada a complementação de cotação, histórico e proventos pelo Yahoo Finance sem permitir que campos vazios da fonte principal apaguem dados válidos da fonte complementar.
+- Reforçado o alinhamento central do nome de usuário na tela de login, seguindo o mesmo padrão do campo PIN.
+
+### Destaques da versão 6.1.21
+- Ampliada a página de consulta de ações para **Consulta de ativos**, restrita às classes de renda variável: Ações, FIIs, ETFs, ETFs internacionais listados na B3, BDRs, Stocks, REITs e Criptomoedas. Renda Fixa, Tesouro Direto e fundos genéricos não entram nesta página.
+- O ranking de destaques é carregado por padrão antes de qualquer pesquisa. Ao digitar uma consulta, o ranking desaparece; ao limpar a pesquisa ou voltar, ele reaparece.
+- Adicionada ficha específica para FIIs, com P/VP, DY, valor patrimonial por cota, cotistas, patrimônio, informes, composição, imóveis e vacância quando a fonte disponibiliza esses dados.
+- A consulta de FIIs usa os endpoints próprios da brapi. Se o plano não liberar os módulos FII Pro, a página informa a limitação. Cotação, histórico e rendimentos podem ser complementados pelo Yahoo Finance (`.SA`), com aviso de que se trata de uma fonte não oficial e sem substituir os informes da CVM.
+- Incluído o **método Bazin** para ações, com DY mínimo editável (padrão 6%), média anual de dividendos/JCP em dinheiro dos cinco últimos anos-calendário completos e indicação explícita de cobertura parcial. Amortizações e eventos não monetários são excluídos.
+- Os tickers nas tabelas da carteira foram posteriormente restaurados para abrir a página correspondente do Investidor10 em nova aba (v6.1.27).
+- O tooltip da coluna Ativo utiliza somente o componente personalizado do projeto, evitando a duplicação com o tooltip nativo do navegador.
+- A mudança de período do gráfico consulta somente o histórico e redesenha o gráfico, sem recarregar a ficha do ativo ou a página.
+- Ajustado o contraste do seletor Minha carteira no tema claro e alinhamento vertical do campo de username na área de Segurança.
+- O token brapi permanece no servidor e é reutilizado a partir da configuração em **APIs**; credenciais não são expostas ao navegador.
+- Dados não fornecidos pela fonte permanecem indisponíveis, sem estimativas artificiais. Cotações, indicadores e informes podem depender do ticker, plano, limite e atualização de cada provedor.
+
+### Destaques da versão 6.1.19
+- Adicionada a primeira versão da página de consulta de ativos, posteriormente ampliada na v6.1.20.
+- Criada uma área de consulta por ticker, com autocomplete, cotação, histórico e indicadores, conforme os campos retornados pela brapi.
+- A consulta usa o token brapi já configurado em **APIs** e o cache de respostas do servidor; nenhuma credencial é enviada ao navegador.
+- Respostas parciais são aceitas: quando a fonte ou o plano não fornece um módulo, a interface mostra os dados disponíveis e identifica os blocos indisponíveis, sem inventar valores.
+
+### Destaques da versão 6.1.18
+- Corrigida a sobreposição do modal **Adicionar lançamento** com a navegação fixa em dispositivos móveis: o backdrop agora utiliza uma camada global superior à navegação sticky e cobre a barra durante a edição.
+- O modal passa a acompanhar a área visual disponível (`visualViewport`), ajustando sua altura quando o teclado virtual do celular é aberto ou fechado.
+- O conteúdo do formulário permanece rolável dentro do modal, com rolagem por toque e respeito às áreas seguras do dispositivo.
+- O scroll da página de fundo fica bloqueado enquanto o modal principal está aberto; a rolagem interna do formulário continua habilitada.
+- As rotas de criação de lançamento, edição de operação e criação de metas utilizam o mesmo controle de bloqueio e viewport.
+
+### Destaques da versão 6.1.17
+- Corrigido o contraste da identidade visual no tema claro. O cabeçalho, a tela de carregamento, o favicon e o ícone de toque agora alternam para variantes próprias com os elementos antes brancos em grafite escuro e o dourado original preservado.
+- Ao voltar para o tema escuro, o aplicativo restaura automaticamente os assets originais com elementos claros.
+- A troca de tema atualiza tanto o logotipo quanto o ícone do navegador e o ícone de atalho móvel; a mudança de página mantém o favicon correspondente ao tema atual.
+- Não houve alteração no desenho da marca, nos dados financeiros, bancos SQLite, credenciais Pluggy ou formato do cache.
+
+### Destaques da versão 6.1.16
+- Removido da seção **Configurações → Gerenciar usuários** o parágrafo explicativo extenso sobre permissões Master/Admin/Usuário comum. As regras de autorização e as verificações no backend permanecem inalteradas.
+- Corrigida a duplicação do botão **Adicionar lançamento** em telas móveis: a ação continua disponível no cabeçalho, enquanto o botão repetido dentro da página Resumo fica oculto até 760 px.
+- O botão **Atualizar** do Resumo e o CTA de **Adicionar lançamento** no desktop permanecem preservados.
+- Nenhuma alteração em bancos de dados, credenciais Pluggy, operações financeiras ou formato do cache.
+
+### Destaques da versão 6.1.15
+- Corrigido o seletor de carteiras em celulares: o menu agora é renderizado em uma camada global do documento, fora do cabeçalho e da navegação sticky, evitando que a barra de navegação corte ou cubra opções.
+- O menu é posicionado em relação ao botão de carteira, respeita a largura e a altura visíveis do navegador e ganha rolagem interna quando o conteúdo não cabe na tela.
+- O menu fecha com toque fora, tecla Escape ou rolagem da página; a seleção, criação, renomeação e exclusão de carteiras mantêm os mesmos fluxos e permissões.
+- Nenhuma alteração nos bancos financeiros, credenciais Pluggy, tokens compartilhados ou formato do cache.
+
+### Destaques da versão 6.1.14
+### Correção visual da v6.1.14
+- Removida do modal de gerenciamento de usuários a frase auxiliar sobre promoção/rebaixamento de permissões.
+- Mantidas integralmente as regras de autorização no backend: somente o Master pode alterar o papel de outras contas.
+- O seletor de permissão continua sendo exibido somente quando a sessão possui autorização para alterar o papel.
+
+- Campos de PIN passaram a aceitar somente dígitos ASCII (`0–9`), com bloqueio de inserção não numérica e sanitização de colagens/autopreenchimento. O backend também rejeita algarismos Unicode e valida o mesmo conjunto ASCII nas rotas de login, cadastro e alteração de PIN. A regra cobre login, primeiro acesso, criação e edição de usuários, alteração de PIN e confirmações de exclusão.
+- Padronizada a altura dos campos de texto e seletores nos formulários de Segurança e no diálogo de gerenciamento de usuários; rótulos reservam altura consistente para alinhar as caixas em duas colunas e reorganizam para uma coluna em telas estreitas.
+- Corrigida uma condição de corrida no cache de histórico patrimonial: se uma carteira for removida enquanto um worker calcula o histórico, a gravação do snapshot é descartada sem recriar diretórios excluídos nem registrar falso alerta. Erros reais de permissão e de escrita continuam sendo registrados.
+- Incluídos testes específicos para sanitização numérica, alinhamento dos formulários e descarte seguro de gravações de cache durante exclusões.
+- A confirmação de exclusões de conta e usuários utiliza diálogos próprios do Lonely Wallet, compatíveis com os temas claro e escuro, no lugar dos prompts nativos do navegador.
+- O botão **Sair** foi movido para o cabeçalho, ao lado de **Adicionar lançamento**, com rótulo simplificado e sem tooltip nativo.
+- Adicionada exclusão de carteiras adicionais. A carteira Padrão é protegida e não pode ser removida; a exclusão exige o PIN atual, remove apenas os dados e cache daquela carteira e preserva as credenciais de APIs compartilhadas e as demais carteiras.
+- Se a carteira excluída estiver selecionada, o aplicativo seleciona automaticamente outra carteira existente.
+- O Admin pode listar usuários comuns, redefinir o PIN e excluir somente usuários comuns. Renomear contas, promover/rebaixar e gerenciar outras contas Admin continuam sendo ações exclusivas do Master.
+- O painel de exclusão de conta foi harmonizado com as cores e superfícies do tema do projeto.
+
+- Reforçada a unicidade dos nomes de usuário com índice único sobre `username_norm`, sem diferenciar maiúsculas/minúsculas; criação e alteração também verificam conflitos antes de gravar, mantendo a restrição do banco como proteção contra requisições simultâneas.
+- Corrigida a abertura dos modais de criação e renomeação de carteiras: a classe `open` agora possui regra de exibição (`.modalback.open`), fazendo os formulários aparecerem corretamente. A correção também beneficia o modal de gerenciamento de usuários.
+- Corrigido o visual do card Pluggy: a borda utiliza o mesmo token `--line` dos demais cards de APIs, sem contorno branco destacado ou sombra adicional.
+- Formalizada a matriz de três papéis no código, na interface e na documentação: Master, Admin e Usuário comum.
+- Master é a primeira conta cadastrada e única; ninguém pode gerenciar sua conta. Somente o próprio Master pode alterar username/PIN ou excluir a própria conta. Se houver outras contas, a conta restante mais antiga é promovida automaticamente a Master; se ele for o último usuário, a instalação é reiniciada.
+- Admin cria somente usuários comuns, redefine PIN e exclui somente usuários comuns; não visualiza nem gerencia outros Admins ou o Master. Admin também pode apagar a própria conta.
+- O endpoint de status não revela aos usuários comuns nem aos Admins a quantidade total de outras contas da instalação.
+- Usuário comum pode redefinir seu próprio PIN e apagar a própria conta; não pode alterar username nem gerenciar outras contas.
+- A exclusão de conta própria está disponível em Configurações para todos os papéis autenticados e remove os bancos, carteiras, tokens compartilhados por usuário, conexões Pluggy e caches vinculados à conta. Backups antigos não são reescritos automaticamente.
+- Incluídas verificações de regressão para autoexclusão dos três papéis e preservação das contas não envolvidas.
+- A inicialização reconcilia o papel Master com a primeira conta criada, mantém somente um Master e normaliza papéis antigos desconhecidos para Usuário comum. A proteção por índice e triggers é refeita em uma operação de savepoint para evitar uma migração parcial.
+- A camada interna de criação também exige o contexto autenticado e a versão vigente da sessão do criador; a autorização é conferida novamente dentro da transação. Negativas de permissão retornam HTTP 403; excesso de cadastros por IP continua retornando HTTP 429.
+
+
+- Corrigido o envio do formulário de criação/renomeação de carteiras: o evento `submit` agora chama o endpoint correto, valida a resposta padronizada e atualiza o seletor após salvar.
+- A renomeação mantém a carteira selecionada e atualiza a identificação mostrada no cabeçalho.
+- O cache temporário da autenticação Pluggy agora acompanha o usuário, não a carteira. A rotação das credenciais compartilhadas invalida o token temporário em todas as carteiras daquela pessoa, sem afetar outros usuários.
+- As credenciais de APIs são compartilhadas entre as carteiras do mesmo usuário em um único cofre `tokens.db` por usuário. Os registros bancários Pluggy (`itemId`, contas, posições e transações) continuam isolados no `ativos.db` de cada carteira.
+- Uma carteira adicional começa sem operações, posições, proventos, alvos de distribuição ou conexões bancárias Pluggy; ela reutiliza somente o cofre de tokens de API da mesma conta.
+- O `DASHBOARD_CACHE_FORMAT` permanece em `28`; as alterações desta versão são de autorização de usuários e não exigem invalidar o cache financeiro.
+- Mantidos o README detalhado na raiz do pacote, o layout responsivo, a remoção do painel visual de consumo das APIs e o selo **(Recomendado)** da Pluggy.
+
+> **Importante:** o Lonely Wallet é uma ferramenta de organização e acompanhamento. Não é corretora, custodiante, instituição financeira, serviço de recomendação de investimentos ou sistema oficial de apuração tributária.
+
+
+- O cadastro de renda fixa também identifica títulos públicos Tesouro Selic (LFT), Tesouro Prefixado (LTN), Tesouro Prefixado com Juros Semestrais (NTN-F), Tesouro IPCA+ (NTN-B Principal), Tesouro IPCA+ com Juros Semestrais (NTN-B) e Tesouro IGP-M+ com Juros Semestrais (NTN-C). A atualização por indexador utiliza Selic, Prefixado, IPCA ou IGP-M conforme o título e as informações contratuais registradas.
 
 ## Principais recursos
 
@@ -1083,6 +1329,6 @@ O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distrib
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.44</strong><br>
+  <strong>Lonely Wallet v6.1.45</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

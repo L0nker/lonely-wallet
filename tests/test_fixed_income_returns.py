@@ -91,6 +91,15 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertIn("['lucro_pct','Rentabilidade'", HTML)
         self.assertIn("['ticker','variacao_pct','lucro_pct','valor_atual','saldo_liquido_estimado'", HTML)
 
+    def test_variation_pills_match_profitability_without_value_hint_underline(self):
+        daily_row = HTML.split("['variacao_dia','Variação'", 1)[1].split("['variacao_pct'", 1)[0]
+        percentage_row = HTML.split("['variacao_pct','Variação'", 1)[1].split("['lucro_pct'", 1)[0]
+        for row in (daily_row, percentage_row):
+            self.assertIn('variation-money-trigger', row)
+            self.assertNotIn('value-hint', row)
+            self.assertIn('showVariationMoneyTooltip(event,this)', row)
+        self.assertIn('.variation-pill.variation-money-trigger{cursor:help;border:0!important;text-decoration:none!important;', HTML)
+
     def test_missing_net_tax_estimate_renders_as_unavailable(self):
         self.assertIn("Dados insuficientes para calcular a rentabilidade líquida.", HTML)
         self.assertIn('fixedIncomeNetComplete=allCategoryItems.length>0&&fixedIncomeDiscountSummary.complete&&fixedIncomeInvested>0', HTML)
