@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.41</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.42</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -39,6 +39,7 @@
 - [Diagnóstico e solução de problemas](#diagnóstico-e-solução-de-problemas)
 - [API HTTP interna](#api-http-interna)
 - [Desenvolvimento e testes](#desenvolvimento-e-testes)
+  - [Preparar dependências offline](#preparar-dependências-offline)
 - [Limitações conhecidas e avisos](#limitações-conhecidas-e-avisos)
 - [Privacidade e segurança operacional](#privacidade-e-segurança-operacional)
 - [Licença](#licença)
@@ -94,6 +95,17 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.42
+
+**Base de código:** Lonely Wallet v6.1.41.
+
+- Documentado o preparo de dependências Python para instalação e validação offline, usando PowerShell e Docker Desktop.
+- Os comandos geram um `wheelhouse` com os pacotes de `requirements.txt` e suas dependências, em formato wheel, para Linux `amd64` e Python 3.12, a mesma versão declarada no Dockerfile.
+- Incluídas instruções para compactar, transferir e instalar as dependências sem acesso ao PyPI.
+- Atualizado `.dockerignore` para manter a pasta `wheelhouse/` e o ZIP temporário fora do contexto de build do Docker.
+
+Esta versão documenta o procedimento de preparação offline; ela não inclui os pacotes baixados dentro do ZIP da aplicação.
 
 ### Destaques da versão 6.1.41
 
@@ -1165,6 +1177,59 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 
 As dependências Python estão fixadas em `requirements.txt`.
 
+### Preparar dependências offline
+
+Use este procedimento quando o ambiente que executará os testes não tiver acesso ao PyPI, mas um computador Windows com Docker Desktop puder baixar os pacotes. Execute os comandos no **PowerShell**, na raiz do projeto, onde estão `requirements.txt` e `Dockerfile`.
+
+**Pré-requisitos**
+
+- Docker Desktop instalado, aberto e configurado para executar containers Linux.
+- Acesso à internet no computador que fará o download.
+- Arquivos do projeto extraídos localmente.
+
+> **Compatibilidade:** o Dockerfile desta versão utiliza Python 3.12. Por isso, use `python:3.12-slim` (e não Python 3.13) ao montar o `wheelhouse`. A opção `--platform linux/amd64` prepara wheels para a arquitetura Linux `amd64` usada pelo pacote.
+
+**1. Criar a pasta e baixar as dependências**
+
+O comando baixa os pacotes fixados em `requirements.txt` e todas as dependências indiretas. `--only-binary=:all:` solicita arquivos wheel, evitando depender de compilação de código-fonte no ambiente offline.
+
+```powershell
+New-Item -ItemType Directory -Force .\wheelhouse | Out-Null
+
+docker run --rm --platform linux/amd64 `
+  -v "${PWD}:/work" `
+  -w /work `
+  python:3.12-slim `
+  sh -lc "python -m pip download --only-binary=:all: -r requirements.txt -d wheelhouse"
+
+if ($LASTEXITCODE -ne 0) {
+  throw "Falha ao baixar as dependências. Verifique o Docker Desktop e a conexão com a internet."
+}
+```
+
+**2. Compactar o `wheelhouse`**
+
+```powershell
+Compress-Archive -Path .\wheelhouse\* `
+  -DestinationPath .\lonely-wallet-wheelhouse.zip -Force
+```
+
+O arquivo `lonely-wallet-wheelhouse.zip` contém os wheels necessários para instalar as dependências sem consultar o PyPI. Transfira esse arquivo para o ambiente Linux `amd64` com Python 3.12 que executará a validação. Ao compartilhar o pacote para suporte, anexe o ZIP gerado à conversa.
+
+**3. Instalar sem acesso à internet no ambiente Linux**
+
+Extraia o arquivo e instale usando somente os wheels locais:
+
+```bash
+unzip -o lonely-wallet-wheelhouse.zip -d wheelhouse
+python3.12 -m pip install --no-index --find-links=wheelhouse -r requirements.txt
+python3.12 -m pip check
+```
+
+`pip check` confirma se as dependências instaladas são compatíveis entre si. O `wheelhouse` gerado para Linux `amd64`/Python 3.12 não deve ser usado para instalar dependências nativas do Windows, macOS, outra arquitetura ou outra versão principal do Python.
+
+A pasta `wheelhouse/` e o arquivo `lonely-wallet-wheelhouse.zip` são artefatos temporários; não precisam ser incluídos no pacote de atualização da aplicação nem commitados no repositório.
+
 ### Executar localmente para desenvolvimento
 
 Com Python 3.12 disponível:
@@ -1255,6 +1320,6 @@ O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distrib
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.41</strong><br>
+  <strong>Lonely Wallet v6.1.42</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>
