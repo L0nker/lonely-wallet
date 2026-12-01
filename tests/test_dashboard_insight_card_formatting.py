@@ -63,6 +63,20 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertIn("const arrow=positive?'↗':'↘';", HTML)
         self.assertIn(".position-insights .insight-ranking-item .insight-highlight-pill", HTML)
 
+    def test_highlight_tooltips_use_themed_floating_tooltip_not_native_title(self):
+        start = HTML.index("function renderPositionInsights(rows){")
+        end = HTML.index("\nfunction ", start + 1)
+        renderer = HTML[start:end]
+        self.assertIn('data-hint="${safeTitle}"', renderer)
+        self.assertIn('onmouseenter="showVariationMoneyTooltip(event,this)"', renderer)
+        self.assertIn('onmousemove="moveVariationMoneyTooltip(event,this)"', renderer)
+        self.assertIn('onmouseleave="hideVariationMoneyTooltip()"', renderer)
+        self.assertIn('onfocus="showVariationMoneyTooltip(event,this)"', renderer)
+        self.assertIn('onblur="hideVariationMoneyTooltip()"', renderer)
+        self.assertNotIn('title="${escapeHTML(title)}"', renderer)
+        self.assertIn('.position-insights .insight-highlight-pill { cursor: default !important; }', HTML)
+        self.assertIn('.variation-money-floating-tooltip {', HTML)
+
 
 if __name__ == '__main__':
     unittest.main()

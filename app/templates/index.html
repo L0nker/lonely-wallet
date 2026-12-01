@@ -3241,7 +3241,8 @@ function renderPositionInsights(rows){
   const signClass=positive?'positive':'negative';
   const arrow=positive?'↗':'↘';
   const title=`Rentabilidade desde a primeira compra (${item.pluggy_primeira_compra||'histórico disponível'}): ${brl(returnValue(item))}`;
-  return `<div class="insight-ranking-item"><b>${escapeHTML(item.ticker)}</b><span class="insight-highlight-pill ${signClass}" title="${escapeHTML(title)}">${pct(value)} <span aria-hidden="true">${arrow}</span></span></div>`;
+  const safeTitle=escapeHTML(title);
+  return `<div class="insight-ranking-item"><b>${escapeHTML(item.ticker)}</b><span class="insight-highlight-pill ${signClass}" data-hint="${safeTitle}" aria-label="${safeTitle}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()">${pct(value)} <span aria-hidden="true">${arrow}</span></span></div>`;
  };
  // A classificação considera rentabilidade total (inclui proventos), mas
  // somente ativos de renda variável com cotação atual válida chegam a este ponto.
@@ -8931,4 +8932,9 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 .asset-category .data.proportional-assets-table td[data-col="variacao_dia"] .variation-money-trigger {
   cursor: default !important;
 }
+</style>
+
+<style>
+/* v6.1.47 — tooltips de Destaques da carteira usam o balão flutuante do tema. */
+.position-insights .insight-highlight-pill { cursor: default !important; }
 </style>
