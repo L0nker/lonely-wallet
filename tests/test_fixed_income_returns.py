@@ -216,9 +216,10 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertNotIn('Lucro líquido: ${brl(net-invested)}', HTML)
         self.assertNotIn('IOF estimado:', HTML)
 
-    def test_fixed_income_discount_summary_precedes_asset_count(self):
-        marker = '<span class=\"asset-category-title\"><span class=\"asset-category-icon\">${cat.icon}</span>${cat.name}</span>${fixedIncomeDiscountMetric}<span class=\"asset-category-metric\">Ativos'
-        self.assertIn(marker, HTML)
+    def test_fixed_income_discount_summary_shares_leading_cell_before_asset_count(self):
+        self.assertIn('`<span class="fixed-income-leading-group">${categoryTitleMarkup}${fixedIncomeDiscountMetric}</span>`', HTML)
+        self.assertIn('const categoryMetrics=`${categoryLeadingMarkup}<span class="asset-category-metric">Ativos', HTML)
+        self.assertIn('justify-content:space-between!important', HTML)
 
     def test_fixed_income_header_matches_standard_64px_card_height(self):
         self.assertIn('min-height:64px!important', HTML)
