@@ -2728,6 +2728,660 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 }
 
 </style>
+<style id="v6-1-48-tablet-header">
+@media (min-width: 761px) and (max-width: 1359px) {
+  /* Tablet header: brand and actions are separate rows to avoid control collisions. */
+  .top {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    gap: 9px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 10px clamp(16px, 3vw, 28px) !important;
+  }
+  .brand {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 9px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .brand-logo {
+    flex: 0 1 auto !important;
+    width: clamp(140px, 23vw, 184px) !important;
+    max-width: 30% !important;
+    height: 42px !important;
+    object-fit: contain !important;
+  }
+  .wallet-picker { margin-left: 0 !important; max-width: min(230px, 28vw) !important; min-width: 0 !important; }
+  .wallet-picker-trigger { max-width: 100% !important; min-width: 0 !important; }
+  .investidor10-link { margin-left: 0 !important; flex: 0 0 auto !important; white-space: nowrap !important; }
+  .topright {
+    display: grid !important;
+    grid-template-columns: 36px 36px minmax(0, 1fr) minmax(0, 1fr) minmax(68px, auto) !important;
+    align-items: stretch !important;
+    gap: 7px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #updated { grid-column: 1 / -1 !important; min-width: 0 !important; width: 100%; text-align: right; overflow-wrap: anywhere; }
+  .topright > .utility-btn { width: 36px !important; min-width: 36px !important; height: 38px !important; }
+  .topright > .pillbtn, .topright > .primary, .topright > .ghost {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    min-height: 38px !important;
+    height: auto !important;
+    padding: 7px 9px !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    text-align: center !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .topright > .logout-top-btn { min-width: 68px !important; }
+}
+
+</style>
+<style id="v6-1-48-mobile-proportional-layout">
+/* v6.1.48 — layout fluido, proporcional e sem sobreposição em celulares, tablets e janelas intermediárias. */
+@media (min-width: 761px) and (max-width: 1359px) {
+  main { padding-left: clamp(18px, 3vw, 30px) !important; padding-right: clamp(18px, 3vw, 30px) !important; }
+  .summary-investor10, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .charts, .prov-charts, .distribution-layout, .patrimony-overview,
+  .patrimony-category-content, .launch-distribution-layout,
+  .earnings-dashboard, .return-dashboard, .return-investor-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .position-insights { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .api-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .charts > .panel, .prov-charts > .panel, .distribution-layout > .panel { min-width: 0; }
+}
+
+@media (max-width: 760px) {
+  :root { --layout-gap: 11px; }
+  html, body {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+  body { font-size: 14px; -webkit-text-size-adjust: 100%; }
+  *, *::before, *::after { min-width: 0; }
+  img, svg, canvas, video { max-width: 100%; }
+
+  /* Cabeçalho em blocos independentes: identidade acima, ações abaixo. */
+  .top {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 9px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 10px 12px !important;
+  }
+  .brand {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 7px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .brand-logo {
+    display: block !important;
+    flex: 0 1 auto !important;
+    width: clamp(104px, 32vw, 136px) !important;
+    max-width: 42% !important;
+    height: auto !important;
+    max-height: 40px !important;
+    object-fit: contain;
+  }
+  .wallet-picker { flex: 0 1 auto !important; max-width: min(38vw, 150px) !important; min-width: 0 !important; margin-left: auto !important; }
+  .wallet-picker-trigger { display: flex; align-items: center; justify-content: center; max-width: 100% !important; min-width: 0 !important; overflow: hidden; }
+  .wallet-picker-trigger span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .investidor10-link { flex: 0 0 auto !important; margin-left: 0 !important; max-width: 100%; white-space: nowrap; }
+  .topright {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+    gap: 7px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  #updated { grid-column: 1 / -1 !important; width: 100%; max-width: 100%; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; font-size: 10px; }
+  .topright .utility-btn,
+  .topright .pillbtn,
+  .topright .primary,
+  .topright .ghost {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 42px !important;
+    height: auto !important;
+    padding: 7px 8px !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    text-align: center !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+  }
+  .topright .utility-btn { padding: 8px !important; }
+  .topright .logout-top-btn { grid-column: 1 / -1 !important; }
+
+  /* Navegação horizontal por gesto, sem quebrar em múltiplas linhas. */
+  .nav {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 40 !important;
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 5px 9px !important;
+    gap: 5px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    white-space: nowrap !important;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .nav a { flex: 0 0 auto !important; min-width: max-content !important; min-height: 43px !important; padding: 10px 11px !important; font-size: 12px !important; white-space: nowrap !important; }
+
+  main {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 12px auto 0 !important;
+    padding: 0 12px calc(28px + env(safe-area-inset-bottom)) !important;
+  }
+  .page, .page > *, .section, .grid, .panel, .card, .stat, .insight-card,
+  .charts, .prov-charts, .distribution-layout, .position-insights,
+  .summary-investor10, .earnings-dashboard, .return-dashboard,
+  .patrimony-overview, .patrimony-category-content, .launch-distribution-layout,
+  .api-grid, .security-user-grid, .formgrid { min-width: 0 !important; max-width: 100%; }
+  .pagehead {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 10px !important;
+    width: 100%;
+    margin: 0 0 14px !important;
+  }
+  .pagehead > div:first-child, .pagehead > .toolbar { width: 100%; min-width: 0; }
+  .pagehead h1 { font-size: clamp(18px, 5vw, 21px) !important; line-height: 1.2; overflow-wrap: anywhere; }
+  .pagehead .sub { font-size: 12px; line-height: 1.45; }
+  .pagehead > .toolbar { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; }
+  .pagehead > .toolbar > * { flex: 1 1 145px; min-width: 0 !important; max-width: 100%; }
+
+  /* Resumo: cards em duas colunas equilibradas; uma coluna em telas muito estreitas. */
+  .summary-investor10, .stats {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    width: 100% !important;
+    margin: 0 0 13px !important;
+  }
+  .summary-investor10 > .stat, .stats > .stat {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    min-width: 0 !important;
+    width: 100%;
+    min-height: 122px !important;
+    height: auto !important;
+    padding: 12px !important;
+    overflow: visible !important;
+  }
+  .summary-investor10 .statlabel-row { gap: 6px; align-items: flex-start; }
+  .summary-investor10 .statlabel, .summary-investor10 .statlabel-row { font-size: 10px !important; line-height: 1.3; }
+  .summary-investor10 .statvalue, .stats .statvalue {
+    max-width: 100%;
+    margin: 8px 0 6px !important;
+    font-size: clamp(15px, 4.5vw, 19px) !important;
+    line-height: 1.2 !important;
+    letter-spacing: -.25px;
+    overflow-wrap: anywhere;
+  }
+  .summary-investor10 .statdetail {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 4px 7px !important;
+    min-width: 0 !important;
+    margin-top: auto !important;
+    padding-top: 7px !important;
+    font-size: 9px !important;
+    line-height: 1.25;
+  }
+  .summary-investor10 .statdetail > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+  .summary-investor10 .statdetail b { max-width: 100%; font-size: 11px !important; line-height: 1.25; white-space: normal !important; overflow-wrap: anywhere; }
+  .summary-investor10 > .patrimony-stat-card,
+  .summary-investor10 > .stat:nth-child(2) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; column-gap: 9px !important; }
+  .summary-investor10 > .patrimony-stat-card > .statdetail,
+  .summary-investor10 > .stat:nth-child(2) > .statdetail { min-width: 0 !important; padding-top: 7px !important; gap: 4px !important; }
+  .summary-investor10 > .patrimony-stat-card > .statdetail:nth-of-type(3),
+  .summary-investor10 > .stat:nth-child(2) > .statdetail:nth-of-type(3) { grid-column: 1 !important; text-align: left !important; align-items: flex-start !important; }
+  .summary-investor10 > .patrimony-stat-card > .statdetail:nth-of-type(4),
+  .summary-investor10 > .stat:nth-child(2) > .statdetail:nth-of-type(4) { grid-column: 2 !important; text-align: right !important; align-items: flex-end !important; }
+  .summary-investor10 > .patrimony-stat-card > .statdetail:nth-of-type(4) > *,
+  .summary-investor10 > .stat:nth-child(2) > .statdetail:nth-of-type(4) > * { text-align: right !important; }
+  .summary-investor10 .statdetail-value-inline { flex-wrap: wrap !important; gap: 3px 5px !important; }
+
+  /* Gráficos ocupam toda a largura útil e seus filtros não disputam espaço com títulos. */
+  .charts, .prov-charts, .distribution-layout, .patrimony-overview,
+  .patrimony-category-content, .launch-distribution-layout,
+  .earnings-dashboard, .return-dashboard, .return-investor-layout {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 11px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .charts > .panel, .prov-charts > .panel, .distribution-layout > .panel,
+  .earnings-dashboard > *, .return-dashboard > *, .return-investor-layout > * {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 12px !important;
+  }
+  .panelhead, .sectionhead {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: flex-start !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .panelhead h2, .sectionhead h2 { min-width: 0; font-size: 14px !important; line-height: 1.3; overflow-wrap: anywhere; }
+  .charts .panelhead { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; }
+  .charts .panelhead > .toolbar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    justify-content: stretch !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 7px !important;
+  }
+  .charts .panelhead > .toolbar > *, .panelhead > select { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+  .panelhead select, .toolbar select, .toolbar input, .field input, .field select, .field textarea {
+    width: 100%;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    min-height: 42px;
+    font-size: 16px !important;
+  }
+  .toolbar { width: 100%; min-width: 0 !important; max-width: 100% !important; flex-wrap: wrap !important; gap: 7px !important; }
+  .toolbar > * { min-width: 0 !important; max-width: 100%; }
+  .toolbar > button, button.primary, button.ghost, button.pillbtn { min-height: 42px; max-width: 100%; white-space: normal; }
+  .chartbox, .charts > .panel:first-child .chartbox {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: clamp(190px, 58vw, 245px) !important;
+    min-height: 0 !important;
+    flex: 0 0 auto !important;
+  }
+  .chartbox.small, .charts > .allocation-panel .allocation-content .chartbox.small {
+    width: 100% !important;
+    max-width: 230px !important;
+    height: 190px !important;
+    min-height: 0 !important;
+    margin: 0 auto !important;
+  }
+  .allocation-content, .charts > .allocation-panel .allocation-content {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    justify-items: stretch !important;
+    align-items: center !important;
+    gap: 9px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+  }
+  .allocation-legend, .charts > .allocation-panel .allocation-legend {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .chart-footnote { font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+
+  /* Cards de leitura rápida: o ranking ganha largura integral para acomodar as quatro posições. */
+  .position-insights {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 9px !important;
+    width: 100% !important;
+    margin: 10px 0 18px !important;
+  }
+  .position-insights > .insight-card {
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+    width: 100%;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 11px !important;
+    overflow: visible !important;
+  }
+  .insight-title { min-height: 0 !important; align-items: flex-start !important; gap: 6px !important; font-size: 11px !important; line-height: 1.3; }
+  .insight-title .info-tip { flex: 0 0 16px; margin-left: auto; }
+  .insight-main { min-width: 0; font-size: 17px !important; line-height: 1.2; overflow-wrap: anywhere; }
+  .insight-sub { min-width: 0; font-size: 10px !important; line-height: 1.4; overflow-wrap: anywhere; }
+  .insight-profit-summary { grid-template-columns: minmax(0, 1fr) auto !important; gap: 6px !important; }
+  .insight-profit-counts { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 6px !important; }
+  .insight-profit-counts button { width: 100%; min-width: 0 !important; padding: 6px 4px !important; font-size: 9px !important; line-height: 1.25; white-space: normal; }
+  .insight-action { width: 100%; min-height: 40px; margin-top: auto; }
+  .insight-recent-row { min-width: 0; gap: 6px !important; }
+  .insight-recent-row > div { min-width: 0; }
+  .insight-recent-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .insight-recent-row time { flex: 0 0 auto; font-size: 9px; }
+  .insight-ranking-split { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; gap: 12px !important; min-height: 0 !important; }
+  .insight-ranking-column { min-width: 0 !important; width: 100%; }
+  .insight-ranking-items { gap: 8px !important; }
+  .insight-ranking-item { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 5px !important; min-width: 0 !important; }
+  .insight-ranking-item b { min-width: 0 !important; font-size: 12px !important; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .insight-ranking-item .insight-highlight-pill { flex: 0 0 auto !important; font-size: 9px !important; padding: 3px 5px !important; }
+
+  /* Cabeçalhos de classe: mostram apenas os indicadores que cabem sem compressão. */
+  .summary-position-groups, .position-groups { display: grid; gap: 9px !important; width: 100% !important; min-width: 0 !important; }
+  .summary-assets-head { margin: 18px 0 9px !important; }
+  .summary-assets-head h2 { font-size: 16px !important; }
+  .position-category-head, .summary-position-groups .summary-category-head {
+    display: grid !important;
+    grid-template-columns: 25px minmax(0, 1fr) !important;
+    gap: 5px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 3px 5px !important;
+  }
+  .position-category-move { width: 24px !important; min-width: 24px !important; gap: 3px !important; }
+  .position-category-arrow { width: 22px !important; height: 22px !important; flex-basis: 22px !important; }
+  .asset-category-head, .summary-position-groups .summary-category-toggle {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, .62fr) minmax(0, .88fr) 18px !important;
+    gap: 5px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 10px 6px !important;
+    align-items: center !important;
+  }
+  .summary-position-groups .summary-category-toggle .asset-category-metric:nth-of-type(n+4),
+  .asset-category-head .asset-category-metric:nth-of-type(n+4) { display: none !important; }
+  .asset-category-title { min-width: 0 !important; gap: 5px !important; font-size: 11px !important; line-height: 1.2; overflow-wrap: anywhere; }
+  .asset-category-icon { flex: 0 0 22px; width: 22px !important; height: 22px !important; }
+  .asset-category-metric { min-width: 0 !important; font-size: 9px !important; line-height: 1.2 !important; overflow-wrap: anywhere; }
+  .asset-category-metric b { min-width: 0 !important; font-size: 10px !important; line-height: 1.2 !important; white-space: normal !important; overflow-wrap: anywhere; }
+  .fixed-income-leading-group { min-width: 0 !important; width: 100% !important; gap: 4px !important; }
+  .fixed-income-leading-group > .asset-category-title { min-width: 0 !important; flex: 1 1 auto !important; }
+  .fixed-income-leading-group > .fixed-income-discount-total { display: none !important; }
+  .fixed-income-category-head > .asset-category-metric:nth-of-type(2) { display: block !important; }
+  .asset-category-chevron { justify-self: center; }
+
+  /* As tabelas preservam colunas e rolam dentro do próprio quadro, nunca sobre a página. */
+  .tablewrap, .asset-category .tablewrap, .summary-position-groups .asset-category .tablewrap,
+  .operation-group .tablewrap, .imported-balance-class .tablewrap, .table-responsive {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .asset-category .data.proportional-assets-table,
+  .summary-position-groups .asset-category .data.proportional-assets-table {
+    display: table !important;
+    width: max-content !important;
+    min-width: 1050px !important;
+    max-width: none !important;
+    table-layout: fixed !important;
+    white-space: nowrap !important;
+  }
+  .tablewrap table.data, .operation-group .data, .imported-balance-class .data,
+  .opportunity-table, .transaction-modal-table {
+    width: max-content !important;
+    min-width: 680px !important;
+    max-width: none !important;
+    table-layout: auto !important;
+    white-space: nowrap !important;
+  }
+  .tablewrap table.data:has(th:nth-child(8)) { min-width: 800px !important; }
+  .tablewrap table.data:has(th:nth-child(11)) { min-width: 930px !important; }
+  .tablewrap table.data:has(th:nth-child(14)) { min-width: 1050px !important; }
+  .data th, .data td { padding: 9px 7px !important; font-size: 10px !important; white-space: nowrap !important; overflow-wrap: normal !important; }
+  .summary-assets-pagination, .operation-group-pagination, .my-prov-pagination,
+  .opportunity-pagination, .modal-pagination { display: flex !important; flex-wrap: wrap !important; justify-content: center !important; gap: 5px !important; }
+  .summary-assets-pagination button, .operation-group-pagination button,
+  .my-prov-pagination button, .opportunity-pagination button, .modal-pagination button { min-width: 36px; min-height: 36px; }
+
+  /* Páginas secundárias: filtros, cards e formulários fluem em uma coluna. */
+  .earnings-summary, .earnings-distribution, .return-investor-sidebar,
+  .return-sidebar, .patrimony-overview-metrics, .goal-dashboard-metrics,
+  .distribution-comparison, .distribution-editor, .distribution-chart,
+  .launch-distribution-chart, .launch-distribution-legend,
+  .api-grid, .security-user-grid, .security-panel-grid,
+  .pluggy-manager-content, .pluggy-clear-section, .prov-distribution-content {
+    grid-template-columns: minmax(0, 1fr) !important;
+    min-width: 0 !important;
+  }
+  .earnings-summary { display: block !important; height: auto !important; }
+  .earnings-summary-block { min-width: 0; padding: 11px 0 !important; }
+  .earnings-main, .earnings-sidebar, .earnings-main > .panel { min-width: 0 !important; width: 100% !important; }
+  .earnings-head .toolbar, .earnings-history-toolbar, .my-provents-toolbar,
+  .earnings-main .panelhead > .toolbar {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    gap: 7px !important;
+  }
+  .earnings-head .toolbar > *, .earnings-history-toolbar > *, .my-provents-toolbar > * { min-width: 0 !important; max-width: 100% !important; width: 100% !important; }
+  .earnings-main-chart, .return-main-chart, .prov-distribution-chart,
+  .distribution-chartbox, .patrimony-overview-chart, .patrimony-category-chart { width: 100% !important; max-width: 100% !important; height: 230px !important; min-height: 0 !important; }
+  .return-investor-head, .earnings-head { align-items: flex-start !important; flex-direction: column !important; }
+  .return-investor-filters, .earnings-head .toolbar { width: 100% !important; }
+  .return-investor-filters select, .earnings-head select { min-width: 0 !important; width: 100% !important; }
+  .distribution-row { grid-template-columns: minmax(0, 1fr) 34px minmax(52px, 64px) 34px 34px !important; gap: 4px !important; }
+  .distribution-name { min-width: 0 !important; overflow-wrap: anywhere; }
+  .distribution-row button { width: 34px !important; height: 34px !important; min-height: 34px !important; }
+  .distribution-add { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; }
+  .distribution-add > * { width: 100% !important; min-width: 0 !important; }
+  .formgrid, .goal-wizard-grid, .goal-wizard-grid.two, .api-credential-fields,
+  .security-user-grid, .security-pin-grid { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
+  .formgrid > .full, .operation-form .full, .goal-wizard-grid > .full { grid-column: 1 / -1 !important; }
+  .field, .field label, .field input, .field select, .field textarea { width: 100%; min-width: 0 !important; max-width: 100% !important; }
+  .api-provider-card, .security-panel, .pluggy-manager-section { min-width: 0 !important; width: 100%; padding: 12px !important; }
+  .api-provider-head { flex-wrap: wrap !important; align-items: flex-start !important; }
+  .api-provider-actions { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; width: 100% !important; }
+  .api-provider-actions > * { width: 100% !important; min-width: 0 !important; max-width: 100% !important; }
+  .tax-tabs { display: flex !important; flex-wrap: nowrap !important; overflow-x: auto !important; max-width: 100%; }
+  .tax-tabs button { flex: 0 0 auto; min-height: 42px; }
+
+  /* Modais e menus flutuantes permanecem dentro da área visível do celular. */
+  .modalback, .utility-modal-back {
+    position: fixed !important;
+    top: var(--lw-mobile-visual-top, 0px) !important;
+    right: 0 !important; bottom: auto !important; left: 0 !important;
+    width: 100vw !important;
+    height: var(--lw-mobile-visual-height, 100dvh) !important;
+    max-height: var(--lw-mobile-visual-height, 100dvh) !important;
+    padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) !important;
+    align-items: flex-end !important;
+    justify-content: center !important;
+    overflow: hidden !important;
+    overscroll-behavior: contain;
+  }
+  .modalback > .modal, .modalback .modal, .utility-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: min(calc(var(--lw-mobile-visual-height, 100dvh) - 16px), 900px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    padding: 15px !important;
+    margin: 0 auto !important;
+    border-radius: 17px 17px 11px 11px !important;
+    overscroll-behavior: contain;
+  }
+  .modalhead { position: sticky; top: -15px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 4px 0 9px; background: var(--panel); }
+  .modalhead h2 { min-width: 0; font-size: 16px !important; line-height: 1.3; overflow-wrap: anywhere; }
+  .close { flex: 0 0 40px; width: 40px; height: 40px; }
+  .modalactions { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .modalactions button { min-width: 0 !important; min-height: 44px; white-space: normal; }
+  .pluggy-manager-overlay { align-items: flex-end !important; padding: 7px !important; }
+  .pluggy-manager-dialog { width: 100% !important; max-width: 100% !important; max-height: calc(100dvh - 14px) !important; overflow-y: auto !important; padding: 13px !important; border-radius: 17px 17px 11px 11px !important; }
+  .pluggy-manager-content { grid-template-columns: minmax(0, 1fr) !important; }
+  .pluggy-manager-section { width: 100% !important; min-width: 0 !important; }
+  .pluggy-clear-actions { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; width: 100% !important; }
+  .pluggy-clear-actions > * { width: 100% !important; min-width: 0 !important; }
+
+  .footer { padding: 18px 8px calc(18px + env(safe-area-inset-bottom)); font-size: 10px; line-height: 1.5; text-align: center; }
+  .info-tip::after, .value-hint::after { max-width: min(300px, calc(100vw - 28px)) !important; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 560px) {
+  /* O ranking usa toda a largura; isso evita comprimir ticker e percentual. */
+  .position-insights > .insight-card:nth-child(1),
+  .position-insights > .insight-card:nth-child(2),
+  .position-insights > .insight-card:nth-child(3),
+  .position-insights > .insight-card:nth-child(4) { grid-column: 1 / -1 !important; }
+  .position-insights .insight-ranking-split { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 16px !important; }
+  .position-insights .insight-ranking-item b { font-size: 12px !important; }
+  .position-insights .insight-ranking-item .insight-highlight-pill { font-size: 10px !important; padding: 3px 7px !important; }
+  .summary-investor10 > .stat { min-height: 116px !important; }
+  .summary-investor10 > .patrimony-stat-card,
+  .summary-investor10 > .stat:nth-child(4) { grid-column: 1 / -1 !important; }
+  .panel { padding: 11px !important; }
+  .pagehead h1 { font-size: 19px !important; }
+  .earnings-main-chart, .return-main-chart { height: 215px !important; }
+}
+
+@media (max-width: 380px) {
+  main { padding-left: 9px !important; padding-right: 9px !important; }
+  .top { padding-left: 9px !important; padding-right: 9px !important; }
+  .brand-logo { width: clamp(96px, 30vw, 116px) !important; }
+  .wallet-picker { max-width: 35vw !important; }
+  .wallet-picker-trigger { padding: 5px 6px !important; font-size: 10px !important; }
+  .investidor10-link { padding: 5px 6px !important; font-size: 10px !important; }
+  .summary-investor10, .stats { grid-template-columns: minmax(0, 1fr) !important; }
+  .summary-investor10 > .stat { min-height: 104px !important; }
+  .position-insights { grid-template-columns: minmax(0, 1fr) !important; }
+  .position-insights > .insight-card:nth-child(n) { grid-column: 1 !important; }
+  .position-insights .insight-ranking-split { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px !important; }
+  .asset-category-head, .summary-position-groups .summary-category-toggle {
+    grid-template-columns: minmax(0, 1fr) minmax(0, .62fr) minmax(0, .82fr) 17px !important;
+    gap: 4px !important;
+    padding: 9px 4px !important;
+  }
+  .asset-category-title { font-size: 10px !important; gap: 4px !important; }
+  .asset-category-metric { font-size: 8px !important; }
+  .asset-category-metric b { font-size: 9px !important; }
+  .position-category-head, .summary-position-groups .summary-category-head { grid-template-columns: 23px minmax(0, 1fr) !important; gap: 3px !important; }
+  .position-category-move { width: 22px !important; min-width: 22px !important; }
+  .position-category-arrow { width: 20px !important; height: 20px !important; flex-basis: 20px !important; }
+  .charts .panelhead > .toolbar { grid-template-columns: minmax(0, 1fr) !important; }
+  .insight-profit-counts { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .modalactions { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+@media (max-width: 320px) {
+  .topright { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .topright .pillbtn, .topright .primary { font-size: 10px !important; padding-left: 5px !important; padding-right: 5px !important; }
+  .position-insights .insight-ranking-split { grid-template-columns: minmax(0, 1fr) !important; }
+  .summary-position-groups .summary-category-toggle,
+  .asset-category-head { grid-template-columns: minmax(0, 1fr) 17px !important; }
+  .summary-position-groups .summary-category-toggle .asset-category-metric,
+  .asset-category-head .asset-category-metric { display: none !important; }
+  .fixed-income-category-head > .asset-category-metric:nth-of-type(2) { display: none !important; }
+}
+</style>
+
+<style id="v6-1-48-fluid-viewport-refinements">
+/* Fluid sizing: gutters, spacing and controls scale continuously between viewport ranges. */
+@media (max-width: 760px) {
+  main {
+    padding-left: clamp(9px, 3vw, 12px) !important;
+    padding-right: clamp(9px, 3vw, 12px) !important;
+  }
+  .summary-investor10, .stats, .position-insights, .charts, .prov-charts,
+  .distribution-layout, .patrimony-overview, .patrimony-category-content {
+    column-gap: clamp(8px, 2.2vw, 11px) !important;
+    row-gap: clamp(9px, 2.5vw, 13px) !important;
+  }
+  .panel, .card, .insight-card { border-radius: clamp(11px, 2.8vw, 15px) !important; }
+  .summary-investor10 > .stat, .position-insights > .insight-card,
+  .charts > .panel, .prov-charts > .panel { padding: clamp(10px, 2.7vw, 13px) !important; }
+}
+
+/* A second insight column is only activated when each card has enough room. */
+@media (min-width: 520px) and (max-width: 760px) {
+  .position-insights {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+  }
+  .position-insights > .insight-card:nth-child(1),
+  .position-insights > .insight-card:nth-child(3),
+  .position-insights > .insight-card:nth-child(4) { grid-column: auto !important; }
+  .position-insights > .insight-card:nth-child(2) { grid-column: 1 / -1 !important; }
+  .position-insights .insight-ranking-split { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+}
+
+/* Tablet portrait stays stacked; once both chart panels can retain useful width they sit side by side. */
+@media (min-width: 861px) and (max-width: 1359px) {
+  .charts, .prov-charts {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) !important;
+    align-items: stretch !important;
+  }
+  .charts > .panel, .prov-charts > .panel { min-width: 0 !important; }
+  .charts > .panel .chartbox, .prov-charts > .panel .chartbox {
+    height: clamp(220px, 27vw, 290px) !important;
+    min-height: 0 !important;
+  }
+  .charts > .allocation-panel .chartbox.small,
+  .prov-charts > .allocation-panel .chartbox.small {
+    width: min(100%, 210px) !important;
+    height: clamp(170px, 21vw, 205px) !important;
+    margin-inline: auto !important;
+  }
+}
+
+@media (max-width: 519px) {
+  .position-insights { grid-template-columns: minmax(0, 1fr) !important; }
+  .position-insights > .insight-card:nth-child(n) { grid-column: 1 / -1 !important; }
+}
+</style>
+
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
