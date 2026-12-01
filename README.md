@@ -3,7 +3,7 @@
   <h1>Lonely Wallet</h1>
   <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
   <p>
-    <strong>Versão 6.1.39</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
+    <strong>Versão 6.1.40</strong> · Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
 </div>
 
@@ -94,6 +94,16 @@ A aplicação reúne em uma única interface:
 - proteção de acesso por PIN.
 
 O servidor local é a fonte central dos dados. Cada usuário entra com username + PIN; dentro da conta pode alternar entre até três carteiras. Os dados financeiros e as conexões bancárias Pluggy são isolados por carteira. As credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário, mas não entre usuários. O mesmo usuário pode acessar suas carteiras em diferentes dispositivos, sem duplicar os dados.
+
+### Destaques da versão 6.1.40
+
+**Base de código:** Lonely Wallet v6.1.39.
+
+- O card “Patrimônio total” ganhou a métrica secundária “Patrimônio total com descontos”, calculada a partir do patrimônio total atual, substituindo somente o saldo bruto de Renda Fixa pela soma dos respectivos saldos líquidos estimados.
+- A métrica considera todas as posições de Renda Fixa da carteira, não apenas as linhas visíveis ou a página atual. Se alguma aplicação não possuir saldo líquido confiável, o total ajustado é exibido como indisponível, sem somar valores parciais.
+- “Patrimônio total com descontos” fica na coluna esquerda e “Valor investido” na coluna direita, com tipografia e disposição em duas colunas equivalentes aos detalhes do card “Lucro total”.
+- Mantidas as dimensões dos cards de resumo; a alteração reorganiza somente o conteúdo interno do card Patrimônio total.
+- Adicionados testes de regressão para substituição do saldo bruto de renda fixa pelo líquido, carteiras sem renda fixa, saldos incompletos e apresentação das duas métricas.
 
 ### Destaques da versão 6.1.38
 
@@ -1235,6 +1245,6 @@ O pacote atual não inclui um arquivo `LICENSE`. Portanto, a licença de distrib
 ---
 
 <div align="center">
-  <strong>Lonely Wallet v6.1.38</strong><br>
+  <strong>Lonely Wallet v6.1.40</strong><br>
   Controle pessoal de investimentos · Dados persistidos no servidor do usuário
 </div>

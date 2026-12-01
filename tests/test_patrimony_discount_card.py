@@ -1,0 +1,36 @@
+from pathlib import Path
+import unittest
+
+HTML = (Path(__file__).resolve().parents[1] / "app/templates/index.html").read_text(encoding="utf-8")
+
+
+class PatrimonyDiscountCardTests(unittest.TestCase):
+    def test_adjusted_patrimony_replaces_only_fixed_income_gross_total(self):
+        self.assertIn("calculatePatrimonyWithDiscountedFixedIncome(state.itens||[],summaryPatrimony)", HTML)
+        self.assertIn("return Number((base-fixedGross+discounted.total).toFixed(2));", HTML)
+
+    def test_card_shows_adjusted_patrimony_left_and_invested_value_right(self):
+        marker = '<div class="card stat patrimony-stat-card">'
+        self.assertIn(marker, HTML)
+        start = HTML.index(marker)
+        end = HTML.index('</div>\n <div class="card stat">', start)
+        card = HTML[start:end]
+        self.assertLess(card.index('Patrimônio total com descontos'), card.index('Valor investido'))
+        self.assertIn("summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)", card)
+        self.assertIn('${brl(summaryApplied)}', card)
+
+    def test_card_uses_same_two_column_detail_pattern_as_total_profit(self):
+        self.assertIn('.summary-investor10>.patrimony-stat-card{', HTML)
+        self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr));', HTML)
+        self.assertIn('.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3){grid-column:1;grid-row:3}', HTML)
+        self.assertIn('.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4){grid-column:2;grid-row:3}', HTML)
+
+    def test_summary_card_dimensions_are_not_overridden_by_new_rules(self):
+        css = HTML[HTML.rfind('/* v6.1.40 — detalhes do patrimônio'):]
+        import re
+        self.assertIsNone(re.search(r"(?:^|[;{])\s*(?:min-|max-)?height\s*:", css, re.M))
+        self.assertIsNone(re.search(r"(?:^|[;{])\s*width\s*:", css, re.M))
+
+
+if __name__ == "__main__":
+    unittest.main()
