@@ -40,6 +40,13 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         for title in ('Destaques da carteira', 'Posições no lucro', 'Oportunidades de compra'):
             self.assertIn(f'<div class="insight-title">{title}', HTML)
 
+    def test_highlight_best_and_worst_positions_use_opposite_edges(self):
+        self.assertIn('.position-insights .insight-highlight-column:first-child{', HTML)
+        self.assertIn('.position-insights .insight-highlight-column:nth-child(2){', HTML)
+        right = HTML.split('.position-insights .insight-highlight-column:nth-child(2){', 1)[1].split('}', 1)[0]
+        self.assertIn('align-items:flex-end', right)
+        self.assertIn('text-align:right', right)
+
 
 if __name__ == '__main__':
     unittest.main()

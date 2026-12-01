@@ -1,5 +1,36 @@
 <!doctype html>
-<html lang="pt-br" class="dashboard-wait-lock"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14161d"><style>html,body{background:#14161d;color-scheme:dark}html.light-theme,html.light-theme body{background:#f3f5f8!important;color-scheme:light!important}</style><script>try{if(localStorage.getItem('lonelyWalletLightTheme')==='1')document.documentElement.classList.add('light-theme');}catch(e){}</script><title>Lonely Wallet | Investimentos</title><link id="appFavicon" rel="icon" type="image/png" href="/static/lonely-wallet-favicon.png"><link id="appAppleTouchIcon" rel="apple-touch-icon" href="/static/lonely-wallet-favicon.png">
+<html lang="pt-br" class="dashboard-wait-lock"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14161d"><style>html,body{background:#14161d;color-scheme:dark}html.light-theme,html.light-theme body{background:#f3f5f8!important;color-scheme:light!important}
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
+</style><script>try{if(localStorage.getItem('lonelyWalletLightTheme')==='1')document.documentElement.classList.add('light-theme');}catch(e){}</script><title>Lonely Wallet | Investimentos</title><link id="appFavicon" rel="icon" type="image/png" href="/static/lonely-wallet-favicon.png"><link id="appAppleTouchIcon" rel="apple-touch-icon" href="/static/lonely-wallet-favicon.png">
 
 {% if chart_assets.chartjs_available %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='vendor/chart-fallback.js') }}"></script>
@@ -1995,6 +2026,37 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 .statlabel-row .info-tip,.insight-title .info-tip{
  cursor:default !important;
 }
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style><style>
 
 /* v3.3.20: tooltip financeiro global e sem realce da célula de variação. */
@@ -2037,6 +2099,37 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 .fixed-income-net-value{cursor:default;text-decoration:none}
 .price-update-tooltip-trigger{cursor:default !important;text-decoration:none;border:0}
 .price-update-tooltip-trigger:focus{outline:1px solid var(--line,#3b4352);outline-offset:2px;border-radius:3px}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style id="v4-2-17-tooltip-and-asset-layout-fixes">
@@ -2096,6 +2189,37 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
   white-space: nowrap !important;
   text-align: left !important;
 }
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 
@@ -2532,6 +2656,37 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 @media (prefers-reduced-motion: reduce) {
   .nav { scroll-behavior: auto !important; }
 }
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style id="v6-1-16-mobile-summary-action">
@@ -2539,6 +2694,37 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 @media (max-width: 760px) {
   #page-resumo .summary-mobile-duplicate-action { display: none !important; }
 }
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
@@ -6888,6 +7074,37 @@ const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional',
   background-color: var(--table-hover) !important;
   box-shadow: none !important;
 }
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -6926,6 +7143,37 @@ const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional',
 .security-user-grid .field input{width:100%;min-height:42px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:11px 13px}
 @media(max-width:620px){.wallet-picker{margin-left:6px;max-width:45vw}.wallet-picker-trigger{font-size:12px;padding:5px 8px}.wallet-picker-menu{max-width:calc(100vw - 24px)}.security-user-grid{grid-template-columns:minmax(0,1fr)} }
 @media(max-width:380px){.wallet-picker{max-width:38vw}.wallet-picker-trigger{gap:4px;padding:5px 6px;font-size:11px}}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style id="v6-1-30-investidor10-shortcut">
@@ -6935,6 +7183,37 @@ const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional',
 .investidor10-link:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media(max-width:760px){.brand{gap:6px!important;flex-wrap:nowrap}.wallet-picker{margin-left:4px;max-width:clamp(96px,31vw,138px)}.investidor10-link{margin-left:2px;min-height:34px;padding:6px 8px;font-size:11px;gap:4px}}
 @media(max-width:380px){.brand-logo{width:108px!important}.wallet-picker{max-width:94px}.wallet-picker-trigger{max-width:100%;font-size:10px;padding:5px 6px}.investidor10-link{padding:5px 6px;font-size:10px;gap:3px}}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -6952,6 +7231,37 @@ const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional',
 #page-seguranca .security-user-grid{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;row-gap:12px;}
 #page-seguranca .security-user-grid>.full{grid-column:1/-1;}
 @media(max-width:620px){ #page-seguranca .security-user-grid{grid-template-columns:minmax(0,1fr)}#page-seguranca .security-user-grid>.full{grid-column:1}}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style id="v6-1-31-investidor10-light-theme-and-tooltip">
@@ -6959,6 +7269,37 @@ const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional',
 body.light-theme .investidor10-link,html.light-theme .investidor10-link{background:var(--panel)!important;border-color:var(--line)!important;color:var(--text)!important;box-shadow:none!important;}
 body.light-theme .investidor10-link:hover,html.light-theme .investidor10-link:hover{background:var(--panel2)!important;border-color:var(--line)!important;color:var(--text)!important;}
 body.light-theme .investidor10-link span,html.light-theme .investidor10-link span{color:inherit!important;opacity:.72;}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -6974,6 +7315,37 @@ html.light-theme .wallet-picker-trigger:hover{background:var(--panel2)!important
 #securityUsernameEditor>.field{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;gap:6px;align-self:end;}
 #securityUsernameEditor>.field label{display:flex;align-items:center;min-height:34px;height:34px;line-height:1.35;box-sizing:border-box;margin:0;}
 #securityUsernameEditor>.field input{display:block;width:100%;height:44px;min-height:44px;box-sizing:border-box;margin:0;padding:10px 12px;line-height:20px;}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 
@@ -7229,6 +7601,37 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 .insight-recent-empty{font-size:11px;color:var(--muted);padding:12px 0}
 
 
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -7238,6 +7641,37 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 .value-hint.positive::after{border-color:color-mix(in srgb,var(--green) 65%,var(--line))!important}
 .value-hint.negative::after{border-color:color-mix(in srgb,var(--red) 65%,var(--line))!important}
 .category-metric-placeholder{visibility:hidden;pointer-events:none}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -7246,6 +7680,37 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 .asset-category-metric b.metric-change.red{color:var(--red)!important}
 .proportional-assets-table .variation-pill.positive{background:rgba(0,190,145,.17)!important;color:#00d4a0!important}
 .proportional-assets-table .variation-pill.negative{background:rgba(232,91,121,.18)!important;color:#ff7894!important}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -7296,6 +7761,37 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 }
 .asset-category .data.proportional-assets-table td[data-col="variacao_dia"] .variation-pill.value-hint.positive::after{border-color:var(--green)!important}
 .asset-category .data.proportional-assets-table td[data-col="variacao_dia"] .variation-pill.value-hint.negative::after{border-color:var(--red)!important}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -7357,6 +7853,37 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 .pluggy-clear-actions select{width:220px;max-width:100%;min-width:0}
 @media(max-width:760px){.pluggy-manager-content{grid-template-columns:minmax(0,1fr)}.pluggy-clear-section{align-items:flex-start}.pluggy-clear-actions{justify-content:flex-start;flex-wrap:wrap}}
 @media(max-width:520px){.pluggy-manager-overlay{padding:8px}.pluggy-manager-dialog{width:100%;max-height:96vh;padding:14px}.pluggy-manager-section{padding:12px;align-items:stretch}.pluggy-manager-content .pluggy-auto-sync-control{align-items:flex-start;flex-direction:column}.pluggy-manager-content .pluggy-auto-sync-control select{width:100%;max-width:none}.pluggy-clear-actions{width:100%;flex-direction:column;align-items:stretch}.pluggy-clear-actions select,.pluggy-clear-actions button{width:100%}}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -7386,6 +7913,37 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
   .return-stat-card .return-spark-grid{gap:10px;padding:0 3px}
 }
 
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style>
@@ -7393,6 +7951,37 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 .return-stat-card .return-spark-item{justify-items:center;text-align:center}
 .return-stat-card .return-spark-item>b{justify-self:center;margin-inline:auto;text-align:center}
 .return-stat-card .return-spark-item.spark-empty::after{content:none;display:none}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 
@@ -7428,6 +8017,37 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 #page-seguranca .security-panel .notice{max-width:none;margin-top:20px;background:#28251f;border-color:#4b4536;color:#d8c49d}
 #page-seguranca .security-panel .badge{white-space:nowrap}
 @media(max-width:620px){ #page-seguranca .security-panel{padding:16px}#page-seguranca .security-panel #securityPinActions{grid-template-columns:1fr}#page-seguranca .security-panel #securityPinActions .field.full{grid-column:1}#page-seguranca .security-panel .toolbar button{flex:1 1 auto}}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 
@@ -7548,6 +8168,37 @@ body.privacy-mode .variation-money-floating-tooltip{filter:blur(7px)!important}
     font-size:11px;
     padding:8px 10px;
   }
+}
+
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
 }
 
 </style>
@@ -7763,6 +8414,37 @@ body.light-theme .launch-distribution-row,body.light-theme .launch-distribution-
   .fixed-income-category-head .asset-category-metric b{font-size:11px}
 }
 
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 
@@ -7778,6 +8460,37 @@ body.light-theme #page-seguranca .security-delete-zone .danger-badge{background:
 body.light-theme #page-seguranca .security-delete-zone button.danger{background:#b42340;border-color:#9f1d36;color:#fff}
 @media(max-width:620px){ #page-seguranca .security-delete-zone{padding:14px}#page-seguranca .security-delete-zone button.danger{width:100%;white-space:normal}}
 
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 
@@ -7785,6 +8498,37 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 
 <style id="v6-1-30-navigation-focus">
 .nav a:focus-visible{outline:2px solid var(--blue);outline-offset:-3px;border-radius:6px}
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style id="v6-1-36-fixed-income-card-alignment">
@@ -7857,6 +8601,37 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
  .fixed-income-category-head .asset-category-metric{font-size:9px!important;line-height:1.2!important}
  .fixed-income-category-head .asset-category-metric b{font-size:11px!important}
 }
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>
 
 <style id="v6-1-38-fixed-income-shared-column-alignment">
@@ -8040,4 +8815,35 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
   min-height:40px;
   padding:8px 0;
 }
+
+
+/* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(3){
+  align-items:flex-start;
+  text-align:left;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4){
+  align-items:flex-end;
+  text-align:right;
+}
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4)>b,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>span,
+.summary-investor10>.stat:nth-child(2)>.statdetail:nth-of-type(4)>b{
+  text-align:right;
+}
+.position-insights .insight-highlight-column:first-child{
+  align-items:flex-start;
+  text-align:left;
+}
+.position-insights .insight-highlight-column:nth-child(2){
+  align-items:flex-end;
+  text-align:right;
+}
+.position-insights .insight-highlight-column:nth-child(2) .insight-highlight-pill{
+  align-self:flex-end;
+}
+
 </style>

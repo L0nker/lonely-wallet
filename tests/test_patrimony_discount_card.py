@@ -38,6 +38,11 @@ class PatrimonyDiscountCardTests(unittest.TestCase):
             self.assertIsNone(re.search(r"(?:^|[;{])\s*(?:min-|max-)?height\s*:", rule, re.M))
             self.assertIsNone(re.search(r"(?:^|[;{])\s*width\s*:", rule, re.M))
 
+    def test_right_detail_column_is_anchored_to_card_right_edge(self):
+        self.assertIn('.summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(4),', HTML)
+        self.assertIn('align-items:flex-end;', HTML)
+        self.assertIn('text-align:right;', HTML)
+
 
 if __name__ == "__main__":
     unittest.main()
