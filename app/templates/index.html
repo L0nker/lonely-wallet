@@ -1637,7 +1637,7 @@ body.light-theme .insight-highlight-pill.negative{background:var(--panel2);color
 .prov-distribution-list{display:grid;gap:2px;max-height:380px;overflow:auto}
 .prov-distribution-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 7px;border-radius:5px;font-size:12px;position:relative}
 .prov-distribution-item:hover{background:var(--panel2)}
-.prov-distribution-item:hover:after{content:attr(data-tooltip);position:absolute;z-index:8;left:12px;top:calc(100% + 3px);padding:8px 10px;border:1px solid var(--muted);border-radius:6px;background:var(--panel2);color:var(--text);box-shadow:0 5px 18px #0003;white-space:nowrap;font-size:12px;pointer-events:none}
+.prov-distribution-item:focus-visible{outline:1px solid var(--blue);outline-offset:2px}
 .prov-distribution-item span:first-child{display:flex;align-items:center;gap:8px;min-width:0}
 .prov-distribution-item i{width:13px;height:13px;border-radius:3px;flex:none}
 .prov-distribution-switch{display:flex;justify-content:center;margin:0 0 12px}
@@ -5213,7 +5213,8 @@ function setProvDistributionMode(mode){
   const typeKey=categoryKeyFromName(item.name)||item.name;
   const displayName=provDistributionMode==='tipo'?(labels[typeKey]||item.name):item.name;
   const assetLogo=provDistributionMode==='ativo'?assetLogoMarkup(item.name,item.type||'outros') : '';
-  return `<div class="prov-distribution-item" data-tooltip="${itemDescription}: ${brl(item.value)}"><span class="prov-distribution-item-name"><i style="background:${item.color}"></i>${assetLogo}<span class="prov-distribution-label">${escapeHTML(displayName)}</span></span><b>${pct(total?item.value/total*100:0)}</b></div>`;
+  const tooltipText=`${itemDescription}: ${brl(item.value)} · ${pct(total?item.value/total*100:0)}`;
+  return `<div class="prov-distribution-item" data-hint="${escapeHTML(tooltipText)}" aria-label="${escapeHTML(tooltipText)}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()"><span class="prov-distribution-item-name"><i style="background:${item.color}"></i>${assetLogo}<span class="prov-distribution-label">${escapeHTML(displayName)}</span></span><b>${pct(total?item.value/total*100:0)}</b></div>`;
  }).join(''):`<div class="empty">Nenhum provento ${provDistributionStatus==='A receber'?'previsto':provDistributionStatus==='Consolidado'?'recebido ou previsto':'recebido'} no período.</div>`;
  chart('provDistributionDetailChart','doughnut',{labels:items.map(x=>provDistributionMode==='tipo'?(labels[categoryKeyFromName(x.name)||x.name]||x.name):x.name),datasets:[{data:items.map(x=>Number(x.value||0)),backgroundColor:items.map(x=>x.color),borderWidth:0}]},{cutout:'48%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(Number(ctx.raw)||0)/total*100:0)}`}}}});
  // Recalcula dimensões depois que o modal é efetivamente visível (importante
@@ -5535,7 +5536,9 @@ function renderLaunchDistribution(){
  const colors=getDistinctChartColors(entries.length);
  if(rows)rows.innerHTML=entries.length?entries.map((item,i)=>{
   const identity=mode==='ativo'?assetLogoMarkup(item.name,item.type):assetTypeIconMarkup(item.type);
-  return `<div class="launch-distribution-row"><div class="launch-distribution-name"><i style="background:${colors[i]}"></i>${identity}<span>${escapeHTML(item.name)}</span></div><b>${pct(total?item.value/total*100:0)}</b></div>`;
+  const share=total?item.value/total*100:0;
+  const tooltipText=`${side==='venda'?'Venda':'Compra'}: ${brl(item.value)} · ${pct(share)}`;
+  return `<div class="launch-distribution-row" data-hint="${escapeHTML(tooltipText)}" aria-label="${escapeHTML(tooltipText)}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()"><div class="launch-distribution-name"><i style="background:${colors[i]}"></i>${identity}<span>${escapeHTML(item.name)}</span></div><b>${pct(share)}</b></div>`;
  }).join(''):'<div class="empty">Não há operações deste tipo no período selecionado.</div>';
  const canvas=document.getElementById('launchDistributionChart');
  if(launchDistributionChart){launchDistributionChart.destroy();launchDistributionChart=null;}
@@ -5588,7 +5591,13 @@ function renderLaunchConsolidation(){
   plugins:{
    legend:{labels:{color:'#b8c1ce'}},
    tooltip:{mode:'index',intersect:false,callbacks:{
-    label:ctx=>`${ctx.dataset.label}: ${brl(Math.abs(Number(ctx.raw)||0))}`
+    title:context=>context.length?labels[context[0].dataIndex]:'',
+    label:ctx=>`${ctx.dataset.label}: ${brl(Math.abs(Number(ctx.raw)||0))}`,
+    afterBody:context=>{
+     if(!context.length)return '';
+     const index=context[0].dataIndex;
+     return [`Aportes líquidos: ${brl((buys[index]||0)-(sells[index]||0))}`];
+    }
    }}
   },
   scales:{
@@ -5613,7 +5622,7 @@ function renderPatrimonyDashboard(){
  const classColors=getDistinctChartColors(classes.length);
  chart('patrimonyChart','doughnut',{labels:names,datasets:[{data:classValues,backgroundColor:classColors,borderWidth:0,hoverOffset:4}]},{cutout:'66%',plugins:{legend:{display:false}}});
  const list=document.getElementById('allocationList');
- if(list)list.innerHTML=classes.length?classes.map((key,i)=>{const share=total?classValues[i]/total*100:0;return `<div class="patrimony-class-row"><b>${escapeHTML(labels[key]||key)}</b><strong>${brl(classValues[i])} · ${pct(share)}</strong><div class="bar"><span style="width:${share}%;background:${classColors[i]}"></span></div></div>`}).join(''):'<div class="empty">Sem posições cadastradas.</div>';
+ if(list)list.innerHTML=classes.length?classes.map((key,i)=>{const share=total?classValues[i]/total*100:0;return `<div class="patrimony-class-row"><b class="patrimony-class-name">${assetTypeIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></b><strong>${brl(classValues[i])} · ${pct(share)}</strong><div class="bar"><span style="width:${share}%;background:${classColors[i]}"></span></div></div>`}).join(''):'<div class="empty">Sem posições cadastradas.</div>';
  const host=document.getElementById('patrimonyCategoryBreakdown');
  if(!host)return;
  host.innerHTML=classes.map((key,index)=>{
@@ -5621,8 +5630,8 @@ function renderPatrimonyDashboard(){
   const groupTotal=group.reduce((s,item)=>s+Number(item.valor_atual||item.investido||0),0);
   const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
   const assetColors=getDistinctChartColors(group.length);
-  const legend=group.map((item,itemIndex)=>{const value=Number(item.valor_atual||item.investido||0),share=groupTotal?value/groupTotal*100:0;return `<div class="patrimony-asset-row"><b>${escapeHTML(item.ticker)}</b><strong>${brl(value)}</strong><div class="bar"><span style="width:${share}%;background:${assetColors[itemIndex]}"></span></div></div>`}).join('');
-  return `<div class="panel patrimony-category-card"><div class="panelhead"><h2>${escapeHTML(labels[key]||key)}</h2><span class="mini">${group.length} ativo(s) · ${brl(groupTotal)}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend}</div></div></div>`;
+  const legend=group.map((item,itemIndex)=>{const value=Number(item.valor_atual||item.investido||0),share=groupTotal?value/groupTotal*100:0;return `<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></b><strong>${brl(value)}</strong><div class="bar"><span style="width:${share}%;background:${assetColors[itemIndex]}"></span></div></div>`}).join('');
+  return `<div class="panel patrimony-category-card"><div class="panelhead"><h2 class="patrimony-category-title">${assetTypeIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></h2><span class="mini">${group.length} ativo(s) · ${brl(groupTotal)}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend}</div></div></div>`;
  }).join('');
  classes.forEach((key,index)=>{
   const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
@@ -6118,18 +6127,35 @@ async function loadAPIUsage(){
   host.innerHTML=`<div class="panelhead"><div><h3 style="margin:0">Consumo das APIs</h3><div class="mini">Estatísticas de chamadas e cache desta instalação. Sem cotas artificiais locais.</div></div><button class="ghost" type="button" onclick="loadAPIUsage()">↻ Atualizar</button></div><div class="api-usage-grid${budgetEnabled?' has-budget':''}"><div><span class="mini">brapi · chamadas / 30 dias</span><strong>${used.toLocaleString('pt-BR')}</strong></div>${budgetMetric}<div><span class="mini">Cache brapi reutilizado</span><strong>${Number(item.cache_hits||0).toLocaleString('pt-BR')} <small>· antigo ${Number(item.stale_cache_hits||0).toLocaleString('pt-BR')}</small></strong></div></div><div class="mini">Última chamada brapi: ${escapeHTML(last)}. ${escapeHTML(item.note||'')}</div>${otherUsage?`<div class="mini" style="margin-top:7px"><b>Outras fontes · chamadas nos últimos 30 dias:</b> ${otherUsage}</div>`:''}`;
  }catch(error){host.innerHTML=`<div class="mini">Não foi possível carregar o consumo local: ${escapeHTML(error.message||'erro desconhecido')}</div>`;}
 }
+const API_PROVIDER_BRAND_ASSETS={
+ pluggy:'/static/api-providers/pluggy.png',
+ brapi:'https://brapi.dev/favicon.ico',
+ hgbrasil:'https://hgbrasil.com/images/icons/icon-512x512.png',
+ fred:'https://fred.stlouisfed.org/favicon.ico',
+ bcb:'https://images.seeklogo.com/logo-png/22/1/banco-central-do-brasil-logo-png_seeklogo-224506.png',
+ ibge:'https://seeklogo.com/images/I/instituto-brasileiro-de-geografia-e-estatistica-logo-99AA04B8B6-seeklogo.com.png',
+ tesouro:'https://cdn.freebiesupply.com/logos/large/2x/tesouro-nacional-1-logo-png-transparent.png',
+ cvm:'https://media.licdn.com/dms/image/v2/D5612AQHpIj3DX8vZEQ/article-cover_image-shrink_720_1280/article-cover_image-shrink_720_1280/0/1673310789858?e=2147483647&t=iR8BAW407zdjx6pYkLgqjKQ9dmoQwDAtexk3Xbj2N8o&v=beta',
+ b3:'https://simplywall.st/cdn-cgi/image/format%3Dauto%2Cfit%3Dcover%2Cq%3D80%2Cblur%3D0%2Cmetadata%3Dnone/https%3A/images.simplywall.st/asset/logos/www.b3.com.br?size=40',
+ yahoo:'https://logowik.com/content/uploads/images/yahoo-finance-horizontal2184.logowik.com.webp',
+ coingecko:'https://logowik.com/content/uploads/images/coingecko7318.jpg',
+ dadosb3:'https://dadosb3.com/favicon.ico'
+};
+const API_PROVIDER_WORDMARKS={pluggy:'pluggy',brapi:'brapi',hgbrasil:'HG',fred:'FRED',bcb:'BCB',ibge:'IBGE',tesouro:'Tesouro',cvm:'CVM',b3:'B3',yahoo:'yahoo!',coingecko:'CoinGecko',dadosb3:'Dados B3'};
 function apiProviderIconMarkup(id){
- const marks={
-  pluggy:{text:'P',background:'#16a67a',foreground:'#ffffff'},brapi:{text:'br',background:'#193e72',foreground:'#ffffff'},
-  hgbrasil:{text:'HG',background:'#f1b93d',foreground:'#202633'},fred:{text:'F',background:'#315d9a',foreground:'#ffffff'},
-  bcb:{text:'BC',background:'#176b4b',foreground:'#ffffff'},ibge:{text:'IBGE',background:'#1d5b9b',foreground:'#ffffff'},
-  tesouro:{text:'TD',background:'#1b806a',foreground:'#ffffff'},cvm:{text:'CVM',background:'#245b86',foreground:'#ffffff'},
-  b3:{text:'B3',background:'#00a6a0',foreground:'#ffffff'},yahoo:{text:'Y!',background:'#5f2da8',foreground:'#ffffff'},
-  coingecko:{text:'CG',background:'#79ad35',foreground:'#14211a'},dadosb3:{text:'B3',background:'#254e9b',foreground:'#ffffff'}
- };
- const mark=marks[id]||{text:String(id||'API').slice(0,3).toUpperCase(),background:'#455166',foreground:'#ffffff'};
- return `<span class="api-provider-icon" aria-hidden="true" style="--api-icon-background:${mark.background};--api-icon-foreground:${mark.foreground}">${escapeHTML(mark.text)}</span>`;
+ const source=API_PROVIDER_BRAND_ASSETS[id];
+ const wordmark=API_PROVIDER_WORDMARKS[id]||String(id||'API').toUpperCase();
+ const brand=`api-brand-${String(id||'unknown').replace(/[^a-z0-9_-]/gi,'')}`;
+ if(!source)return `<span class="api-provider-wordmark ${brand}" aria-hidden="true">${escapeHTML(wordmark)}</span>`;
+ return `<span class="api-provider-brand ${brand}" aria-hidden="true"><img class="api-provider-logo" src="${escapeHTML(source)}" alt="" loading="lazy" decoding="async"><span class="api-provider-wordmark" hidden>${escapeHTML(wordmark)}</span></span>`;
 }
+document.addEventListener('error',event=>{
+ const image=event.target;
+ if(!(image instanceof HTMLImageElement)||!image.classList.contains('api-provider-logo'))return;
+ image.hidden=true;
+ const fallback=image.nextElementSibling;
+ if(fallback?.classList.contains('api-provider-wordmark'))fallback.hidden=false;
+},true);
 async function loadAPIProviders(){
  const host=document.getElementById('apiProvidersGrid');if(!host)return;
  try{const data=await api('/api/integracoes',{skipAutoRefresh:true});apiProviders=data.providers||API_PROVIDER_FALLBACK;}
@@ -10123,7 +10149,6 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 /* v7.0.2: resumo de categorias compacto e fichas de ativos com melhor uso do espaço. */
 .api-provider-name{display:flex;align-items:center;gap:9px;min-width:0}
 .api-provider-name>span:last-child{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
-.api-provider-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:var(--api-icon-background,#455166);color:var(--api-icon-foreground,#fff);font-size:11px;font-weight:850;letter-spacing:-.35px;line-height:1;box-shadow:inset 0 0 0 1px #ffffff22}
 .api-provider-name .api-recommended-badge{margin-left:0}
 .launch-distribution-name{gap:8px}
 .launch-distribution-name .asset-logo-wrap,
@@ -10265,6 +10290,84 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
   #summaryGroups .summary-category-toggle>.asset-category-metric b{font-size:11px!important}
   #summaryGroups .asset-category .data.proportional-assets-table tbody{padding:6px!important;gap:7px!important}
   #summaryGroups .asset-category .data.proportional-assets-table tbody tr{padding-left:7px!important;padding-right:7px!important;gap:0 7px!important}
+}
+</style>
+
+
+<style id="v7-0-3-provider-brands-tooltips-and-patrimony-logos">
+/* Tooltips de distribuições usam o balão global fixado à viewport, evitando cortes
+   na última linha das listas roláveis e nas bordas laterais do modal. */
+.prov-distribution-item,
+.launch-distribution-row { cursor: default; }
+.prov-distribution-item:focus-visible,
+.launch-distribution-row:focus-visible { outline: 1px solid var(--blue); outline-offset: 2px; }
+.prov-distribution-item:hover:after { content: none !important; display: none !important; }
+
+/* Identidade visual dos provedores com os respectivos logos de marca. */
+.api-provider-brand {
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: 0 0 38px; width: 38px; height: 38px; min-width: 38px;
+  padding: 3px; box-sizing: border-box; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 9px;
+  background: #fff;
+}
+.api-provider-logo {
+  display: block; width: 100%; height: 100%; max-width: 100%; max-height: 100%;
+  object-fit: contain; object-position: center;
+}
+.api-provider-wordmark {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 38px; height: 38px; padding: 0 4px; box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: 9px;
+  color: var(--text); background: var(--panel2);
+  font-size: 9px; line-height: 1.05; font-weight: 850; letter-spacing: -.25px;
+  text-align: center; white-space: nowrap;
+}
+.api-brand-pluggy .api-provider-logo { object-fit: contain; }
+.api-brand-brapi .api-provider-wordmark { color: #1e6b52; background: #eef8f3; font-size: 11px; }
+.api-brand-hgbrasil .api-provider-wordmark { color: #fff; background: #7f83f5; font-size: 13px; }
+.api-brand-fred .api-provider-wordmark { color: #fff; background: #102e51; font-size: 11px; }
+.api-brand-bcb .api-provider-wordmark { color: #143967; background: #f4f7fb; }
+.api-brand-ibge .api-provider-wordmark { color: #24235c; background: #e9f5fb; }
+.api-brand-tesouro .api-provider-wordmark { color: #24568e; background: #f7f8ed; }
+.api-brand-cvm .api-provider-wordmark { color: #176b4d; background: #f3f8f2; }
+.api-brand-b3 .api-provider-wordmark { color: #164b91; background: #f4f8fd; font-size: 12px; }
+.api-brand-yahoo .api-provider-wordmark { color: #5f2da8; background: #fff; font-size: 11px; }
+.api-brand-coingecko .api-provider-wordmark { color: #548c31; background: #f3f8e9; font-size: 9px; }
+.api-brand-dadosb3 .api-provider-wordmark { color: #164b91; background: #f4f8fd; font-size: 8px; }
+.api-provider-name { align-items: center; }
+
+/* Renda Fixa segue o mesmo alinhamento à esquerda das demais classes na coluna Ativo. */
+.operation-group .operation-records-table th:nth-child(2),
+.operation-group .operation-records-table td:nth-child(2) {
+  text-align: left !important;
+  vertical-align: middle !important;
+}
+.operation-group .operation-records-table td:nth-child(2) > .asset-inline-label {
+  display: flex !important; width: fit-content !important; max-width: 100%;
+  margin: 0 !important; justify-content: flex-start !important;
+  align-items: center !important; text-align: left !important;
+}
+.operation-group .operation-records-table td:nth-child(2) > .mini {
+  text-align: left !important; margin-left: 0 !important;
+}
+
+/* Logos na página Patrimônio. */
+.patrimony-class-name,
+.patrimony-category-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.patrimony-class-name .asset-type-icon,
+.patrimony-category-title .asset-type-icon { flex: 0 0 24px; width: 24px; height: 24px; }
+.patrimony-asset-name { min-width: 0; }
+.patrimony-asset-name .asset-inline-label { display: inline-flex; min-width: 0; align-items: center; gap: 7px; }
+.patrimony-asset-name .asset-inline-label > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.patrimony-asset-row .asset-logo-wrap,
+.patrimony-asset-row .asset-fixed-logo { flex: 0 0 23px; width: 23px; height: 23px; min-width: 23px; }
+.patrimony-asset-row .asset-logo,
+.patrimony-asset-row .asset-logo-fallback { width: 23px; height: 23px; min-width: 23px; max-width: 23px; max-height: 23px; }
+.patrimony-asset-row .asset-fixed-logo svg { width: 19px; height: 19px; }
+@media (max-width: 620px) {
+  .api-provider-brand, .api-provider-wordmark { flex-basis: 34px; width: 34px; height: 34px; min-width: 34px; }
+  .patrimony-asset-row { grid-template-columns: minmax(100px,1fr) auto minmax(56px,80px); gap: 8px; }
 }
 </style>
 

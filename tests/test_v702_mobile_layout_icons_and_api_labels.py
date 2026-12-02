@@ -46,21 +46,24 @@ def test_proventos_type_distribution_uses_portuguese_category_labels_in_legend_a
     assert "labels[categoryKeyFromName(x.name)||x.name]||x.name" in distribution
 
 
-def test_api_provider_cards_render_local_brand_icon_before_name():
+def test_api_provider_cards_render_actual_brand_logos_before_name():
     assert "function apiProviderIconMarkup(id)" in HTML
     cards = block_after("function renderAPIProviders(){", "\nasync function loadPluggyState(")
     assert 'class="api-provider-name"' in cards
     assert "apiProviderIconMarkup(p.id)" in cards
-    assert ".api-provider-icon" in HTML
+    assert "API_PROVIDER_BRAND_ASSETS" in HTML
+    assert "api-provider-logo" in HTML
+    assert "/static/api-providers/pluggy.png" in HTML
+    assert "api-provider-icon" not in HTML
 
 
 def test_release_v702_metadata_is_consistent():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     chart = json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))
-    assert version == "7.0.2"
-    assert 'version: "7.0.2"' in compose
-    assert compose.count("v=7.0.2") == 2
+    assert version == "7.0.3"
+    assert 'version: "7.0.3"' in compose
+    assert compose.count("v=7.0.3") == 2
     assert chart["application_version"] == version
 
 
@@ -68,4 +71,4 @@ def test_readme_does_not_include_version_changelog_or_release_highlights():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "## Destaques da versão" not in readme
     assert "## Changelog" not in readme
-    assert "Versão 7.0.2" not in readme
+    assert "Versão 7.0.3" not in readme
