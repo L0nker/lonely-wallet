@@ -44,6 +44,40 @@ class AssetRankingsParserTests(unittest.TestCase):
         self.assertEqual(fiis[0]['itens'][0]['ticker'], 'HGLG11')
         self.assertEqual(crypto[0]['itens'][0]['ticker'], 'BTC')
 
+    def test_first_ranked_item_recovers_ticker_when_page_only_exposes_value_and_link(self):
+        html = '''<div class="flex flex-col min-w-[323px]"><h3>Maiores Valor de Mercado</h3>
+        <a href="https://investidor10.com.br/acoes/petr4/">
+          <span class="text-label-lg ranking-item-1">#1</span>
+          <div class="text-right"><span class="text-label-lg">R$ 578,73 B</span></div>
+        </a>
+        <a href="https://investidor10.com.br/acoes/rankings/mercado/"><span>Ver Rankings</span></a></div>'''
+        rows = parse_investidor10_asset_rankings(html, 'acao')[0]['itens']
+        self.assertEqual(rows[0]['ticker'], 'PETR4')
+        self.assertEqual(rows[0]['nome'], 'PETR4')
+        self.assertEqual(rows[0]['valor'], 'R$ 578,73 B')
+
+    def test_rankings_endpoint_can_attach_bundled_company_logos(self):
+        self.assertIn('def _attach_bundled_asset_ranking_logos(rankings):', MAIN)
+        self.assertIn("'static' / 'asset-ranking-logos'", MAIN)
+        self.assertIn("'/static/asset-ranking-logos/", MAIN)
+        logo_dir = ROOT / 'app' / 'static' / 'asset-ranking-logos'
+        self.assertTrue((logo_dir / 'PETR4.jpg').is_file())
+        self.assertTrue((logo_dir / 'AAPL.jpg').is_file())
+        self.assertIn("if(/^\\/static\\/asset-ranking-logos\\/", HTML)
+
+    def test_locally_saved_page_image_paths_are_not_used_as_remote_logos(self):
+        html = '''<div class="min-w-[323px]"><h3>Maiores Valor de Mercado</h3>
+        <a href="https://investidor10.com.br/acoes/petr4/">
+          <span class="text-label-lg ranking-item-1">#1</span>
+          <img src="./Investidor10 - Ações_files/petr4.jpg" alt="PETR4">
+          <span class="text-label-lg">PETR4</span><span class="text-label-default">Petrobras</span>
+          <span class="text-label-lg">R$ 578,73 B</span>
+        </a><a href="https://investidor10.com.br/acoes/rankings/mercado/"><span>Ver Rankings</span></a></div>'''
+        row = parse_investidor10_asset_rankings(html, 'acao')[0]['itens'][0]
+        self.assertEqual(row['ticker'], 'PETR4')
+        self.assertEqual(row['nome'], 'Petrobras')
+        self.assertEqual(row['logo'], '')
+
     def test_unknown_category_and_external_targets_are_not_returned(self):
         html = '''<div class="min-w-[323px]"><h3>Maiores Valor de Mercado</h3>
         <a href="https://evil.example/acoes/petr4/"><span class="text-label-lg">PETR4</span></a>
@@ -82,8 +116,9 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
 
     def test_graham_is_locked_to_stocks_and_bazin_is_limited_to_actions_and_fiis(self):
         page = HTML[HTML.index('<section id="page-calculadora"'):HTML.index('<section id="page-favoritos"')]
-        self.assertIn('<select id="grahamAutoType" disabled', page)
-        self.assertIn('<option value="acao" selected>Ações</option>', page)
+        self.assertIn('class="valuation-fixed-type"', page)
+        self.assertIn('aria-label="Classe fixa: Ações">Ações</div>', page)
+        self.assertNotIn('id="grahamAutoType"', page)
         bazin = page[page.index('id="bazinAutoType"'):page.index('id="bazinAutoSearchField"')]
         self.assertIn('value="acao"', bazin)
         self.assertIn('value="fii"', bazin)
@@ -94,12 +129,30 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
         self.assertIn('.valuation-auto-summary{box-sizing:border-box;min-width:0;min-height:76px;height:76px', HTML)
         self.assertIn('favoriteAbbreviatedAssetName(state.selected.nome)', HTML)
 
-    def test_version_metadata_is_7_0_12(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.12')
+    def test_ranking_rows_have_stable_geometry_and_page_icon_is_not_emoji(self):
+        self.assertIn('function safeAssetRankingLogo(value)', HTML)
+        self.assertIn('function assetRankingLogoMarkup(ticker,type,explicitLogo', HTML)
+        self.assertIn('.asset-ranking-item{box-sizing:border-box!important;grid-template-columns:28px 40px', HTML)
+        nav = HTML[HTML.index('<nav class="nav" id="nav"'):HTML.index('</nav>', HTML.index('<nav class="nav" id="nav"'))]
+        self.assertIn('class="nav-page-icon"', nav)
+        self.assertNotIn('🏆', nav)
+
+    def test_indices_and_commodities_have_distinct_theme_aware_icon_styles(self):
+        self.assertIn('market-overview-icon-tile--index', HTML)
+        self.assertIn('market-overview-icon-tile--commodity', HTML)
+        self.assertIn('filter:brightness(0) invert(.84)', HTML)
+        icon = (ROOT / 'app' / 'static' / 'market' / 'indices.svg').read_text(encoding='utf-8')
+        self.assertNotIn('<rect', icon)
+
+    def test_favorites_metric_tiles_are_content_sized(self):
+        self.assertIn('.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:auto!important;min-height:48px!important;max-height:52px!important', HTML)
+
+    def test_version_metadata_is_7_0_14(self):
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.14')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "7.0.12"', compose)
+        self.assertIn('version: "7.0.14"', compose)
         status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-        self.assertEqual(status['application_version'], '7.0.12')
+        self.assertEqual(status['application_version'], '7.0.14')
 
 
 if __name__ == '__main__':

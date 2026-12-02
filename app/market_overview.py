@@ -456,18 +456,24 @@ class _AssetRankingParser(HTMLParser):
                         self.row = {
                             'tipo': self.ROUTES[path[0]], 'href': href, 'posicao': '',
                             'ticker': '', 'nome': '', 'valor': '', 'logo': '',
-                            'label_values': [], 'crypto_icon': '',
+                            'label_values': [], 'crypto_icon': '', 'logo_alt': '',
                         }
                         if not self.card.get('tipo'):
                             self.card['tipo'] = self.ROUTES[path[0]]
             if self.row is not None:
-                if tag == 'img' and not self.row.get('logo'):
-                    src = str(attrs.get('src') or attrs.get('data-src') or '').strip()
-                    if src:
-                        candidate = urljoin(BASE, src)
-                        parsed_logo = urlparse(candidate)
-                        if parsed_logo.scheme == 'https' and parsed_logo.netloc.lower() in ('investidor10.com.br', 'www.investidor10.com.br'):
-                            self.row['logo'] = candidate
+                if tag == 'img':
+                    alt = ' '.join(str(attrs.get('alt') or '').split())
+                    if alt and not self.row.get('logo_alt'):
+                        self.row['logo_alt'] = alt
+                    if not self.row.get('logo'):
+                        src = str(attrs.get('src') or attrs.get('data-src') or '').strip()
+                        # Chrome's locally saved HTML rewrites remote images to ./<page>_files/...;
+                        # that path is not a URL on Investidor10 and must not break the logo fallback.
+                        if src and not src.startswith('./') and '_files/' not in src and 'Investidor10 -' not in src:
+                            candidate = urljoin(BASE, src)
+                            parsed_logo = urlparse(candidate)
+                            if parsed_logo.scheme == 'https' and parsed_logo.netloc.lower() in ('investidor10.com.br', 'www.investidor10.com.br'):
+                                self.row['logo'] = candidate
                 if tag == 'span':
                     if 'crypto-icon' in classes:
                         self.row['crypto_icon'] = ' '.join(sorted(classes))
@@ -528,11 +534,37 @@ class _AssetRankingParser(HTMLParser):
         row = self.row
         if not row:
             return
-        labels = row.get('label_values') or []
-        row['ticker'] = labels[0] if labels else ''
-        row['valor'] = labels[-1] if len(labels) > 1 else ''
+        labels = [str(value or '').strip() for value in (row.get('label_values') or []) if str(value or '').strip()]
+        value_pattern = re.compile(r'^(?:R\$|US\$|\$)?\s*\d[\d.,]*\s*(?:%|[KMBT]|mil|milhões|bilhões|trilhões)?$', re.I)
+        if len(labels) == 1 and value_pattern.fullmatch(labels[0]):
+            row['ticker'] = ''
+            row['valor'] = labels[0]
+        else:
+            row['ticker'] = labels[0] if labels else ''
+            row['valor'] = labels[-1] if len(labels) > 1 else ''
+        logo_alt = str(row.get('logo_alt') or '').strip()
+        if not row['ticker'] and logo_alt and re.fullmatch(r'[A-Za-z0-9.\-]{2,16}', logo_alt):
+            row['ticker'] = logo_alt
+        if not row['ticker'] and row.get('href'):
+            path = [part for part in urlparse(row['href']).path.split('/') if part]
+            slug = path[-1] if path else ''
+            # Ações, FIIs e Stocks usam o ticker no slug público do ativo.
+            if row.get('tipo') in ('acao', 'fii', 'stocks') and re.fullmatch(r'[A-Za-z0-9.\-]{2,16}', slug):
+                row['ticker'] = slug
+            elif row.get('tipo') == 'cripto':
+                # O ícone oficial usa a classe crypto-icon color <ticker>.
+                icon_tokens = str(row.get('crypto_icon') or '').split()
+                if icon_tokens:
+                    candidate = icon_tokens[-1].strip().upper()
+                    if re.fullmatch(r'[A-Z0-9]{2,12}', candidate):
+                        row['ticker'] = candidate
+        row['ticker'] = str(row.get('ticker') or '').strip().upper()
+        if not row.get('nome') and logo_alt and logo_alt.upper() != row['ticker']:
+            row['nome'] = logo_alt
+        row['nome'] = str(row.get('nome') or '').strip() or row['ticker']
         row.pop('label_values', None)
         row.pop('crypto_icon', None)
+        row.pop('logo_alt', None)
         row['posicao'] = row.get('posicao') or str(len(self.card.get('itens') or []) + 1)
         self.row = None
         self.row_depth = None
@@ -585,10 +617,11 @@ def parse_investidor10_asset_rankings(html, tipo):
             asset_url = urlparse(str(item.get('href') or ''))
             if asset_url.scheme != 'https' or asset_url.netloc.lower() not in ('investidor10.com.br', 'www.investidor10.com.br'):
                 continue
+            ticker = str(item.get('ticker') or '').strip().upper()
             rows.append({
                 'posicao': int(re.sub(r'\D', '', str(item.get('posicao') or '')) or len(rows) + 1),
-                'ticker': str(item.get('ticker') or '').strip().upper(),
-                'nome': str(item.get('nome') or '').strip(),
+                'ticker': ticker,
+                'nome': str(item.get('nome') or '').strip() or ticker,
                 'valor': str(item.get('valor') or '').strip(),
                 'href': item.get('href'),
                 'logo': str(item.get('logo') or ''),

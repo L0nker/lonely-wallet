@@ -3586,6 +3586,39 @@ body.light-theme .asset-ranking-card-head{background:#f3f5f8}
 body.light-theme .asset-rankings-toolbar button.active{background:#202938;color:#fff}
 @media(max-width:1100px){.asset-rankings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:760px){.valuation-auto-controls-bazin{grid-template-columns:minmax(0,1fr)}.valuation-auto-result{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-rankings-grid{grid-template-columns:minmax(0,1fr)}.asset-ranking-item{grid-template-columns:26px 38px minmax(0,1fr) minmax(72px,auto) 12px}}
+/* v7.0.13: identidade dos rankings e ícones das páginas de mercado. */
+.nav-page-icon{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:3px;flex:0 0 14px}
+/* Linhas de ranking não podem crescer por causa de ticker/logo ausente no primeiro resultado. */
+.asset-ranking-item{box-sizing:border-box!important;grid-template-columns:28px 40px minmax(0,1fr) minmax(68px,auto) 14px!important;min-height:63px!important;height:63px!important;max-height:63px!important;overflow:hidden!important;gap:8px!important}
+.asset-ranking-position{width:28px;min-width:28px}
+.asset-ranking-logo{box-sizing:border-box!important;width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;min-height:40px!important;max-height:40px!important;flex:0 0 40px!important;background:transparent!important;border:0!important;border-radius:0!important;overflow:hidden!important}
+.asset-ranking-logo .asset-logo-wrap{display:flex!important;align-items:center!important;justify-content:center!important;width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;flex:0 0 40px!important}
+.asset-ranking-logo .asset-logo{display:block!important;width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;min-height:40px!important;max-height:40px!important;object-fit:contain!important;border-radius:5px!important}
+.asset-ranking-logo .asset-logo-fallback{width:40px!important;height:40px!important;min-width:40px!important;max-width:40px!important;box-sizing:border-box!important;border:0!important;background:transparent!important;color:var(--muted)!important;border-radius:5px!important}
+.asset-ranking-logo .asset-ranking-logo-fallback{display:grid!important;place-items:center!important;width:40px!important;height:40px!important;color:var(--muted)!important}
+.asset-ranking-logo-fallback svg{display:block;width:30px;height:30px}
+.asset-ranking-identity{min-width:0!important;overflow:hidden!important}
+.asset-ranking-identity strong,.asset-ranking-identity small{display:block!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.asset-ranking-value{min-width:68px;max-width:120px}
+/* Logos individuais de Índices sem moldura/fundo; SVG usa a cor do tema. */
+.market-overview-icon-tile--index{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important;color:var(--text)!important}
+.market-overview-icon-tile--index img{width:100%!important;height:100%!important;object-fit:contain!important;filter:none!important;opacity:1!important}
+/* Commodities: sem quadrado decorativo e com contraste suficiente em tema escuro. */
+.market-overview-icon-tile--commodity{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+.market-overview-icon-tile--commodity img{width:100%!important;height:100%!important;object-fit:contain!important;filter:brightness(0) invert(.84)!important;opacity:1!important}
+body.light-theme .market-overview-icon-tile--commodity img{filter:none!important}
+body.light-theme .market-overview-icon-tile--index img{filter:none!important}
+/* O tipo fixo de Graham é texto, não um select desabilitado com seta falsa. */
+.valuation-fixed-type{display:flex;align-items:center;box-sizing:border-box;width:100%;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-size:13px}
+/* Em Favoritos, as molduras dos indicadores envolvem apenas o conteúdo, sem ocupar toda a altura da linha. */
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{height:auto!important;align-self:center!important;align-content:center!important;align-items:center!important;overflow:visible!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:auto!important;min-height:48px!important;max-height:52px!important;align-self:center!important;align-content:center!important;padding:5px 7px!important;gap:4px!important;overflow:hidden!important}
+@media(max-width:760px){.asset-ranking-item{grid-template-columns:26px 38px minmax(0,1fr) minmax(72px,auto) 12px!important}.asset-ranking-position{width:26px;min-width:26px}.asset-ranking-logo,.asset-ranking-logo .asset-logo-wrap,.asset-ranking-logo .asset-logo{width:38px!important;height:38px!important;min-width:38px!important;max-width:38px!important;min-height:38px!important;max-height:38px!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{min-height:44px!important;max-height:48px!important}}
+/* v7.0.14: overrides com especificidade suficiente para remover molduras herdadas dos cards de commodities. */
+.market-overview-card--commodity .market-overview-icon-tile--commodity{background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+.market-overview-card--commodity .market-overview-icon-tile--commodity img{width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;filter:brightness(0) invert(.84)!important;opacity:1!important}
+body.light-theme .market-overview-card--commodity .market-overview-icon-tile--commodity{background:transparent!important;border:0!important;box-shadow:none!important}
+body.light-theme .market-overview-card--commodity .market-overview-icon-tile--commodity img{filter:none!important}
 </style>
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
@@ -3597,7 +3630,7 @@ body.light-theme .asset-rankings-toolbar button.active{background:#202938;color:
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings">🏆 Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=calculadora" data-page="calculadora">▦ Calculadora</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=calculadora" data-page="calculadora">▦ Calculadora</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -3754,7 +3787,7 @@ body.light-theme .asset-rankings-toolbar button.active{background:#202938;color:
   <div class="valuation-auto-calculator" id="grahamAutoPanel">
    <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Busca automática disponível somente para Ações. LPA e VPA vêm primeiro do Investidor10; APIs completam campos ausentes.</p></div><span class="valuation-method-tag">Graham</span></div>
    <div class="valuation-auto-controls">
-    <div class="field"><label for="grahamAutoType">Classe de ativo</label><select id="grahamAutoType" disabled aria-readonly="true"><option value="acao" selected>Ações</option></select></div>
+    <div class="field"><label>Classe de ativo</label><div class="valuation-fixed-type" role="status" aria-label="Classe fixa: Ações">Ações</div></div>
     <div class="field favorites-query-field" id="grahamAutoSearchField"><label for="grahamAutoSearch">Ticker ou nome do ativo</label><input id="grahamAutoSearch" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: ITUB4, Itaú Unibanco" oninput="scheduleCalculatorAssetSearch('graham')" onfocus="openCalculatorAssetSuggestions('graham')" onkeydown="handleCalculatorAssetSearchKeydown(event,'graham')"><div id="grahamAutoSuggestions" class="favorites-search-results valuation-auto-suggestions" role="list" aria-label="Sugestões de ativos para Graham" hidden></div></div>
    </div>
    <div class="valuation-auto-result" id="grahamAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="grahamAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>LPA</span><strong id="grahamAutoLpa">—</strong></div><div class="valuation-auto-summary"><span>VPA</span><strong id="grahamAutoVpa">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="grahamAutoPrice">—</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço justo automático</span><strong id="grahamAutoValue">—</strong></div></div>
@@ -6956,7 +6989,8 @@ function renderMarketOverviewPage(kind){
    metricHtml=`<div class="market-overview-variation ${signClass}">${variation!==''?marketOverviewVariation(variation):'Variação não disponível'}</div><div class="market-overview-price"><span>Pontos</span><strong>${escapeHTML(metrics.pontos_texto||'Pontos não disponíveis')}</strong></div>`;
   }
   const cardKind=kind==='commodities'?' market-overview-card--commodity':kind==='moedas'?' market-overview-card--currency':'';
-  const cardIcon=kind==='moedas'?`<span class="market-overview-icon-tile market-overview-currency-tile" aria-hidden="true"><span>${escapeHTML(item.simbolo||item.ticker||'¤')}</span></span>`:`<span class="market-overview-icon-tile"><img src="${escapeHTML(icon)}" alt="" loading="lazy"></span>`;
+  const iconKind=kind==='indices'?' market-overview-icon-tile--index':' market-overview-icon-tile--commodity';
+  const cardIcon=kind==='moedas'?`<span class="market-overview-icon-tile market-overview-currency-tile" aria-hidden="true"><span>${escapeHTML(item.simbolo||item.ticker||'¤')}</span></span>`:`<span class="market-overview-icon-tile${iconKind}" aria-hidden="true"><img src="${escapeHTML(icon)}" alt="" loading="lazy"></span>`;
   return `<a class="market-overview-card${cardKind}" href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer"><div class="market-overview-card-head">${cardIcon}<div><strong>${escapeHTML(item.nome||item.ticker||'Ativo')}</strong><span>${escapeHTML(item.ticker||'')}</span></div></div>${metricHtml}<div class="market-overview-card-foot">${item.desatualizada||item.fallback?'<span class="market-stale-label">Último dado salvo</span>':'<span class="market-live-label">Fonte consultada</span>'}<span>Investidor10 ↗</span></div></a>`;
  }).join('');
  const status=document.getElementById(kind+'Status');if(status){const stamp=state.updatedAt?favoriteQuoteDate(state.updatedAt):'';status.textContent=[state.source||'Fonte de mercado',stamp?`Referência: ${stamp}`:'',state.stale?'Dados em cache/contingência':'Atualizado pela consulta'].filter(Boolean).join(' · ')+(state.error?` · ${state.error}`:'');}
@@ -6985,6 +7019,24 @@ const assetRankingTypeLabels={acao:'Ações',fii:'FIIs',stocks:'Stocks',cripto:'
 function safeAssetRankingHref(value){
  try{const url=new URL(String(value||''),window.location.origin);return url.protocol==='https:'&&['investidor10.com.br','www.investidor10.com.br'].includes(url.hostname.toLowerCase())?url.href:'';}catch(e){return '';}
 }
+function safeAssetRankingLogo(value){
+ const raw=String(value||'').trim();if(!raw||raw.startsWith('./')||raw.includes('_files/'))return '';
+ if(/^\/static\/asset-ranking-logos\/[A-Z0-9_.-]+\.(?:svg|png|jpe?g|webp)$/i.test(raw))return raw;
+ try{const url=new URL(raw,'https://investidor10.com.br/');if(url.protocol!=='https:'||!['investidor10.com.br','www.investidor10.com.br'].includes(url.hostname.toLowerCase()))return '';if(/(?:^|\/)building\.svg(?:$|[?#])/i.test(url.pathname))return '';return url.href;}catch(e){return '';}
+}
+function assetRankingFallbackIcon(type){
+ const kind=String(type||'').toLowerCase();
+ if(kind==='fii')return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27V12l7-5 7 5v15M19 27V7l5-3 4 3v20M3 27h26M9 16h2m-2 4h2m4-4h1m-1 4h1m7-8h2m-2 4h2m-2 4h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ if(kind==='cripto')return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 9h5a3 3 0 0 1 0 6h-5m0 0h6a3.5 3.5 0 0 1 0 7h-6m2-15v18m4-18v2m-4 14v2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
+ if(kind==='stocks')return '<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="12" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4.5 16h23M16 4c3.2 3.3 4.8 7.3 4.8 12S19.2 24.7 16 28M16 4c-3.2 3.3-4.8 7.3-4.8 12S12.8 24.7 16 28" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+ return '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 26h24M6 23l7-8 5 4 8-11M21 8h5v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function assetRankingLogoMarkup(ticker,type,explicitLogo=''){
+ const symbol=String(ticker||'').trim().toUpperCase();
+ if(!symbol)return `<span class="asset-ranking-logo-fallback">${assetRankingFallbackIcon(type)}</span>`;
+ const html=assetLogoMarkup(symbol,type,'standard',explicitLogo);
+ return html.replace(/<span class="asset-logo-fallback(?: asset-logo-compact)?" hidden>(?:[^<]*)<\/span>/,`<span class="asset-logo-fallback asset-ranking-logo-fallback" hidden>${assetRankingFallbackIcon(type)}</span>`);
+}
 function renderAssetRankingsPage(){
  const type=assetRankingsState.selected;const host=document.getElementById('assetRankingsGrid');if(!host)return;
  document.querySelectorAll('[data-ranking-type]').forEach(button=>{const active=button.dataset.rankingType===type;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
@@ -6993,11 +7045,13 @@ function renderAssetRankingsPage(){
  host.innerHTML=payload.rankings.map((ranking,index)=>{
   const items=(Array.isArray(ranking.itens)?ranking.itens:[]).slice(0,5);
   const rows=items.map((item,rowIndex)=>{
+   const ticker=String(item.ticker||'').trim().toUpperCase();
+   const name=String(item.nome||'').trim()||ticker||'Ativo';
    const assetHref=safeAssetRankingHref(item.href);
-   const logo=assetLogoMarkup(item.ticker,type,'standard',item.logo||'');
+   const logoUrl=safeAssetRankingLogo(item.logo);
+   const logo=assetRankingLogoMarkup(ticker,type,logoUrl);
    const value=String(item.valor||'').trim()||'—';
-   const name=String(item.nome||'').trim()||item.ticker||'Ativo';
-   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${item.posicao||rowIndex+1}. ${item.ticker||''} ${name} ${value}`)}"><span class="asset-ranking-position ${rowIndex===0?'top':''}">#${escapeHTML(item.posicao||rowIndex+1)}</span><span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(item.ticker||'')}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
+   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${item.posicao||rowIndex+1}. ${ticker} ${name} ${value}`)}"><span class="asset-ranking-position ${rowIndex===0?'top':''}">#${escapeHTML(item.posicao||rowIndex+1)}</span><span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(ticker||name)}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
   }).join('');
   const viewHref=safeAssetRankingHref(ranking.href);
   return `<article class="asset-ranking-card"><header class="asset-ranking-card-head"><h2>${escapeHTML(ranking.titulo||`Ranking ${index+1}`)}</h2></header><div class="asset-ranking-list">${rows||'<div class="mini">Sem posições publicadas.</div>'}</div><footer class="asset-ranking-footer">${viewHref?`<a href="${escapeHTML(viewHref)}" target="_blank" rel="noopener noreferrer">Ver ranking completo ↗</a>`:'<span class="mini">Link de origem indisponível</span>'}</footer></article>`;

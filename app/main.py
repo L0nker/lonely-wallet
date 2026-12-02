@@ -12203,6 +12203,25 @@ ASSET_RANKING_TYPES = {
 }
 
 
+def _attach_bundled_asset_ranking_logos(rankings):
+    """Use logos captured from Investidor10 when the live HTML omits image URLs."""
+    logo_root = Path(__file__).resolve().parent / 'static' / 'asset-ranking-logos'
+    allowed_suffixes = ('.svg', '.png', '.jpg', '.jpeg', '.webp')
+    for ranking in rankings or []:
+        for item in ranking.get('itens') or []:
+            if item.get('logo'):
+                continue
+            ticker = re.sub(r'[^A-Z0-9_.-]', '', str(item.get('ticker') or '').strip().upper())
+            if not ticker:
+                continue
+            for suffix in allowed_suffixes:
+                candidate = logo_root / f'{ticker}{suffix}'
+                if candidate.is_file():
+                    item['logo'] = f'/static/asset-ranking-logos/{candidate.name}'
+                    break
+    return rankings
+
+
 def _investidor10_asset_rankings_snapshot(tipo, force_refresh=False, cache_only=False):
     tipo = str(tipo or '').strip().lower()
     if tipo not in ASSET_RANKING_TYPES:
@@ -12255,6 +12274,7 @@ def _investidor10_asset_rankings_snapshot(tipo, force_refresh=False, cache_only=
                 fetched_at = cached.get('fetched_at')
     if not rankings and not error:
         error = 'A página pública do Investidor10 não apresentou os cards de ranking esperados.'
+    rankings = _attach_bundled_asset_ranking_logos(rankings)
 
     updated_at = None
     if fetched_at:
