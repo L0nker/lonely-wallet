@@ -21,7 +21,7 @@ class RankingCardVisualStyleTests(unittest.TestCase):
         self.assertIn('.slice(0,2));\n const recentDateLabel', HTML)
 
     def test_ranking_card_shows_only_two_items(self):
-        self.assertIn('Os dois ativos com maior total acumulado', HTML)
+        self.assertIn('Os ativos com maior total acumulado', HTML)
         helper_start = HTML.index("function getTopPaidDividendPayers(")
         helper_end = HTML.index("\n}\n\nfunction render(){", helper_start) + 2
         helper = HTML[helper_start:helper_end]
