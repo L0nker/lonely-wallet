@@ -217,3 +217,130 @@ def parse_currency_cards(html):
     parser.feed(html or '')
     parser.close()
     return [item for item in parser.items if item.get('id') and item.get('ticker')]
+
+
+class _VisibleTextParser(HTMLParser):
+    """Extract visible page text for small, deterministic metric parsers."""
+    SKIP_TAGS = {'script', 'style', 'noscript', 'svg', 'template'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts = []
+        self.skip_depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP_TAGS:
+            self.skip_depth += 1
+        elif not self.skip_depth:
+            self.parts.append(' ')
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP_TAGS and self.skip_depth:
+            self.skip_depth -= 1
+        elif not self.skip_depth:
+            self.parts.append(' ')
+
+    def handle_data(self, data):
+        if not self.skip_depth and data:
+            self.parts.append(data)
+
+
+def _metric_number(raw, suffix=''):
+    """Convert Investidor10 pt-BR numeric text into a float, including K/M/B."""
+    value = str(raw or '').strip().replace('\xa0', '').replace('\u202f', '')
+    value = re.sub(r'\s+', '', value)
+    suffix_text = str(suffix or '').strip().casefold()
+    multiplier = 1.0
+    if suffix_text in ('k', 'mil', 'milhao', 'milhoes'):
+        multiplier = 1_000.0 if suffix_text in ('k', 'mil') else 1_000_000.0
+    elif suffix_text in ('m', 'mm', 'mi', 'milhão', 'milhões'):
+        multiplier = 1_000_000.0
+    elif suffix_text in ('b', 'bi', 'bilhao', 'bilhoes', 'bilhão', 'bilhões'):
+        multiplier = 1_000_000_000.0
+    elif suffix_text in ('t', 'tri', 'trilhao', 'trilhoes', 'trilhão', 'trilhões'):
+        multiplier = 1_000_000_000_000.0
+    if not value:
+        return None
+    # Investidor10 formats values as 1.234,56. A lone dot with three trailing
+    # digits is thousands notation; otherwise it is treated as decimal.
+    if ',' in value:
+        value = value.replace('.', '').replace(',', '.')
+    elif re.search(r'\.\d{3}$', value):
+        value = value.replace('.', '')
+    try:
+        number = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not (number == number and abs(number) != float('inf')):
+        return None
+    return number * multiplier
+
+
+def _visible_metric(text, label_pattern, allow_suffix=False, require_percent=False):
+    number = r'([+-]?\s*(?:\d{1,3}(?:\.\d{3})+|\d+)(?:[,.]\d+)?)'
+    suffix = r'\s*(B|BI|M|MM|MI|K|MIL|MILH(?:Ã|A)O(?:ES)?|BILH(?:Ã|A)O(?:ES)?|TRILH(?:Ã|A)O(?:ES)?)?' if allow_suffix else ''
+    unit = r'\s*%' if require_percent else r'(?:\s*%)?'
+    match = re.search(r'(?:' + label_pattern + r')\s*:?\s*(?:R\$|US\$|\$)?\s*' + number + suffix + unit, text, flags=re.IGNORECASE)
+    if not match:
+        return None
+    return _metric_number(match.group(1), match.group(2) if allow_suffix and match.lastindex and match.lastindex >= 2 else '')
+
+
+def parse_favorite_asset_metrics(html, kind):
+    """Parse public Investidor10 detail-page metrics for a favorite asset.
+
+    Values are returned only when present in the page. No missing metric is
+    inferred from price, sector averages or another asset.
+    """
+    parser = _VisibleTextParser()
+    try:
+        parser.feed(html or '')
+        parser.close()
+    except (ValueError, TypeError):
+        return {}
+    text = ' '.join(''.join(parser.parts).replace('\xa0', ' ').split())
+    if not text:
+        return {}
+    # Strip accents only for matching labels; numeric spans remain unchanged.
+    import unicodedata
+    normalized = unicodedata.normalize('NFKD', text)
+    normalized = ''.join(ch for ch in normalized if not unicodedata.combining(ch))
+    normalized = re.sub(r'\s+', ' ', normalized).casefold()
+    kind = str(kind or '').strip().lower()
+    result = {}
+
+    variation_12m = _visible_metric(normalized, r'variacao\s*\(?\s*12\s*m\s*\)?', require_percent=True)
+    if variation_12m is not None:
+        result['variacao_12m'] = variation_12m
+
+    if kind in ('acao', 'bdr', 'stocks', 'reit'):
+        pl = _visible_metric(normalized, r'p\s*/\s*l')
+        pvp = _visible_metric(normalized, r'p\s*/\s*v\s*p')
+        dy = _visible_metric(normalized, r'(?:dy(?:\s*\(?\s*12\s*m\s*\)?)?|dividend\s+yield)', require_percent=True)
+        if pl is not None: result['pl'] = pl
+        if pvp is not None: result['pvp'] = pvp
+        if dy is not None: result['dy'] = dy
+    elif kind == 'fii':
+        pvp = _visible_metric(normalized, r'p\s*/\s*v\s*p')
+        dy = _visible_metric(normalized, r'(?:dy(?:\s*\(?\s*12\s*m\s*\)?)?|dividend\s+yield)', require_percent=True)
+        liquidity = _visible_metric(normalized, r'liquidez\s+diaria', allow_suffix=True)
+        if pvp is not None: result['pvp'] = pvp
+        if dy is not None: result['dy'] = dy
+        if liquidity is not None: result['liquidez_diaria'] = liquidity
+    elif kind in ('etf', 'internacional'):
+        variation_60m = _visible_metric(normalized, r'variacao\s*\(?\s*60\s*m\s*\)?', require_percent=True)
+        capitalization = _visible_metric(normalized, r'capitalizacao', allow_suffix=True)
+        dy = _visible_metric(normalized, r'(?:dy(?:\s*\(?\s*12\s*m\s*\)?)?|dividend\s+yield)', require_percent=True)
+        if variation_60m is not None: result['variacao_60m'] = variation_60m
+        if capitalization is not None: result['capitalizacao'] = capitalization
+        if dy is not None: result['dy'] = dy
+
+    # Inputs used by the built-in valuation calculators can also be obtained
+    # from the asset page when I10 publishes them.
+    lpa = _visible_metric(normalized, r'\blpa\b')
+    vpa = _visible_metric(normalized, r'\bvpa\b')
+    if lpa is not None: result['lpa'] = lpa
+    if vpa is not None: result['vpa'] = vpa
+    if result:
+        result['indicadores_fonte'] = 'Investidor10'
+    return result

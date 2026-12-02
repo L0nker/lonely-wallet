@@ -12,7 +12,7 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
-from app.market_overview import parse_overview_cards, parse_currency_cards
+from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
@@ -11668,10 +11668,45 @@ def _favorite_usd_brl_rate():
         return None, True
 
 
+def _favorite_investidor10_metrics(tipo, ticker):
+    """Read the public Investidor10 detail page and return only published metrics."""
+    routes = {
+        'acao': 'acoes', 'fii': 'fiis', 'etf': 'etfs', 'internacional': 'etfs',
+        'bdr': 'bdrs', 'stocks': 'stocks', 'reit': 'reits',
+    }
+    kind = str(tipo or '').strip().lower()
+    symbol = str(ticker or '').strip().upper()
+    route = routes.get(kind)
+    if not route or not re.fullmatch(r'[A-Z0-9.-]{1,20}', symbol):
+        return {}, False, ''
+    url = f'https://investidor10.com.br/{route}/{symbol.lower()}/'
+    headers = {
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.7',
+        'Referer': f'https://investidor10.com.br/{route}/',
+    }
+    try:
+        response = _provider_get(
+            'investidor10', url, headers=headers, timeout=18,
+            cache_ttl=15 * 60, stale_ttl=30 * 86400,
+        )
+        status = int(getattr(response, 'status_code', 0) or 0)
+        if status < 200 or status >= 300:
+            return {}, False, f'Investidor10 HTTP {status}'
+        html = getattr(response, 'text', '') or ''
+        parsed = parse_favorite_asset_metrics(html, kind)
+        is_stale = str(getattr(response, 'headers', {}).get('X-LonelyWallet-Cache') or '').lower() == 'stale'
+        return parsed, is_stale, '' if parsed else 'A página do Investidor10 não apresentou os indicadores esperados.'
+    except Exception as exc:
+        return {}, True, 'Investidor10: ' + safe_error_text(exc, 140)
+
+
 def _favorite_asset_indicators(tipo, ticker, current_quote):
     """Fetch only the indicator modules needed by the Favorites cards."""
     quote = dict(current_quote or {})
     statistics, financial, profile, history, dividends, indicators = {}, {}, {}, [], [], {}
+    investidor10_metrics = {}
     provider = ''
     stale = False
     warnings = []
@@ -11742,7 +11777,7 @@ def _favorite_asset_indicators(tipo, ticker, current_quote):
         # The endpoint is cached by the provider layer and does not replace any
         # value already supplied by brapi.
         if tipo in ('acao', 'bdr', 'etf', 'internacional', 'fii'):
-            current_objects = [statistics, financial, profile, indicators, quote]
+            current_objects = [investidor10_metrics, statistics, financial, profile, indicators, quote]
             missing_history = _favorite_history_variation(history, 365) is None
             if tipo in ('etf', 'internacional') and _favorite_history_variation(history, 365 * 5, tolerance_days=180) is None:
                 missing_history = True
@@ -11760,7 +11795,7 @@ def _favorite_asset_indicators(tipo, ticker, current_quote):
                 ))
             else:
                 need_fundamentals = any(_favorite_pick_number(current_objects, aliases)[0] is None for aliases in (
-                    ('totalAssets', 'netAssets', 'totalNetAssets', 'marketCap', 'market_cap', 'marketCapitalization'),
+                    ('totalAssets', 'netAssets', 'totalNetAssets', 'marketCap', 'market_cap', 'marketCapitalization', 'capitalizacao'),
                     ('dividendYield12m', 'dy12m', 'dividendYield', 'trailingAnnualDividendYield', 'yield', 'dividend_yield', 'dividend_yield_12m', 'dy'),
                 ))
             if missing_history or need_fundamentals:
@@ -11804,11 +11839,30 @@ def _favorite_asset_indicators(tipo, ticker, current_quote):
                 if catalog_error and not catalog_match:
                     warnings.append('Catálogo B3: ' + str(catalog_error))
     except Exception as exc:
+        # Each auxiliary market provider is optional. Keep processing with the
+        # sources that remain available instead of letting one exception skip
+        # every later source for this asset.
         warnings.append(safe_error_text(exc, 160))
 
-    objects = [statistics, financial, profile, indicators, quote]
+    # Query Investidor10 independently from brapi/Yahoo. This must run even if
+    # a preceding provider raises (for example, an unavailable fundamentals
+    # module), because these are the metrics directly displayed on its public
+    # asset pages. A cached/stale page is still useful and never replaces a
+    # quote or indicator already present in the persisted wallet snapshot.
+    if tipo in ('acao', 'fii', 'etf', 'internacional', 'bdr', 'stocks', 'reit'):
+        try:
+            investidor10_metrics, i10_stale, i10_error = _favorite_investidor10_metrics(tipo, ticker)
+            stale = stale or i10_stale
+            if investidor10_metrics:
+                provider = (provider + ' + Investidor10') if provider else 'Investidor10'
+            elif i10_error:
+                warnings.append(i10_error)
+        except Exception as exc:
+            warnings.append('Investidor10: ' + safe_error_text(exc, 140))
+
+    objects = [investidor10_metrics, statistics, financial, profile, indicators, quote]
     price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'), quote.get('close'), quote.get('currentPrice'))
-    market_cap, _ = _favorite_pick_number(objects, ('marketCap', 'market_cap', 'marketCapitalization', 'totalAssets', 'netAssets', 'totalNetAssets', 'total_assets', 'fundTotalAssets', 'net_asset_value', 'aum'))
+    market_cap, _ = _favorite_pick_number(objects, ('marketCap', 'market_cap', 'marketCapitalization', 'totalAssets', 'netAssets', 'totalNetAssets', 'total_assets', 'fundTotalAssets', 'net_asset_value', 'aum', 'capitalizacao'))
     if tipo in ('etf', 'internacional') and (market_cap is None or market_cap <= 0) and price and price > 0:
         shares_outstanding, _ = _favorite_pick_number(objects, ('sharesOutstanding', 'sharesOutstandingTotal', 'outstandingShares', 'shares_outstanding'))
         if shares_outstanding and shares_outstanding > 0:
@@ -11822,12 +11876,14 @@ def _favorite_asset_indicators(tipo, ticker, current_quote):
     if tipo == 'fii' and dy is None: dy = _favorite_dy_from_events(dividends, price, 'BRL')
     if tipo in ('acao', 'bdr', 'stocks', 'reit') and dy is None:
         dy = _favorite_dy_from_events(dividends, price, str(quote.get('currency') or 'BRL'))
-    variation_12m = _favorite_history_variation(history, 365)
-    variation_60m = _favorite_history_variation(history, 365 * 5, tolerance_days=180)
+    variation_12m = _favorite_number(investidor10_metrics.get('variacao_12m'))
+    if variation_12m is None: variation_12m = _favorite_history_variation(history, 365)
+    variation_60m = _favorite_number(investidor10_metrics.get('variacao_60m'))
+    if variation_60m is None: variation_60m = _favorite_history_variation(history, 365 * 5, tolerance_days=180)
     variation_24h = _favorite_number(quote.get('priceChangePercentage24h'))
     if variation_24h is None: variation_24h = _favorite_number(quote.get('regularMarketChangePercent'))
-    liquidity = None
-    if tipo == 'fii':
+    liquidity = _favorite_number(investidor10_metrics.get('liquidez_diaria'))
+    if tipo == 'fii' and liquidity is None:
         recent = [row for row in history if isinstance(row, dict) and finite_number(row.get('close')) and finite_number(row.get('volume'))][-21:]
         if recent: liquidity = round(sum(float(row['close']) * float(row['volume']) for row in recent) / len(recent), 2)
         else:
@@ -12140,9 +12196,34 @@ def market_overview_api(kind):
         return jsonify(ok=False, erro='Não foi possível atualizar a página de mercado: ' + safe_error_text(exc, 140)), 502
 
 def _favorite_asset_quote_worker(item, force_refresh=False):
-    # O worker precisa do contexto Flask para acessar o banco de tokens criptografados.
+    # O worker precisa do contexto Flask para acessar o banco da carteira ativa.
+    # Uma falha pontual de ticker/provedor não pode derrubar todo o lote nem
+    # impedir que os demais favoritos recebam seus dados.
+    row = dict(item or {})
     with app.app_context():
-        return _favorite_asset_quote_snapshot(item, force_refresh=force_refresh)
+        try:
+            return _favorite_asset_quote_snapshot(row, force_refresh=force_refresh)
+        except Exception as exc:
+            ticker = str(row.get('ticker') or '').strip().upper()
+            tipo = str(row.get('tipo') or '').strip().lower()
+            app.logger.exception('Falha isolada ao atualizar favorito %s (%s).', ticker, tipo)
+            cached = _favorite_market_cache_get(tipo, ticker) or {}
+            cached.pop('_cache_updated_at', None)
+            cached_metrics = cached.get('indicadores') if isinstance(cached.get('indicadores'), dict) else {}
+            cached_price = finite_number(cached.get('cotacao'))
+            return {
+                **row, **cached,
+                'ticker': ticker, 'tipo': tipo,
+                'cotacao_disponivel': bool(cached_price is not None and cached_price > 0),
+                'cotacao': cached_price if cached_price is not None and cached_price > 0 else None,
+                'moeda': str(cached.get('moeda') or 'BRL').upper(),
+                'fonte': cached.get('fonte') or '',
+                'atualizado_em': cached.get('atualizado_em'),
+                'desatualizada': True,
+                'erro': safe_error_text(exc, 160),
+                'indicadores': cached_metrics,
+                'cache_only': True,
+            }
 
 
 @app.route('/api/favoritos/cotacoes')
