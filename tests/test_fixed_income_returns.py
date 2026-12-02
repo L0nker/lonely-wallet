@@ -307,7 +307,7 @@ class FixedIncomeReturnTests(unittest.TestCase):
 
     def test_fixed_income_discount_summary_shares_leading_cell_before_asset_count(self):
         self.assertIn('`<span class="fixed-income-leading-group">${categoryTitleMarkup}${fixedIncomeDiscountMetric}</span>`', HTML)
-        self.assertIn('const categoryMetrics=`${categoryLeadingMarkup}<span class="asset-category-metric">Ativos', HTML)
+        self.assertIn('const categoryMetrics=`${categoryLeadingMarkup}<span class="asset-category-metric metric-assets">Ativos', HTML)
         self.assertIn('justify-content:space-between!important', HTML)
 
     def test_fixed_income_header_matches_standard_64px_card_height(self):

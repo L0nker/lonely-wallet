@@ -3929,23 +3929,30 @@ function renderPositionInsights(rows){
  const change=invested?((actual/invested)-1)*100:0;
  const returnPct=x=>x&&x.pluggy_retorno_pct!==null&&x.pluggy_retorno_pct!==undefined?Number(x.pluggy_retorno_pct):Number(x?.lucro_pct||0);
  const returnValue=x=>x&&x.pluggy_retorno_valor!==null&&x.pluggy_retorno_valor!==undefined?Number(x.pluggy_retorno_valor):Number(x?.lucro||0);
- const sorted=rows.filter(x=>Number.isFinite(returnPct(x))).slice().sort((a,b)=>returnPct(b)-returnPct(a));
- // Distribui até duas posições em cada extremo sem repetir o mesmo ativo
- // quando a carteira possui menos de quatro posições elegíveis.
+ const variationPct=x=>{
+  const raw=x?.pluggy_variacao_pct!==null&&x?.pluggy_variacao_pct!==undefined?x.pluggy_variacao_pct:x?.variacao_pct;
+  return raw===null||raw===undefined||raw===''?null:Number(raw);
+ };
+ const variationValue=x=>{
+  const raw=x?.pluggy_variacao_valor!==null&&x?.pluggy_variacao_valor!==undefined?x.pluggy_variacao_valor:x?.variacao_valor;
+  return raw===null||raw===undefined||raw===''?0:Number(raw);
+ };
+ const sorted=rows.filter(x=>Number(x.preco_atual)>0&&Number(x.valor_atual)>0&&Number.isFinite(variationPct(x))).slice().sort((a,b)=>variationPct(b)-variationPct(a));
+ // Distribui até duas posições em cada extremo sem repetir um ativo entre os grupos.
  const bestCount=sorted.length>=3?2:Math.min(1,sorted.length);
  const bestPositions=sorted.slice(0,bestCount);
  const selectedBest=new Set(bestPositions);
  const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);
  const renderPositionHighlight=item=>{
-  const value=returnPct(item),positive=value>=0;
+  const value=variationPct(item),positive=value>=0;
   const signClass=positive?'positive':'negative';
   const arrow=positive?'↗':'↘';
-  const title=`Rentabilidade desde a primeira compra (${item.pluggy_primeira_compra||'histórico disponível'}): ${brl(returnValue(item))}`;
+  const title=`Variação desde a primeira compra (${item.pluggy_primeira_compra||'histórico disponível'}): ${brl(variationValue(item))}`;
   const safeTitle=escapeHTML(title);
   return `<div class="insight-ranking-item"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<b>${escapeHTML(item.ticker)}</b></span><span class="insight-highlight-pill ${signClass}" data-hint="${safeTitle}" aria-label="${safeTitle}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()">${pct(value)} <span aria-hidden="true">${arrow}</span></span></div>`;
  };
- // A classificação considera rentabilidade total (inclui proventos), mas
- // somente ativos de renda variável com cotação atual válida chegam a este ponto.
+ // Os destaques classificam a variação do capital, sem incorporar proventos.
+ // Ativos sem cotação atual ou sem variação confiável ficam fora do ranking.
  const countableRows=rows.filter(x=>Number(x.preco_atual)>0&&Number(x.valor_atual)>0);
  const winners=countableRows.filter(x=>returnPct(x)>0).length;
  const losers=countableRows.filter(x=>returnPct(x)<0).length;
@@ -3972,7 +3979,7 @@ function renderPositionInsights(rows){
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Exibe as duas maiores e as duas menores rentabilidades totais entre as posições elegíveis de renda variável, incluindo proventos.">i</span></div>
+   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Exibe as duas maiores e as duas menores variações do capital investido entre as posições elegíveis de renda variável, sem incluir proventos.">i</span></div>
    <div class="insight-split insight-ranking-split">
     <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Melhores posições</span><div class="insight-ranking-items">${bestPositions.length?bestPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
     <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Piores posições</span><div class="insight-ranking-items">${worstPositions.length?worstPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
@@ -4324,12 +4331,12 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryVariation=cat.key==='renda_fixa'?fixedIncomeVariation:variation;
   const categoryVariationAvailable=cat.key==='renda_fixa'?fixedIncomeVariation!==null:validVariationItems.length>0;
   const categoryTitleMarkup=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span>`;
-  // A Renda Fixa compartilha a mesma grade das demais classes. O valor com
-  // descontos fica no espaço livre da primeira coluna, à esquerda de Ativos.
+  // Mantém os campos separados para permitir uma grade compacta em mobile.
+  // No desktop, o wrapper de Renda Fixa continua preservando o alinhamento atual.
   const categoryLeadingMarkup=cat.key==='renda_fixa'
    ? `<span class="fixed-income-leading-group">${categoryTitleMarkup}${fixedIncomeDiscountMetric}</span>`
    : categoryTitleMarkup;
-  const categoryMetrics=`${categoryLeadingMarkup}<span class="asset-category-metric">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric">Valor total<b>${brl(total)}</b></span><span class="asset-category-metric">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
+  const categoryMetrics=`${categoryLeadingMarkup}<span class="asset-category-metric metric-assets">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric metric-total">Valor total<b>${brl(total)}</b></span><span class="asset-category-metric metric-variation">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric metric-profitability">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric metric-allocation">% na carteira<b>${Math.round(portfolioPct)}% / ${Math.round(ideal)}%</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >↑</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >↓</button>`:''}</div>`;
   const fixedIncomeHeadClass=cat.key==='renda_fixa'?' fixed-income-category-head':'';
   const header=summaryMode
@@ -5203,10 +5210,12 @@ function setProvDistributionMode(mode){
  const list=document.getElementById('provDistributionDetailList');
  const itemDescription=provDistributionStatus==='A receber'?'Previsto':provDistributionStatus==='Consolidado'?'Recebido + a receber':'Recebido';
  if(list)list.innerHTML=items.length?items.map(item=>{
+  const typeKey=categoryKeyFromName(item.name)||item.name;
+  const displayName=provDistributionMode==='tipo'?(labels[typeKey]||item.name):item.name;
   const assetLogo=provDistributionMode==='ativo'?assetLogoMarkup(item.name,item.type||'outros') : '';
-  return `<div class="prov-distribution-item" data-tooltip="${itemDescription}: ${brl(item.value)}"><span class="prov-distribution-item-name"><i style="background:${item.color}"></i>${assetLogo}<span class="prov-distribution-label">${escapeHTML(item.name)}</span></span><b>${pct(total?item.value/total*100:0)}</b></div>`;
+  return `<div class="prov-distribution-item" data-tooltip="${itemDescription}: ${brl(item.value)}"><span class="prov-distribution-item-name"><i style="background:${item.color}"></i>${assetLogo}<span class="prov-distribution-label">${escapeHTML(displayName)}</span></span><b>${pct(total?item.value/total*100:0)}</b></div>`;
  }).join(''):`<div class="empty">Nenhum provento ${provDistributionStatus==='A receber'?'previsto':provDistributionStatus==='Consolidado'?'recebido ou previsto':'recebido'} no período.</div>`;
- chart('provDistributionDetailChart','doughnut',{labels:items.map(x=>provDistributionMode==='tipo'?(labels[x.name]||x.name):x.name),datasets:[{data:items.map(x=>Number(x.value||0)),backgroundColor:items.map(x=>x.color),borderWidth:0}]},{cutout:'48%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(Number(ctx.raw)||0)/total*100:0)}`}}}});
+ chart('provDistributionDetailChart','doughnut',{labels:items.map(x=>provDistributionMode==='tipo'?(labels[categoryKeyFromName(x.name)||x.name]||x.name):x.name),datasets:[{data:items.map(x=>Number(x.value||0)),backgroundColor:items.map(x=>x.color),borderWidth:0}]},{cutout:'48%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(Number(ctx.raw)||0)/total*100:0)}`}}}});
  // Recalcula dimensões depois que o modal é efetivamente visível (importante
  // em celulares, onde a largura disponível muda ao abrir a folha modal).
  requestAnimationFrame(()=>charts.provDistributionDetailChart?.resize());
@@ -5460,6 +5469,11 @@ function setLaunchDistributionSide(side){
  document.getElementById('launchDistSellTab')?.classList.toggle('active',side==='venda');
  renderLaunchDistribution();
 }
+function assetTypeIconMarkup(type){
+ const key=categoryKeyFromName(type)||String(type||'outros').toLowerCase();
+ const glyphs={acao:'▣',fii:'▥',stocks:'◎',bdr:'▧',etf:'◉',internacional:'◎',reit:'▥',cripto:'₿',renda_fixa:'▤',tesouro:'▤',fundo:'▤',outros:'▧'};
+ return `<span class="asset-type-icon" aria-hidden="true">${glyphs[key]||'▧'}</span>`;
+}
 function formatLaunchAssetType(value){
  const raw=String(value||'outros').trim();
  const key=raw.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s-]+/g,'_');
@@ -5498,15 +5512,18 @@ function renderLaunchDistribution(){
  const grouped=new Map();
  matches.forEach(op=>{
   const ticker=String(op.ticker||'Ativo sem identificação').trim()||'Ativo sem identificação';
-  const kind=formatLaunchAssetType(op.tipo||'outros');
+  const rawType=String(op.tipo||'outros').toLowerCase();
+  const kind=formatLaunchAssetType(rawType);
   const name=mode==='tipo'?kind:ticker;
   const amount=Number(op.quantidade||0)*Number(op.preco||0)+(side==='compra'?Number(op.custos||0):-Number(op.custos||0));
   const value=Math.max(0,amount);
-  if(!grouped.has(name))grouped.set(name,0);
-  grouped.set(name,grouped.get(name)+value);
+  const entry=grouped.get(name)||{value:0,type:rawType};
+  entry.value+=value;
+  if(!entry.type||entry.type==='outros')entry.type=rawType;
+  grouped.set(name,entry);
  });
- const entries=[...grouped.entries()].filter(([,value])=>value>0).sort((a,b)=>b[1]-a[1]);
- const total=entries.reduce((sum,item)=>sum+item[1],0);
+ const entries=[...grouped.entries()].map(([name,item])=>({name,value:item.value,type:item.type})).filter(item=>item.value>0).sort((a,b)=>b.value-a.value);
+ const total=entries.reduce((sum,item)=>sum+item.value,0);
  const fmt=k=>granularity==='anual'?k:granularity==='trimestral'?`${k.slice(0,4)} · ${k.slice(5)}`:`${k.slice(5,7)}/${k.slice(0,4)}`;
  const title=document.getElementById('launchDistributionTitle');
  const subtitle=document.getElementById('launchDistributionSubtitle');
@@ -5516,11 +5533,14 @@ function renderLaunchDistribution(){
  if(totalEl){totalEl.textContent=brl(total);totalEl.style.color=side==='venda'?'#ef6680':'#00d4a0';}
  const rows=document.getElementById('launchDistributionRows');
  const colors=getDistinctChartColors(entries.length);
- if(rows)rows.innerHTML=entries.length?entries.map(([name,value],i)=>`<div class="launch-distribution-row"><div class="launch-distribution-name"><i style="background:${colors[i]}"></i><span>${escapeHTML(name)}</span></div><b>${pct(total?value/total*100:0)}</b></div>`).join(''):'<div class="empty">Não há operações deste tipo no período selecionado.</div>';
+ if(rows)rows.innerHTML=entries.length?entries.map((item,i)=>{
+  const identity=mode==='ativo'?assetLogoMarkup(item.name,item.type):assetTypeIconMarkup(item.type);
+  return `<div class="launch-distribution-row"><div class="launch-distribution-name"><i style="background:${colors[i]}"></i>${identity}<span>${escapeHTML(item.name)}</span></div><b>${pct(total?item.value/total*100:0)}</b></div>`;
+ }).join(''):'<div class="empty">Não há operações deste tipo no período selecionado.</div>';
  const canvas=document.getElementById('launchDistributionChart');
  if(launchDistributionChart){launchDistributionChart.destroy();launchDistributionChart=null;}
  if(canvas&&entries.length){
-  launchDistributionChart=new Chart(canvas,{type:'doughnut',data:{labels:entries.map(x=>x[0]),datasets:[{data:entries.map(x=>Number(x[1].toFixed(2))),backgroundColor:colors,borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'42%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(ctx.raw||0)/total*100:0)}`}}}}});applyChartTheme(launchDistributionChart);
+  launchDistributionChart=new Chart(canvas,{type:'doughnut',data:{labels:entries.map(x=>x.name),datasets:[{data:entries.map(x=>Number(x.value.toFixed(2))),backgroundColor:colors,borderWidth:0,hoverOffset:5}]},options:{responsive:true,maintainAspectRatio:false,cutout:'42%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(ctx.raw||0)/total*100:0)}`}}}}});applyChartTheme(launchDistributionChart);
  }
 }
 function openLaunchDistribution(periodKey,side,granularity,operations){
@@ -6098,6 +6118,18 @@ async function loadAPIUsage(){
   host.innerHTML=`<div class="panelhead"><div><h3 style="margin:0">Consumo das APIs</h3><div class="mini">Estatísticas de chamadas e cache desta instalação. Sem cotas artificiais locais.</div></div><button class="ghost" type="button" onclick="loadAPIUsage()">↻ Atualizar</button></div><div class="api-usage-grid${budgetEnabled?' has-budget':''}"><div><span class="mini">brapi · chamadas / 30 dias</span><strong>${used.toLocaleString('pt-BR')}</strong></div>${budgetMetric}<div><span class="mini">Cache brapi reutilizado</span><strong>${Number(item.cache_hits||0).toLocaleString('pt-BR')} <small>· antigo ${Number(item.stale_cache_hits||0).toLocaleString('pt-BR')}</small></strong></div></div><div class="mini">Última chamada brapi: ${escapeHTML(last)}. ${escapeHTML(item.note||'')}</div>${otherUsage?`<div class="mini" style="margin-top:7px"><b>Outras fontes · chamadas nos últimos 30 dias:</b> ${otherUsage}</div>`:''}`;
  }catch(error){host.innerHTML=`<div class="mini">Não foi possível carregar o consumo local: ${escapeHTML(error.message||'erro desconhecido')}</div>`;}
 }
+function apiProviderIconMarkup(id){
+ const marks={
+  pluggy:{text:'P',background:'#16a67a',foreground:'#ffffff'},brapi:{text:'br',background:'#193e72',foreground:'#ffffff'},
+  hgbrasil:{text:'HG',background:'#f1b93d',foreground:'#202633'},fred:{text:'F',background:'#315d9a',foreground:'#ffffff'},
+  bcb:{text:'BC',background:'#176b4b',foreground:'#ffffff'},ibge:{text:'IBGE',background:'#1d5b9b',foreground:'#ffffff'},
+  tesouro:{text:'TD',background:'#1b806a',foreground:'#ffffff'},cvm:{text:'CVM',background:'#245b86',foreground:'#ffffff'},
+  b3:{text:'B3',background:'#00a6a0',foreground:'#ffffff'},yahoo:{text:'Y!',background:'#5f2da8',foreground:'#ffffff'},
+  coingecko:{text:'CG',background:'#79ad35',foreground:'#14211a'},dadosb3:{text:'B3',background:'#254e9b',foreground:'#ffffff'}
+ };
+ const mark=marks[id]||{text:String(id||'API').slice(0,3).toUpperCase(),background:'#455166',foreground:'#ffffff'};
+ return `<span class="api-provider-icon" aria-hidden="true" style="--api-icon-background:${mark.background};--api-icon-foreground:${mark.foreground}">${escapeHTML(mark.text)}</span>`;
+}
 async function loadAPIProviders(){
  const host=document.getElementById('apiProvidersGrid');if(!host)return;
  try{const data=await api('/api/integracoes',{skipAutoRefresh:true});apiProviders=data.providers||API_PROVIDER_FALLBACK;}
@@ -6109,7 +6141,7 @@ function renderAPIProviders(){
  const host=document.getElementById('apiProvidersGrid'),pluggyHost=document.getElementById('apiPluggyGrid');if(!host)return;
  const pluggy=apiProviders.filter(p=>p.id==='pluggy'),credentialed=apiProviders.filter(p=>p.auth&&p.id!=='pluggy');
  const card=p=>`<article class="panel api-provider-card ${p.id==='pluggy'?'api-pluggy':''}" data-api-provider="${p.id}">
-  <div class="api-provider-head"><div><h3>${escapeHTML(p.name)}${p.id==='pluggy'?'<span class="api-recommended-badge">(Recomendado)</span>':''}</h3><div class="api-provider-category">${escapeHTML(p.category||'')}</div></div><span class="api-status-pill ${p.configured&&p.enabled?'configured':p.configured?'warning':''}">${p.configured?(p.enabled?'Ativa · credenciais cadastradas':'Desativada · token preservado'):'Credenciais não configuradas'}</span></div>
+  <div class="api-provider-head"><div class="api-provider-heading"><h3 class="api-provider-name">${apiProviderIconMarkup(p.id)}<span>${escapeHTML(p.name)}${p.id==='pluggy'?'<span class="api-recommended-badge">(Recomendado)</span>':''}</span></h3><div class="api-provider-category">${escapeHTML(p.category||'')}</div></div><span class="api-status-pill ${p.configured&&p.enabled?'configured':p.configured?'warning':''}">${p.configured?(p.enabled?'Ativa · credenciais cadastradas':'Desativada · token preservado'):'Credenciais não configuradas'}</span></div>
   <div class="api-provider-desc">${escapeHTML(p.description||'')}</div>
   ${p.id==='pluggy'?`<div class="mini">Open Finance. As credenciais são usadas exclusivamente no servidor; a vinculação de bancos e corretoras requer o fluxo Pluggy Connect.</div>
   <div class="api-credential-fields"><label class="mini" for="apiClientId_pluggy">Client ID<input type="text" id="apiClientId_pluggy" autocomplete="off" placeholder="${p.client_id_masked?'Cadastrado: '+p.client_id_masked:'Client ID da Pluggy'}"></label><label class="mini" for="apiClientSecret_pluggy">Client Secret<input type="password" id="apiClientSecret_pluggy" autocomplete="new-password" placeholder="${p.configured?'Cadastrado: ••••••••':'Client Secret da Pluggy'}"></label></div>
@@ -10083,6 +10115,156 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
   #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td {
     font-size: 11px !important;
   }
+}
+</style>
+
+
+<style id="v7-0-2-mobile-assets-layout">
+/* v7.0.2: resumo de categorias compacto e fichas de ativos com melhor uso do espaço. */
+.api-provider-name{display:flex;align-items:center;gap:9px;min-width:0}
+.api-provider-name>span:last-child{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.api-provider-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;border-radius:9px;background:var(--api-icon-background,#455166);color:var(--api-icon-foreground,#fff);font-size:11px;font-weight:850;letter-spacing:-.35px;line-height:1;box-shadow:inset 0 0 0 1px #ffffff22}
+.api-provider-name .api-recommended-badge{margin-left:0}
+.launch-distribution-name{gap:8px}
+.launch-distribution-name .asset-logo-wrap,
+.launch-distribution-name .asset-fixed-logo{flex:0 0 24px;width:24px;height:24px;min-width:24px}
+.launch-distribution-name .asset-logo,
+.launch-distribution-name .asset-logo-fallback{width:24px;height:24px;min-width:24px;max-width:24px;max-height:24px}
+.launch-distribution-name .asset-fixed-logo svg{width:19px;height:19px}
+.launch-distribution-name .asset-type-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 24px;width:24px;height:24px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:800}
+.launch-distribution-name>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+@media (max-width: 760px){
+  /* Controles de reordenação ficam discretos no topo, sem ocupar a lateral do card. */
+  #summaryGroups .summary-category-head{
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    gap:2px!important;padding:0 8px!important;min-width:0!important;
+  }
+  #summaryGroups .summary-category-head .position-category-move{
+    display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-end!important;
+    align-self:stretch!important;justify-self:stretch!important;gap:4px!important;width:auto!important;height:20px!important;
+    min-height:20px!important;margin:0 4px 0 0!important;padding:0!important;
+  }
+  #summaryGroups .summary-category-head .position-category-arrow{
+    flex:0 0 21px!important;width:21px!important;height:19px!important;min-height:19px!important;
+    border-radius:6px!important;font-size:11px!important;
+  }
+  #summaryGroups .summary-category-toggle,
+  #summaryGroups .summary-category-toggle.fixed-income-category-head{
+    display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) 18px!important;
+    grid-template-rows:auto auto auto!important;grid-auto-flow:row!important;align-items:center!important;
+    gap:7px 10px!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+    overflow:visible!important;padding:9px 11px 10px!important;text-align:left!important;
+  }
+  #summaryGroups .summary-category-toggle .fixed-income-leading-group{display:contents!important}
+  #summaryGroups .summary-category-toggle>.asset-category-title,
+  #summaryGroups .summary-category-toggle>.fixed-income-leading-group>.asset-category-title{
+    grid-column:1 / 4!important;grid-row:1!important;display:flex!important;align-items:center!important;
+    gap:8px!important;min-width:0!important;margin:0!important;font-size:13px!important;font-weight:750!important;
+  }
+  #summaryGroups .summary-category-toggle.fixed-income-category-head>.fixed-income-leading-group>.asset-category-title{
+    grid-column:1 / 3!important;
+  }
+  #summaryGroups .summary-category-toggle .fixed-income-discount-total{
+    grid-column:3!important;grid-row:1!important;display:flex!important;flex-direction:column!important;
+    align-items:flex-end!important;justify-content:center!important;gap:2px!important;max-width:100%!important;
+    min-width:0!important;margin:0!important;text-align:right!important;white-space:normal!important;
+    font-size:9px!important;line-height:1.15!important;
+  }
+  #summaryGroups .summary-category-toggle .fixed-income-discount-total b{
+    margin:0!important;font-size:11px!important;font-weight:750!important;line-height:1.15!important;
+    text-align:right!important;white-space:nowrap!important;
+  }
+  #summaryGroups .summary-category-toggle>.asset-category-metric{
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;
+    min-width:0!important;min-height:32px!important;padding:0!important;margin:0!important;
+    overflow:hidden!important;text-align:left!important;white-space:normal!important;font-size:9px!important;line-height:1.15!important;
+  }
+  #summaryGroups .summary-category-toggle>.metric-assets{grid-column:1!important;grid-row:2!important}
+  #summaryGroups .summary-category-toggle>.metric-total{grid-column:2!important;grid-row:2!important}
+  #summaryGroups .summary-category-toggle>.metric-allocation{grid-column:3!important;grid-row:2!important}
+  #summaryGroups .summary-category-toggle>.metric-variation{grid-column:1!important;grid-row:3!important}
+  #summaryGroups .summary-category-toggle>.metric-profitability{grid-column:2!important;grid-row:3!important}
+  #summaryGroups .summary-category-toggle>.asset-category-metric b{
+    display:inline-flex!important;align-items:center!important;max-width:100%!important;margin-top:3px!important;
+    font-size:12px!important;font-weight:750!important;line-height:1.2!important;text-align:left!important;
+    white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;font-variant-numeric:tabular-nums;
+  }
+  #summaryGroups .summary-category-toggle>.metric-profitability b .variation-pill{font-size:11px!important;padding:3px 7px!important}
+  #summaryGroups .summary-category-toggle>.asset-category-chevron{
+    display:flex!important;grid-column:4!important;grid-row:2 / span 2!important;align-items:center!important;
+    justify-content:center!important;align-self:center!important;justify-self:center!important;font-size:17px!important;
+  }
+
+  /* As fichas dos ativos mantêm ticker e ações na primeira linha e mostram
+     os demais dados em uma grade enxuta, sem linhas vazias ou grandes blocos. */
+  #summaryGroups .asset-category .tablewrap{overflow:visible!important;width:100%!important;max-width:100%!important}
+  #summaryGroups .asset-category .data.proportional-assets-table{
+    display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+    table-layout:auto!important;border-collapse:separate!important;border-spacing:0!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table colgroup,
+  #summaryGroups .asset-category .data.proportional-assets-table thead{display:none!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:8px!important;
+    width:100%!important;padding:8px!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr{
+    position:relative!important;display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    align-items:stretch!important;gap:0 10px!important;width:100%!important;min-width:0!important;
+    margin:0!important;padding:5px 9px 4px!important;border:1px solid var(--line)!important;
+    border-radius:9px!important;background:var(--panel2)!important;overflow:hidden!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td{
+    display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;
+    gap:2px!important;width:auto!important;min-width:0!important;max-width:100%!important;padding:5px 2px!important;
+    border:0!important;border-bottom:1px solid color-mix(in srgb,var(--line) 72%,transparent)!important;
+    background:transparent!important;color:var(--text)!important;text-align:left!important;white-space:normal!important;
+    overflow-wrap:anywhere!important;word-break:normal!important;font-size:11px!important;line-height:1.25!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td::before{
+    content:attr(data-label);display:block;min-width:0;max-width:100%;color:var(--muted);
+    font-size:9px;font-weight:600;line-height:1.15;overflow-wrap:anywhere;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="ticker"]{
+    grid-column:1 / 2!important;grid-row:1!important;flex-direction:row!important;align-items:center!important;
+    justify-content:flex-start!important;gap:7px!important;min-height:35px!important;padding:3px 2px 5px!important;
+    border-bottom:1px solid var(--line)!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="ticker"]::before{display:none!important;content:none!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="ticker"] .asset-name-cell{
+    display:flex!important;flex-direction:row!important;align-items:center!important;gap:6px!important;
+    width:100%!important;min-width:0!important;max-width:100%!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="ticker"] .asset-name-text{
+    min-width:0!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    white-space:nowrap!important;font-size:11px!important;line-height:1.2!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="opcoes"]{
+    grid-column:2!important;grid-row:1!important;flex-direction:row!important;align-items:center!important;
+    justify-content:flex-end!important;min-height:35px!important;padding:2px!important;border-bottom:1px solid var(--line)!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="opcoes"]::before{display:none!important;content:none!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td .variation-pill,
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td .buy-yes,
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td .buy-no{align-self:flex-start;white-space:nowrap;font-size:10px!important;padding:2px 6px!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="valor_atual"],
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="saldo_liquido_estimado"]{font-weight:750!important;font-variant-numeric:tabular-nums}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td:last-child{border-bottom:0!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr:hover>td{background:transparent!important}
+}
+@media (min-width: 480px) and (max-width: 760px){
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0 9px!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="ticker"]{grid-column:1 / 3!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="opcoes"]{grid-column:3!important}
+}
+@media (max-width: 380px){
+  #summaryGroups .summary-category-toggle,
+  #summaryGroups .summary-category-toggle.fixed-income-category-head{gap:6px 7px!important;padding:8px 8px!important}
+  #summaryGroups .summary-category-toggle>.asset-category-metric{font-size:8.5px!important}
+  #summaryGroups .summary-category-toggle>.asset-category-metric b{font-size:11px!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody{padding:6px!important;gap:7px!important}
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr{padding-left:7px!important;padding-right:7px!important;gap:0 7px!important}
 }
 </style>
 

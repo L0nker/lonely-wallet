@@ -34,7 +34,18 @@ def test_portfolio_highlights_show_two_best_and_two_worst_with_icons():
     assert "Melhores posições" in insights
     assert "Piores posições" in insights
     assert "assetLogoMarkup(item.ticker,item.tipo)" in insights
-    assert "Exibe as duas maiores e as duas menores rentabilidades totais" in insights
+    assert "Exibe as duas maiores e as duas menores variações do capital investido" in insights
+
+
+def test_portfolio_highlights_rank_by_variation_without_dividends():
+    insights = block_after("function renderPositionInsights(rows){", "\nfunction toggleAssetGroup(")
+    assert "const variationPct=x=>" in insights
+    assert "x?.pluggy_variacao_pct" in insights
+    assert "x?.variacao_pct" in insights
+    assert "Number.isFinite(variationPct(x))" in insights
+    assert "sort((a,b)=>variationPct(b)-variationPct(a))" in insights
+    assert "Rentabilidade desde a primeira compra" not in insights
+    assert "Variação desde a primeira compra" in insights
 
 
 def test_fixed_income_operations_asset_column_uses_shared_center_alignment():
@@ -87,13 +98,13 @@ def test_compact_asset_icons_preserve_responsive_dimensions():
     assert ".asset-inline-label" in HTML
 
 
-def test_release_metadata_is_v701():
+def test_release_metadata_is_v702():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     chart_status = json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))
-    assert version == "7.0.1"
-    assert 'version: "7.0.1"' in compose
-    assert compose.count("v=7.0.1") == 2
+    assert version == "7.0.2"
+    assert 'version: "7.0.2"' in compose
+    assert compose.count("v=7.0.2") == 2
     assert chart_status["application_version"] == version
 
 
