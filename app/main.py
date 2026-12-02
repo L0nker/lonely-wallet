@@ -10751,6 +10751,12 @@ def performance_history_status():
         return jsonify(response)
 
 
+@app.route('/api/runtime')
+def runtime_status():
+    """Expose an opaque process identifier so the browser can distinguish Docker boots from F5 reloads."""
+    return jsonify(boot_id=BOOT_ID, version=APP_VERSION)
+
+
 @app.route('/api/dashboard')
 def dashboard():
     # O último dashboard totalmente processado é reaproveitado no F5 quando

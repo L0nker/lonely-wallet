@@ -3783,6 +3783,84 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile{
 }
 </style>
 
+
+<style id="v7-0-16-calculator-favorites-icons-loading">
+/* Bazin manual: matching label slots keep the two inputs aligned. */
+.bazin-manual-input-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important}
+.bazin-manual-input-grid .field{display:grid!important;grid-template-rows:minmax(2.6em,auto) auto!important;align-content:start!important;min-width:0!important}
+.bazin-manual-input-grid .field label{display:block!important;min-height:2.6em!important;line-height:1.3!important}
+.bazin-manual-input-grid .field:nth-child(3){grid-column:1/-1!important}
+
+/* Bazin automatic controls: class, ticker and DY share one aligned row. */
+.valuation-auto-controls-bazin{grid-template-columns:minmax(138px,.72fr) minmax(220px,1.55fr) minmax(138px,.72fr)!important;align-items:end!important}
+.valuation-auto-controls-bazin .field{display:grid!important;grid-template-rows:minmax(1.4em,auto) 42px!important;align-content:end!important;min-width:0!important}
+.valuation-auto-controls-bazin .field label{display:block!important;min-height:1.4em!important;line-height:1.3!important}
+.valuation-auto-controls-bazin .field input,.valuation-auto-controls-bazin .field select{height:42px!important;min-height:42px!important;box-sizing:border-box!important}
+.valuation-auto-controls-bazin .field input{margin:0!important}
+.valuation-auto-controls-bazin .field select{margin:0!important}
+.valuation-auto-controls-bazin .favorites-query-field{min-width:0!important}
+.valuation-auto-controls-bazin .valuation-auto-suggestions{grid-row:3}
+@media(max-width:760px){
+ .bazin-manual-input-grid{grid-template-columns:minmax(0,1fr)!important}
+ .bazin-manual-input-grid .field:nth-child(3){grid-column:auto!important}
+ .valuation-auto-controls-bazin{grid-template-columns:minmax(0,1fr)!important}
+ .valuation-auto-controls-bazin .field{grid-template-rows:auto 42px!important}
+ .valuation-auto-controls-bazin .field label{min-height:0!important}
+}
+
+/* A broken logo must not show both the browser broken-image glyph and the SVG fallback. */
+.asset-ranking-logo .asset-ranking-logo-fallback[hidden],
+.asset-ranking-logo .asset-logo-fallback[hidden],
+.asset-ranking-logo img.asset-logo[hidden]{display:none!important}
+.asset-ranking-logo img.asset-logo:not([hidden]){display:block!important}
+.asset-ranking-logo .asset-ranking-logo-fallback:not([hidden]){display:grid!important}
+
+/* Currency glyphs now use the transparent, borderless treatment of commodity icons. */
+.market-overview-card--currency .market-overview-icon-tile--commodity.market-overview-currency-tile{
+ display:grid!important;place-items:center!important;
+ width:42px!important;height:42px!important;min-width:42px!important;max-width:42px!important;
+ flex:0 0 42px!important;padding:0!important;margin:0!important;
+ background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+ color:var(--text)!important;overflow:hidden!important
+}
+.market-overview-card--currency .market-overview-currency-tile>span{
+ display:grid!important;place-items:center!important;width:100%!important;height:100%!important;
+ color:var(--text)!important;font-size:24px!important;line-height:1!important;font-weight:750!important;
+ background:transparent!important;text-shadow:none!important
+}
+
+/* Favorites: metrics precede the quote, placing the quote immediately after DY. */
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){
+ grid-template-columns:minmax(145px,1.02fr) minmax(0,2.15fr) minmax(112px,.78fr) 70px!important;
+ align-items:center!important
+}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-column:2;grid-row:1;min-width:0!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-column:3;grid-row:1;justify-self:stretch!important;min-width:0!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-column:1;grid-row:1}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-column:4;grid-row:1}
+@media(max-width:1250px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-template-columns:minmax(130px,1fr) minmax(0,1.8fr) minmax(108px,.8fr) 64px!important}
+}
+@media(max-width:900px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-template-columns:minmax(0,1fr) minmax(112px,auto)!important;grid-template-rows:auto auto auto!important;row-gap:8px!important;height:auto!important;min-height:0!important;max-height:none!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-column:1;grid-row:1}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-column:2;grid-row:1/3;align-self:center!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-column:1/-1;grid-row:3;justify-content:flex-end!important}
+}
+@media(max-width:620px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-template-columns:minmax(0,1fr) minmax(100px,auto)!important;grid-template-rows:54px 52px 32px!important;grid-template-areas:"identity quote" "metrics metrics" "actions actions"!important;height:158px!important;min-height:158px!important;max-height:158px!important;gap:6px!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-area:identity!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-area:quote!important;justify-self:end!important;align-self:center!important;text-align:right!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-area:metrics!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-area:actions!important}
+}
+@media(max-width:420px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){height:178px!important;min-height:178px!important;max-height:178px!important;grid-template-rows:60px 64px 32px!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+</style>
+
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -3794,7 +3872,7 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile{
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
 <nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=calculadora" data-page="calculadora">▦ Calculadora</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
-<div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
+<div id="dashboardDataWait" class="dashboard-data-wait" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
   <strong id="dashboardDataWaitTitle">Atualizando os valores da carteira…</strong>
@@ -3916,8 +3994,8 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile{
  <section class="panel valuation-calculator" aria-labelledby="bazinTitle">
   <div class="panelhead"><div><h2 id="bazinTitle">Método Bazin</h2><div class="mini">Preço-teto baseado nos dividendos/proventos por ação ou cota. </div></div><span class="valuation-method-tag">Dividendos</span></div>
   <div class="valuation-formula">Preço-teto = Média anual de proventos por ação/cota (5 anos) ÷ (DY mínimo ÷ 100)</div>
-  <div class="valuation-input-grid">
-   <div class="field"><label for="bazinDividends">Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos (R$)</label><input id="bazinDividends" type="text" inputmode="decimal" placeholder="Ex.: 3,20" oninput="calculateBazin()"></div>
+  <div class="valuation-input-grid bazin-manual-input-grid">
+   <div class="field"><label for="bazinDividends">Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos</label><input id="bazinDividends" type="text" inputmode="decimal" placeholder="Ex.: 3,20" oninput="calculateBazin()"></div>
    <div class="field"><label for="bazinYield">DY mínimo exigido (%)</label><input id="bazinYield" type="text" inputmode="decimal" value="6" oninput="syncBazinAutoYield('manual')"></div>
    <div class="field"><label for="bazinCurrentPrice">Cotação atual (R$), opcional</label><input id="bazinCurrentPrice" type="text" inputmode="decimal" placeholder="Ex.: 42,50" oninput="calculateBazin()"></div>
   </div>
@@ -3929,7 +4007,7 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile{
    <div class="valuation-auto-controls valuation-auto-controls-bazin">
     <div class="field"><label for="bazinAutoType">Classe de ativo</label><select id="bazinAutoType" onchange="changeCalculatorAssetType('bazin')"><option value="acao">Ações</option><option value="fii">FIIs</option></select></div>
     <div class="field favorites-query-field" id="bazinAutoSearchField"><label for="bazinAutoSearch">Ticker ou nome do ativo</label><input id="bazinAutoSearch" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: PETR4, Petrobras" oninput="scheduleCalculatorAssetSearch('bazin')" onfocus="openCalculatorAssetSuggestions('bazin')" onkeydown="handleCalculatorAssetSearchKeydown(event,'bazin')"><div id="bazinAutoSuggestions" class="favorites-search-results valuation-auto-suggestions" role="list" aria-label="Sugestões de ativos para Bazin" hidden></div></div>
-    <div class="field"><label for="bazinAutoYield">DY mínimo exigido (%)</label><input id="bazinAutoYield" type="text" inputmode="decimal" value="6" oninput="syncBazinAutoYield('auto')" aria-describedby="bazinAutoYieldHelp"><span class="mini" id="bazinAutoYieldHelp">Padrão: 6%. O preço-teto é recalculado ao alterar o DY.</span></div>
+    <div class="field"><label for="bazinAutoYield">DY mínimo exigido (%)</label><input id="bazinAutoYield" type="text" inputmode="decimal" value="6" oninput="syncBazinAutoYield('auto')"></div>
    </div>
    <div class="valuation-auto-result" id="bazinAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="bazinAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>Média anual de proventos</span><strong id="bazinAutoAverage">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="bazinAutoPrice">—</strong></div><div class="valuation-auto-summary"><span>DY mínimo</span><strong id="bazinAutoYieldValue">6%</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço-teto automático</span><strong id="bazinAutoValue">—</strong></div></div>
    <p class="mini valuation-auto-status" id="bazinAutoStatus" role="status">Digite pelo menos dois caracteres para pesquisar um ativo.</p>
@@ -4131,11 +4209,39 @@ let dashboardInitialRetryTimer=null;
 let dashboardInitialRetryAttempt=0;
 let dashboardFullRetryTimer=null;
 let dashboardFullRetryAttempt=0;
+let dashboardRuntimeBootId='';
+let dashboardBootLoaderVisible=false;
+let dashboardBootReady=false;
+let dashboardBootDetectionPromise=null;
+const DASHBOARD_BOOT_STORAGE_KEY='lonelyWalletDashboardBootId';
+async function detectDashboardBoot(){
+ if(dashboardBootDetectionPromise)return dashboardBootDetectionPromise;
+ dashboardBootDetectionPromise=(async()=>{
+  try{
+   const runtime=await api('/api/runtime',{skipAutoRefresh:true,timeoutMs:5000,cache:'no-store'});
+   dashboardRuntimeBootId=String(runtime.boot_id||'');
+   let previous='';
+   try{previous=localStorage.getItem(DASHBOARD_BOOT_STORAGE_KEY)||'';}catch(storageError){}
+   dashboardBootLoaderVisible=Boolean(dashboardRuntimeBootId&&previous!==dashboardRuntimeBootId);
+   dashboardBootReady=!dashboardBootLoaderVisible;
+   if(!dashboardBootLoaderVisible)hideDashboardDataWait();
+   return dashboardRuntimeBootId;
+  }catch(error){
+   // If runtime status is unavailable, prefer an incremental non-blocking load.
+   dashboardBootLoaderVisible=false;
+   dashboardBootReady=true;
+   hideDashboardDataWait();
+   return '';
+  }
+ })();
+ return dashboardBootDetectionPromise;
+}
 function dashboardRetryDelay(attempt){
  // Retentativas progressivas: 1,5s, 3s, 6s, 12s, 24s e depois no máximo 30s.
  return Math.min(30000,Math.round(1500*Math.pow(2,Math.max(0,attempt-1))));
 }
 function setDashboardDataWait(message){
+ if(dashboardBootReady||!dashboardBootLoaderVisible)return;
  const overlay=document.getElementById('dashboardDataWait');
  if(!overlay)return;
  document.documentElement.classList.add('dashboard-wait-lock');
@@ -4151,6 +4257,8 @@ function setDashboardDataWait(message){
 function hideDashboardDataWait(){
  const overlay=document.getElementById('dashboardDataWait');
  if(overlay)overlay.classList.remove('active');
+ dashboardBootReady=true;
+ if(dashboardRuntimeBootId){try{localStorage.setItem(DASHBOARD_BOOT_STORAGE_KEY,dashboardRuntimeBootId);}catch(storageError){}}
  document.documentElement.classList.remove('dashboard-wait-lock');
  document.body.classList.remove('dashboard-wait-lock');
  if(dashboardInitialRetryTimer){clearTimeout(dashboardInitialRetryTimer);dashboardInitialRetryTimer=null;}
@@ -6641,7 +6749,7 @@ function renderAPIProviders(){
   <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost" type="button" onclick="syncPluggy()">Sincronizar tudo</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ↗</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
   <div id="pluggyManageModal" class="pluggy-manager-inline" style="display:none">
    <div class="pluggy-manager-dialog" role="region" aria-labelledby="pluggyManagerTitle">
-    <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Sincronização automática e exclusão de dados importados</div></div><button class="ghost" type="button" onclick="closePluggyManager()" aria-label="Fechar">✕</button></div>
+    <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Sincronização automática e exclusão de dados importados</div></div></div>
     <div class="pluggy-manager-content">
      <section class="pluggy-manager-section pluggy-sync-section">
       <label class="mini pluggy-auto-sync-control" for="pluggyAutoSyncInterval"><span>Sincronizar automaticamente</span><select id="pluggyAutoSyncInterval" aria-label="Intervalo de sincronização automática" onchange="savePluggyAutoSyncInterval(this)"><option value="0">Desativado</option><option value="15">A cada 15 minutos</option><option value="30">A cada 30 minutos</option><option value="60">A cada hora</option><option value="240" selected>A cada 4 horas</option><option value="720">A cada 12 horas</option><option value="1440">Uma vez ao dia</option></select></label>
@@ -6997,7 +7105,7 @@ function renderFavoriteGroups(){
   const rows=grouped[key]||[];
   return `<section class="panel favorites-class-group"><div class="favorites-class-heading"><h3><span class="asset-class-icon" aria-hidden="true">▤</span>${escapeHTML(FAVORITE_ASSET_TYPES[key])}</h3><span class="favorites-class-count">${rows.length} ${rows.length===1?'ativo':'ativos'}</span></div><div class="favorites-asset-list">${rows.map(item=>{
    const quote=favoritePageState.quotes[`${key}:${String(item.ticker).toUpperCase()}`]||item;
-   return `<article class="favorite-asset-card"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${favoritePriceMarkup(item,quote,false)}${favoriteMetricsMarkup(item,quote)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
+   return `<article class="favorite-asset-card"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${favoriteMetricsMarkup(item,quote)}${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
   }).join('')}</div></section>`;
  }).join('');
  host.innerHTML=sections||'<div class="panel favorite-empty">Nenhum favorito encontrado.</div>';
@@ -7153,7 +7261,7 @@ function renderMarketOverviewPage(kind){
   }
   const cardKind=kind==='commodities'?' market-overview-card--commodity':kind==='moedas'?' market-overview-card--currency':'';
   const iconKind=kind==='indices'?' market-overview-icon-tile--index':' market-overview-icon-tile--commodity';
-  const cardIcon=kind==='moedas'?`<span class="market-overview-icon-tile market-overview-currency-tile" aria-hidden="true"><span>${escapeHTML(item.simbolo||item.ticker||'¤')}</span></span>`:`<span class="market-overview-icon-tile${iconKind}" aria-hidden="true"><img src="${escapeHTML(icon)}" alt="" loading="lazy"></span>`;
+  const cardIcon=kind==='moedas'?`<span class="market-overview-icon-tile market-overview-icon-tile--commodity market-overview-currency-tile" aria-hidden="true"><span>${escapeHTML(item.simbolo||item.ticker||'¤')}</span></span>`:`<span class="market-overview-icon-tile${iconKind}" aria-hidden="true"><img src="${escapeHTML(icon)}" alt="" loading="lazy"></span>`;
   return `<a class="market-overview-card${cardKind}" href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer"><div class="market-overview-card-head">${cardIcon}<div><strong>${escapeHTML(item.nome||item.ticker||'Ativo')}</strong><span>${escapeHTML(item.ticker||'')}</span></div></div>${metricHtml}<div class="market-overview-card-foot">${item.desatualizada||item.fallback?'<span class="market-stale-label">Último dado salvo</span>':'<span class="market-live-label">Fonte consultada</span>'}<span>Investidor10 ↗</span></div></a>`;
  }).join('');
  const status=document.getElementById(kind+'Status');if(status){const stamp=state.updatedAt?favoriteQuoteDate(state.updatedAt):'';status.textContent=[state.source||'Fonte de mercado',stamp?`Referência: ${stamp}`:'',state.stale?'Dados em cache/contingência':'Atualizado pela consulta'].filter(Boolean).join(' · ')+(state.error?` · ${state.error}`:'');}
@@ -8061,7 +8169,24 @@ async function autoSyncPluggyOnPageLoad(){
 }
 
 updateDocumentIdentity('resumo');syncBazinAutoYield('manual');
-refresh();loadDistribution();autoSyncPluggyOnPageLoad();
+function schedulePluggySyncAfterDashboardIdle(){
+ const startedAt=Date.now();
+ const trySync=()=>{
+  const dashboardBusy=!dashboardBootReady||dashboardFullRefreshInFlight||Boolean(dashboardFullRetryTimer)||Boolean(dashboardInitialRetryTimer)||Boolean(refreshInFlight);
+  if(dashboardBusy&&Date.now()-startedAt<10*60*1000){setTimeout(trySync,5000);return;}
+  if(document.hidden){setTimeout(trySync,10000);return;}
+  autoSyncPluggyOnPageLoad();
+ };
+ setTimeout(trySync,15000);
+}
+async function startWalletInitialization(){
+ await detectDashboardBoot();
+ await refresh();
+ // Distribution, Rankings and market pages load only when opened through navigation.
+ // Pluggy sync waits until the core dashboard and its retry queue are idle.
+ schedulePluggySyncAfterDashboardIdle();
+}
+startWalletInitialization();
 
 // Preferências locais: tema claro/escuro e ocultação de valores.
 function applyChartTheme(instance){
