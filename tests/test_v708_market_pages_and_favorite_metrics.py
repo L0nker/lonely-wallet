@@ -184,7 +184,7 @@ def test_crypto_value_in_reais_requires_brl_or_a_validated_usd_brl_quote():
 def test_release_metadata_is_v709_and_compose_and_chart_match():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.10'
-    assert 'version: "7.0.10"' in compose
-    assert compose.count('v=7.0.10') == 2
+    assert VERSION == '7.0.11'
+    assert 'version: "7.0.11"' in compose
+    assert compose.count('v=7.0.11') == 2
     assert chart['application_version'] == VERSION

@@ -103,19 +103,21 @@ def test_favorite_indicator_results_prioritize_investidor10_metrics():
 def test_calculator_is_after_currencies_and_has_two_separate_methods():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
     tokens = ['data-page="indices"', 'data-page="moedas"',
-              'data-page="calculadora"', 'data-page="commodities"']
+              'data-page="commodities"', 'data-page="calculadora"']
     positions = [nav.index(item) for item in tokens]
     assert positions == sorted(positions)
-    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-commodities"')
+    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-favoritos"')
     assert 'Método Bazin' in page
     assert 'Fórmula de Benjamin Graham' in page
     assert 'bazinDividends' in page and 'bazinYield' in page
     assert 'grahamLpa' in page and 'grahamVpa' in page
+    assert 'id="bazinAutoPanel"' in page and 'id="grahamAutoPanel"' in page
+    assert 'scheduleCalculatorAssetSearch' in page
     assert "calculadora:'Calculadora'" in HTML
 
 
 def test_bazin_uses_annual_average_dividends_and_editable_minimum_yield():
-    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-commodities"')
+    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-favoritos"')
     bazin = block_after(HTML, 'function calculateBazin(){', 'function calculateGraham(){')
     assert 'Média anual de dividendos por ação nos últimos 5 anos' in page
     assert 'DY mínimo exigido (%)' in page
@@ -126,7 +128,7 @@ def test_bazin_uses_annual_average_dividends_and_editable_minimum_yield():
 
 def test_graham_uses_classical_number_formula_and_rejects_nonpositive_inputs():
     graham = block_after(HTML, 'function calculateGraham(){', '\n\nfunction updateDocumentIdentity(')
-    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-commodities"')
+    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-favoritos"')
     assert 'Math.sqrt(22.5*lpa*vpa)' in graham
     assert 'lpa<=0||vpa<=0' in graham
     assert '√(22,5 × LPA × VPA)' in page
@@ -140,7 +142,7 @@ def test_calculator_inputs_accept_brazilian_decimal_comma():
 
 
 def test_market_icon_tiles_share_commodity_dimensions_and_project_theme_tooltip():
-    styles = block_after(HTML, '<style id="v7-0-10-calculators-favorites-and-market-icon-standard">', '</style>')
+    styles = block_after(HTML, '<style id="v7-0-11-calculators-favorites-and-market-icon-standard">', '</style>')
     assert '.market-overview-icon-tile{' in styles
     assert 'width:42px!important' in styles and 'height:42px!important' in styles
     assert 'flex:0 0 42px!important' in styles
@@ -155,14 +157,15 @@ def test_market_icon_tiles_share_commodity_dimensions_and_project_theme_tooltip(
 
 
 def test_all_saved_favorite_cards_share_fixed_dimensions_and_long_names_are_abbreviated():
-    styles = block_after(HTML, '<style id="v7-0-10-calculators-favorites-and-market-icon-standard">', '</style>')
+    styles = block_after(HTML, '<style id="v7-0-11-calculators-favorites-and-market-icon-standard">', '</style>')
     assert '.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card)' in styles
     assert 'height:88px!important' in styles
     assert 'min-height:88px!important' in styles
     assert 'max-height:88px!important' in styles
     assert 'favoriteAbbreviatedAssetName' in HTML
     assert "if(name.length>36)" in HTML
-    assert 'Nome completo:' in HTML
+    assert 'Nome completo:' not in HTML
+    assert 'const hint=name;' in HTML
     assert 'data-hint="${escapeHTML(hint)}"' in HTML
     assert 'overflow-wrap:anywhere!important' in styles
 
@@ -170,9 +173,9 @@ def test_all_saved_favorite_cards_share_fixed_dimensions_and_long_names_are_abbr
 def test_release_metadata_for_v710_is_consistent():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.10'
-    assert 'version: "7.0.10"' in compose
-    assert compose.count('v=7.0.10') == 2
+    assert VERSION == '7.0.11'
+    assert 'version: "7.0.11"' in compose
+    assert compose.count('v=7.0.11') == 2
     assert status['application_version'] == VERSION
 
 

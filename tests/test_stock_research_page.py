@@ -46,7 +46,7 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         for page in ('resumo', 'proventos', 'patrimonio', 'lancamentos', 'distribuicao', 'indices', 'moedas', 'calculadora', 'commodities', 'favoritos', 'apis', 'seguranca'):
             self.assertIn(f'data-page="{page}"', nav)
         self.assertLess(nav.index('data-page="moedas"'), nav.index('data-page="calculadora"'))
-        self.assertLess(nav.index('data-page="calculadora"'), nav.index('data-page="commodities"'))
+        self.assertLess(nav.index('data-page="commodities"'), nav.index('data-page="calculadora"'))
         self.assertLess(nav.index('data-page="favoritos"'), nav.index('data-page="apis"'))
         self.assertEqual(nav.count('<a '), 12)
 

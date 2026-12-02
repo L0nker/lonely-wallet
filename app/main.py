@@ -12,11 +12,11 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
-from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics
+from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
-    normalize_fii_history, normalize_fii_list, normalize_fii_records,
+    normalize_fii_history, normalize_fii_list, normalize_fii_records, normalize_stock_dividends,
     normalize_yahoo_chart, normalize_crypto_payload, calculate_bazin, finite_number, normalize_stock_date,
 )
 
@@ -12224,6 +12224,297 @@ def _favorite_asset_quote_worker(item, force_refresh=False):
                 'indicadores': cached_metrics,
                 'cache_only': True,
             }
+
+
+def _calculator_investidor10_page_data(tipo, ticker):
+    """Return Investor10's published calculator fields before consulting APIs."""
+    routes = {
+        'acao': 'acoes', 'fii': 'fiis', 'etf': 'etfs', 'internacional': 'etfs',
+        'bdr': 'bdrs', 'stocks': 'stocks', 'reit': 'reits',
+    }
+    route = routes.get(str(tipo or '').lower())
+    symbol = str(ticker or '').strip().upper()
+    if not route or not re.fullmatch(r'[A-Z0-9.-]{1,20}', symbol):
+        return {'metrics': {}, 'dividends': [], 'stale': False, 'error': 'Ativo inválido para consulta no Investidor10.'}
+    url = f'https://investidor10.com.br/{route}/{symbol.lower()}/'
+    headers = {
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.7',
+        'Referer': f'https://investidor10.com.br/{route}/',
+    }
+    try:
+        response = _provider_get('investidor10', url, headers=headers, timeout=18,
+                                 cache_ttl=15 * 60, stale_ttl=30 * 86400)
+        status = int(getattr(response, 'status_code', 0) or 0)
+        if status < 200 or status >= 300:
+            return {'metrics': {}, 'dividends': [], 'stale': False,
+                    'error': f'Investidor10 respondeu HTTP {status}.'}
+        parsed = parse_favorite_asset_calculator_data(getattr(response, 'text', '') or '', tipo)
+        stale = str(getattr(response, 'headers', {}).get('X-LonelyWallet-Cache') or '').lower() == 'stale'
+        return {'metrics': parsed.get('metrics') or {}, 'dividends': parsed.get('dividends') or [],
+                'stale': stale, 'error': ''}
+    except Exception as exc:
+        return {'metrics': {}, 'dividends': [], 'stale': True,
+                'error': 'Investidor10: ' + safe_error_text(exc, 140)}
+
+
+def _merge_calculator_dividend_events(primary, secondary):
+    """Merge provider histories while de-duplicating payments with different record dates."""
+    merged = []
+    seen = {}
+
+    def event_kind(event):
+        label = unicodedata.normalize('NFKD', str(event.get('type') or event.get('label') or ''))
+        label = ''.join(char for char in label if not unicodedata.combining(char)).casefold()
+        if any(term in label for term in ('jscp', 'jcp', 'juros sobre capital', 'interest on equity')):
+            return 'jcp'
+        if 'amortiz' in label:
+            return 'amortizacao'
+        if any(term in label for term in ('divid', 'rend', 'provento', 'income')):
+            return 'renda'
+        return ''
+
+    for event in list(primary or []) + list(secondary or []):
+        if not isinstance(event, dict):
+            continue
+        day = normalize_stock_date(event.get('date') or event.get('paymentDate') or event.get('record_date') or event.get('ex_date'))
+        amount = finite_number(event.get('value'))
+        if amount is None:
+            amount = finite_number(event.get('adjusted_value'))
+        if not day or amount is None:
+            merged.append(dict(event))
+            continue
+        kind = event_kind(event)
+        payment_key = (day, round(amount, 8))
+        existing_kinds = seen.get(payment_key, set())
+        # A provider may omit record/ex-dates or use another date convention.
+        # Treat an unknown label as a wildcard, but keep separately identified
+        # dividend and JCP payments distinct even when date and amount match.
+        if kind in existing_kinds or not kind and existing_kinds or '' in existing_kinds:
+            continue
+        seen.setdefault(payment_key, set()).add(kind)
+        merged.append(dict(event))
+    return merged
+
+
+def _calculator_brapi_fallback(tipo, ticker, need_fundamentals=False, need_dividends=False):
+    """Fetch only missing calculator fields from brapi, respecting wallet API credentials/cache."""
+    result = {'quote': {}, 'statistics': {}, 'financial': {}, 'dividends': [],
+              'stale': False, 'errors': []}
+    headers = _variable_brapi_headers()
+    today = datetime.now(TZ).date()
+    start = date(today.year - 5, 1, 1).isoformat()
+    if tipo == 'fii' and need_dividends:
+        payload, stale, error = _variable_market_response(
+            'brapi', _variable_brapi_url('v2/fii/dividends'),
+            params={'symbols': ticker, 'startDate': start, 'endDate': today.isoformat(),
+                    'sortBy': 'paymentDate', 'sortOrder': 'asc'},
+            headers=headers, timeout=16, cache_ttl=12 * 3600, stale_ttl=30 * 86400)
+        result['stale'] = result['stale'] or stale
+        if not error:
+            result['dividends'] = normalize_fii_dividends(payload, ticker)
+        else:
+            result['errors'].append('brapi dividendos FIIs: ' + error)
+
+    if tipo == 'acao' and need_dividends:
+        raw_events, event_errors = _fetch_brapi_dividend_events('acao', [ticker], start)
+        result['dividends'] = normalize_stock_dividends(raw_events)
+        result['errors'].extend('brapi dividendos ações: ' + str(item) for item in event_errors if item)
+
+    # The current brapi v2 statistics endpoint exposes LPA and VPA directly
+    # for listed Brazilian shares. Prefer it over the legacy quote v1 modules.
+    if need_fundamentals and tipo == 'acao':
+        payload, stale, error = _variable_market_response(
+            'brapi', _variable_brapi_url('v2/stocks/statistics'),
+            params={'symbols': ticker, 'mode': 'current'}, headers=headers,
+            timeout=18, cache_ttl=12 * 3600, stale_ttl=30 * 86400)
+        result['stale'] = result['stale'] or stale
+        if not error and payload:
+            normalized = normalize_stock_payload(payload)
+            result['statistics'] = normalized.get('quote') or normalized.get('statistics') or {}
+        elif error:
+            result['errors'].append('brapi estatísticas de ações: ' + error)
+
+    if ((need_fundamentals and tipo in ('fii', 'bdr', 'stocks', 'reit', 'etf', 'internacional'))
+            or (need_dividends and tipo not in ('fii', 'acao'))):
+        params = {'fundamental': 'true', 'dividends': 'true',
+                  'startDate': start, 'endDate': today.isoformat()}
+        if need_fundamentals:
+            params['modules'] = 'defaultKeyStatistics'
+        payload, stale, error = _variable_market_response(
+            'brapi', _variable_brapi_url(f'quote/{ticker}'), params=params,
+            headers=headers, timeout=18, cache_ttl=12 * 3600, stale_ttl=30 * 86400)
+        result['stale'] = result['stale'] or stale
+        if not error and payload:
+            normalized = normalize_stock_payload(payload)
+            result['quote'] = normalized.get('quote') or {}
+            result['statistics'] = _merge_missing_market_fields(
+                result.get('statistics') or {}, normalized.get('statistics') or {})
+            result['financial'] = normalized.get('financial') or {}
+            if need_dividends:
+                result['dividends'] = normalized.get('dividends') or []
+        elif error:
+            result['errors'].append('brapi: ' + error)
+    return result
+
+
+@app.route('/api/calculadora/automatico')
+def calculator_automatic_data():
+    """Load automatic Bazin/Graham inputs: Investor10 first, APIs only for gaps."""
+    tipo = str(request.args.get('tipo') or '').strip().lower()
+    symbol, symbol_error = _variable_asset_symbol(tipo, request.args.get('ticker'))
+    method = str(request.args.get('metodo') or '').strip().lower()
+    if symbol_error:
+        return jsonify(ok=False, erro=symbol_error), 400
+    if method not in ('bazin', 'graham'):
+        return jsonify(ok=False, erro='Método de cálculo inválido.'), 400
+
+    warnings = []
+    sources = {}
+    stale = False
+    investor = _calculator_investidor10_page_data(tipo, symbol)
+    i10_metrics = investor.get('metrics') if isinstance(investor.get('metrics'), dict) else {}
+    events = investor.get('dividends') if isinstance(investor.get('dividends'), list) else []
+    stale = stale or bool(investor.get('stale'))
+    if i10_metrics.get('lpa') is not None: sources['lpa'] = 'Investidor10'
+    if i10_metrics.get('vpa') is not None: sources['vpa'] = 'Investidor10'
+    if events: sources['dividendos'] = 'Investidor10'
+    if investor.get('error'):
+        warnings.append(investor['error'])
+
+    # Cotação atual é necessária apenas para comparar o resultado calculado.
+    quote = {}
+    try:
+        if tipo in ('stocks', 'reit'):
+            detail = _yahoo_market_detail(tipo, symbol, '5d')
+            quote = detail.get('quote') or {}
+            stale = stale or bool(detail.get('stale'))
+            if quote: sources['cotacao'] = 'Yahoo Finance'
+        else:
+            quote = cotacao(symbol)
+            if quote: sources['cotacao'] = str(quote.get('quoteProvider') or 'brapi')
+    except Exception as exc:
+        warnings.append('Cotação: ' + safe_error_text(exc, 140))
+
+    lpa = finite_number(i10_metrics.get('lpa'))
+    vpa = finite_number(i10_metrics.get('vpa'))
+    bazin_preview = calculate_bazin(events, 6.0, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
+    need_fundamentals = method == 'graham' and (lpa is None or vpa is None)
+    need_dividends = method == 'bazin' and (not bazin_preview or not bazin_preview.get('available') or not bazin_preview.get('coverage_complete'))
+    api_data = {'quote': {}, 'statistics': {}, 'financial': {}, 'dividends': [], 'stale': False, 'errors': []}
+    if need_fundamentals or need_dividends:
+        api_data = _calculator_brapi_fallback(tipo, symbol, need_fundamentals, need_dividends)
+        stale = stale or bool(api_data.get('stale'))
+        if api_data.get('errors'):
+            warnings.extend(api_data['errors'])
+
+    brapi_quote = api_data.get('quote') or {}
+    quote = _merge_missing_market_fields(quote, brapi_quote)
+    if brapi_quote and not sources.get('cotacao') and _first_positive_price(
+            brapi_quote.get('regularMarketPrice'), brapi_quote.get('price'),
+            brapi_quote.get('close'), brapi_quote.get('currentPrice')) > 0:
+        sources['cotacao'] = 'brapi'
+    api_objects = [api_data.get('statistics') or {}, api_data.get('financial') or {},
+                   brapi_quote, quote]
+    if lpa is None and need_fundamentals:
+        lpa, _ = _favorite_pick_number(api_objects, (
+            'earningsPerShare', 'trailingEps', 'trailingEPS', 'epsTrailingTwelveMonths',
+            'eps', 'eps_ttm', 'lpa', 'lucroPorAcao',
+        ))
+        if lpa is not None: sources['lpa'] = 'brapi'
+    if vpa is None and need_fundamentals:
+        vpa, _ = _favorite_pick_number(api_objects, (
+            'bookValue', 'bookValuePerShare', 'bookValuePerShareTtm',
+            'vpa', 'valorPatrimonialPorAcao',
+        ))
+        if vpa is not None: sources['vpa'] = 'brapi'
+
+    if need_dividends and api_data.get('dividends'):
+        before_count = len(events)
+        events = _merge_calculator_dividend_events(events, api_data.get('dividends'))
+        if len(events) > before_count:
+            sources['dividendos'] = 'Investidor10 + brapi' if before_count else 'brapi'
+
+    # Yahoo is a final fallback only for fields still absent after Investidor10/brapi.
+    yahoo_detail = {}
+    quote_price_missing = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'),
+                                                 quote.get('close'), quote.get('currentPrice')) <= 0
+    bazin_after_brapi = calculate_bazin(events, 6.0, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
+    yahoo_needed = ((method == 'graham' and (lpa is None or vpa is None)) or
+                    (method == 'bazin' and (not bazin_after_brapi or not bazin_after_brapi.get('available') or not bazin_after_brapi.get('coverage_complete'))) or
+                    quote_price_missing)
+    if yahoo_needed:
+        yahoo_symbol = symbol if tipo in ('stocks', 'reit') or symbol.endswith('.SA') else symbol + '.SA'
+        try:
+            yahoo_detail = _yahoo_market_detail(tipo, yahoo_symbol, '5y')
+            stale = stale or bool(yahoo_detail.get('stale'))
+            yahoo_objects = [yahoo_detail.get('statistics') or {}, yahoo_detail.get('financial') or {},
+                             yahoo_detail.get('quote') or {}]
+            if lpa is None and method == 'graham':
+                lpa, _ = _favorite_pick_number(yahoo_objects, (
+                    'earningsPerShare', 'trailingEps', 'trailingEPS', 'epsTrailingTwelveMonths',
+                    'eps', 'eps_ttm', 'lpa', 'lucroPorAcao',
+                ))
+                if lpa is not None: sources['lpa'] = 'Yahoo Finance'
+            if vpa is None and method == 'graham':
+                vpa, _ = _favorite_pick_number(yahoo_objects, (
+                    'bookValue', 'bookValuePerShare', 'bookValuePerShareTtm',
+                    'vpa', 'valorPatrimonialPorAcao',
+                ))
+                if vpa is not None: sources['vpa'] = 'Yahoo Finance'
+            if method == 'bazin' and yahoo_detail.get('dividends'):
+                before_count = len(events)
+                events = _merge_calculator_dividend_events(events, yahoo_detail.get('dividends') or [])
+                if len(events) > before_count:
+                    sources['dividendos'] = ('Investidor10 + brapi + Yahoo Finance' if sources.get('dividendos') == 'Investidor10 + brapi'
+                                             else 'Investidor10 + Yahoo Finance' if before_count and sources.get('dividendos') == 'Investidor10'
+                                             else 'brapi + Yahoo Finance' if before_count and sources.get('dividendos') == 'brapi'
+                                             else 'Yahoo Finance')
+            yahoo_quote = yahoo_detail.get('quote') or {}
+            previous_price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'),
+                                                   quote.get('close'), quote.get('currentPrice'))
+            quote = _merge_missing_market_fields(quote, yahoo_quote)
+            merged_price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'),
+                                                 quote.get('close'), quote.get('currentPrice'))
+            if previous_price <= 0 and merged_price > 0:
+                sources['cotacao'] = 'Yahoo Finance'
+        except Exception as exc:
+            warnings.append('Yahoo Finance: ' + safe_error_text(exc, 140))
+
+    # The cached quote call can contain the brapi dividends module even if a
+    # dedicated endpoint was unavailable. Use it only as a final missing-data fallback.
+    if method == 'bazin':
+        try:
+            raw_events = normalize_stock_dividends((quote.get('dividendsData') or quote.get('dividends') or {}))
+            if raw_events:
+                before_count = len(events)
+                events = _merge_calculator_dividend_events(events, raw_events)
+                if len(events) > before_count:
+                    quote_source = str(quote.get('quoteProvider') or 'brapi')
+                    sources['dividendos'] = f"{sources['dividendos']} + {quote_source}" if sources.get('dividendos') else quote_source
+        except Exception:
+            pass
+
+    price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'), quote.get('close'), quote.get('currentPrice'))
+    bazin = calculate_bazin(events, 6.0, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
+    if method == 'bazin' and bazin and bazin.get('available'):
+        sources['calculo'] = 'Histórico de proventos por ação'
+    if method == 'graham' and lpa is not None and vpa is not None:
+        sources['calculo'] = 'LPA e VPA publicados'
+
+    return jsonify(
+        ok=True, metodo=method, ticker=symbol, tipo=tipo,
+        nome=str(quote.get('longName') or quote.get('shortName') or symbol),
+        cotacao=price if price > 0 else None,
+        moeda=str(quote.get('currency') or ('USD' if tipo in ('stocks', 'reit') else 'BRL')).upper(),
+        lpa=lpa, vpa=vpa,
+        bazin=bazin,
+        dividendos_eventos=len(events),
+        cobertura_bazin=(bazin or {}).get('years_observed') if bazin else None,
+        fontes=sources, desatualizado=bool(stale), avisos=list(dict.fromkeys(warnings)),
+        requested_at=datetime.now(TZ).isoformat(timespec='seconds'),
+    )
 
 
 @app.route('/api/favoritos/cotacoes')

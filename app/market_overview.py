@@ -1,5 +1,6 @@
 """Parser leve das páginas de mercado do Investidor10 (sem dependências externas)."""
 from html.parser import HTMLParser
+from datetime import datetime
 from urllib.parse import urljoin, urlparse
 import re
 
@@ -344,3 +345,69 @@ def parse_favorite_asset_metrics(html, kind):
     if result:
         result['indicadores_fonte'] = 'Investidor10'
     return result
+
+
+
+def parse_favorite_asset_calculator_data(html, kind):
+    """Extract calculator inputs and historical cash distributions from an Investidor10 page.
+
+    The page's visible dividend-history table is parsed conservatively. Values are
+    returned only when a payment row contains both dates and a per-share amount.
+    """
+    metrics = parse_favorite_asset_metrics(html, kind)
+    parser = _VisibleTextParser()
+    try:
+        parser.feed(html or '')
+        parser.close()
+    except (ValueError, TypeError):
+        return {'metrics': metrics, 'dividends': []}
+    text = ' '.join(''.join(parser.parts).replace('\xa0', ' ').split())
+    import unicodedata
+    normalized = unicodedata.normalize('NFKD', text)
+    normalized = ''.join(ch for ch in normalized if not unicodedata.combining(ch))
+    normalized = re.sub(r'\s+', ' ', normalized).casefold()
+    heading = re.search(r'historico\s+de\s+dividendos', normalized)
+    if not heading:
+        return {'metrics': metrics, 'dividends': []}
+    section = normalized[heading.end():]
+    end_markers = ('radar de dividendos', 'preco teto do ativo', 'payout de ',
+                   'historico de indicadores', 'indicadores fundamentalistas')
+    ends = [section.find(marker) for marker in end_markers if section.find(marker) >= 0]
+    if ends:
+        section = section[:min(ends)]
+    label_pattern = r'(?:dividendos?|jscp|jcp|rend\.?\s*trib\.?|rendimentos?|rendimento|amortizacao)'
+    row_pattern = re.compile(
+        rf'(?:(?P<label>{label_pattern})\s*\|?\s*)?'
+        r'(?P<record>\d{2}/\d{2}/\d{4})\s*\|?\s*'
+        r'(?P<payment>\d{2}/\d{2}/\d{4})\s*\|?\s*'
+        r'(?P<value>\d{1,3}(?:\.\d{3})*(?:,\d+)?|\d+(?:[.,]\d+)?)',
+        flags=re.IGNORECASE,
+    )
+    dividends = []
+    seen = set()
+    for match in row_pattern.finditer(section):
+        try:
+            record_date = datetime.strptime(match.group('record'), '%d/%m/%Y').date().isoformat()
+            payment_date = datetime.strptime(match.group('payment'), '%d/%m/%Y').date().isoformat()
+        except (TypeError, ValueError):
+            continue
+        amount = _metric_number(match.group('value'))
+        if amount is None or amount <= 0:
+            continue
+        label = (match.group('label') or '').strip()
+        if not label:
+            label = 'Não identificado'
+        identity = (label, record_date, payment_date, round(amount, 10))
+        if identity in seen:
+            continue
+        seen.add(identity)
+        dividends.append({
+            'type': label,
+            'record_date': record_date,
+            'date': payment_date,
+            'paymentDate': payment_date,
+            'value': amount,
+            'currency': 'USD' if str(kind or '').lower() in ('stocks', 'reit') else 'BRL',
+            'source': 'Investidor10',
+        })
+    return {'metrics': metrics, 'dividends': dividends}
