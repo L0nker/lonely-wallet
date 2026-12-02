@@ -27,13 +27,28 @@ def test_summary_insight_cards_render_asset_icons():
     assert "asset-inline-label" in insights
 
 
-def test_portfolio_highlights_show_one_best_and_one_worst_with_icons():
+def test_portfolio_highlights_show_two_best_and_two_worst_with_icons():
     insights = block_after("function renderPositionInsights(rows){", "\nfunction toggleAssetGroup(")
-    assert "const bestPositions=sorted.slice(0,1);" in insights
-    assert "const worstPositions=sorted.length>1?sorted.slice(-1).reverse():[];" in insights
-    assert "Melhor posição" in insights
-    assert "Pior posição" in insights
+    assert "const bestPositions=sorted.slice(0,bestCount);" in insights
+    assert "const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);" in insights
+    assert "Melhores posições" in insights
+    assert "Piores posições" in insights
     assert "assetLogoMarkup(item.ticker,item.tipo)" in insights
+    assert "Exibe as duas maiores e as duas menores rentabilidades totais" in insights
+
+
+def test_fixed_income_operations_asset_column_uses_shared_center_alignment():
+    assert 'class="data operation-records-table"' in HTML
+    assert '.operation-group .operation-records-table th:nth-child(2)' in HTML
+    assert '.operation-group .operation-records-table td:nth-child(2) > .asset-inline-label' in HTML
+
+
+def test_proventos_distribution_modal_legend_includes_asset_logos_and_mobile_scroll():
+    assert "type:assetTypes[name]||'outros'" in HTML
+    assert "assetLogoMarkup(item.name,item.type||'outros')" in HTML
+    assert '#provDistributionBack .prov-distribution-content' in HTML
+    assert 'overflow-y: auto !important' in HTML
+    assert '#provDistributionBack .prov-distribution-list' in HTML
 
 
 def test_opportunities_modal_rows_include_asset_icons():
@@ -72,11 +87,28 @@ def test_compact_asset_icons_preserve_responsive_dimensions():
     assert ".asset-inline-label" in HTML
 
 
-def test_release_metadata_is_v700():
+def test_release_metadata_is_v701():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     chart_status = json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))
-    assert version == "7.0.0"
-    assert 'version: "7.0.0"' in compose
-    assert compose.count("v=7.0.0") == 2
+    assert version == "7.0.1"
+    assert 'version: "7.0.1"' in compose
+    assert compose.count("v=7.0.1") == 2
     assert chart_status["application_version"] == version
+
+
+def test_mobile_my_assets_rows_reflow_to_two_column_cards_with_field_labels():
+    assert 'id="v7-0-1-mobile-asset-data-cards"' in HTML
+    assert 'renderCell(i).replace' in HTML
+    assert 'data-label="${escapeHTML(label)}"' in HTML
+    assert 'td[data-col="ticker"]::before' in HTML
+    assert 'grid-template-columns: repeat(2, minmax(0, 1fr)) !important' in HTML
+    assert 'content: attr(data-label)' in HTML
+    assert '#summaryGroups .fixed-income-leading-group > .fixed-income-discount-total' in HTML
+
+def test_mobile_my_assets_category_header_keeps_primary_metrics_visible():
+    block = HTML.split('<style id="v7-0-1-mobile-asset-data-cards">', 1)[1].split('</style>', 1)[0]
+    assert '.summary-category-toggle > .asset-category-metric' in block
+    assert 'display: flex !important' in block
+    assert '.summary-category-toggle > .asset-category-chevron' in block
+    assert '.fixed-income-leading-group > .fixed-income-discount-total' in block

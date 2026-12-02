@@ -3930,8 +3930,12 @@ function renderPositionInsights(rows){
  const returnPct=x=>x&&x.pluggy_retorno_pct!==null&&x.pluggy_retorno_pct!==undefined?Number(x.pluggy_retorno_pct):Number(x?.lucro_pct||0);
  const returnValue=x=>x&&x.pluggy_retorno_valor!==null&&x.pluggy_retorno_valor!==undefined?Number(x.pluggy_retorno_valor):Number(x?.lucro||0);
  const sorted=rows.filter(x=>Number.isFinite(returnPct(x))).slice().sort((a,b)=>returnPct(b)-returnPct(a));
- const bestPositions=sorted.slice(0,1);
- const worstPositions=sorted.length>1?sorted.slice(-1).reverse():[];
+ // Distribui até duas posições em cada extremo sem repetir o mesmo ativo
+ // quando a carteira possui menos de quatro posições elegíveis.
+ const bestCount=sorted.length>=3?2:Math.min(1,sorted.length);
+ const bestPositions=sorted.slice(0,bestCount);
+ const selectedBest=new Set(bestPositions);
+ const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);
  const renderPositionHighlight=item=>{
   const value=returnPct(item),positive=value>=0;
   const signClass=positive?'positive':'negative';
@@ -3968,10 +3972,10 @@ function renderPositionInsights(rows){
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Exibe a maior e a menor rentabilidade total entre as posições elegíveis de renda variável, incluindo proventos.">i</span></div>
+   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Exibe as duas maiores e as duas menores rentabilidades totais entre as posições elegíveis de renda variável, incluindo proventos.">i</span></div>
    <div class="insight-split insight-ranking-split">
-    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Melhor posição</span><div class="insight-ranking-items">${bestPositions.length?bestPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
-    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Pior posição</span><div class="insight-ranking-items">${worstPositions.length?worstPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
+    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Melhores posições</span><div class="insight-ranking-items">${bestPositions.length?bestPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
+    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Piores posições</span><div class="insight-ranking-items">${worstPositions.length?worstPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
    </div>
   </article>
   <article class="insight-card">
@@ -4316,7 +4320,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const widthKeys=[...shown.map(([key])=>key),'opcoes'];
   const widthTotal=widthKeys.reduce((sum,key)=>sum+(columnWeights[key]||.9),0);
   const proportionalCols=`<colgroup>${widthKeys.map(key=>`<col style="width:${((columnWeights[key]||.9)/widthTotal*100).toFixed(3)}%">`).join('')}</colgroup>`;
-  const body=items.length?`<div class="tablewrap"><table class="data proportional-assets-table" data-position-table ${summaryMode&&cat.key==='renda_fixa'?'data-fixed-income-summary="true"':''}>${proportionalCols}<thead><tr>${shown.map(([key,label])=>{const sort=positionSortState[cat.key]||{key:'valor_atual',direction:'desc'};const active=sort.key===key;const arrow=active?(sort.direction==='desc'?'▼':'▲'):'';return `<th data-col="${key}" class="position-sort-th"><button type="button" class="position-sort-button ${active?'is-sorted':''}" onclick='sortPositionAssets(${jsArg(cat.key)},${jsArg(key)})'  title="Ordenar por ${escapeHTML(label)}">${label}<span class="position-sort-indicator" aria-hidden="true">${arrow}</span></button></th>`;}).join('')}<th data-col="opcoes">Opções</th></tr></thead><tbody>${items.map(i=>`<tr>${shown.map(([,label,renderCell])=>renderCell(i)).join('')}<td data-col="opcoes" class="asset-options-cell"><button type="button" class="asset-options-trigger" aria-label="Opções de ${escapeHTML(i.ticker)}" onclick='openAssetMenu(event,${jsArg(i.ticker)})'>•••</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${summaryMode&&allCategoryItems.length?"Os ativos desta classe estão em outra página.":"Nenhum ativo cadastrado nesta categoria."}</div>`;
+  const body=items.length?`<div class="tablewrap"><table class="data proportional-assets-table" data-position-table ${summaryMode&&cat.key==='renda_fixa'?'data-fixed-income-summary="true"':''}>${proportionalCols}<thead><tr>${shown.map(([key,label])=>{const sort=positionSortState[cat.key]||{key:'valor_atual',direction:'desc'};const active=sort.key===key;const arrow=active?(sort.direction==='desc'?'▼':'▲'):'';return `<th data-col="${key}" class="position-sort-th"><button type="button" class="position-sort-button ${active?'is-sorted':''}" onclick='sortPositionAssets(${jsArg(cat.key)},${jsArg(key)})'  title="Ordenar por ${escapeHTML(label)}">${label}<span class="position-sort-indicator" aria-hidden="true">${arrow}</span></button></th>`;}).join('')}<th data-col="opcoes">Opções</th></tr></thead><tbody>${items.map(i=>`<tr>${shown.map(([,label,renderCell])=>renderCell(i).replace('<td ',`<td data-label="${escapeHTML(label)}" `)).join('')}<td data-col="opcoes" data-label="Opções" class="asset-options-cell"><button type="button" class="asset-options-trigger" aria-label="Opções de ${escapeHTML(i.ticker)}" onclick='openAssetMenu(event,${jsArg(i.ticker)})'>•••</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${summaryMode&&allCategoryItems.length?"Os ativos desta classe estão em outra página.":"Nenhum ativo cadastrado nesta categoria."}</div>`;
   const categoryVariation=cat.key==='renda_fixa'?fixedIncomeVariation:variation;
   const categoryVariationAvailable=cat.key==='renda_fixa'?fixedIncomeVariation!==null:validVariationItems.length>0;
   const categoryTitleMarkup=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span>`;
@@ -4795,18 +4799,20 @@ function buildProvPalette(count){
  return hues.map((h,i)=>`hsl(${h.toFixed(1)} ${66+(i%3)*5}% ${55+(i%4)*3}%)`);
 }
 function buildProvDistribution(records,title){
- const assetTotals={},typeTotals={};
+ const assetTotals={},assetTypes={},typeTotals={};
  (records||[]).filter(x=>!String(x.tipo_evento||x.tipo||'').toUpperCase().includes('AMORTIZA')&&!isFixedIncomeProventoType(getProventoAssetType(x))).forEach(x=>{
   const amount=Number(x.valor_total||0);if(!(amount>0))return;
-  const ticker=String(x.ticker||'Outros'),kind=getProventoAssetType(x);
-  assetTotals[ticker]=(assetTotals[ticker]||0)+amount;typeTotals[kind]=(typeTotals[kind]||0)+amount;
+  const ticker=String(x.ticker||'Outros').trim().toUpperCase(),kind=getProventoAssetType(x);
+  assetTotals[ticker]=(assetTotals[ticker]||0)+amount;
+  if(!assetTypes[ticker])assetTypes[ticker]=kind||'outros';
+  typeTotals[kind]=(typeTotals[kind]||0)+amount;
  });
  const assetRows=Object.entries(assetTotals).sort((a,b)=>b[1]-a[1]);
  const typeRows=Object.entries(typeTotals).sort((a,b)=>b[1]-a[1]);
  const palette=buildProvPalette(Math.max(assetRows.length,typeRows.length));
  provDistributionData={
-  ativo:assetRows.map(([name,value],i)=>({name,value,color:palette[i]})),
-  tipo:typeRows.map(([name,value],i)=>({name:labels[name]||name,value,color:palette[i]}))
+  ativo:assetRows.map(([name,value],i)=>({name,value,color:palette[i],type:assetTypes[name]||'outros'})),
+  tipo:typeRows.map(([name,value],i)=>({name,value,color:palette[i]}))
  };
  const titleEl=document.getElementById('provDistributionTitle');if(titleEl)titleEl.textContent=title||'Distribuição de proventos em 12 meses';
 }
@@ -5196,8 +5202,14 @@ function setProvDistributionMode(mode){
  if(totalEl){totalEl.textContent=brl(total);totalEl.style.color=provDistributionStatus==='A receber'?'#b9c9e8':'#00d4a0';}
  const list=document.getElementById('provDistributionDetailList');
  const itemDescription=provDistributionStatus==='A receber'?'Previsto':provDistributionStatus==='Consolidado'?'Recebido + a receber':'Recebido';
- if(list)list.innerHTML=items.length?items.map(item=>`<div class="prov-distribution-item" data-tooltip="${itemDescription}: ${brl(item.value)}"><span><i style="background:${item.color}"></i>${escapeHTML(item.name)}</span><b>${pct(total?item.value/total*100:0)}</b></div>`).join(''):`<div class="empty">Nenhum provento ${provDistributionStatus==='A receber'?'previsto':provDistributionStatus==='Consolidado'?'recebido ou previsto':'recebido'} no período.</div>`;
- chart('provDistributionDetailChart','doughnut',{labels:items.map(x=>x.name),datasets:[{data:items.map(x=>Number(x.value||0)),backgroundColor:items.map(x=>x.color),borderWidth:0}]},{cutout:'48%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(Number(ctx.raw)||0)/total*100:0)}`}}}});
+ if(list)list.innerHTML=items.length?items.map(item=>{
+  const assetLogo=provDistributionMode==='ativo'?assetLogoMarkup(item.name,item.type||'outros') : '';
+  return `<div class="prov-distribution-item" data-tooltip="${itemDescription}: ${brl(item.value)}"><span class="prov-distribution-item-name"><i style="background:${item.color}"></i>${assetLogo}<span class="prov-distribution-label">${escapeHTML(item.name)}</span></span><b>${pct(total?item.value/total*100:0)}</b></div>`;
+ }).join(''):`<div class="empty">Nenhum provento ${provDistributionStatus==='A receber'?'previsto':provDistributionStatus==='Consolidado'?'recebido ou previsto':'recebido'} no período.</div>`;
+ chart('provDistributionDetailChart','doughnut',{labels:items.map(x=>provDistributionMode==='tipo'?(labels[x.name]||x.name):x.name),datasets:[{data:items.map(x=>Number(x.value||0)),backgroundColor:items.map(x=>x.color),borderWidth:0}]},{cutout:'48%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(Number(ctx.raw)||0)/total*100:0)}`}}}});
+ // Recalcula dimensões depois que o modal é efetivamente visível (importante
+ // em celulares, onde a largura disponível muda ao abrir a folha modal).
+ requestAnimationFrame(()=>charts.provDistributionDetailChart?.resize());
 }
 
 const chartPalette=['#78b7f5','#f3d978','#42d49b','#b59af3','#ed8e9c','#74d7d2','#d7a36a','#e8a56b','#a8b7cb','#d98ad0','#f28f5b','#88c1a8','#c49aeb','#d9c46a','#78a8d8','#e57da9','#9cc36b','#b6a0d8'];
@@ -5957,7 +5969,7 @@ function renderOperationsByType(allOps){
   const currentPage=Math.min(Math.max(1,Number(operationGroupPages[key])||1),totalPages);
   operationGroupPages[key]=currentPage;
   const visibleRows=rows.slice((currentPage-1)*OPERATION_GROUP_PAGE_SIZE,currentPage*OPERATION_GROUP_PAGE_SIZE);
-  return `<section class="operation-group"><div class="operation-group-head"><div><div class="operation-group-title">${escapeHTML(labels[key]||key)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data"><thead><tr><th>Execução / agendamento</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
+  return `<section class="operation-group"><div class="operation-group-head"><div><div class="operation-group-title">${escapeHTML(labels[key]||key)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Execução / agendamento</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
    const when=o.data_execucao?new Date(o.data_execucao).toLocaleString('pt-BR'):(o.data||'');
    const metadata=(()=>{try{return typeof o.detalhes==='string'?JSON.parse(o.detalhes||'{}'):(o.detalhes||{})}catch{return {}}})();
    const details=metadata.descricao||metadata.observacoes||'';
@@ -8121,7 +8133,10 @@ html.light-theme .wallet-picker-trigger:hover{background:var(--panel2)!important
 
 
 
-</body></html>
+
+
+
+
 <style>
 
 /* v2.0.58 — filtros compactos, menus arredondados e cabeçalhos alinhados */
@@ -9694,3 +9709,381 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 /* v6.1.47 — tooltips de Destaques da carteira usam o balão flutuante do tema. */
 .position-insights .insight-highlight-pill { cursor: default !important; }
 </style>
+
+<style id="v7-0-1-operation-asset-alignment-and-proventos-chart">
+/* A coluna Ativo usa o mesmo eixo visual em todas as classes, inclusive Renda Fixa. */
+.operation-group .operation-records-table th:nth-child(2) {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+.operation-group .operation-records-table td:nth-child(2) {
+  text-align: center !important;
+  vertical-align: middle !important;
+}
+.operation-group .operation-records-table td:nth-child(2) > .asset-inline-label {
+  display: flex !important;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0 auto;
+  justify-content: flex-start;
+  align-items: center;
+  text-align: left;
+}
+.operation-group .operation-records-table td:nth-child(2) > .mini {
+  text-align: center !important;
+  margin-top: 3px;
+}
+
+/* Legenda do gráfico: mantém a cor da fatia e acrescenta o logo do ativo. */
+.prov-distribution-item-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.prov-distribution-item-name > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  flex: 0 0 9px;
+}
+.prov-distribution-item-name .asset-logo-wrap,
+.prov-distribution-item-name .asset-fixed-logo {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  flex: 0 0 22px;
+}
+.prov-distribution-item-name .asset-logo,
+.prov-distribution-item-name .asset-logo-fallback {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  max-width: 22px;
+  max-height: 22px;
+}
+.prov-distribution-item-name .asset-fixed-logo svg { width: 18px; height: 18px; }
+.prov-distribution-label {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A área do gráfico e a legenda passam a rolar juntas em telas estreitas. */
+#provDistributionBack > .prov-distribution-modal {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(calc(100dvh - 28px), 900px);
+  overflow: hidden;
+}
+#provDistributionBack .prov-distribution-modal > .modalhead {
+  flex: 0 0 auto;
+}
+#provDistributionBack .prov-distribution-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  align-items: start;
+}
+#provDistributionBack .prov-distribution-chart {
+  width: 100%;
+  min-width: 0;
+  height: 430px;
+  position: relative;
+}
+#provDistributionBack .prov-distribution-chart canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+#provDistributionBack .prov-distribution-list {
+  max-height: 380px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (max-width: 650px) {
+  #provDistributionBack > .prov-distribution-modal {
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: calc(var(--lw-mobile-visual-height, 100dvh) - 12px) !important;
+    padding: 13px !important;
+    overflow: hidden !important;
+  }
+  #provDistributionBack .prov-distribution-content {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px;
+    padding: 8px 0 4px;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    align-content: start;
+  }
+  #provDistributionBack .prov-distribution-chart {
+    height: clamp(270px, 43dvh, 380px) !important;
+    min-height: 270px;
+  }
+  #provDistributionBack .prov-distribution-side {
+    width: 100%;
+    min-width: 0;
+  }
+  #provDistributionBack .prov-distribution-list {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  #provDistributionBack .prov-distribution-item {
+    min-height: 38px;
+    padding: 7px 5px;
+  }
+}
+</style>
+
+<style id="v7-0-1-mobile-asset-data-cards">
+/* No celular em retrato, Meus ativos vira uma lista de fichas. Todos os campos
+   selecionados no desktop permanecem disponíveis, agora em duas colunas legíveis. */
+@media (max-width: 760px) {
+  #summaryGroups .asset-category .tablewrap {
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: auto !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table colgroup,
+  #summaryGroups .asset-category .data.proportional-assets-table thead {
+    display: none !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+    width: 100% !important;
+    padding: 10px !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    align-items: stretch !important;
+    gap: 0 12px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 6px 11px 2px !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 10px !important;
+    background: var(--panel2) !important;
+    overflow: hidden !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    gap: 4px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    padding: 8px 2px !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--line) !important;
+    background: transparent !important;
+    color: var(--text) !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: normal !important;
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td::before {
+    content: attr(data-label);
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td[data-col="ticker"] {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 8px !important;
+    min-height: 48px;
+    padding: 5px 1px 10px !important;
+    border-bottom: 1px solid var(--line) !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td[data-col="ticker"]::before {
+    display: none !important;
+    content: none !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td[data-col="ticker"] .asset-name-cell {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    gap: 8px !important;
+    width: 100%;
+    min-width: 0;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td[data-col="ticker"] .asset-name-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    white-space: normal !important;
+    font-size: 13px !important;
+    line-height: 1.3;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td[data-col="opcoes"] {
+    grid-column: 1 / -1 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    min-height: 42px;
+    padding: 5px 1px !important;
+    border-bottom: 0 !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td[data-col="opcoes"]::before {
+    content: "Opções";
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td[data-col="valor_atual"],
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td[data-col="saldo_liquido_estimado"] {
+    font-weight: 700 !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td .asset-inline-label,
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td .asset-name-cell {
+    max-width: 100%;
+    min-width: 0;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td .variation-pill,
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td .buy-yes,
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td .buy-no {
+    align-self: flex-start;
+    white-space: normal;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr:hover > td {
+    background: transparent !important;
+  }
+
+  /* O resumo da categoria também mantém métricas importantes em retrato. */
+  #summaryGroups .summary-category-head {
+    grid-template-columns: 24px minmax(0, 1fr) !important;
+    gap: 5px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    align-items: stretch !important;
+    padding: 0 7px !important;
+  }
+  #summaryGroups .summary-category-toggle,
+  #summaryGroups .summary-category-toggle.fixed-income-category-head {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 18px !important;
+    grid-auto-flow: row !important;
+    align-items: stretch !important;
+    gap: 7px 10px !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    padding: 11px 3px !important;
+  }
+  #summaryGroups .summary-category-toggle > .asset-category-title,
+  #summaryGroups .summary-category-toggle > .fixed-income-leading-group {
+    grid-column: 1 / -1 !important;
+    min-width: 0 !important;
+  }
+  #summaryGroups .summary-category-toggle > .asset-category-metric {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    min-width: 0 !important;
+    min-height: 38px;
+    text-align: left !important;
+    font-size: 10px !important;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+  #summaryGroups .summary-category-toggle > .asset-category-metric b {
+    max-width: 100%;
+    margin-top: 3px !important;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    font-size: 12px !important;
+    font-variant-numeric: tabular-nums;
+  }
+  #summaryGroups .summary-category-toggle > .asset-category-chevron {
+    grid-column: 3 !important;
+    grid-row: 2 / span 3 !important;
+    align-self: center !important;
+    justify-self: center !important;
+  }
+  #summaryGroups .asset-category table.proportional-assets-table tbody tr > td[data-col="opcoes"]::before {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    max-width: none !important;
+    white-space: nowrap !important;
+  }
+  #summaryGroups .fixed-income-leading-group {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  #summaryGroups .fixed-income-leading-group > .asset-category-title {
+    flex: 0 1 auto !important;
+    white-space: normal !important;
+  }
+  #summaryGroups .fixed-income-leading-group > .fixed-income-discount-total {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    max-width: 48% !important;
+    min-width: 0 !important;
+    margin-left: auto !important;
+    white-space: normal !important;
+    font-size: 9px !important;
+  }
+  #summaryGroups .fixed-income-leading-group > .fixed-income-discount-total b {
+    white-space: normal !important;
+    font-size: 11px !important;
+  }
+}
+@media (max-width: 380px) {
+  #summaryGroups .asset-category .data.proportional-assets-table tbody {
+    padding: 7px !important;
+    gap: 8px !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr {
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+    gap: 0 8px !important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr > td {
+    font-size: 11px !important;
+  }
+}
+</style>
+
+</body></html>

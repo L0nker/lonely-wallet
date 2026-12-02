@@ -47,16 +47,18 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertIn('align-items:flex-end', right)
         self.assertIn('text-align:right', right)
 
-    def test_highlights_show_one_best_and_one_worst_position(self):
+    def test_highlights_show_up_to_two_best_and_two_worst_without_duplicates(self):
         start = HTML.index("function renderPositionInsights(rows){")
         end = HTML.index("\nfunction ", start + 1)
         renderer = HTML[start:end]
-        self.assertIn("const bestPositions=sorted.slice(0,1);", renderer)
-        self.assertIn("const worstPositions=sorted.length>1?sorted.slice(-1).reverse():[];", renderer)
+        self.assertIn("const bestCount=sorted.length>=3?2:Math.min(1,sorted.length);", renderer)
+        self.assertIn("const bestPositions=sorted.slice(0,bestCount);", renderer)
+        self.assertIn("const selectedBest=new Set(bestPositions);", renderer)
+        self.assertIn("const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);", renderer)
         self.assertIn("bestPositions.map(renderPositionHighlight)", renderer)
         self.assertIn("worstPositions.map(renderPositionHighlight)", renderer)
-        self.assertIn("Melhor posição", renderer)
-        self.assertIn("Pior posição", renderer)
+        self.assertIn("Melhores posições", renderer)
+        self.assertIn("Piores posições", renderer)
 
     def test_highlight_pills_follow_the_actual_return_sign(self):
         self.assertIn("const signClass=positive?'positive':'negative';", HTML)

@@ -61,6 +61,9 @@ const context = {
   brl: (value) => `R$ ${Number(value).toFixed(2)}`,
   pct: (value) => `${Number(value).toFixed(2)}%`,
   escapeHTML: (value) => String(value),
+  assetLogoMarkup: (ticker, type) => `<span class=\"fake-asset-logo\" data-type=\"${type}\">${ticker}</span>`,
+  charts: {},
+  requestAnimationFrame: (callback) => callback(),
   chart: (...args) => renderedCharts.push(args),
   Number,
   Date: FixedDate,
@@ -82,10 +85,13 @@ assert.deepEqual(
 );
 assert.deepEqual(
   Array.from(context.provDistributionData.tipo, (row) => [row.name, Number(row.value.toFixed(2))]),
-  [['Ações', 125], ['FIIs', 63.61]],
+  [['acao', 125], ['fii', 63.61]],
 );
 assert.equal(nodes.provDistributionTotal.textContent, 'R$ 188.61');
 assert.match(nodes.provDistributionDetailList.innerHTML, /Recebido \+ a receber/);
+assert.match(nodes.provDistributionDetailList.innerHTML, /fake-asset-logo/);
+assert.match(nodes.provDistributionDetailList.innerHTML, /data-type=\"acao\"/);
+assert.match(nodes.provDistributionDetailList.innerHTML, /data-type=\"fii\"/);
 assert.equal(renderedCharts.at(-1)[1], 'doughnut');
 assert.deepEqual(Array.from(renderedCharts.at(-1)[2].datasets[0].data), [120, 63.61, 5]);
 
@@ -112,6 +118,7 @@ nodes.provAssetFilter.value = 'todos';
 context.openProvDistributionForBar('2026-09', 'mensal');
 
 context.setProvDistributionMode('tipo');
+assert.doesNotMatch(nodes.provDistributionDetailList.innerHTML, /fake-asset-logo/);
 assert.deepEqual(Array.from(renderedCharts.at(-1)[2].labels), ['Ações', 'FIIs']);
 assert.deepEqual(Array.from(renderedCharts.at(-1)[2].datasets[0].data), [125, 63.61]);
 
