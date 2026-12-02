@@ -12204,16 +12204,17 @@ ASSET_RANKING_TYPES = {
 
 
 def _attach_bundled_asset_ranking_logos(rankings):
-    """Use logos captured from Investidor10 when the live HTML omits image URLs."""
+    """Prefer bundled, verified logos over remote placeholders in ranking rows."""
     logo_root = Path(__file__).resolve().parent / 'static' / 'asset-ranking-logos'
     allowed_suffixes = ('.svg', '.png', '.jpg', '.jpeg', '.webp')
     for ranking in rankings or []:
         for item in ranking.get('itens') or []:
-            if item.get('logo'):
-                continue
             ticker = re.sub(r'[^A-Z0-9_.-]', '', str(item.get('ticker') or '').strip().upper())
             if not ticker:
                 continue
+            # Homepage HTML sometimes exposes a transparent/lazy-load placeholder
+            # before the real logo. A bundled ticker-specific image is deterministic
+            # and served by this application, so it takes precedence when available.
             for suffix in allowed_suffixes:
                 candidate = logo_root / f'{ticker}{suffix}'
                 if candidate.is_file():

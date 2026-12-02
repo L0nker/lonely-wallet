@@ -147,12 +147,12 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
     def test_favorites_metric_tiles_are_content_sized(self):
         self.assertIn('.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:auto!important;min-height:48px!important;max-height:52px!important', HTML)
 
-    def test_version_metadata_is_7_0_14(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.14')
+    def test_version_metadata_is_7_0_15(self):
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.15')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "7.0.14"', compose)
+        self.assertIn('version: "7.0.15"', compose)
         status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-        self.assertEqual(status['application_version'], '7.0.14')
+        self.assertEqual(status['application_version'], '7.0.15')
 
 
 if __name__ == '__main__':

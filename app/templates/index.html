@@ -3620,6 +3620,169 @@ body.light-theme .market-overview-icon-tile--index img{filter:none!important}
 body.light-theme .market-overview-card--commodity .market-overview-icon-tile--commodity{background:transparent!important;border:0!important;box-shadow:none!important}
 body.light-theme .market-overview-card--commodity .market-overview-icon-tile--commodity img{filter:none!important}
 </style>
+
+<style id="v7-0-15-ranking-calculator-currency-favorites-fixes">
+/* Rankings: never reuse .top (the sticky header class) for the first-place marker. */
+.asset-ranking-item{
+  box-sizing:border-box!important;
+  display:grid!important;
+  grid-template-columns:32px 42px minmax(0,1fr) minmax(82px,max-content) 14px!important;
+  grid-auto-rows:63px!important;
+  align-items:center!important;
+  gap:8px!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:63px!important;
+  height:63px!important;
+  max-height:63px!important;
+  padding:0 2px!important;
+  overflow:hidden!important;
+}
+.asset-ranking-position{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  position:static!important;
+  inset:auto!important;
+  box-sizing:border-box!important;
+  width:32px!important;
+  min-width:32px!important;
+  max-width:32px!important;
+  height:26px!important;
+  min-height:26px!important;
+  max-height:26px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:6px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  color:var(--muted)!important;
+  font-size:12px!important;
+  line-height:1!important;
+  z-index:auto!important;
+}
+.asset-ranking-position.rank-first{color:var(--gold)!important;font-weight:800!important}
+.asset-ranking-logo{
+  display:grid!important;
+  place-items:center!important;
+  box-sizing:border-box!important;
+  width:42px!important;
+  min-width:42px!important;
+  max-width:42px!important;
+  height:42px!important;
+  min-height:42px!important;
+  max-height:42px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:7px!important;
+  background:transparent!important;
+  overflow:hidden!important;
+}
+.asset-ranking-logo .asset-logo-wrap{
+  display:grid!important;
+  place-items:center!important;
+  box-sizing:border-box!important;
+  width:42px!important;height:42px!important;
+  min-width:42px!important;max-width:42px!important;
+  min-height:42px!important;max-height:42px!important;
+  margin:0!important;padding:0!important;
+  background:transparent!important;border:0!important;
+}
+.asset-ranking-logo .asset-logo{
+  display:block!important;
+  box-sizing:border-box!important;
+  width:42px!important;height:42px!important;
+  min-width:42px!important;max-width:42px!important;
+  min-height:42px!important;max-height:42px!important;
+  margin:0!important;padding:0!important;
+  object-fit:contain!important;
+  border:0!important;border-radius:6px!important;
+  background:transparent!important;
+}
+.asset-ranking-logo .asset-logo-fallback,
+.asset-ranking-logo .asset-ranking-logo-fallback{
+  display:grid!important;place-items:center!important;
+  box-sizing:border-box!important;
+  width:42px!important;height:42px!important;
+  min-width:42px!important;max-width:42px!important;
+  min-height:42px!important;max-height:42px!important;
+  margin:0!important;padding:0!important;
+  border:0!important;border-radius:6px!important;
+  background:transparent!important;color:var(--muted)!important;
+}
+.asset-ranking-identity{display:grid!important;align-content:center!important;gap:3px!important;min-width:0!important;max-width:100%!important;overflow:hidden!important}
+.asset-ranking-identity strong,.asset-ranking-identity small{display:block!important;min-width:0!important;max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+.asset-ranking-value{display:block!important;min-width:82px!important;max-width:150px!important;text-align:right!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+.asset-ranking-chevron{display:block!important;width:14px!important;min-width:14px!important;text-align:center!important}
+@media(max-width:760px){
+ .asset-ranking-item{grid-template-columns:28px 38px minmax(0,1fr) minmax(72px,max-content) 12px!important;gap:6px!important}
+ .asset-ranking-position{width:28px!important;min-width:28px!important;max-width:28px!important}
+ .asset-ranking-logo,.asset-ranking-logo .asset-logo-wrap,.asset-ranking-logo .asset-logo,.asset-ranking-logo .asset-logo-fallback{width:38px!important;height:38px!important;min-width:38px!important;max-width:38px!important;min-height:38px!important;max-height:38px!important}
+ .asset-ranking-value{min-width:72px!important}
+}
+
+/* Calculadora: equal-height columns, matching manual rows and aligned automatic panels. */
+.valuation-calculators-grid{align-items:stretch!important;grid-auto-rows:1fr!important}
+.valuation-calculator{display:flex!important;flex-direction:column!important;align-self:stretch!important;min-width:0!important;height:100%!important}
+.valuation-calculator>.panelhead{min-height:42px!important;align-items:center!important}
+.valuation-calculator>.valuation-formula{display:flex!important;align-items:center!important;box-sizing:border-box!important;min-height:50px!important;margin:8px 0 16px!important}
+.valuation-calculator>.valuation-input-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:11px!important;min-height:126px!important}
+.valuation-calculator>.valuation-input-grid .field{min-width:0!important;min-height:54px!important}
+.valuation-calculator>.valuation-result{box-sizing:border-box!important;min-height:116px!important;align-content:start!important}
+.valuation-calculator>.valuation-comparison-grid{min-height:62px!important;align-items:stretch!important}
+.valuation-calculator>.valuation-caveat{min-height:4.4em!important;margin-bottom:12px!important}
+.valuation-calculator>.valuation-auto-calculator{box-sizing:border-box!important;min-height:264px!important;margin-top:auto!important;align-content:start!important}
+.valuation-calculator .valuation-auto-heading{min-height:42px!important;align-items:flex-start!important}
+.valuation-calculator .valuation-auto-controls{min-height:62px!important;align-items:end!important}
+.valuation-calculator .valuation-auto-result{align-items:stretch!important}
+.valuation-calculator .valuation-auto-summary{box-sizing:border-box!important;height:76px!important;min-height:76px!important;max-height:76px!important}
+@media(max-width:760px){
+ .valuation-calculators-grid{grid-auto-rows:auto!important}
+ .valuation-calculator{height:auto!important}
+ .valuation-calculator>.valuation-input-grid{min-height:0!important}
+ .valuation-calculator>.valuation-caveat{min-height:0!important}
+ .valuation-calculator>.valuation-auto-calculator{min-height:0!important;margin-top:16px!important}
+}
+
+/* Moedas: símbolos e molduras usam as cores de identidade azul/dourado do projeto. */
+.market-overview-card--currency .market-overview-currency-tile{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--blue) 20%,var(--panel)),color-mix(in srgb,var(--gold) 13%,var(--panel)))!important;
+  border:1px solid color-mix(in srgb,var(--blue) 62%,var(--gold))!important;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.08),0 2px 5px rgba(0,0,0,.12)!important;
+  color:var(--blue)!important;
+}
+.market-overview-card--currency .market-overview-currency-tile>span{color:var(--blue)!important;font-weight:850!important;text-shadow:0 1px 0 color-mix(in srgb,var(--panel) 55%,transparent)}
+body.light-theme .market-overview-card--currency .market-overview-currency-tile{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--blue) 10%,#fff),color-mix(in srgb,var(--gold) 10%,#fff))!important;
+  border-color:color-mix(in srgb,var(--blue) 45%,var(--gold))!important;
+  box-shadow:inset 0 1px 2px rgba(255,255,255,.8),0 1px 3px rgba(32,38,51,.08)!important;
+}
+
+/* Favoritos: margens superior/inferior iguais ao espaçamento horizontal entre indicadores. */
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{
+  box-sizing:border-box!important;
+  height:56px!important;min-height:56px!important;max-height:56px!important;
+  align-self:center!important;align-items:stretch!important;align-content:stretch!important;
+  overflow:hidden!important;
+}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{
+  box-sizing:border-box!important;
+  height:56px!important;min-height:56px!important;max-height:56px!important;
+  align-self:stretch!important;align-content:center!important;
+  padding:4px 6px!important;gap:3px!important;overflow:hidden!important;
+}
+@media(max-width:760px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{height:44px!important;min-height:44px!important;max-height:44px!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:44px!important;min-height:44px!important;max-height:44px!important}
+}
+@media(max-width:420px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{height:56px!important;min-height:56px!important;max-height:56px!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:56px!important;min-height:56px!important;max-height:56px!important}
+}
+</style>
+
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -7051,7 +7214,7 @@ function renderAssetRankingsPage(){
    const logoUrl=safeAssetRankingLogo(item.logo);
    const logo=assetRankingLogoMarkup(ticker,type,logoUrl);
    const value=String(item.valor||'').trim()||'—';
-   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${item.posicao||rowIndex+1}. ${ticker} ${name} ${value}`)}"><span class="asset-ranking-position ${rowIndex===0?'top':''}">#${escapeHTML(item.posicao||rowIndex+1)}</span><span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(ticker||name)}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
+   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${item.posicao||rowIndex+1}. ${ticker} ${name} ${value}`)}"><span class="asset-ranking-position ${rowIndex===0?'rank-first':''}">#${escapeHTML(item.posicao||rowIndex+1)}</span><span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(ticker||name)}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
   }).join('');
   const viewHref=safeAssetRankingHref(ranking.href);
   return `<article class="asset-ranking-card"><header class="asset-ranking-card-head"><h2>${escapeHTML(ranking.titulo||`Ranking ${index+1}`)}</h2></header><div class="asset-ranking-list">${rows||'<div class="mini">Sem posições publicadas.</div>'}</div><footer class="asset-ranking-footer">${viewHref?`<a href="${escapeHTML(viewHref)}" target="_blank" rel="noopener noreferrer">Ver ranking completo ↗</a>`:'<span class="mini">Link de origem indisponível</span>'}</footer></article>`;
