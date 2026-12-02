@@ -3459,6 +3459,14 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 body.light-theme .favorites-search-results{background:#fff;border-color:#d8dee8;box-shadow:0 14px 32px rgba(23,32,51,.16)}
 body.light-theme .favorite-result-card{background:#fff;border-color:#e0e6ee}
 </style>
+
+<style id="v7-0-8-market-pages-and-favorite-metrics">
+.market-overview-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px;min-height:34px}.market-overview-toolbar>span{margin-right:auto}.market-overview-toolbar select{min-width:150px;max-width:190px}.market-overview-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:stretch}.market-overview-card{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:142px;padding:13px 14px;color:inherit;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.07);transition:border-color .15s ease,transform .15s ease,box-shadow .15s ease}.market-overview-card:hover,.market-overview-card:focus-visible{border-color:var(--accent);transform:translateY(-1px);box-shadow:0 8px 20px rgba(0,0,0,.12);outline:none}.market-overview-card-head{display:flex;align-items:center;gap:10px;min-width:0;min-height:39px}.market-overview-card-head img{width:34px;height:34px;object-fit:contain;flex:0 0 34px}.market-overview-card-head>div{display:grid;gap:3px;min-width:0}.market-overview-card-head strong{font-size:12px;line-height:1.3;overflow-wrap:anywhere}.market-overview-card-head span{font-size:10px;color:var(--muted);text-transform:uppercase}.market-overview-variation{font-size:11px;font-weight:650;line-height:1.4}.market-overview-variation.positive{color:var(--positive,#29b68a)}.market-overview-variation.negative{color:var(--danger,#e36c73)}.market-overview-price{display:flex;align-items:baseline;justify-content:space-between;gap:7px;padding-top:8px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}.market-overview-price strong{font-size:12px;color:var(--text);text-align:right;overflow-wrap:anywhere}.market-overview-indicators{display:grid;gap:5px;padding-top:7px;border-top:1px solid var(--line)}.market-overview-indicator{font-size:11px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}.market-overview-card-foot{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-top:auto;padding-top:7px;border-top:1px solid var(--line);font-size:9px;color:var(--muted)}.market-stale-label{color:var(--warning,#d9a441)}.market-live-label{color:var(--positive,#29b68a)}.market-overview-note{margin-top:18px;padding:20px}.market-overview-note h2{font-size:16px;margin:0 0 10px}.market-overview-note p{font-size:12px;line-height:1.65;color:var(--muted);margin:7px 0}.favorite-asset-card{grid-template-columns:minmax(150px,1.05fr) minmax(110px,auto) minmax(0,2fr) auto}.favorite-metrics-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;min-width:0}.favorite-metric{display:grid;align-content:center;gap:4px;min-width:0;padding:7px 8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}.favorite-metric span{font-size:9px;line-height:1.25;color:var(--muted);overflow-wrap:anywhere}.favorite-metric strong{font-size:11px;line-height:1.25;font-weight:700;overflow-wrap:anywhere}.favorite-asset-quote{min-width:110px}.favorite-asset-price{white-space:normal;overflow-wrap:anywhere}
+@media(max-width:1250px){.market-overview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.favorite-asset-card{grid-template-columns:minmax(145px,1fr) minmax(110px,auto) minmax(0,1.5fr) auto}.favorite-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:900px){.market-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.favorite-asset-card{grid-template-columns:minmax(0,1fr) auto;gap:9px}.favorite-metrics-grid{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}.favorite-asset-actions{grid-column:2;grid-row:1/3}.favorite-asset-quote{justify-items:start;text-align:left;min-width:0}}
+@media(max-width:620px){.market-overview-grid{grid-template-columns:minmax(0,1fr);gap:9px}.market-overview-card{min-height:120px;padding:12px}.market-overview-toolbar{align-items:stretch}.market-overview-toolbar>span{width:100%;margin-right:0}.market-overview-toolbar label{margin-top:5px}.market-overview-toolbar select{flex:1;min-width:0;max-width:none}.favorite-asset-card{grid-template-columns:minmax(0,1fr);gap:9px}.favorite-asset-actions{grid-column:auto;grid-row:auto;padding-left:40px}.favorite-asset-quote{padding-left:40px}.favorite-metrics-grid{grid-column:auto;grid-template-columns:repeat(2,minmax(0,1fr));padding-left:40px}.favorite-remove-button{width:100%}}
+body.light-theme .market-overview-card{background:#fff;border-color:#dfe5ed;box-shadow:0 2px 8px rgba(24,36,54,.06)}body.light-theme .market-overview-card:hover{box-shadow:0 8px 20px rgba(24,36,54,.12)}body.light-theme .favorite-metric{background:#f7f9fc;border-color:#e2e7ee}
+</style>
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -3469,7 +3477,7 @@ body.light-theme .favorite-result-card{background:#fff;border-color:#e0e6ee}
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -3555,6 +3563,18 @@ body.light-theme .favorite-result-card{background:#fff;border-color:#e0e6ee}
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
+</section>
+<section id="page-indices" class="page hidden">
+<div class="pagehead"><div><h1>Índices</h1><div class="sub">Acompanhe índices de mercado e indicadores econômicos. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="indicesRefreshButton" type="button" onclick="loadMarketOverviewPage('indices',true)">↻ Atualizar índices</button></div>
+<div class="market-overview-toolbar"><span class="mini" id="indicesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><label class="mini" for="indicesSort">Ordenar por</label><select id="indicesSort" onchange="renderMarketOverviewPage('indices')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
+<div class="market-overview-grid" id="indicesCards"><div class="panel mini">Carregando índices…</div></div>
+<div class="panel market-overview-note"><h2>Índices financeiros</h2><p>Índices e indicadores econômicos ajudam a acompanhar o desempenho dos mercados, a inflação, os juros e diferentes segmentos da bolsa. As informações exibidas dependem das fontes públicas consultadas.</p><p class="mini">A atualização automática consulta a fonte a cada 60 segundos; isso não significa transmissão tick a tick. Quando a fonte estiver indisponível, o Lonely Wallet mantém o último snapshot disponível e identifica sua referência.</p></div>
+</section>
+<section id="page-commodities" class="page hidden">
+<div class="pagehead"><div><h1>Commodities</h1><div class="sub">Acompanhe preços e variações de matérias-primas agrícolas, energéticas e metálicas. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="commoditiesRefreshButton" type="button" onclick="loadMarketOverviewPage('commodities',true)">↻ Atualizar commodities</button></div>
+<div class="market-overview-toolbar"><span class="mini" id="commoditiesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><label class="mini" for="commoditiesSort">Ordenar por</label><select id="commoditiesSort" onchange="renderMarketOverviewPage('commodities')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
+<div class="market-overview-grid" id="commoditiesCards"><div class="panel mini">Carregando commodities…</div></div>
+<div class="panel market-overview-note"><h2>Mercado de Commodities</h2><p>Commodities são produtos básicos padronizados, negociados em mercados globais. Entre os principais grupos estão produtos agrícolas, energéticos e metais.</p><p class="mini">Preços e variações são informativos e podem sofrer atrasos. A atualização automática consulta a fonte a cada 60 segundos, sem garantir transmissão tick a tick. O último dado conhecido permanece visível quando uma atualização não estiver disponível.</p></div>
 </section>
 <section id="page-favoritos" class="page hidden">
 <div class="pagehead"><div><h1>Favoritos</h1><div class="sub">Acompanhe ativos de renda variável que você deseja observar, sem adicioná-los à sua carteira.</div></div><button class="ghost" id="favoriteRefreshQuotes" type="button" onclick="loadFavoritesPage(true)">↻ Atualizar cotações</button></div>
@@ -6510,9 +6530,25 @@ function favoritePriceMarkup(item,quote=null,searchResult=false){
  const provider=searchResult?(item.provider||'Fonte de busca'):(quote?.fonte||'');
  const updated=searchResult?'':favoriteQuoteDate(quote?.atualizado_em);
  const stale=!searchResult&&Boolean(quote?.desatualizada);
- const status=searchResult?(price>0?'Preço retornado pela busca':'Cotação indisponível'):(price>0?(stale?'Último preço disponível':'Cotação atual'):'Cotação indisponível');
- const meta=[stale?'Última cotação conhecida':status,provider,updated].filter(Boolean).join(' · ');
- return `<div class="favorite-asset-quote"><strong class="favorite-asset-price">${favoriteCurrency(price,currency,item.tipo)}</strong><span class="favorite-asset-meta${stale?' favorite-asset-stale':''}">${escapeHTML(meta||status)}</span></div>`;
+ const status=searchResult?(Number(price)>0?'Preço retornado pela busca':'Preço será carregado ao adicionar'):(Number(price)>0?(stale?'Última cotação conhecida':'Cotação atual'):'Aguardando primeira cotação');
+ const meta=[status,provider,updated].filter(Boolean).join(' · ');
+ return `<div class="favorite-asset-quote"><strong class="favorite-asset-price">${Number(price)>0?favoriteCurrency(price,currency,item.tipo):'Aguardando dado'}</strong><span class="favorite-asset-meta${stale?' favorite-asset-stale':''}">${escapeHTML(meta)}</span></div>`;
+}
+function favoriteMetricValue(value,kind='number',currency='BRL'){
+ const number=Number(value);if(value===null||value===undefined||value===''||!Number.isFinite(number))return '—';
+ if(kind==='percent')return `${number>0?'+':''}${number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%`;
+ if(kind==='currency')return favoriteCurrency(number,currency,'');
+ if(kind==='multiple')return `${number.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}x`;
+ return number.toLocaleString('pt-BR',{maximumFractionDigits:2});
+}
+function favoriteMetricsMarkup(item,quote){
+ const tipo=String(item.tipo||'').toLowerCase(),m=quote?.indicadores||{};let fields=[];
+ if(['acao','stocks','bdr','reit'].includes(tipo))fields=[['Variação (12M)',m.variacao_12m,'percent'],['P/L',m.pl,'multiple'],['P/VP',m.pvp,'multiple'],['DY',m.dy,'percent']];
+ else if(tipo==='fii')fields=[['Variação (12M)',m.variacao_12m,'percent'],['Liquidez diária',m.liquidez_diaria,'currency'],['P/VP',m.pvp,'multiple'],['DY',m.dy,'percent']];
+ else if(['etf','internacional'].includes(tipo))fields=[['Capitalização',m.capitalizacao,'currency'],['Variação (12M)',m.variacao_12m,'percent'],['Variação (60M)',m.variacao_60m,'percent'],['DY',m.dy,'percent']];
+ else if(tipo==='cripto')fields=[['Valor em Reais',m.valor_reais,'currency'],['Capitalização',m.capitalizacao_moeda==='BRL'?m.capitalizacao:null,'currency'],['Variação (24H)',m.variacao_24h,'percent'],['Variação (12M)',m.variacao_12m,'percent']];
+ if(!fields.length)return '';
+ return `<div class="favorite-metrics-grid">${fields.map(([label,value,format])=>`<div class="favorite-metric"><span>${escapeHTML(label)}</span><strong>${favoriteMetricValue(value,format,format==='currency'?(tipo==='cripto'?'BRL':(m.capitalizacao_moeda||quote?.moeda||'BRL')):'BRL')}</strong></div>`).join('')}</div>`;
 }
 function openFavoriteSearchSuggestions(){
  const host=document.getElementById('favoriteSearchResults');
@@ -6528,7 +6564,7 @@ function renderFavoriteSearchResults(){
  if(!rows.length){host.hidden=true;host.innerHTML='';return;}
  host.innerHTML=rows.map(item=>{
   const saved=favoriteIsSaved(item);
-  return `<article class="favorite-asset-card favorite-result-card" role="listitem"><div class="favorite-result-main">${assetLogoMarkup(item.ticker,item.tipo,'standard',item.logo||'')}<div class="favorite-result-info">${favoriteInvestidor10NameMarkup(item,item.tipo)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)} · ${escapeHTML(FAVORITE_ASSET_TYPES[item.tipo]||item.tipo)}</span></div></div><div class="favorite-result-actions">${favoritePriceMarkup(item,null,true)}<button class="${saved?'ghost':'primary'} ${saved?'favorite-remove-button':'favorite-add-button'}" type="button" ${saved?'disabled':''} onclick='addFavoriteAsset(${jsArg(item.ticker)},${jsArg(item.tipo)},${jsArg(item.nome||item.ticker)},${jsArg(item.provider||'')},${jsArg(item.logo||'')})'>${saved?'✓ Favorito':'＋ Adicionar'}</button></div></article>`;
+  return `<article class="favorite-asset-card favorite-result-card" role="listitem"><div class="favorite-result-main">${assetLogoMarkup(item.ticker,item.tipo,'standard',item.logo||'')}<div class="favorite-result-info">${favoriteInvestidor10NameMarkup(item,item.tipo)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)} · ${escapeHTML(FAVORITE_ASSET_TYPES[item.tipo]||item.tipo)}</span></div></div><div class="favorite-result-actions">${favoritePriceMarkup(item,null,true)}<button class="${saved?'ghost':'primary'} ${saved?'favorite-remove-button':'favorite-add-button'}" type="button" ${saved?'disabled':''} onclick='addFavoriteAsset(${jsArg(item.ticker)},${jsArg(item.tipo)},${jsArg(item.nome||item.ticker)},${jsArg(item.provider||'')},${jsArg(item.logo||'')},${jsArg(item.preco??null)},${jsArg(item.moeda||'BRL')})'>${saved?'✓ Favorito':'＋ Adicionar'}</button></div></article>`;
  }).join('');
  host.hidden=false;
 }
@@ -6557,7 +6593,7 @@ function renderFavoriteGroups(){
   const rows=grouped[key]||[];
   return `<section class="panel favorites-class-group"><div class="favorites-class-heading"><h3><span class="asset-class-icon" aria-hidden="true">▤</span>${escapeHTML(FAVORITE_ASSET_TYPES[key])}</h3><span class="favorites-class-count">${rows.length} ${rows.length===1?'ativo':'ativos'}</span></div><div class="favorites-asset-list">${rows.map(item=>{
    const quote=favoritePageState.quotes[`${key}:${String(item.ticker).toUpperCase()}`]||item;
-   return `<article class="favorite-asset-card"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
+   return `<article class="favorite-asset-card"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${favoritePriceMarkup(item,quote,false)}${favoriteMetricsMarkup(item,quote)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
   }).join('')}</div></section>`;
  }).join('');
  host.innerHTML=sections||'<div class="panel favorite-empty">Nenhum favorito encontrado.</div>';
@@ -6572,12 +6608,12 @@ async function loadFavoritesPage(forceQuotes=false){
  try{
   const saved=await api('/api/favoritos',{skipAutoRefresh:true});
   favoritePageState.items=Array.isArray(saved.itens)?saved.itens:[];
-  favoritePageState.quotes={};
+  favoritePageState.items.forEach(item=>{if(item.cache_quote&&typeof item.cache_quote==='object'){const key=`${item.tipo}:${String(item.ticker).toUpperCase()}`;favoritePageState.quotes[key]={...(favoritePageState.quotes[key]||{}),...item.cache_quote};}});
   renderFavoriteGroups();
   if(favoritePageState.items.length){
    try{
     const quoteData=await api('/api/favoritos/cotacoes'+(forceQuotes?'?atualizar=1':''),{skipAutoRefresh:true,timeoutMs:60000});
-    (quoteData.itens||[]).forEach(item=>{favoritePageState.quotes[`${item.tipo}:${String(item.ticker).toUpperCase()}`]=item});
+    (quoteData.itens||[]).forEach(item=>{const key=`${item.tipo}:${String(item.ticker).toUpperCase()}`;const previous=favoritePageState.quotes[key]||{};favoritePageState.quotes[key]={...previous,...item,cotacao:Number(item.cotacao)>0?item.cotacao:(previous.cotacao||null),cotacao_disponivel:Number(item.cotacao)>0||Boolean(previous.cotacao_disponivel),indicadores:{...(previous.indicadores||{}),...(item.indicadores||{})}};});
    }catch(quoteError){
     const message=document.getElementById('favoriteSearchMessage');if(message)message.textContent='Não foi possível atualizar todas as cotações. Os favoritos continuam salvos; tente atualizar novamente.';
    }
@@ -6617,9 +6653,9 @@ async function searchFavoriteAssets(){
   if(requestId===favoritePageState.searchRequest)favoritePageState.searchController=null;
  }
 }
-async function addFavoriteAsset(ticker,tipo,nome,provider,logo){
+async function addFavoriteAsset(ticker,tipo,nome,provider,logo,preco=null,moeda='BRL'){
  try{
-  const data=await api('/api/favoritos',{method:'POST',body:JSON.stringify({ticker,tipo,nome,provider,logo}),skipAutoRefresh:true});
+  const data=await api('/api/favoritos',{method:'POST',body:JSON.stringify({ticker,tipo,nome,provider,logo,preco,moeda}),skipAutoRefresh:true});
   if(data.adicionado===false){toast(data.mensagem||'Este ativo já está nos favoritos.');return}
   toast(`${ticker} adicionado aos favoritos.`);
   await loadFavoritesPage();
@@ -6635,7 +6671,54 @@ async function removeFavoriteAsset(ticker,tipo){
  }catch(error){toast(error.message||'Não foi possível remover o favorito.')}
 }
 
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+let marketOverviewState={indices:{items:[],loading:false,updatedAt:'',source:'',stale:false,error:'',refreshTimer:null},commodities:{items:[],loading:false,updatedAt:'',source:'',stale:false,error:'',refreshTimer:null}};
+function clearMarketOverviewRefreshTimer(){Object.values(marketOverviewState).forEach(state=>{if(state.refreshTimer){clearInterval(state.refreshTimer);state.refreshTimer=null;}})}
+function marketOverviewNumber(value){const raw=String(value??'').trim();if(!raw)return null;const match=raw.match(/[+-]?\d[\d.,]*/);if(!match)return null;const normalized=match[0].replace(/\.(?=\d{3}(?:[,.]|$))/g,'').replace(',','.');const n=Number(normalized);return Number.isFinite(n)?n:null;}
+function marketOverviewVariation(value){const n=marketOverviewNumber(value);if(n===null)return 'Variação não disponível';return `${n>0?'+':''}${n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}% nos últimos 12M`;}
+function marketOverviewSortValue(item,kind){const metrics=item?.metrica||{};const variations=Array.isArray(metrics.variacoes)?metrics.variacoes:[];const ticker=String(item?.ticker||'').toUpperCase();const raw=kind==='commodities'?metrics.variacao_12m:(ticker==='IPCA'?(variations[1]??variations[0]):(variations[0]??metrics.variacao_12m));return marketOverviewNumber(raw)??-Infinity;}
+function renderMarketOverviewPage(kind){
+ const state=marketOverviewState[kind];const host=document.getElementById(kind+'Cards');if(!host)return;
+ let rows=[...(state.items||[])];const sort=document.getElementById(kind+'Sort')?.value||'source';
+ if(sort==='name')rows.sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
+ if(sort==='variation')rows.sort((a,b)=>marketOverviewSortValue(b,kind)-marketOverviewSortValue(a,kind));
+ if(!rows.length){host.innerHTML='<div class="panel mini">Aguardando dados da fonte. O último snapshot ainda não está disponível nesta instalação.</div>';return;}
+ host.innerHTML=rows.map(item=>{
+  const metrics=item.metrica||{};const variation=kind==='commodities'?metrics.variacao_12m:(metrics.variacoes?.[0]??'');
+  const direction=marketOverviewNumber(variation);const signClass=direction===null?'':direction<0?'negative':'positive';
+  const link=String(item.href||'https://investidor10.com.br/'+kind+'/');
+  const icon=item.icone||'/static/market/indices.svg';
+  let metricHtml='';
+  if(kind==='commodities'){
+   metricHtml=`<div class="market-overview-variation ${signClass}">${variation!==''?marketOverviewVariation(variation):'Variação não disponível'}</div><div class="market-overview-price"><span>Cotação</span><strong>${escapeHTML(metrics.cotacao_texto||'Último preço não disponível')}</strong></div>`;
+  }else if(item.moeda==='PCT'||['CDI','IPCA','SELIC'].includes(String(item.ticker).toUpperCase())){
+   const lines=metrics.indicadores_texto||[];metricHtml=`<div class="market-overview-indicators">${lines.map((line,i)=>`<div class="market-overview-indicator"><span>${escapeHTML(line)}</span></div>`).join('')}</div>`;
+  }else{
+   metricHtml=`<div class="market-overview-variation ${signClass}">${variation!==''?marketOverviewVariation(variation):'Variação não disponível'}</div><div class="market-overview-price"><span>Pontos</span><strong>${escapeHTML(metrics.pontos_texto||'Pontos não disponíveis')}</strong></div>`;
+  }
+  return `<a class="market-overview-card" href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer"><div class="market-overview-card-head"><img src="${escapeHTML(icon)}" alt="" loading="lazy"><div><strong>${escapeHTML(item.nome||item.ticker||'Ativo')}</strong><span>${escapeHTML(item.ticker||'')}</span></div></div>${metricHtml}<div class="market-overview-card-foot">${item.desatualizada||item.fallback?'<span class="market-stale-label">Último dado salvo</span>':'<span class="market-live-label">Fonte consultada</span>'}<span>Investidor10 ↗</span></div></a>`;
+ }).join('');
+ const status=document.getElementById(kind+'Status');if(status){const stamp=state.updatedAt?favoriteQuoteDate(state.updatedAt):'';status.textContent=[state.source||'Fonte de mercado',stamp?`Referência: ${stamp}`:'',state.stale?'Dados em cache/contingência':'Atualizado pela consulta'].filter(Boolean).join(' · ')+(state.error?` · ${state.error}`:'');}
+}
+async function loadMarketOverviewPage(kind,force=false){
+ const state=marketOverviewState[kind];if(!state)return;if(state.loading)return;state.loading=true;
+ const button=document.getElementById(kind+'RefreshButton');if(button){button.disabled=true;button.textContent='↻ Atualizando…';}
+ const status=document.getElementById(kind+'Status');if(status&&!state.items.length)status.textContent='Consultando fonte e preparando dados de contingência…';
+ if(state.items.length)renderMarketOverviewPage(kind);
+ try{
+  if(!state.items.length){
+   try{const fallback=await api(`/api/mercado/${kind}?fallback=1`,{skipAutoRefresh:true,timeoutMs:8000});if(Array.isArray(fallback.itens)&&fallback.itens.length){state.items=fallback.itens;state.updatedAt=fallback.atualizado_em||'';state.source=fallback.fonte||'Último snapshot salvo';state.stale=Boolean(fallback.desatualizada);state.error=fallback.mensagem||'';renderMarketOverviewPage(kind);}}catch(fallbackError){}
+  }
+  const result=await api(`/api/mercado/${kind}${force?'?atualizar=1':''}`,{skipAutoRefresh:true,timeoutMs:30000});
+  if(Array.isArray(result.itens)&&result.itens.length){state.items=result.itens;state.updatedAt=result.atualizado_em||'';state.source=result.fonte||'';state.stale=Boolean(result.desatualizada);state.error=result.mensagem||'';renderMarketOverviewPage(kind);}
+  else if(!state.items.length&&status)status.textContent=result.mensagem||'Sem dados retornados pela fonte.';
+ }catch(error){state.error=error.message||'Falha ao atualizar a fonte.';if(state.items.length)renderMarketOverviewPage(kind);else if(status)status.textContent=state.error;}
+ finally{
+  state.loading=false;if(button){button.disabled=false;button.textContent=kind==='indices'?'↻ Atualizar índices':'↻ Atualizar commodities';}
+  if(!state.refreshTimer)state.refreshTimer=setInterval(()=>{if(!document.getElementById('page-'+kind)?.classList.contains('hidden'))loadMarketOverviewPage(kind,false);},60*1000);
+ }
+}
+
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos',indices:'Índices',commodities:'Commodities',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
 function showPage(name,historyMode='push'){
@@ -6644,7 +6727,7 @@ function showPage(name,historyMode='push'){
  resetPageFilterDefaults(name);
  document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
  if(historyMode==='push'){const url='/?page='+encodeURIComponent(name);if(window.location.pathname+'?'+window.location.search.replace(/^\?/,'')!==url)window.history.pushState({page:name},'',url);}
- updateDocumentIdentity(name);if(name==='distribuicao')loadDistribution();if(name==='favoritos')loadFavoritesPage();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
+ updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();if(name==='distribuicao')loadDistribution();if(name==='indices'||name==='commodities')loadMarketOverviewPage(name);if(name==='favoritos')loadFavoritesPage();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);
  window.scrollTo({top:0,behavior:'smooth'});
 }

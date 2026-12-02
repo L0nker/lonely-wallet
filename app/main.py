@@ -12,6 +12,7 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
+from app.market_overview import parse_overview_cards
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
@@ -256,6 +257,11 @@ CACHE, CACHE_TTL = {}, 300
 FAVORITES_QUOTE_CACHE = {}
 FAVORITES_QUOTE_CACHE_LOCK = threading.RLock()
 FAVORITES_QUOTE_CACHE_TTL = 300
+
+
+def _favorite_memory_cache_key(tipo, ticker):
+    # In-memory quotes must follow the same user/wallet boundary as SQLite.
+    return (active_scope_key(), str(tipo or '').lower(), str(ticker or '').upper())
 QUOTE_HISTORY_PATH = os.environ.get('QUOTE_HISTORY_PATH', '/data/quotes_last_valid.json')
 QUOTE_HISTORY_LOCK = threading.RLock()
 DASHBOARD_CACHE_PATH = os.environ.get('DASHBOARD_CACHE_PATH', '/data/dashboard_cache.json')
@@ -1587,6 +1593,11 @@ def init_db():
       UNIQUE(ticker, tipo)
     );
     CREATE INDEX IF NOT EXISTS idx_watchlist_assets_type_ticker ON watchlist_assets(tipo, ticker);
+    CREATE TABLE IF NOT EXISTS favorite_market_cache (
+      ticker TEXT NOT NULL, tipo TEXT NOT NULL, payload_json TEXT NOT NULL, updated_at REAL NOT NULL,
+      PRIMARY KEY(tipo,ticker)
+    );
+    CREATE INDEX IF NOT EXISTS idx_favorite_market_cache_updated ON favorite_market_cache(updated_at);
     -- Standalone goals are retired; legacy goal/favorites tables are removed by the cleanup migration below.
     CREATE TABLE IF NOT EXISTS distribuicao_alvo (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -11423,10 +11434,21 @@ def manage_asset_favorites():
     connection = db()
     if request.method == 'GET':
         rows = connection.execute(
-            'SELECT ticker,tipo,nome,logo,provider,created_at,updated_at '
-            'FROM watchlist_assets ORDER BY tipo COLLATE NOCASE,ticker COLLATE NOCASE'
+            """SELECT w.ticker,w.tipo,w.nome,w.logo,w.provider,w.created_at,w.updated_at,
+                      c.payload_json AS cache_json,c.updated_at AS cache_updated_at
+               FROM watchlist_assets w LEFT JOIN favorite_market_cache c
+                 ON c.ticker=w.ticker AND c.tipo=w.tipo
+               ORDER BY w.tipo COLLATE NOCASE,w.ticker COLLATE NOCASE"""
         ).fetchall()
-        items = [dict(row) for row in rows]
+        items = []
+        for row in rows:
+            item = {key: row[key] for key in ('ticker','tipo','nome','logo','provider','created_at','updated_at')}
+            try:
+                item['cache_quote'] = json.loads(row['cache_json']) if row['cache_json'] else None
+            except (TypeError, ValueError):
+                item['cache_quote'] = None
+            item['cache_updated_at'] = row['cache_updated_at']
+            items.append(item)
         return jsonify(ok=True, itens=items, total=len(items))
 
     payload = request.get_json(silent=True) or {}
@@ -11453,6 +11475,16 @@ def manage_asset_favorites():
             )
             if cursor.rowcount:
                 connection.commit()
+                search_price = finite_number(payload.get('preco'))
+                if search_price is not None and search_price > 0:
+                    initial = {
+                        'ticker': ticker, 'tipo': tipo, 'cotacao_disponivel': True,
+                        'cotacao': round(search_price, 8),
+                        'moeda': str(payload.get('moeda') or ('USD' if tipo in ('stocks','reit') else 'BRL')).upper()[:8],
+                        'fonte': provider or 'Pesquisa de ativos', 'atualizado_em': now,
+                        'desatualizada': False, 'erro': '', 'cache_only': True, 'indicadores': {},
+                    }
+                    _favorite_market_cache_store(tipo, ticker, initial)
                 return jsonify(ok=True, adicionado=True, ticker=ticker, tipo=tipo)
             row = connection.execute(
                 'SELECT nome FROM watchlist_assets WHERE ticker=? AND tipo=?', (ticker, tipo)
@@ -11470,124 +11502,482 @@ def manage_asset_favorites():
             return jsonify(ok=False, erro='Não foi possível salvar este favorito. Tente novamente.'), 500
 
     try:
-        cursor = connection.execute(
-            'DELETE FROM watchlist_assets WHERE ticker=? AND tipo=?', (ticker, tipo)
-        )
+        connection.execute('DELETE FROM favorite_market_cache WHERE ticker=? AND tipo=?', (ticker, tipo))
+        cursor = connection.execute('DELETE FROM watchlist_assets WHERE ticker=? AND tipo=?', (ticker, tipo))
         connection.commit()
+        with FAVORITES_QUOTE_CACHE_LOCK:
+            FAVORITES_QUOTE_CACHE.pop(_favorite_memory_cache_key(tipo, ticker), None)
         return jsonify(ok=True, removido=bool(cursor.rowcount), ticker=ticker, tipo=tipo)
     except sqlite3.Error:
         app.logger.exception('Falha ao remover ativo favorito.')
         return jsonify(ok=False, erro='Não foi possível remover este favorito. Tente novamente.'), 500
 
 
+def _favorite_market_cache_get(tipo, ticker):
+    try:
+        row = db().execute(
+            'SELECT payload_json,updated_at FROM favorite_market_cache WHERE tipo=? AND ticker=?',
+            (str(tipo).lower(), str(ticker).upper())
+        ).fetchone()
+        if not row:
+            return None
+        value = json.loads(row['payload_json'] or '{}')
+        if not isinstance(value, dict):
+            return None
+        value['_cache_updated_at'] = float(row['updated_at'] or 0)
+        return value
+    except (sqlite3.Error, TypeError, ValueError):
+        return None
+
+
+def _favorite_market_cache_store(tipo, ticker, payload):
+    """Persist the last valid snapshot per wallet without replacing good values with blanks."""
+    if not isinstance(payload, dict):
+        return
+    old = _favorite_market_cache_get(tipo, ticker) or {}
+    merged = dict(old)
+    merged.pop('_cache_updated_at', None)
+    for key, value in payload.items():
+        if value not in (None, '', [], {}):
+            merged[key] = value
+    if finite_number(payload.get('cotacao')) in (None, 0) and finite_number(old.get('cotacao')):
+        merged['cotacao'] = old.get('cotacao')
+        merged['cotacao_disponivel'] = True
+        merged['desatualizada'] = True
+    now = time.time()
+    try:
+        db().execute(
+            """INSERT INTO favorite_market_cache(ticker,tipo,payload_json,updated_at) VALUES(?,?,?,?)
+               ON CONFLICT(tipo,ticker) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at""",
+            (str(ticker).upper(), str(tipo).lower(), json.dumps(merged, ensure_ascii=False, separators=(',', ':'), allow_nan=False), now)
+        )
+        db().commit()
+    except (sqlite3.Error, TypeError, ValueError):
+        app.logger.warning('Não foi possível persistir o último snapshot do favorito %s (%s).', ticker, tipo)
+
+
+def _favorite_number(value):
+    if isinstance(value, dict):
+        for key in ('raw', 'value', 'fmt', 'longFmt'):
+            number = finite_number(value.get(key))
+            if number is not None:
+                return number
+        return None
+    return finite_number(value)
+
+
+def _favorite_pick_number(objects, names):
+    for obj in objects:
+        if not isinstance(obj, dict):
+            continue
+        for name in names:
+            if name in obj:
+                number = _favorite_number(obj.get(name))
+                if number is not None:
+                    return number, name
+    return None, ''
+
+
+def _favorite_history_variation(history, days, tolerance_days=None):
+    rows = []
+    for row in history if isinstance(history, list) else []:
+        if not isinstance(row, dict):
+            continue
+        day = normalize_stock_date(row.get('date') or row.get('datetime') or row.get('timestamp'))
+        close = finite_number(row.get('close') or row.get('adjusted_close') or row.get('price'))
+        if day and close and close > 0:
+            try: rows.append((date.fromisoformat(day), close))
+            except ValueError: pass
+    rows.sort(key=lambda item: item[0])
+    if len(rows) < 2:
+        return None
+    latest_day, latest_price = rows[-1]
+    target = latest_day - timedelta(days=days)
+    tolerance = tolerance_days if tolerance_days is not None else (50 if days <= 400 else 180)
+    candidates = [item for item in rows[:-1] if abs((item[0] - target).days) <= tolerance]
+    if not candidates:
+        return None
+    _, reference_price = min(candidates, key=lambda item: abs((item[0] - target).days))
+    return round(((latest_price / reference_price) - 1) * 100, 4) if reference_price > 0 else None
+
+
+def _favorite_dy_from_events(dividends, price, currency='BRL'):
+    if not price or price <= 0:
+        return None
+    cutoff = date.today() - timedelta(days=365)
+    total = 0.0
+    for event in dividends if isinstance(dividends, list) else []:
+        if not isinstance(event, dict):
+            continue
+        day = normalize_stock_date(event.get('date') or event.get('paymentDate') or event.get('ex_date'))
+        value = finite_number(event.get('value') or event.get('rate') or event.get('amount'))
+        event_currency = str(event.get('currency') or currency).upper()
+        if day and value and value > 0 and event_currency == str(currency).upper():
+            try:
+                if date.fromisoformat(day) >= cutoff: total += value
+            except ValueError: pass
+    return round(total / price * 100, 4) if total > 0 else None
+
+
+def _favorite_usd_brl_rate():
+    """Return a cached USD/BRL conversion rate, or None when no trustworthy quote exists."""
+    try:
+        payload, stale, error = _variable_market_response(
+            'yahoo', 'https://query1.finance.yahoo.com/v8/finance/chart/BRL=X',
+            params={'range': '5d', 'interval': '1d'},
+            headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+            timeout=10, cache_ttl=60 * 60, stale_ttl=7 * 86400)
+        quote = normalize_yahoo_chart(payload or {}, 'BRL=X').get('quote') or {}
+        rate = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'), quote.get('close'))
+        # BRL=X represents the USD price in Brazilian reais. Reject implausible
+        # values so an unexpected symbol/response can never corrupt crypto prices.
+        if rate <= 0 or rate > 20:
+            return None, bool(stale)
+        return rate, bool(stale)
+    except Exception:
+        return None, True
+
+
+def _favorite_asset_indicators(tipo, ticker, current_quote):
+    """Fetch only the indicator modules needed by the Favorites cards."""
+    quote = dict(current_quote or {})
+    statistics, financial, profile, history, dividends, indicators = {}, {}, {}, [], [], {}
+    provider = ''
+    stale = False
+    warnings = []
+    try:
+        if tipo in ('stocks', 'reit'):
+            detail = _yahoo_market_detail(tipo, ticker, '5y')
+            quote = _merge_missing_market_fields(quote, detail.get('quote') or {})
+            statistics = detail.get('statistics') or {}
+            financial = detail.get('financial') or {}
+            profile = detail.get('profile') or {}
+            history = detail.get('history') or []
+            dividends = detail.get('dividends') or []
+            provider = detail.get('provider') or 'Yahoo Finance'
+            stale = bool(detail.get('stale'))
+        elif tipo == 'cripto':
+            detail = _crypto_market_detail(ticker, '1y')
+            quote = _merge_missing_market_fields(quote, detail.get('quote') or {})
+            statistics = detail.get('statistics') or {}
+            history = detail.get('history') or []
+            provider = detail.get('provider') or 'Fontes de criptomoedas'
+            stale = bool(detail.get('stale'))
+            warnings = detail.get('warnings') or []
+        elif tipo == 'fii':
+            indicator_payload, indicator_stale, indicator_error = _variable_market_response(
+                'brapi', _variable_brapi_url('v2/fii/indicators'), {'symbols': ticker}, _variable_brapi_headers(),
+                14, 12 * 3600, 14 * 86400)
+            indicators = normalize_fii_indicators(indicator_payload or {}, ticker)
+            if not indicators:
+                listing, list_stale, list_error = _variable_fii_list(ticker, 5, 'totalInvestors')
+                match = next((item for item in listing if str(item.get('ticker') or '').upper() == ticker), {})
+                if match:
+                    indicators = {'priceToNav': match.get('pvp'), 'dividendYield12m': match.get('dy12m'), 'price': match.get('preco'), 'symbol': ticker}
+                stale = stale or list_stale
+                if list_error: warnings.append(list_error)
+            history, history_stale, history_error = _fii_period_history(ticker, '5y', _variable_brapi_headers())
+            stale = stale or indicator_stale or history_stale
+            if indicator_error: warnings.append(indicator_error)
+            if history_error: warnings.append(history_error)
+            provider = 'brapi'
+        else:
+            today = datetime.now(TZ).date()
+            params = {'range': '5y', 'interval': '1d', 'dividends': 'true', 'sortOrder': 'asc'}
+            if tipo == 'acao':
+                params.pop('range', None)
+                params['startDate'] = date(today.year - 5, 1, 1).isoformat()
+                params['endDate'] = today.isoformat()
+            payload, history_stale, history_error = _variable_market_response(
+                'brapi', _variable_brapi_url(f'quote/{ticker}'), params, _variable_brapi_headers(),
+                18, _brapi_market_cache_ttl(), 30 * 86400)
+            normalized = normalize_stock_payload(payload or {})
+            quote = _merge_missing_market_fields(quote, normalized.get('quote') or {})
+            history = normalized.get('history') or []
+            dividends = normalized.get('dividends') or []
+            profile = normalized.get('profile') or {}
+            statistics = normalized.get('statistics') or {}
+            financial = normalized.get('financial') or {}
+            stale = stale or history_stale
+            provider = 'brapi'
+            if history_error: warnings.append(history_error)
+            v2_profile, v2_stats, v2_financial, _statements, statuses, _raw = _brapi_v2_stock_modules(ticker, False)
+            profile = _merge_missing_market_fields(profile, v2_profile)
+            statistics = _merge_missing_market_fields(statistics, v2_stats)
+            financial = _merge_missing_market_fields(financial, v2_financial)
+            stale = stale or any(bool(item.get('stale')) for item in statuses.values() if isinstance(item, dict))
+    except Exception as exc:
+        warnings.append(safe_error_text(exc, 160))
+
+    objects = [statistics, financial, profile, indicators, quote]
+    price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'), quote.get('close'), quote.get('currentPrice'))
+    market_cap, _ = _favorite_pick_number(objects, ('marketCap', 'market_cap', 'marketCapitalization', 'totalAssets', 'netAssets', 'totalNetAssets', 'total_assets'))
+    if tipo in ('etf', 'internacional') and (market_cap is None or market_cap <= 0) and price and price > 0:
+        shares_outstanding, _ = _favorite_pick_number(objects, ('sharesOutstanding', 'sharesOutstandingTotal', 'outstandingShares', 'shares_outstanding'))
+        if shares_outstanding and shares_outstanding > 0:
+            market_cap = shares_outstanding * price
+    pe, _ = _favorite_pick_number(objects, ('priceEarnings', 'trailingPE', 'forwardPE', 'priceToEarnings', 'priceEarningsRatio', 'peRatio', 'pE'))
+    pvp, _ = _favorite_pick_number(objects, ('priceToBook', 'priceToBookRatio', 'priceToBookValue', 'priceToNav', 'priceToNAV', 'pvp', 'p_vp'))
+    dy, dy_key = _favorite_pick_number(objects, ('dividendYield12m', 'dy12m', 'dividendYield', 'trailingAnnualDividendYield', 'yield', 'dividend_yield'))
+    if dy is not None:
+        if dy_key in ('dividendYield', 'trailingAnnualDividendYield', 'yield') and 0 <= dy <= 1: dy *= 100
+        dy = round(dy, 4)
+    if tipo == 'fii' and dy is None: dy = _favorite_dy_from_events(dividends, price, 'BRL')
+    if tipo in ('acao', 'bdr', 'stocks', 'reit') and dy is None:
+        dy = _favorite_dy_from_events(dividends, price, str(quote.get('currency') or 'BRL'))
+    variation_12m = _favorite_history_variation(history, 365)
+    variation_60m = _favorite_history_variation(history, 365 * 5, tolerance_days=180)
+    variation_24h = _favorite_number(quote.get('priceChangePercentage24h'))
+    if variation_24h is None: variation_24h = _favorite_number(quote.get('regularMarketChangePercent'))
+    liquidity = None
+    if tipo == 'fii':
+        recent = [row for row in history if isinstance(row, dict) and finite_number(row.get('close')) and finite_number(row.get('volume'))][-21:]
+        if recent: liquidity = round(sum(float(row['close']) * float(row['volume']) for row in recent) / len(recent), 2)
+        else:
+            volume = _favorite_number(quote.get('regularMarketVolume'))
+            if volume and price: liquidity = round(volume * price, 2)
+        if pvp is None: pvp = _favorite_number(indicators.get('priceToNav'))
+    return {
+        'variacao_12m': variation_12m, 'variacao_60m': variation_60m, 'variacao_24h': variation_24h,
+        'pl': round(pe, 4) if pe is not None else None, 'pvp': round(pvp, 4) if pvp is not None else None,
+        'dy': dy, 'liquidez_diaria': liquidity, 'capitalizacao': market_cap,
+        'capitalizacao_moeda': str(quote.get('currency') or ('BRL' if tipo in ('acao','fii','etf','internacional','bdr','cripto') else 'USD')).upper(),
+        'indicadores_atualizados_em': datetime.now(TZ).isoformat(timespec='seconds'),
+        'indicadores_fonte': provider or str(quote.get('quoteProvider') or ''),
+        'indicadores_desatualizados': bool(stale),
+        'indicadores_observacao': '; '.join([str(item) for item in warnings if item])[:400],
+    }
+
+
 def _favorite_asset_quote_snapshot(item, force_refresh=False):
-    """Retorna somente a cotação de mercado de um favorito, respeitando sua classe."""
+    """Devolve cotação e indicadores com cache persistente do último snapshot válido."""
     row = dict(item or {})
     ticker = str(row.get('ticker') or '').strip().upper()
     tipo = str(row.get('tipo') or '').strip().lower()
     if not ticker or tipo not in VARIABLE_ASSET_TYPES:
-        return {**row, 'cotacao_disponivel': False, 'cotacao': None,
-                'moeda': 'BRL', 'fonte': '', 'atualizado_em': None,
-                'desatualizada': False, 'erro': 'Ativo ou classe inválidos.'}
-
-    cache_key = (tipo, ticker)
+        return {**row, 'cotacao_disponivel': False, 'cotacao': None, 'moeda': 'BRL', 'fonte': '', 'atualizado_em': None, 'desatualizada': False, 'erro': 'Ativo ou classe inválidos.'}
+    cache_key = _favorite_memory_cache_key(tipo, ticker)
     now = time.time()
+    persisted = _favorite_market_cache_get(tipo, ticker) or {}
     if not force_refresh:
         with FAVORITES_QUOTE_CACHE_LOCK:
             cached = FAVORITES_QUOTE_CACHE.get(cache_key)
             if cached and now - cached[0] < FAVORITES_QUOTE_CACHE_TTL:
-                return {**row, **cached[1]}
+                return {**row, **persisted, **cached[1]}
+        if persisted and now - float(persisted.get('_cache_updated_at') or 0) < FAVORITES_QUOTE_CACHE_TTL:
+            persisted.pop('_cache_updated_at', None)
+            with FAVORITES_QUOTE_CACHE_LOCK: FAVORITES_QUOTE_CACHE[cache_key] = (now, persisted)
+            return {**row, **persisted}
 
-    quote = {}
-    provider = ''
-    stale = False
-    currency = 'BRL'
-    error = ''
-
+    quote, provider, stale, currency, error = {}, '', False, 'BRL', ''
     try:
         if tipo in ('stocks', 'reit'):
-            # Listagens internacionais usam o símbolo Yahoo exato; não acrescentar .SA.
             payload, stale, error = _variable_market_response(
-                'yahoo',
-                f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(ticker, safe="")}',
-                params={'range': '5d', 'interval': '1d'},
-                headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
-                timeout=12, cache_ttl=5 * 60, stale_ttl=3 * 86400,
-            )
-            quote = (normalize_yahoo_chart(payload or {}, ticker).get('quote') or {})
-            provider = 'Yahoo Finance'
-            currency = str(quote.get('currency') or 'USD').upper()
+                'yahoo', f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(ticker, safe="")}',
+                params={'range': '5d', 'interval': '1d', 'events': 'div,splits'},
+                headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'}, timeout=12,
+                cache_ttl=5 * 60, stale_ttl=7 * 86400)
+            quote = normalize_yahoo_chart(payload or {}, ticker).get('quote') or {}
+            provider = 'Yahoo Finance'; currency = str(quote.get('currency') or 'USD').upper()
         elif tipo == 'cripto':
-            detail = _crypto_market_detail(ticker, '1mo')
+            detail = _crypto_market_detail(ticker, '1y')
             quote = detail.get('quote') if isinstance(detail.get('quote'), dict) else {}
             provider = str(detail.get('provider') or quote.get('source') or 'Fontes de criptomoedas')
-            stale = bool(detail.get('stale'))
-            currency = str(quote.get('currency') or 'BRL').upper()
-            if not quote:
-                error = '; '.join(detail.get('warnings') or [])
+            stale = bool(detail.get('stale')); currency = str(quote.get('currency') or 'BRL').upper()
+            if not quote: error = '; '.join(detail.get('warnings') or [])
         else:
-            # A carteira já utiliza o mesmo motor de cotação para ativos da B3.
             quote = cotacao(ticker, force_refresh=force_refresh)
-            provider = str(quote.get('quoteProvider') or 'brapi')
-            stale = bool(quote.get('quoteIsStale'))
+            provider = str(quote.get('quoteProvider') or 'brapi'); stale = bool(quote.get('quoteIsStale'))
             currency = str(quote.get('currency') or 'BRL').upper()
             if _first_positive_price(quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')) <= 0:
                 candidates, list_stale, list_error = _variable_quote_list(tipo, ticker, 1)
-                match = next((candidate for candidate in candidates
-                              if str(candidate.get('ticker') or '').upper() == ticker), None)
+                match = next((candidate for candidate in candidates if str(candidate.get('ticker') or '').upper() == ticker), None)
                 if match:
                     listed_price = _first_positive_price(match.get('preco'), match.get('close'), match.get('price'))
                     if listed_price > 0:
-                        quote = {
-                            'regularMarketPrice': listed_price,
-                            'quoteProvider': match.get('provider') or provider,
-                            'currency': match.get('moeda') or currency,
-                            'quoteLastUpdated': match.get('quoteLastUpdated'),
-                            'quoteIsStale': bool(list_stale),
-                        }
-                        provider = str(quote.get('quoteProvider') or provider)
-                        currency = str(quote.get('currency') or currency).upper()
-                        stale = bool(list_stale)
+                        quote = {'regularMarketPrice': listed_price, 'quoteProvider': match.get('provider') or provider,
+                                 'currency': match.get('moeda') or currency, 'quoteLastUpdated': match.get('quoteLastUpdated'),
+                                 'quoteIsStale': bool(list_stale)}
+                        provider = str(quote.get('quoteProvider') or provider); currency = str(quote.get('currency') or currency).upper(); stale = bool(list_stale)
                 error = list_error or error
     except Exception as exc:
-        app.logger.warning('Não foi possível atualizar a cotação do favorito %s (%s): %s',
-                           ticker, tipo, safe_error_text(exc, 120))
+        app.logger.warning('Não foi possível atualizar o favorito %s (%s): %s', ticker, tipo, safe_error_text(exc, 120))
         error = safe_error_text(exc, 160)
 
-    price = _first_positive_price(
-        quote.get('regularMarketPrice'), quote.get('current_price'),
-        quote.get('close'), quote.get('price'), quote.get('currentPrice')
-    )
-    updated_at = quote.get('quoteLastUpdated') or quote.get('regularMarketTime') or quote.get('last_updated')
-    if not updated_at and quote.get('date'):
-        updated_at = quote.get('date')
+    price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('current_price'), quote.get('close'), quote.get('price'), quote.get('currentPrice'))
+    updated_at = quote.get('quoteLastUpdated') or quote.get('regularMarketTime') or quote.get('last_updated') or quote.get('date')
     if updated_at:
         try:
             parsed = datetime.fromisoformat(str(updated_at).replace('Z', '+00:00'))
-            if parsed.tzinfo is None:
-                parsed = parsed.replace(tzinfo=TZ)
-            # Para mercados tradicionais, uma observação com mais de cinco dias
-            # deve ser identificada como fechamento antigo. Cripto negocia 24/7.
-            age_days = (datetime.now(TZ) - parsed.astimezone(TZ)).total_seconds() / 86400
-            if tipo != 'cripto' and age_days > 5:
-                stale = True
-        except (TypeError, ValueError, OverflowError):
-            pass
+            if parsed.tzinfo is None: parsed = parsed.replace(tzinfo=TZ)
+            if tipo != 'cripto' and (datetime.now(TZ) - parsed.astimezone(TZ)).total_seconds() > 5 * 86400: stale = True
+        except (TypeError, ValueError, OverflowError): pass
     stale = bool(stale or quote.get('quoteIsStale'))
+    try: metrics = _favorite_asset_indicators(tipo, ticker, quote)
+    except Exception as exc:
+        app.logger.warning('Não foi possível consultar indicadores de %s (%s): %s', ticker, tipo, safe_error_text(exc, 120))
+        metrics = {}
+    metrics = dict(metrics or {})
+    if tipo == 'cripto':
+        # The Favorites crypto metric is explicitly denominated in BRL. Most
+        # configured providers already return BRL; when a USD fallback is used,
+        # convert only with a separately validated USD/BRL quote.
+        fx_rate = None
+        fx_stale = False
+        if currency in ('BRL', 'R$'):
+            metrics['valor_reais'] = price if price > 0 else None
+        elif currency in ('USD', 'US$', '$'):
+            fx_rate, fx_stale = _favorite_usd_brl_rate()
+            if fx_rate and price > 0:
+                price = round(price * fx_rate, 8)
+                metrics['valor_reais'] = price
+                currency = 'BRL'
+                stale = stale or fx_stale
+                if provider and 'Yahoo Finance' in provider:
+                    provider += ' · conversão USD/BRL'
+            else:
+                metrics['valor_reais'] = None
+        else:
+            metrics['valor_reais'] = None
+        cap_currency = str(metrics.get('capitalizacao_moeda') or currency or 'BRL').upper()
+        cap_value = finite_number(metrics.get('capitalizacao'))
+        if cap_value is not None and cap_currency in ('USD', 'US$', '$'):
+            if fx_rate is None:
+                fx_rate, fx_stale = _favorite_usd_brl_rate()
+            if fx_rate:
+                metrics['capitalizacao'] = round(cap_value * fx_rate, 2)
+                metrics['capitalizacao_moeda'] = 'BRL'
+                stale = stale or fx_stale
+            else:
+                metrics['capitalizacao'] = None
+    if price <= 0 and finite_number(persisted.get('cotacao')):
+        price = float(persisted['cotacao']); currency = str(persisted.get('moeda') or currency)
+        updated_at = persisted.get('atualizado_em') or updated_at; stale = True
+        error = error or 'Fonte indisponível; exibindo a última cotação salva.'
     result = {
-        'cotacao_disponivel': bool(price > 0),
+        'ticker': ticker, 'tipo': tipo, 'cotacao_disponivel': bool(price > 0),
         'cotacao': round(price, 8) if price > 0 else None,
-        'moeda': currency or ('USD' if tipo in ('stocks', 'reit') else 'BRL'),
-        'fonte': provider,
-        'atualizado_em': str(updated_at) if updated_at else None,
-        'desatualizada': stale,
-        'erro': error if price <= 0 else '',
+        'moeda': currency or ('USD' if tipo in ('stocks','reit') else 'BRL'),
+        'fonte': provider or persisted.get('fonte') or '',
+        'atualizado_em': str(updated_at) if updated_at else persisted.get('atualizado_em'),
+        'desatualizada': bool(stale or (price > 0 and not updated_at)),
+        'erro': error if price <= 0 else '', 'indicadores': metrics or persisted.get('indicadores') or {}, 'cache_only': False,
     }
-    with FAVORITES_QUOTE_CACHE_LOCK:
-        FAVORITES_QUOTE_CACHE[cache_key] = (now, result)
+    old_metrics = persisted.get('indicadores') if isinstance(persisted.get('indicadores'), dict) else {}
+    new_metrics = result['indicadores'] if isinstance(result['indicadores'], dict) else {}
+    result['indicadores'] = {**old_metrics, **{key:value for key,value in new_metrics.items() if value not in (None,'',[],{})}}
+    if result['cotacao'] is None and persisted.get('cotacao'):
+        result['cotacao'] = persisted['cotacao']; result['cotacao_disponivel'] = True; result['desatualizada'] = True
+    _favorite_market_cache_store(tipo, ticker, result)
+    with FAVORITES_QUOTE_CACHE_LOCK: FAVORITES_QUOTE_CACHE[cache_key] = (now, result)
     return {**row, **result}
 
 
+MARKET_OVERVIEW_CONFIG = {
+    'indices': {'url': 'https://investidor10.com.br/indices/', 'seed': 'indices_seed.json', 'ttl': 60},
+    'commodities': {'url': 'https://investidor10.com.br/commodities/', 'seed': 'commodities_seed.json', 'ttl': 60},
+}
+
+
+def _market_overview_seed(kind):
+    seed_path = Path(app.root_path) / 'data' / MARKET_OVERVIEW_CONFIG[kind]['seed']
+    try:
+        payload = json.loads(seed_path.read_text(encoding='utf-8'))
+        return payload if isinstance(payload, dict) else {'items': []}
+    except (OSError, ValueError, TypeError):
+        return {'items': [], 'snapshot_at': ''}
+
+
+def _safe_investidor10_overview_href(value, kind, slug):
+    from urllib.parse import urlparse
+    candidate = str(value or '').strip() or f'/{kind}/{slug}/'
+    parsed = urlparse(candidate)
+    if parsed.netloc and parsed.netloc.lower() not in ('investidor10.com.br', 'www.investidor10.com.br'):
+        return f'https://investidor10.com.br/{kind}/'
+    path = parsed.path if parsed.path.startswith('/') else '/' + parsed.path
+    if not path.startswith(f'/{kind}/'): path = f'/{kind}/'
+    return 'https://investidor10.com.br' + path
+
+
+def _market_overview_snapshot(kind, force_refresh=False, cache_only=False):
+    kind = str(kind or '').strip().lower()
+    if kind not in MARKET_OVERVIEW_CONFIG: raise ValueError('Página de mercado inválida.')
+    config = MARKET_OVERVIEW_CONFIG[kind]; url = config['url']
+    headers = {'User-Agent': USER_AGENT, 'Accept': 'text/html,application/xhtml+xml', 'Accept-Language': 'pt-BR,pt;q=0.9'}
+    cache_key = _api_response_cache_key('investidor10', url, {}, headers)
+    if force_refresh:
+        try: db().execute('UPDATE api_response_cache SET expires_at=0 WHERE cache_key=?', (cache_key,)); db().commit()
+        except sqlite3.Error: pass
+    live_items, is_stale, live_error, fetched_at = [], False, '', None
+    if cache_only:
+        cached = _api_cache_row(cache_key)
+        if cached and cached.get('payload'):
+            try:
+                live_items = parse_overview_cards(cached['payload'].decode('utf-8', errors='replace'), kind)
+                is_stale = float(cached.get('expires_at') or 0) <= time.time()
+                fetched_at = cached.get('fetched_at')
+            except Exception:
+                live_items = []
+    else:
+        try:
+            response = _provider_get('investidor10', url, headers=headers, timeout=18, cache_ttl=config['ttl'], stale_ttl=30*86400)
+            status = int(getattr(response, 'status_code', 0) or 0)
+            if status < 400:
+                live_items = parse_overview_cards(response.text, kind)
+                is_stale = str(response.headers.get('X-LonelyWallet-Cache') or '').lower() == 'stale'
+                cached = _api_cache_row(cache_key); fetched_at = cached.get('fetched_at') if cached else time.time()
+            else: live_error = f'Investidor10 respondeu HTTP {status}.'
+        except Exception as exc: live_error = safe_error_text(exc, 180)
+    if not live_items:
+        cached = _api_cache_row(cache_key)
+        if cached and cached.get('payload'):
+            try:
+                live_items = parse_overview_cards(cached['payload'].decode('utf-8', errors='replace'), kind)
+                is_stale = True; fetched_at = cached.get('fetched_at')
+            except Exception: live_items = []
+    seed = _market_overview_seed(kind)
+    seed_rows = seed.get('items') if isinstance(seed.get('items'), list) else []
+    seed_map = {str(x.get('id') or '').lower(): x for x in seed_rows if isinstance(x, dict)}
+    live_map = {str(x.get('id') or '').lower(): x for x in live_items if isinstance(x, dict) and x.get('id')}
+    merged, ordered = [], list(live_map) + [key for key in seed_map if key not in live_map]
+    for key in ordered:
+        live, fallback = live_map.get(key) or {}, seed_map.get(key) or {}
+        item = {**fallback, **{k:v for k,v in live.items() if v not in (None,'',[],{})}}
+        if kind == 'commodities':
+            icon_file = Path(str(fallback.get('icone') or '').split('/')[-1]).name
+            if icon_file: item['icone'] = '/static/market/commodities/' + icon_file
+            live_metrics = live.get('metrica') if isinstance(live.get('metrica'), dict) else {}
+            missing_live_metrics = not bool(live_metrics.get('cotacao_texto')) or not bool(live_metrics.get('variacao_12m'))
+        else:
+            item['icone'] = '/static/market/indices.svg'
+            live_metrics = live.get('metrica') if isinstance(live.get('metrica'), dict) else {}
+            missing_live_metrics = not bool(live_metrics.get('indicadores_texto') or live_metrics.get('variacoes') or live_metrics.get('pontos_texto'))
+        item['href'] = _safe_investidor10_overview_href(item.get('href'), kind, item.get('id'))
+        fallback_used = not bool(live) or missing_live_metrics
+        item['fallback'] = fallback_used
+        item['desatualizada'] = bool(is_stale or fallback_used)
+        merged.append(item)
+    timestamp = None
+    if fetched_at:
+        try: timestamp = datetime.fromtimestamp(float(fetched_at), TZ).isoformat(timespec='seconds')
+        except (TypeError, ValueError, OSError): pass
+    if not timestamp: timestamp = str(seed.get('snapshot_at') or '') or None
+    return {'ok': bool(merged), 'tipo': kind, 'itens': merged, 'total': len(merged),
+            'fonte': 'Investidor10' if live_items else 'Captura de referência do Investidor10',
+            'atualizado_em': timestamp, 'desatualizada': bool(is_stale or not live_items),
+            'mensagem': live_error or ('Dados de referência salvos; a fonte ao vivo não respondeu.' if not live_items else ''),
+            'requested_at': datetime.now(TZ).isoformat(timespec='seconds')}
+
+
+@app.route('/api/mercado/<kind>')
+def market_overview_api(kind):
+    force = str(request.args.get('atualizar') or '').strip().lower() in ('1','true','sim')
+    cache_only = str(request.args.get('fallback') or '').strip().lower() in ('1','true','sim')
+    try: return jsonify(_market_overview_snapshot(kind, force_refresh=force, cache_only=cache_only))
+    except ValueError as exc: return jsonify(ok=False, erro=str(exc)), 404
+    except Exception as exc:
+        app.logger.exception('Falha ao montar página de mercado %s.', kind)
+        return jsonify(ok=False, erro='Não foi possível atualizar a página de mercado: ' + safe_error_text(exc, 140)), 502
 
 def _favorite_asset_quote_worker(item, force_refresh=False):
     # O worker precisa do contexto Flask para acessar o banco de tokens criptografados.
@@ -11606,8 +11996,7 @@ def favorite_asset_quotes():
     if force_refresh:
         with FAVORITES_QUOTE_CACHE_LOCK:
             for row in rows:
-                FAVORITES_QUOTE_CACHE.pop((str(row.get('tipo') or '').lower(),
-                                           str(row.get('ticker') or '').upper()), None)
+                FAVORITES_QUOTE_CACHE.pop(_favorite_memory_cache_key(row.get('tipo'), row.get('ticker')), None)
     if not rows:
         return jsonify(ok=True, itens=[], total=0, requested_at=datetime.now(TZ).isoformat(timespec='seconds'))
     try:
