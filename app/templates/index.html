@@ -3542,6 +3542,51 @@ body.light-theme .valuation-auto-summary{background:#fff;border-color:#e2e7ee}
 body.light-theme .valuation-auto-result-main{border-color:var(--accent)}
 @media(max-width:760px){.valuation-auto-controls{grid-template-columns:minmax(0,1fr)}.valuation-auto-result{grid-template-columns:repeat(2,minmax(0,1fr))}.valuation-auto-heading{flex-direction:column}}
 </style>
+<style id="v7-0-12-rankings-calculator-and-spacing">
+/* Índices: logos ocupam a área interna inteira do ícone sem filtro que apague as cores. */
+.market-overview-icon-tile{padding:0!important}
+.market-overview-icon-tile img{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:inherit!important}
+/* Favoritos: os retângulos acompanham o conteúdo e usam padding vertical enxuto. */
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{height:100%!important;align-content:stretch!important;align-items:stretch!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:100%!important;min-height:0!important;align-self:stretch!important;align-content:center!important;padding:4px 6px!important;gap:4px!important}
+/* Calculadoras automáticas mantêm todos os cards com dimensões estáveis, inclusive sem seleção. */
+.valuation-auto-controls-bazin{grid-template-columns:minmax(120px,.55fr) minmax(0,1.4fr) minmax(125px,.55fr)}
+.valuation-auto-result{grid-template-columns:repeat(5,minmax(0,1fr))}
+.valuation-auto-summary{box-sizing:border-box;min-width:0;min-height:76px;height:76px;align-content:space-between;grid-template-rows:auto minmax(2.5em,2.5em);overflow:hidden}
+.valuation-auto-summary strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-height:2.5em;max-height:2.5em;overflow:hidden;line-height:1.25;overflow-wrap:anywhere}
+.valuation-auto-summary:first-child strong{font-size:12px}
+/* Página Rankings, alinhada às demais páginas de mercado. */
+.asset-rankings-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.asset-rankings-toolbar button{border:1px solid var(--line);border-radius:999px;padding:8px 15px;background:var(--panel);color:var(--text);font-size:12px;font-weight:650;cursor:pointer}
+.asset-rankings-toolbar button.active{background:var(--text);border-color:var(--text);color:var(--panel)}
+.asset-rankings-status{min-height:18px;margin:0 0 12px;color:var(--muted)}
+.asset-rankings-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch}
+.asset-ranking-card{display:flex;flex-direction:column;min-width:0;padding:0 12px 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.asset-ranking-card-head{display:flex;align-items:center;justify-content:center;min-height:72px;margin:0 -12px 2px;padding:12px;background:var(--panel2);border-radius:11px 11px 0 0;text-align:center}
+.asset-ranking-card-head h2{margin:0;font-size:14px;line-height:1.35}
+.asset-ranking-list{display:grid;gap:0;min-width:0;flex:1}
+.asset-ranking-item{display:grid;grid-template-columns:28px 40px minmax(0,1fr) minmax(68px,auto) 14px;align-items:center;gap:8px;min-width:0;min-height:63px;padding:7px 2px;color:inherit;text-decoration:none;border-bottom:1px solid var(--line)}
+.asset-ranking-item:hover,.asset-ranking-item:focus-visible{background:var(--panel2);outline:none}
+.asset-ranking-position{font-size:12px;color:var(--muted);font-weight:700;text-align:center}
+.asset-ranking-position.top{color:var(--accent);}
+.asset-ranking-logo{display:grid;place-items:center;width:40px;height:40px;overflow:hidden;border:1px solid var(--line);border-radius:7px;background:#fff}
+.asset-ranking-logo .asset-logo-wrap,.asset-ranking-logo .asset-logo{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+.asset-ranking-logo .asset-logo-fallback{font-size:11px}
+.asset-ranking-identity{display:grid;gap:3px;min-width:0}
+.asset-ranking-identity strong{font-size:12px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asset-ranking-identity small{font-size:10px;color:var(--muted);line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asset-ranking-value{font-size:11px;font-weight:700;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asset-ranking-chevron{font-size:18px;color:var(--muted);text-align:center}
+.asset-ranking-footer{margin-top:12px}
+.asset-ranking-footer a{display:flex;align-items:center;justify-content:center;min-height:38px;border:1px solid var(--line);border-radius:999px;color:var(--text);text-decoration:none;font-size:12px}
+.asset-ranking-footer a:hover{border-color:var(--accent)}
+.asset-rankings-note{margin-top:18px}
+body.light-theme .asset-ranking-card{background:#fff;border-color:#dfe5ed;box-shadow:0 2px 8px rgba(24,36,54,.06)}
+body.light-theme .asset-ranking-card-head{background:#f3f5f8}
+body.light-theme .asset-rankings-toolbar button.active{background:#202938;color:#fff}
+@media(max-width:1100px){.asset-rankings-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.valuation-auto-controls-bazin{grid-template-columns:minmax(0,1fr)}.valuation-auto-result{grid-template-columns:repeat(2,minmax(0,1fr))}.asset-rankings-grid{grid-template-columns:minmax(0,1fr)}.asset-ranking-item{grid-template-columns:26px 38px minmax(0,1fr) minmax(72px,auto) 12px}}
+</style>
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -3552,7 +3597,7 @@ body.light-theme .valuation-auto-result-main{border-color:var(--accent)}
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=calculadora" data-page="calculadora">▦ Calculadora</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings">🏆 Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=calculadora" data-page="calculadora">▦ Calculadora</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -3633,6 +3678,18 @@ body.light-theme .valuation-auto-result-main{border-color:var(--accent)}
 <div class="panel distribution-comparison section"><div class="panelhead"><div><h2>Distribuição atual x desejada</h2><span class="mini">Compare a participação de cada classe com o percentual definido como meta.</span></div><span class="mini" id="distributionPortfolioTotal"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Classe</th><th>Valor atual</th><th>Atual</th><th>Ideal</th><th>Diferença</th></tr></thead><tbody id="distributionComparisonRows"></tbody></table></div></div>
 <div class="distribution-footer"><span>As metas de distribuição são independentes dos valores atuais da carteira.</span><span id="distributionStatus" class="mini">Alterações ainda não salvas</span></div>
 </section>
+<section id="page-rankings" class="page hidden">
+ <div class="pagehead"><div><h1>Rankings de ativos</h1><div class="sub">Consulte os rankings públicos do Investidor10 por classe de ativo, com os critérios e valores apresentados pela própria fonte.</div></div><button class="ghost" id="assetRankingsRefresh" type="button" onclick="loadAssetRankingsPage(true)">↻ Atualizar rankings</button></div>
+ <div class="asset-rankings-toolbar" role="tablist" aria-label="Classe de ativos">
+  <button type="button" class="active" role="tab" aria-selected="true" data-ranking-type="acao" onclick="selectAssetRankingType('acao')">Ações</button>
+  <button type="button" role="tab" aria-selected="false" data-ranking-type="fii" onclick="selectAssetRankingType('fii')">FIIs</button>
+  <button type="button" role="tab" aria-selected="false" data-ranking-type="stocks" onclick="selectAssetRankingType('stocks')">Stocks</button>
+  <button type="button" role="tab" aria-selected="false" data-ranking-type="cripto" onclick="selectAssetRankingType('cripto')">Criptomoedas</button>
+ </div>
+ <div class="asset-rankings-status mini" id="assetRankingsStatus" role="status" aria-live="polite">Consultando os rankings do Investidor10…</div>
+ <div class="asset-rankings-grid" id="assetRankingsGrid"><div class="panel mini">Carregando rankings…</div></div>
+ <div class="panel market-overview-note asset-rankings-note"><h2>Sobre os rankings</h2><p>Os critérios, as posições e os valores são obtidos da página pública do Investidor10. Cada painel apresenta até cinco ativos, conforme a disponibilidade publicada pela fonte.</p><p class="mini">Os rankings podem mudar a qualquer momento. A data da consulta e eventuais dados em cache são informados acima; campos ausentes não são estimados pelo Lonely Wallet.</p></div>
+</section>
 <section id="page-lancamentos" class="page hidden">
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
@@ -3661,23 +3718,24 @@ body.light-theme .valuation-auto-result-main{border-color:var(--accent)}
 <div class="pagehead"><div><h1>Calculadora</h1><div class="sub">Ferramentas de avaliação por dividendos e fundamentos. Informe os dados do ativo para simular os métodos.</div></div></div>
 <div class="valuation-calculators-grid">
  <section class="panel valuation-calculator" aria-labelledby="bazinTitle">
-  <div class="panelhead"><div><h2 id="bazinTitle">Método Bazin</h2><div class="mini">Preço-teto baseado nos dividendos por ação.</div></div><span class="valuation-method-tag">Dividendos</span></div>
-  <div class="valuation-formula">Preço-teto = Média anual de dividendos por ação (5 anos) ÷ (DY mínimo ÷ 100)</div>
+  <div class="panelhead"><div><h2 id="bazinTitle">Método Bazin</h2><div class="mini">Preço-teto baseado nos dividendos/proventos por ação ou cota. </div></div><span class="valuation-method-tag">Dividendos</span></div>
+  <div class="valuation-formula">Preço-teto = Média anual de proventos por ação/cota (5 anos) ÷ (DY mínimo ÷ 100)</div>
   <div class="valuation-input-grid">
-   <div class="field"><label for="bazinDividends">Média anual de dividendos por ação nos últimos 5 anos (R$)</label><input id="bazinDividends" type="text" inputmode="decimal" placeholder="Ex.: 3,20" oninput="calculateBazin()"></div>
-   <div class="field"><label for="bazinYield">DY mínimo exigido (%)</label><input id="bazinYield" type="text" inputmode="decimal" value="6" oninput="calculateBazin();updateCalculatorAutomaticResult('bazin')"></div>
+   <div class="field"><label for="bazinDividends">Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos (R$)</label><input id="bazinDividends" type="text" inputmode="decimal" placeholder="Ex.: 3,20" oninput="calculateBazin()"></div>
+   <div class="field"><label for="bazinYield">DY mínimo exigido (%)</label><input id="bazinYield" type="text" inputmode="decimal" value="6" oninput="syncBazinAutoYield('manual')"></div>
    <div class="field"><label for="bazinCurrentPrice">Cotação atual (R$), opcional</label><input id="bazinCurrentPrice" type="text" inputmode="decimal" placeholder="Ex.: 42,50" oninput="calculateBazin()"></div>
   </div>
-  <div class="valuation-result" aria-live="polite"><span>Preço-teto pelo método Bazin</span><strong id="bazinResult">—</strong><p id="bazinMessage">Informe a média anual de dividendos por ação dos últimos 5 anos (ou do período disponível).</p></div>
+  <div class="valuation-result" aria-live="polite"><span>Preço-teto pelo método Bazin</span><strong id="bazinResult">—</strong><p id="bazinMessage">Informe a média anual de dividendos/proventos por ação ou cota dos últimos 5 anos (ou do período disponível).</p></div>
   <div class="valuation-comparison-grid"><div class="valuation-comparison-item"><span>DY estimado na cotação informada</span><strong id="bazinCurrentYield">—</strong></div><div class="valuation-comparison-item"><span>Distância até o preço-teto</span><strong id="bazinDistance">—</strong></div></div>
-  <p class="mini valuation-caveat">A referência tradicional de 6% é editável. Para seguir a abordagem apresentada pelo Investidor10, informe a média anual dos dividendos por ação dos últimos cinco anos; para empresas com histórico menor, use a média de todo o período disponível. O método não presume que pagamentos futuros manterão esse nível.</p>
+  <p class="mini valuation-caveat">A referência tradicional de 6% é editável. Para seguir a abordagem apresentada pelo Investidor10, informe a média anual dos dividendos/proventos por ação ou cota dos últimos cinco anos; para empresas com histórico menor, use a média de todo o período disponível. O método não presume que pagamentos futuros manterão esse nível.</p>
   <div class="valuation-auto-calculator" id="bazinAutoPanel">
-   <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Selecione um ativo. O sistema consulta o Investidor10 e usa APIs apenas para os dados que faltarem.</p></div><span class="valuation-method-tag">Bazin</span></div>
-   <div class="valuation-auto-controls">
-    <div class="field"><label for="bazinAutoType">Classe de ativo</label><select id="bazinAutoType" onchange="changeCalculatorAssetType('bazin')"><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option></select></div>
+   <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Busca automática disponível para Ações e FIIs. O Investidor10 é consultado primeiro; APIs completam apenas os dados ausentes.</p></div><span class="valuation-method-tag">Bazin</span></div>
+   <div class="valuation-auto-controls valuation-auto-controls-bazin">
+    <div class="field"><label for="bazinAutoType">Classe de ativo</label><select id="bazinAutoType" onchange="changeCalculatorAssetType('bazin')"><option value="acao">Ações</option><option value="fii">FIIs</option></select></div>
     <div class="field favorites-query-field" id="bazinAutoSearchField"><label for="bazinAutoSearch">Ticker ou nome do ativo</label><input id="bazinAutoSearch" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: PETR4, Petrobras" oninput="scheduleCalculatorAssetSearch('bazin')" onfocus="openCalculatorAssetSuggestions('bazin')" onkeydown="handleCalculatorAssetSearchKeydown(event,'bazin')"><div id="bazinAutoSuggestions" class="favorites-search-results valuation-auto-suggestions" role="list" aria-label="Sugestões de ativos para Bazin" hidden></div></div>
+    <div class="field"><label for="bazinAutoYield">DY mínimo exigido (%)</label><input id="bazinAutoYield" type="text" inputmode="decimal" value="6" oninput="syncBazinAutoYield('auto')" aria-describedby="bazinAutoYieldHelp"><span class="mini" id="bazinAutoYieldHelp">Padrão: 6%. O preço-teto é recalculado ao alterar o DY.</span></div>
    </div>
-   <div class="valuation-auto-result" id="bazinAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="bazinAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>Média anual de proventos</span><strong id="bazinAutoAverage">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="bazinAutoPrice">—</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço-teto automático</span><strong id="bazinAutoValue">—</strong></div></div>
+   <div class="valuation-auto-result" id="bazinAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="bazinAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>Média anual de proventos</span><strong id="bazinAutoAverage">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="bazinAutoPrice">—</strong></div><div class="valuation-auto-summary"><span>DY mínimo</span><strong id="bazinAutoYieldValue">6%</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço-teto automático</span><strong id="bazinAutoValue">—</strong></div></div>
    <p class="mini valuation-auto-status" id="bazinAutoStatus" role="status">Digite pelo menos dois caracteres para pesquisar um ativo.</p>
   </div>
 
@@ -3694,9 +3752,9 @@ body.light-theme .valuation-auto-result-main{border-color:var(--accent)}
   <div class="valuation-comparison-grid"><div class="valuation-comparison-item"><span>Distância da cotação ao preço justo</span><strong id="grahamDistance">—</strong></div><div class="valuation-comparison-item"><span>Fator da fórmula</span><strong>22,5</strong></div></div>
   <p class="mini valuation-caveat">O cálculo exige LPA e VPA positivos. A fórmula clássica não considera crescimento, endividamento, qualidade do lucro ou ativos intangíveis.</p>
   <div class="valuation-auto-calculator" id="grahamAutoPanel">
-   <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">LPA e VPA são buscados no Investidor10; APIs completam somente campos indisponíveis na página.</p></div><span class="valuation-method-tag">Graham</span></div>
+   <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Busca automática disponível somente para Ações. LPA e VPA vêm primeiro do Investidor10; APIs completam campos ausentes.</p></div><span class="valuation-method-tag">Graham</span></div>
    <div class="valuation-auto-controls">
-    <div class="field"><label for="grahamAutoType">Classe de ativo</label><select id="grahamAutoType" onchange="changeCalculatorAssetType('graham')"><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option></select></div>
+    <div class="field"><label for="grahamAutoType">Classe de ativo</label><select id="grahamAutoType" disabled aria-readonly="true"><option value="acao" selected>Ações</option></select></div>
     <div class="field favorites-query-field" id="grahamAutoSearchField"><label for="grahamAutoSearch">Ticker ou nome do ativo</label><input id="grahamAutoSearch" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: ITUB4, Itaú Unibanco" oninput="scheduleCalculatorAssetSearch('graham')" onfocus="openCalculatorAssetSuggestions('graham')" onkeydown="handleCalculatorAssetSearchKeydown(event,'graham')"><div id="grahamAutoSuggestions" class="favorites-search-results valuation-auto-suggestions" role="list" aria-label="Sugestões de ativos para Graham" hidden></div></div>
    </div>
    <div class="valuation-auto-result" id="grahamAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="grahamAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>LPA</span><strong id="grahamAutoLpa">—</strong></div><div class="valuation-auto-summary"><span>VPA</span><strong id="grahamAutoVpa">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="grahamAutoPrice">—</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço justo automático</span><strong id="grahamAutoValue">—</strong></div></div>
@@ -3705,7 +3763,7 @@ body.light-theme .valuation-auto-result-main{border-color:var(--accent)}
 
  </section>
 </div>
-<div class="panel market-overview-note valuation-method-note"><h2>Como interpretar os resultados</h2><p>O preço-teto de Bazin relaciona dividendos por ação a uma taxa mínima de retorno escolhida. O Número de Graham combina lucro por ação e valor patrimonial por ação usando o fator clássico 22,5.</p><p class="mini">As duas ferramentas são estimativas matemáticas com premissas simplificadas, não recomendações de compra ou venda. Confira a origem, o período e a qualidade dos dados utilizados.</p></div>
+<div class="panel market-overview-note valuation-method-note"><h2>Como interpretar os resultados</h2><p>O preço-teto de Bazin relaciona dividendos/proventos por ação ou cota a uma taxa mínima de retorno escolhida. O Número de Graham combina lucro por ação e valor patrimonial por ação usando o fator clássico 22,5.</p><p class="mini">As duas ferramentas são estimativas matemáticas com premissas simplificadas, não recomendações de compra ou venda. Confira a origem, o período e a qualidade dos dados utilizados.</p></div>
 </section>
 <section id="page-favoritos" class="page hidden">
 <div class="pagehead"><div><h1>Favoritos</h1><div class="sub">Acompanhe ativos de renda variável que você deseja observar, sem adicioná-los à sua carteira.</div></div><button class="ghost" id="favoriteRefreshQuotes" type="button" onclick="loadFavoritesPage(true)">↻ Atualizar cotações</button></div>
@@ -6922,11 +6980,71 @@ async function loadMarketOverviewPage(kind,force=false){
  }
 }
 
+const assetRankingsState={selected:'acao',byType:Object.create(null),loading:Object.create(null),errors:Object.create(null)};
+const assetRankingTypeLabels={acao:'Ações',fii:'FIIs',stocks:'Stocks',cripto:'Criptomoedas'};
+function safeAssetRankingHref(value){
+ try{const url=new URL(String(value||''),window.location.origin);return url.protocol==='https:'&&['investidor10.com.br','www.investidor10.com.br'].includes(url.hostname.toLowerCase())?url.href:'';}catch(e){return '';}
+}
+function renderAssetRankingsPage(){
+ const type=assetRankingsState.selected;const host=document.getElementById('assetRankingsGrid');if(!host)return;
+ document.querySelectorAll('[data-ranking-type]').forEach(button=>{const active=button.dataset.rankingType===type;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
+ const payload=assetRankingsState.byType[type];
+ if(!payload||!Array.isArray(payload.rankings)||!payload.rankings.length){host.innerHTML=`<div class="panel mini">${escapeHTML(assetRankingsState.errors[type]||'Aguardando os rankings publicados pelo Investidor10.')}</div>`;return;}
+ host.innerHTML=payload.rankings.map((ranking,index)=>{
+  const items=(Array.isArray(ranking.itens)?ranking.itens:[]).slice(0,5);
+  const rows=items.map((item,rowIndex)=>{
+   const assetHref=safeAssetRankingHref(item.href);
+   const logo=assetLogoMarkup(item.ticker,type,'standard',item.logo||'');
+   const value=String(item.valor||'').trim()||'—';
+   const name=String(item.nome||'').trim()||item.ticker||'Ativo';
+   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${item.posicao||rowIndex+1}. ${item.ticker||''} ${name} ${value}`)}"><span class="asset-ranking-position ${rowIndex===0?'top':''}">#${escapeHTML(item.posicao||rowIndex+1)}</span><span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(item.ticker||'')}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
+  }).join('');
+  const viewHref=safeAssetRankingHref(ranking.href);
+  return `<article class="asset-ranking-card"><header class="asset-ranking-card-head"><h2>${escapeHTML(ranking.titulo||`Ranking ${index+1}`)}</h2></header><div class="asset-ranking-list">${rows||'<div class="mini">Sem posições publicadas.</div>'}</div><footer class="asset-ranking-footer">${viewHref?`<a href="${escapeHTML(viewHref)}" target="_blank" rel="noopener noreferrer">Ver ranking completo ↗</a>`:'<span class="mini">Link de origem indisponível</span>'}</footer></article>`;
+ }).join('');
+ const status=document.getElementById('assetRankingsStatus');
+ if(status){const stamp=payload.atualizado_em?favoriteQuoteDate(payload.atualizado_em):'';status.textContent=[payload.fonte||'Investidor10',stamp?`Consulta: ${stamp}`:'',payload.desatualizada?'Dados em cache':'Consulta atual',payload.mensagem||''].filter(Boolean).join(' · ');}
+}
+function selectAssetRankingType(type){
+ if(!Object.prototype.hasOwnProperty.call(assetRankingTypeLabels,type))return;
+ assetRankingsState.selected=type;renderAssetRankingsPage();
+ if(!assetRankingsState.byType[type]&&!assetRankingsState.loading[type])loadAssetRankingsPage(false,type);
+}
+async function loadAssetRankingsPage(force=false,type=assetRankingsState.selected){
+ if(!Object.prototype.hasOwnProperty.call(assetRankingTypeLabels,type))return;
+ if(assetRankingsState.loading[type])return;
+ if(!force&&assetRankingsState.byType[type]){if(type===assetRankingsState.selected)renderAssetRankingsPage();return;}
+ assetRankingsState.loading[type]=true;
+ const button=document.getElementById('assetRankingsRefresh');if(type===assetRankingsState.selected&&button){button.disabled=true;button.textContent='↻ Atualizando…';}
+ const status=document.getElementById('assetRankingsStatus');if(type===assetRankingsState.selected&&status&&!assetRankingsState.byType[type])status.textContent='Consultando rankings públicos do Investidor10…';
+ try{
+  if(!assetRankingsState.byType[type]){
+   try{const cached=await api(`/api/rankings/ativos?tipo=${encodeURIComponent(type)}&fallback=1`,{skipAutoRefresh:true,timeoutMs:9000});if(cached.ok&&Array.isArray(cached.rankings)&&cached.rankings.length){assetRankingsState.byType[type]=cached;if(type===assetRankingsState.selected)renderAssetRankingsPage();}}catch(cacheError){}
+  }
+  const result=await api(`/api/rankings/ativos?tipo=${encodeURIComponent(type)}${force?'&atualizar=1':''}`,{skipAutoRefresh:true,timeoutMs:35000});
+  if(result.ok&&Array.isArray(result.rankings)&&result.rankings.length){assetRankingsState.byType[type]=result;delete assetRankingsState.errors[type];}
+  else throw new Error(result.mensagem||result.erro||'A fonte não retornou rankings para esta classe.');
+  if(type===assetRankingsState.selected)renderAssetRankingsPage();
+ }catch(error){
+  assetRankingsState.errors[type]=error.message||'Não foi possível carregar os rankings.';
+  if(type===assetRankingsState.selected){renderAssetRankingsPage();if(status&&!assetRankingsState.byType[type])status.textContent=assetRankingsState.errors[type];}
+ }finally{
+  assetRankingsState.loading[type]=false;
+  if(type===assetRankingsState.selected&&button){button.disabled=false;button.textContent='↻ Atualizar rankings';}
+ }
+}
+
 function valuationInputNumber(id){
  const input=document.getElementById(id);if(!input)return null;
  const raw=String(input.value??'').trim();if(!raw)return null;
  const normalized=raw.replace(/\s/g,'').replace(/R\$/gi,'').replace(/\.(?=\d{3}(?:,|$))/g,'').replace(',','.');
  const value=Number(normalized);return Number.isFinite(value)?value:null;
+}
+function syncBazinAutoYield(source='auto'){
+ const automatic=document.getElementById('bazinAutoYield');const manual=document.getElementById('bazinYield');
+ if(automatic&&manual){if(source==='manual')automatic.value=manual.value;else manual.value=automatic.value;}
+ const yieldValue=valuationInputNumber('bazinYield');setValuationText('bazinAutoYieldValue',yieldValue!==null?`${yieldValue.toLocaleString('pt-BR',{maximumFractionDigits:2})}%`:'—');
+ calculateBazin();updateCalculatorAutomaticResult('bazin');
 }
 function valuationMoney(value){return Number.isFinite(value)?new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:2}).format(value):'—';}
 function valuationPercent(value){return Number.isFinite(value)?`${value>0?'+':''}${value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%`:'—';}
@@ -6936,7 +7054,7 @@ function calculateBazin(){
  const minimumYield=valuationInputNumber('bazinYield');
  const currentPrice=valuationInputNumber('bazinCurrentPrice');
  const valid=dividends!==null&&dividends>0&&minimumYield!==null&&minimumYield>0&&minimumYield<=100;
- if(!valid){setValuationText('bazinResult','—');setValuationText('bazinCurrentYield','—');setValuationText('bazinDistance','—');setValuationText('bazinMessage',dividends===null?'Informe a média anual de dividendos por ação dos últimos 5 anos (ou do período disponível).':minimumYield===null||minimumYield<=0?'Informe um DY mínimo maior que zero.':'Os dividendos informados precisam ser positivos e o DY não pode exceder 100%.');return null;}
+ if(!valid){setValuationText('bazinResult','—');setValuationText('bazinCurrentYield','—');setValuationText('bazinDistance','—');setValuationText('bazinMessage',dividends===null?'Informe a média anual de dividendos/proventos por ação ou cota dos últimos 5 anos (ou do período disponível).':minimumYield===null||minimumYield<=0?'Informe um DY mínimo maior que zero.':'Os dividendos informados precisam ser positivos e o DY não pode exceder 100%.');return null;}
  const ceiling=dividends/(minimumYield/100);
  setValuationText('bazinResult',valuationMoney(ceiling));
  if(currentPrice!==null&&currentPrice>0){
@@ -6972,7 +7090,8 @@ const calculatorAutoState={
  bazin:{timer:null,request:0,controller:null,items:[],selected:null,detail:null},
  graham:{timer:null,request:0,controller:null,items:[],selected:null,detail:null}
 };
-const calculatorAssetTypeNames={acao:'Ações',fii:'FIIs',etf:'ETFs',internacional:'ETFs Internacionais',bdr:'BDRs',stocks:'Stocks',reit:'REITs'};
+const calculatorAssetTypeNames={acao:'Ações',fii:'FIIs'};
+const calculatorAllowedAssetTypes={bazin:['acao','fii'],graham:['acao']};
 function calculatorAutoMoney(value,currency='BRL'){
  const number=Number(value);if(value===null||value===undefined||value===''||!Number.isFinite(number))return 'Indisponível';
  const code=String(currency||'BRL').toUpperCase()==='USD'?'USD':'BRL';
@@ -6998,10 +7117,10 @@ function scheduleCalculatorAssetSearch(method,delay=320){
  calculatorAutoStatus(method,'Buscando sugestões de ativos…');
  state.timer=setTimeout(()=>{state.timer=null;searchCalculatorAssets(method);},Math.max(0,Number(delay)||0));
 }
-function changeCalculatorAssetType(method){const input=document.getElementById(method+'AutoSearch');if(input)input.value='';scheduleCalculatorAssetSearch(method,0);}
+function changeCalculatorAssetType(method){const allowed=calculatorAllowedAssetTypes[method]||['acao'];const type=document.getElementById(method+'AutoType');if(type&&!allowed.includes(type.value))type.value=allowed[0];const input=document.getElementById(method+'AutoSearch');if(input)input.value='';scheduleCalculatorAssetSearch(method,0);}
 async function searchCalculatorAssets(method){
  const state=calculatorAutoState[method];if(!state)return;
- const query=String(document.getElementById(method+'AutoSearch')?.value||'').trim();const type=document.getElementById(method+'AutoType')?.value||'acao';if(query.length<2)return;
+ const query=String(document.getElementById(method+'AutoSearch')?.value||'').trim();const allowed=calculatorAllowedAssetTypes[method]||['acao'];let type=document.getElementById(method+'AutoType')?.value||'acao';if(!allowed.includes(type)){type=allowed[0];const picker=document.getElementById(method+'AutoType');if(picker)picker.value=type;}if(query.length<2)return;
  const requestId=state.request;const controller=new AbortController();state.controller=controller;
  const host=document.getElementById(method+'AutoSuggestions');if(host){host.hidden=false;host.innerHTML='<div class="favorite-suggestion-empty">Buscando ativos…</div>'; }
  try{
@@ -7017,26 +7136,29 @@ function handleCalculatorAssetSearchKeydown(event,method){
 }
 document.addEventListener('click',event=>{if(!event.target.closest('#bazinAutoSearchField'))closeCalculatorAssetSuggestions('bazin');if(!event.target.closest('#grahamAutoSearchField'))closeCalculatorAssetSuggestions('graham');});
 function resetCalculatorAutomaticDisplay(method){
- if(method==='bazin'){['bazinAutoTicker','bazinAutoAverage','bazinAutoPrice','bazinAutoValue'].forEach(id=>setValuationText(id,id==='bazinAutoTicker'?'Nenhum':'—'));}
+ if(method==='bazin'){['bazinAutoTicker','bazinAutoAverage','bazinAutoPrice','bazinAutoValue'].forEach(id=>setValuationText(id,id==='bazinAutoTicker'?'Nenhum':'—'));const y=valuationInputNumber('bazinYield');setValuationText('bazinAutoYieldValue',y!==null?`${y.toLocaleString('pt-BR',{maximumFractionDigits:2})}%`:'—');}
  else{['grahamAutoTicker','grahamAutoLpa','grahamAutoVpa','grahamAutoPrice','grahamAutoValue'].forEach(id=>setValuationText(id,id==='grahamAutoTicker'?'Nenhum':'—'));}
 }
 async function selectCalculatorAsset(method,tipo,ticker,nome){
- const state=calculatorAutoState[method];if(!state||!ticker)return;if(state.controller){state.controller.abort();state.controller=null;}if(state.timer){clearTimeout(state.timer);state.timer=null;}
- state.request++;state.selected={tipo:String(tipo||'').toLowerCase(),ticker:String(ticker).toUpperCase(),nome:String(nome||ticker)};state.items=[];state.detail=null;
+ const state=calculatorAutoState[method];if(!state||!ticker)return;
+ const allowed=calculatorAllowedAssetTypes[method]||['acao'];const selectedType=String(tipo||'').toLowerCase();
+ if(!allowed.includes(selectedType)){calculatorAutoStatus(method,method==='graham'?'A fórmula de Graham está disponível somente para Ações.':'O método Bazin está disponível somente para Ações e FIIs.');return;}
+ if(state.controller){state.controller.abort();state.controller=null;}if(state.timer){clearTimeout(state.timer);state.timer=null;}
+ state.request++;state.selected={tipo:selectedType,ticker:String(ticker).toUpperCase(),nome:String(nome||ticker)};state.items=[];state.detail=null;
  const input=document.getElementById(method+'AutoSearch');if(input)input.value=`${state.selected.nome} · ${state.selected.ticker}`;const type=document.getElementById(method+'AutoType');if(type)type.value=state.selected.tipo;
- closeCalculatorAssetSuggestions(method);resetCalculatorAutomaticDisplay(method);setValuationText(method+'AutoTicker',`${state.selected.nome} (${state.selected.ticker})`);
+ closeCalculatorAssetSuggestions(method);resetCalculatorAutomaticDisplay(method);setValuationText(method+'AutoTicker',`${favoriteAbbreviatedAssetName(state.selected.nome)} (${state.selected.ticker})`);
  calculatorAutoStatus(method,'Consultando Investidor10 e verificando APIs para completar campos ausentes…');
- const requestId=state.request;const params=new URLSearchParams({metodo:method,tipo:state.selected.tipo,ticker:state.selected.ticker});
+ const requestId=state.request;const params=new URLSearchParams({metodo:method,tipo:state.selected.tipo,ticker:state.selected.ticker});if(method==='bazin')params.set('dy_minimo',String(valuationInputNumber('bazinYield')||6));
  try{const data=await api('/api/calculadora/automatico?'+params.toString(),{skipAutoRefresh:true,timeoutMs:60000});if(requestId!==state.request)return;state.detail=data;updateCalculatorAutomaticResult(method);}
  catch(error){if(requestId!==state.request)return;calculatorAutoStatus(method,error.message||'Não foi possível carregar os dados automáticos.');}
 }
 function updateCalculatorAutomaticResult(method){
  const state=calculatorAutoState[method];const data=state?.detail;if(!data||!state.selected)return;const currency=data.moeda||'BRL';
- setValuationText(method+'AutoTicker',`${state.selected.nome} (${state.selected.ticker})`);setValuationText(method+'AutoPrice',calculatorAutoNumber(data.cotacao)!==null?calculatorAutoMoney(data.cotacao,currency):'Indisponível');
+ setValuationText(method+'AutoTicker',`${favoriteAbbreviatedAssetName(state.selected.nome)} (${state.selected.ticker})`);setValuationText(method+'AutoPrice',calculatorAutoNumber(data.cotacao)!==null?calculatorAutoMoney(data.cotacao,currency):'Indisponível');
  const sources=[...new Set(Object.values(data.fontes||{}).filter(Boolean))];const sourceText=sources.length?`Fontes usadas: ${sources.join(', ')}.`:'Nenhuma fonte retornou os campos necessários.';const warningText=Array.isArray(data.avisos)&&data.avisos.length?` Avisos: ${data.avisos.join(' | ')}`:'';
  if(method==='bazin'){
   const bazin=data.bazin||{};const avg=calculatorAutoNumber(bazin.average_annual_dividend);setValuationText('bazinAutoAverage',avg!==null?calculatorAutoMoney(avg,currency):'Indisponível');
-  const minimumYield=valuationInputNumber('bazinYield');const valid=avg!==null&&avg>0&&minimumYield!==null&&minimumYield>0&&minimumYield<=100;const ceiling=valid?avg/(minimumYield/100):null;
+  const minimumYield=valuationInputNumber('bazinYield');setValuationText('bazinAutoYieldValue',minimumYield!==null?`${minimumYield.toLocaleString('pt-BR',{maximumFractionDigits:2})}%`:'—');const valid=avg!==null&&avg>0&&minimumYield!==null&&minimumYield>0&&minimumYield<=100;const ceiling=valid?avg/(minimumYield/100):null;
   setValuationText('bazinAutoValue',ceiling!==null?calculatorAutoMoney(ceiling,currency):'Indisponível');
   const coverage=bazin.years_requested?`Cobertura: ${Number(bazin.years_observed)||0} de ${Number(bazin.years_requested)||5} anos completos; ${Number(bazin.event_count)||0} pagamentos identificados.${bazin.coverage_complete?'':' O preço-teto é provisório porque o histórico está incompleto.'}`:'';const reason=bazin.reason||(!valid?'Aguardando média anual positiva de proventos e DY mínimo válido.':'Preço-teto calculado com a média anual retornada.');
   calculatorAutoStatus(method,[reason,coverage,sourceText,data.desatualizado?'Há dados em cache/contingência.':'',warningText].filter(Boolean).join(' '));
@@ -7047,7 +7169,7 @@ function updateCalculatorAutomaticResult(method){
  }
 }
 
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos',indices:'Índices',moedas:'Moedas',calculadora:'Calculadora',commodities:'Commodities',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',indices:'Índices',moedas:'Moedas',calculadora:'Calculadora',commodities:'Commodities',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
 function showPage(name,historyMode='push'){
@@ -7056,7 +7178,7 @@ function showPage(name,historyMode='push'){
  resetPageFilterDefaults(name);
  document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
  if(historyMode==='push'){const url='/?page='+encodeURIComponent(name);if(window.location.pathname+'?'+window.location.search.replace(/^\?/,'')!==url)window.history.pushState({page:name},'',url);}
- updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();if(name==='distribuicao')loadDistribution();if(name==='indices'||name==='moedas'||name==='commodities')loadMarketOverviewPage(name);if(name==='favoritos')loadFavoritesPage();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
+ updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();if(name==='distribuicao')loadDistribution();if(name==='rankings')loadAssetRankingsPage(false);if(name==='indices'||name==='moedas'||name==='commodities')loadMarketOverviewPage(name);if(name==='favoritos')loadFavoritesPage();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);
  window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -7721,7 +7843,7 @@ async function autoSyncPluggyOnPageLoad(){
  }catch(error){console.warn('Sincronização automática Pluggy:',error.message||error)}
 }
 
-updateDocumentIdentity('resumo');
+updateDocumentIdentity('resumo');syncBazinAutoYield('manual');
 refresh();loadDistribution();autoSyncPluggyOnPageLoad();
 
 // Preferências locais: tema claro/escuro e ocultação de valores.

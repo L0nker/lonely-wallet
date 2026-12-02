@@ -119,7 +119,7 @@ def test_calculator_is_after_currencies_and_has_two_separate_methods():
 def test_bazin_uses_annual_average_dividends_and_editable_minimum_yield():
     page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-favoritos"')
     bazin = block_after(HTML, 'function calculateBazin(){', 'function calculateGraham(){')
-    assert 'Média anual de dividendos por ação nos últimos 5 anos' in page
+    assert 'Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos' in page
     assert 'DY mínimo exigido (%)' in page
     assert 'minimumYield' in bazin
     assert 'const ceiling=dividends/(minimumYield/100)' in bazin
@@ -173,9 +173,9 @@ def test_all_saved_favorite_cards_share_fixed_dimensions_and_long_names_are_abbr
 def test_release_metadata_for_v710_is_consistent():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.11'
-    assert 'version: "7.0.11"' in compose
-    assert compose.count('v=7.0.11') == 2
+    assert VERSION == '7.0.12'
+    assert 'version: "7.0.12"' in compose
+    assert compose.count('v=7.0.12') == 2
     assert status['application_version'] == VERSION
 
 

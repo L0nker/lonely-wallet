@@ -12,7 +12,7 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
-from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data
+from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_investidor10_asset_rankings
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
@@ -12195,6 +12195,96 @@ def market_overview_api(kind):
         app.logger.exception('Falha ao montar página de mercado %s.', kind)
         return jsonify(ok=False, erro='Não foi possível atualizar a página de mercado: ' + safe_error_text(exc, 140)), 502
 
+ASSET_RANKING_TYPES = {
+    'acao': {'label': 'Ações', 'route': 'acoes'},
+    'fii': {'label': 'FIIs', 'route': 'fiis'},
+    'stocks': {'label': 'Stocks', 'route': 'stocks'},
+    'cripto': {'label': 'Criptomoedas', 'route': 'criptomoedas'},
+}
+
+
+def _investidor10_asset_rankings_snapshot(tipo, force_refresh=False, cache_only=False):
+    tipo = str(tipo or '').strip().lower()
+    if tipo not in ASSET_RANKING_TYPES:
+        raise ValueError('Classe de ranking inválida.')
+    url = 'https://investidor10.com.br/'
+    headers = {'User-Agent': USER_AGENT, 'Accept': 'text/html,application/xhtml+xml',
+               'Accept-Language': 'pt-BR,pt;q=0.9'}
+    cache_key = _api_response_cache_key('investidor10', url, {}, headers)
+    if force_refresh:
+        try:
+            db().execute('UPDATE api_response_cache SET expires_at=0 WHERE cache_key=?', (cache_key,))
+            db().commit()
+        except sqlite3.Error:
+            pass
+
+    html = ''
+    stale = False
+    error = ''
+    fetched_at = None
+    cached = _api_cache_row(cache_key)
+    if cache_only:
+        if cached and cached.get('payload'):
+            html = cached['payload'].decode('utf-8', errors='replace')
+            stale = float(cached.get('expires_at') or 0) <= time.time()
+            fetched_at = cached.get('fetched_at')
+    else:
+        try:
+            response = _provider_get('investidor10', url, headers=headers, timeout=20,
+                                     cache_ttl=15 * 60, stale_ttl=30 * 86400)
+            status = int(getattr(response, 'status_code', 0) or 0)
+            if status < 400:
+                html = response.text or ''
+                stale = str(response.headers.get('X-LonelyWallet-Cache') or '').lower() == 'stale'
+                cached = _api_cache_row(cache_key)
+                fetched_at = cached.get('fetched_at') if cached else time.time()
+            else:
+                error = f'Investidor10 respondeu HTTP {status}.'
+        except Exception as exc:
+            error = safe_error_text(exc, 180)
+
+    rankings = parse_investidor10_asset_rankings(html, tipo) if html else []
+    if not rankings and not cache_only:
+        cached = _api_cache_row(cache_key)
+        if cached and cached.get('payload'):
+            cached_html = cached['payload'].decode('utf-8', errors='replace')
+            cached_rankings = parse_investidor10_asset_rankings(cached_html, tipo)
+            if cached_rankings:
+                rankings = cached_rankings
+                stale = True
+                fetched_at = cached.get('fetched_at')
+    if not rankings and not error:
+        error = 'A página pública do Investidor10 não apresentou os cards de ranking esperados.'
+
+    updated_at = None
+    if fetched_at:
+        try:
+            updated_at = datetime.fromtimestamp(float(fetched_at), TZ).isoformat(timespec='seconds')
+        except (TypeError, ValueError, OSError):
+            updated_at = None
+    return {
+        'ok': bool(rankings), 'tipo': tipo, 'classe': ASSET_RANKING_TYPES[tipo]['label'],
+        'rankings': rankings, 'total': sum(len(item.get('itens') or []) for item in rankings),
+        'fonte': 'Investidor10', 'url_fonte': url, 'atualizado_em': updated_at,
+        'desatualizada': bool(stale), 'mensagem': error,
+        'requested_at': datetime.now(TZ).isoformat(timespec='seconds'),
+    }
+
+
+@app.route('/api/rankings/ativos')
+def asset_rankings_api():
+    tipo = str(request.args.get('tipo') or 'acao').strip().lower()
+    force = str(request.args.get('atualizar') or '').strip().lower() in ('1', 'true', 'sim')
+    cache_only = str(request.args.get('fallback') or '').strip().lower() in ('1', 'true', 'sim')
+    try:
+        result = _investidor10_asset_rankings_snapshot(tipo, force_refresh=force, cache_only=cache_only)
+        return jsonify(result), (200 if result.get('ok') else 502)
+    except ValueError as exc:
+        return jsonify(ok=False, erro=str(exc)), 404
+    except Exception as exc:
+        app.logger.exception('Falha ao consultar rankings públicos do Investidor10 (%s).', tipo)
+        return jsonify(ok=False, erro='Não foi possível consultar os rankings: ' + safe_error_text(exc, 140)), 502
+
 def _favorite_asset_quote_worker(item, force_refresh=False):
     # O worker precisa do contexto Flask para acessar o banco da carteira ativa.
     # Uma falha pontual de ticker/provedor não pode derrubar todo o lote nem
@@ -12369,6 +12459,15 @@ def calculator_automatic_data():
         return jsonify(ok=False, erro=symbol_error), 400
     if method not in ('bazin', 'graham'):
         return jsonify(ok=False, erro='Método de cálculo inválido.'), 400
+    if method == 'graham' and tipo != 'acao':
+        return jsonify(ok=False, erro='A fórmula de Benjamin Graham está disponível somente para Ações.'), 400
+    if method == 'bazin' and tipo not in ('acao', 'fii'):
+        return jsonify(ok=False, erro='O método Bazin está disponível somente para Ações e FIIs.'), 400
+    minimum_yield = finite_number(request.args.get('dy_minimo'))
+    if minimum_yield is None:
+        minimum_yield = 6.0
+    if minimum_yield <= 0 or minimum_yield > 100:
+        return jsonify(ok=False, erro='O DY mínimo exigido deve ser maior que zero e não pode exceder 100%.'), 400
 
     warnings = []
     sources = {}
@@ -12399,7 +12498,7 @@ def calculator_automatic_data():
 
     lpa = finite_number(i10_metrics.get('lpa'))
     vpa = finite_number(i10_metrics.get('vpa'))
-    bazin_preview = calculate_bazin(events, 6.0, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
+    bazin_preview = calculate_bazin(events, minimum_yield, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
     need_fundamentals = method == 'graham' and (lpa is None or vpa is None)
     need_dividends = method == 'bazin' and (not bazin_preview or not bazin_preview.get('available') or not bazin_preview.get('coverage_complete'))
     api_data = {'quote': {}, 'statistics': {}, 'financial': {}, 'dividends': [], 'stale': False, 'errors': []}
@@ -12440,7 +12539,7 @@ def calculator_automatic_data():
     yahoo_detail = {}
     quote_price_missing = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'),
                                                  quote.get('close'), quote.get('currentPrice')) <= 0
-    bazin_after_brapi = calculate_bazin(events, 6.0, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
+    bazin_after_brapi = calculate_bazin(events, minimum_yield, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
     yahoo_needed = ((method == 'graham' and (lpa is None or vpa is None)) or
                     (method == 'bazin' and (not bazin_after_brapi or not bazin_after_brapi.get('available') or not bazin_after_brapi.get('coverage_complete'))) or
                     quote_price_missing)
@@ -12497,7 +12596,7 @@ def calculator_automatic_data():
             pass
 
     price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('price'), quote.get('close'), quote.get('currentPrice'))
-    bazin = calculate_bazin(events, 6.0, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
+    bazin = calculate_bazin(events, minimum_yield, reference_date=datetime.now(TZ).date()) if method == 'bazin' else None
     if method == 'bazin' and bazin and bazin.get('available'):
         sources['calculo'] = 'Histórico de proventos por ação'
     if method == 'graham' and lpa is not None and vpa is not None:

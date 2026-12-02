@@ -411,3 +411,191 @@ def parse_favorite_asset_calculator_data(html, kind):
             'source': 'Investidor10',
         })
     return {'metrics': metrics, 'dividends': dividends}
+
+class _AssetRankingParser(HTMLParser):
+    """Read the public 'Rankings de Ativos' cards from the Investidor10 homepage."""
+    ROUTES = {
+        'acoes': 'acao',
+        'fiis': 'fii',
+        'stocks': 'stocks',
+        'criptomoedas': 'cripto',
+    }
+    VOID_TAGS = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+                 'link', 'meta', 'param', 'source', 'track', 'wbr'}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.depth = 0
+        self.card_depth = None
+        self.card = None
+        self.row_depth = None
+        self.row = None
+        self.title_capture = False
+        self.span_capture = None
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = set(str(attrs.get('class') or '').split())
+
+        if tag == 'div' and self.card is None and 'min-w-[323px]' in classes:
+            self.card_depth = self.depth + 1
+            self.card = {'titulo': '', 'tipo': '', 'itens': [], 'href': ''}
+
+        if self.card is not None:
+            if tag == 'h3' and not self.card.get('titulo'):
+                self.title_capture = True
+            elif tag == 'a' and attrs.get('href'):
+                href = urljoin(BASE, str(attrs.get('href') or ''))
+                parsed = urlparse(href)
+                path = [part for part in parsed.path.split('/') if part]
+                if parsed.netloc.lower() in ('investidor10.com.br', 'www.investidor10.com.br'):
+                    if len(path) >= 2 and path[1] == 'rankings' and not self.card.get('href'):
+                        self.card['href'] = href
+                    elif len(path) >= 2 and path[0] in self.ROUTES and path[1] != 'rankings' and self.row is None:
+                        self.row_depth = self.depth + 1
+                        self.row = {
+                            'tipo': self.ROUTES[path[0]], 'href': href, 'posicao': '',
+                            'ticker': '', 'nome': '', 'valor': '', 'logo': '',
+                            'label_values': [], 'crypto_icon': '',
+                        }
+                        if not self.card.get('tipo'):
+                            self.card['tipo'] = self.ROUTES[path[0]]
+            if self.row is not None:
+                if tag == 'img' and not self.row.get('logo'):
+                    src = str(attrs.get('src') or attrs.get('data-src') or '').strip()
+                    if src:
+                        candidate = urljoin(BASE, src)
+                        parsed_logo = urlparse(candidate)
+                        if parsed_logo.scheme == 'https' and parsed_logo.netloc.lower() in ('investidor10.com.br', 'www.investidor10.com.br'):
+                            self.row['logo'] = candidate
+                if tag == 'span':
+                    if 'crypto-icon' in classes:
+                        self.row['crypto_icon'] = ' '.join(sorted(classes))
+                    if any(value.startswith('ranking-item-') for value in classes):
+                        self.span_capture = 'rank'
+                        self._span_text = []
+                    elif 'text-label-default' in classes:
+                        self.span_capture = 'nome'
+                        self._span_text = []
+                    elif 'text-label-lg' in classes:
+                        self.span_capture = 'label'
+                        self._span_text = []
+
+        if tag not in self.VOID_TAGS:
+            self.depth += 1
+
+    def handle_data(self, data):
+        if not data:
+            return
+        if self.title_capture and self.card is not None:
+            self.card['titulo'] += data
+        if self.span_capture and self.row is not None:
+            self._span_text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == 'span' and self.span_capture and self.row is not None:
+            value = ' '.join(''.join(self._span_text).split())
+            if value:
+                if self.span_capture == 'rank':
+                    self.row['posicao'] = value.lstrip('#').strip()
+                elif self.span_capture == 'nome':
+                    self.row['nome'] = value
+                else:
+                    self.row['label_values'].append(value)
+            self.span_capture = None
+            self._span_text = []
+
+        if tag == 'h3' and self.title_capture and self.card is not None:
+            self.title_capture = False
+
+        if tag == 'a' and self.row is not None and self.depth == self.row_depth:
+            self._finish_row()
+
+        if tag == 'div' and self.card is not None and self.depth == self.card_depth:
+            self._finish_card()
+
+        if tag not in self.VOID_TAGS:
+            self.depth = max(0, self.depth - 1)
+
+    def close(self):
+        super().close()
+        if self.row is not None:
+            self._finish_row()
+        if self.card is not None:
+            self._finish_card()
+
+    def _finish_row(self):
+        row = self.row
+        if not row:
+            return
+        labels = row.get('label_values') or []
+        row['ticker'] = labels[0] if labels else ''
+        row['valor'] = labels[-1] if len(labels) > 1 else ''
+        row.pop('label_values', None)
+        row.pop('crypto_icon', None)
+        row['posicao'] = row.get('posicao') or str(len(self.card.get('itens') or []) + 1)
+        self.row = None
+        self.row_depth = None
+        if row.get('ticker') and row.get('href'):
+            self.card['itens'].append(row)
+
+    def _finish_card(self):
+        card = self.card
+        if not card:
+            return
+        card['titulo'] = ' '.join(str(card.get('titulo') or '').split())
+        card['itens'] = (card.get('itens') or [])[:5]
+        if card.get('tipo') and card.get('titulo') and card['itens']:
+            self.items.append(card)
+        self.card = None
+        self.card_depth = None
+        self.title_capture = False
+        self.row = None
+        self.row_depth = None
+        self.span_capture = None
+
+    @property
+    def items(self):
+        if not hasattr(self, '_items'):
+            self._items = []
+        return self._items
+
+
+def parse_investidor10_asset_rankings(html, tipo):
+    """Extract the three public homepage ranking cards for one asset category.
+
+    Only values actually present in each visible row are returned. Missing
+    values remain empty instead of being inferred from another ranking.
+    """
+    kind = str(tipo or '').strip().lower()
+    if kind not in set(_AssetRankingParser.ROUTES.values()):
+        return []
+    parser = _AssetRankingParser()
+    parser.feed(html or '')
+    parser.close()
+    result = []
+    for card in parser.items:
+        if card.get('tipo') != kind:
+            continue
+        parsed = urlparse(str(card.get('href') or ''))
+        if parsed.scheme != 'https' or parsed.netloc.lower() not in ('investidor10.com.br', 'www.investidor10.com.br'):
+            card['href'] = ''
+        rows = []
+        for item in card.get('itens') or []:
+            asset_url = urlparse(str(item.get('href') or ''))
+            if asset_url.scheme != 'https' or asset_url.netloc.lower() not in ('investidor10.com.br', 'www.investidor10.com.br'):
+                continue
+            rows.append({
+                'posicao': int(re.sub(r'\D', '', str(item.get('posicao') or '')) or len(rows) + 1),
+                'ticker': str(item.get('ticker') or '').strip().upper(),
+                'nome': str(item.get('nome') or '').strip(),
+                'valor': str(item.get('valor') or '').strip(),
+                'href': item.get('href'),
+                'logo': str(item.get('logo') or ''),
+            })
+        if rows:
+            result.append({'titulo': card.get('titulo'), 'tipo': kind,
+                           'href': card.get('href') or '', 'itens': rows})
+        if len(result) >= 3:
+            break
+    return result

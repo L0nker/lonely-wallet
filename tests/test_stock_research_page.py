@@ -48,7 +48,7 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertLess(nav.index('data-page="moedas"'), nav.index('data-page="calculadora"'))
         self.assertLess(nav.index('data-page="commodities"'), nav.index('data-page="calculadora"'))
         self.assertLess(nav.index('data-page="favoritos"'), nav.index('data-page="apis"'))
-        self.assertEqual(nav.count('<a '), 12)
+        self.assertEqual(nav.count('<a '), 13)
 
     def test_old_asset_query_does_not_break_page_fallback(self):
         self.assertIn("if(!document.getElementById('page-'+name))name='resumo';", HTML)
