@@ -74,7 +74,7 @@ def test_patrimony_class_icon_uses_the_same_dimensions_and_visual_tokens_as_fixe
 def test_release_metadata_is_consistent_for_v705():
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     status = (ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8")
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.8"
-    assert 'version: "7.0.8"' in compose
-    assert compose.count("v=7.0.8") == 2
-    assert '"application_version": "7.0.8"' in status
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.9"
+    assert 'version: "7.0.9"' in compose
+    assert compose.count("v=7.0.9") == 2
+    assert '"application_version": "7.0.9"' in status

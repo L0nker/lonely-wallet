@@ -81,7 +81,8 @@ def test_favorites_quote_endpoint_returns_price_currency_source_date_and_stale_s
     assert "tipo in ('stocks', 'reit')" in quote
     assert "tipo == 'cripto'" in quote
     assert "quote = cotacao(ticker" in quote
-    assert 'FAVORITES_QUOTE_CACHE_TTL' in quote
+    assert '_favorite_snapshot_cache_ttl(tipo, cached[1])' in quote
+    assert 'persisted_ttl = _favorite_snapshot_cache_ttl(tipo, persisted)' in quote
 
 
 def test_quote_refresh_endpoint_is_read_only_and_uses_active_wallet_context():
@@ -96,7 +97,7 @@ def test_quote_refresh_endpoint_is_read_only_and_uses_active_wallet_context():
 def test_release_metadata_is_v707_and_readme_remains_version_neutral():
     compose_version = f'version: "{VERSION}"'
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.8'
+    assert VERSION == '7.0.9'
     assert compose_version in COMPOSE
     assert COMPOSE.count(f'v={VERSION}') == 2
     assert chart['application_version'] == VERSION

@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 import re
 
-from app.market_overview import parse_overview_cards
+from app.market_overview import parse_overview_cards, parse_currency_cards
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / 'app/templates/index.html').read_text(encoding='utf-8')
@@ -16,21 +16,24 @@ def block_after(text, start, end):
     return text[a:b]
 
 
-def test_indices_and_commodities_navigation_order_and_pages():
+def test_indices_moedas_and_commodities_navigation_order_and_pages():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
-    order = ['data-page="distribuicao"', 'data-page="indices"',
+    order = ['data-page="distribuicao"', 'data-page="indices"', 'data-page="moedas"',
              'data-page="commodities"', 'data-page="favoritos"', 'data-page="apis"']
     positions = [nav.index(token) for token in order]
     assert positions == sorted(positions)
     assert '<section id="page-indices"' in HTML
+    assert '<section id="page-moedas"' in HTML
     assert '<section id="page-commodities"' in HTML
     assert "indices:'Índices'" in HTML
+    assert "moedas:'Moedas'" in HTML
     assert "commodities:'Commodities'" in HTML
 
 
-def test_indices_and_commodities_pages_have_refresh_status_sort_and_equal_width_grid():
-    for kind in ('indices', 'commodities'):
-        page = block_after(HTML, f'<section id="page-{kind}"', f'<section id="page-{"commodities" if kind == "indices" else "favoritos"}"')
+def test_market_pages_have_refresh_status_sort_and_equal_width_grid():
+    next_page = {'indices': 'moedas', 'moedas': 'commodities', 'commodities': 'favoritos'}
+    for kind in ('indices', 'moedas', 'commodities'):
+        page = block_after(HTML, f'<section id="page-{kind}"', f'<section id="page-{next_page[kind]}"')
         assert f'id="{kind}RefreshButton"' in page
         assert f'id="{kind}Status"' in page
         assert f'id="{kind}Sort"' in page
@@ -48,10 +51,15 @@ def test_indices_and_commodities_pages_have_refresh_status_sort_and_equal_width_
 def test_user_supplied_market_snapshots_are_packaged_as_fallback_data():
     indices = json.loads((ROOT / 'app/data/indices_seed.json').read_text(encoding='utf-8'))
     commodities = json.loads((ROOT / 'app/data/commodities_seed.json').read_text(encoding='utf-8'))
+    moedas = json.loads((ROOT / 'app/data/currencies_seed.json').read_text(encoding='utf-8'))
     assert len(indices['items']) == 44
     assert len(commodities['items']) == 15
+    assert len(moedas['items']) == 29
     assert indices['snapshot_at'].startswith('2026-12-02T15:31:05')
     assert commodities['snapshot_at'].startswith('2026-12-02T15:29:16')
+    assert moedas['snapshot_at'].startswith('2026-12-02T16:18:44')
+    assert all(item.get('nome') and item.get('metrica', {}).get('cotacao_texto') for item in moedas['items'])
+    assert {item.get('ticker') for item in moedas['items']} >= {'USD', 'EUR', 'GBP', 'JPY', 'BRL'}
     assert all(item.get('nome') and item.get('href') for item in indices['items'])
     assert all(item.get('nome') and item.get('metrica', {}).get('cotacao_texto') for item in commodities['items'])
     for item in commodities['items']:
@@ -72,6 +80,11 @@ def test_market_page_parser_extracts_names_tickers_variation_prices_and_points()
       <p><strong class="points">Pontos: 170.000,00</strong></p></a>'''
     commodity = parse_overview_cards(commodity_html, 'commodities')[0]
     index = parse_overview_cards(index_html, 'indices')[0]
+    currency_html = '''<div class="template-components-coin-card"><a href="https://investidor10.com.br/moedas/dolar/"><div class="template-components-coin-symbol">$</div><h2 class="name">DÓLAR</h2><p class="ticker">USD</p><span class="variation">+4,75%</span><strong class="points">R$ 5,58</strong></a></div>'''
+    currency = parse_currency_cards(currency_html)[0]
+    assert currency['ticker'] == 'USD' and currency['nome'] == 'DÓLAR'
+    assert currency['simbolo'] == '$' and currency['metrica']['cotacao_texto'] == 'R$ 5,58'
+    assert currency['metrica']['variacao_12m'] == '+4,75%'
     assert commodity['nome'] == 'Ouro' and commodity['ticker'] == 'GOLD'
     assert commodity['metrica']['variacao_12m'] == '+12,50%'
     assert commodity['metrica']['cotacao_texto'] == 'R$ 650,00'
@@ -83,10 +96,11 @@ def test_market_page_parser_extracts_names_tickers_variation_prices_and_points()
 def test_market_api_uses_external_html_with_persistent_stale_fallback_and_seeds():
     config = block_after(MAIN, 'MARKET_OVERVIEW_CONFIG = {', '\n\n\ndef _market_overview_seed')
     assert "'indices': {'url': 'https://investidor10.com.br/indices/'" in config
+    assert "'moedas': {'url': 'https://investidor10.com.br/moedas/'" in config
     assert "'commodities': {'url': 'https://investidor10.com.br/commodities/'" in config
     snapshot = block_after(MAIN, 'def _market_overview_snapshot(', "@app.route('/api/mercado/<kind>')")
     for expected in ('_provider_get(', 'stale_ttl=30*86400', '_api_cache_row(cache_key)',
-                     '_market_overview_seed(kind)', 'parse_overview_cards',
+                     '_market_overview_seed(kind)', 'parse_overview_cards', 'parse_currency_cards',
                      'item[\'desatualizada\']', 'item[\'fallback\']'):
         assert expected in snapshot
     assert "@app.route('/api/mercado/<kind>')" in MAIN
@@ -167,10 +181,10 @@ def test_crypto_value_in_reais_requires_brl_or_a_validated_usd_brl_quote():
     assert "m.capitalizacao_moeda==='BRL'?m.capitalizacao:null" in markup
 
 
-def test_release_metadata_is_v708_and_compose_and_chart_match():
+def test_release_metadata_is_v709_and_compose_and_chart_match():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.8'
-    assert 'version: "7.0.8"' in compose
-    assert compose.count('v=7.0.8') == 2
+    assert VERSION == '7.0.9'
+    assert 'version: "7.0.9"' in compose
+    assert compose.count('v=7.0.9') == 2
     assert chart['application_version'] == VERSION

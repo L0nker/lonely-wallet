@@ -1,0 +1,15 @@
+.git
+.gitignore
+.venv
+venv
+__pycache__
+.pytest_cache
+*.py[cod]
+*.db
+*.sqlite*
+*.log
+.env
+.env.*
+backups
+wheelhouse/
+lonely-wallet-wheelhouse.zip
