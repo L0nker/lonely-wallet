@@ -253,6 +253,9 @@ TZ = ZoneInfo('America/Sao_Paulo')
 MARKET_OPEN = clock_time(10, 0)
 MARKET_CLOSE = clock_time(17, 55)
 CACHE, CACHE_TTL = {}, 300
+FAVORITES_QUOTE_CACHE = {}
+FAVORITES_QUOTE_CACHE_LOCK = threading.RLock()
+FAVORITES_QUOTE_CACHE_TTL = 300
 QUOTE_HISTORY_PATH = os.environ.get('QUOTE_HISTORY_PATH', '/data/quotes_last_valid.json')
 QUOTE_HISTORY_LOCK = threading.RLock()
 DASHBOARD_CACHE_PATH = os.environ.get('DASHBOARD_CACHE_PATH', '/data/dashboard_cache.json')
@@ -1570,6 +1573,20 @@ def init_db():
       id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL,
       valor_total REAL NOT NULL, data TEXT NOT NULL
     );
+    -- Lista de acompanhamento de renda variável, isolada no banco da carteira ativa.
+    -- Não representa posição, operação ou provento e nunca participa dos cálculos financeiros.
+    CREATE TABLE IF NOT EXISTS watchlist_assets (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ticker TEXT NOT NULL,
+      tipo TEXT NOT NULL,
+      nome TEXT NOT NULL,
+      logo TEXT NOT NULL DEFAULT '',
+      provider TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      UNIQUE(ticker, tipo)
+    );
+    CREATE INDEX IF NOT EXISTS idx_watchlist_assets_type_ticker ON watchlist_assets(tipo, ticker);
     -- Standalone goals are retired; legacy goal/favorites tables are removed by the cleanup migration below.
     CREATE TABLE IF NOT EXISTS distribuicao_alvo (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -11396,6 +11413,214 @@ def busca_ativos():
         message = error or 'Nenhum ativo correspondente foi retornado pela fonte. Tente o ticker ou confira a classe selecionada.'
     return jsonify(itens=items[:12], tipo=tipo, provider=VARIABLE_ASSET_TYPES[tipo]['source'], stale=stale,
                    mensagem=message)
+
+
+
+
+@app.route('/api/favoritos', methods=['GET', 'POST', 'DELETE'])
+def manage_asset_favorites():
+    """CRUD da lista de favoritos, isolada no banco da carteira ativa."""
+    connection = db()
+    if request.method == 'GET':
+        rows = connection.execute(
+            'SELECT ticker,tipo,nome,logo,provider,created_at,updated_at '
+            'FROM watchlist_assets ORDER BY tipo COLLATE NOCASE,ticker COLLATE NOCASE'
+        ).fetchall()
+        items = [dict(row) for row in rows]
+        return jsonify(ok=True, itens=items, total=len(items))
+
+    payload = request.get_json(silent=True) or {}
+    tipo = str(payload.get('tipo') or '').strip().lower()
+    ticker, error = _variable_asset_symbol(tipo, payload.get('ticker'))
+    if error:
+        return jsonify(ok=False, erro=error), 400
+
+    if request.method == 'POST':
+        nome = str(payload.get('nome') or ticker).strip()[:140] or ticker
+        provider = str(payload.get('provider') or '').strip()[:60]
+        raw_logo = str(payload.get('logo') or '').strip()
+        logo = ''
+        if raw_logo.startswith('/static/') and '..' not in raw_logo.split('/'):
+            logo = raw_logo[:500]
+        elif raw_logo.startswith('https://icons.brapi.dev/'):
+            logo = raw_logo[:500]
+        now = datetime.now(TZ).isoformat(timespec='seconds')
+        try:
+            cursor = connection.execute(
+                'INSERT OR IGNORE INTO watchlist_assets '
+                '(ticker,tipo,nome,logo,provider,created_at,updated_at) VALUES(?,?,?,?,?,?,?)',
+                (ticker, tipo, nome, logo, provider, now, now)
+            )
+            if cursor.rowcount:
+                connection.commit()
+                return jsonify(ok=True, adicionado=True, ticker=ticker, tipo=tipo)
+            row = connection.execute(
+                'SELECT nome FROM watchlist_assets WHERE ticker=? AND tipo=?', (ticker, tipo)
+            ).fetchone()
+            if row and (not str(row['nome'] or '').strip() or str(row['nome']) == ticker) and nome != ticker:
+                connection.execute(
+                    'UPDATE watchlist_assets SET nome=?,logo=?,provider=?,updated_at=? WHERE ticker=? AND tipo=?',
+                    (nome, logo, provider, now, ticker, tipo)
+                )
+                connection.commit()
+            return jsonify(ok=True, adicionado=False, ticker=ticker, tipo=tipo,
+                           mensagem='Este ativo já está nos seus favoritos.')
+        except sqlite3.Error:
+            app.logger.exception('Falha ao salvar ativo favorito.')
+            return jsonify(ok=False, erro='Não foi possível salvar este favorito. Tente novamente.'), 500
+
+    try:
+        cursor = connection.execute(
+            'DELETE FROM watchlist_assets WHERE ticker=? AND tipo=?', (ticker, tipo)
+        )
+        connection.commit()
+        return jsonify(ok=True, removido=bool(cursor.rowcount), ticker=ticker, tipo=tipo)
+    except sqlite3.Error:
+        app.logger.exception('Falha ao remover ativo favorito.')
+        return jsonify(ok=False, erro='Não foi possível remover este favorito. Tente novamente.'), 500
+
+
+def _favorite_asset_quote_snapshot(item, force_refresh=False):
+    """Retorna somente a cotação de mercado de um favorito, respeitando sua classe."""
+    row = dict(item or {})
+    ticker = str(row.get('ticker') or '').strip().upper()
+    tipo = str(row.get('tipo') or '').strip().lower()
+    if not ticker or tipo not in VARIABLE_ASSET_TYPES:
+        return {**row, 'cotacao_disponivel': False, 'cotacao': None,
+                'moeda': 'BRL', 'fonte': '', 'atualizado_em': None,
+                'desatualizada': False, 'erro': 'Ativo ou classe inválidos.'}
+
+    cache_key = (tipo, ticker)
+    now = time.time()
+    if not force_refresh:
+        with FAVORITES_QUOTE_CACHE_LOCK:
+            cached = FAVORITES_QUOTE_CACHE.get(cache_key)
+            if cached and now - cached[0] < FAVORITES_QUOTE_CACHE_TTL:
+                return {**row, **cached[1]}
+
+    quote = {}
+    provider = ''
+    stale = False
+    currency = 'BRL'
+    error = ''
+
+    try:
+        if tipo in ('stocks', 'reit'):
+            # Listagens internacionais usam o símbolo Yahoo exato; não acrescentar .SA.
+            payload, stale, error = _variable_market_response(
+                'yahoo',
+                f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(ticker, safe="")}',
+                params={'range': '5d', 'interval': '1d'},
+                headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+                timeout=12, cache_ttl=5 * 60, stale_ttl=3 * 86400,
+            )
+            quote = (normalize_yahoo_chart(payload or {}, ticker).get('quote') or {})
+            provider = 'Yahoo Finance'
+            currency = str(quote.get('currency') or 'USD').upper()
+        elif tipo == 'cripto':
+            detail = _crypto_market_detail(ticker, '1mo')
+            quote = detail.get('quote') if isinstance(detail.get('quote'), dict) else {}
+            provider = str(detail.get('provider') or quote.get('source') or 'Fontes de criptomoedas')
+            stale = bool(detail.get('stale'))
+            currency = str(quote.get('currency') or 'BRL').upper()
+            if not quote:
+                error = '; '.join(detail.get('warnings') or [])
+        else:
+            # A carteira já utiliza o mesmo motor de cotação para ativos da B3.
+            quote = cotacao(ticker, force_refresh=force_refresh)
+            provider = str(quote.get('quoteProvider') or 'brapi')
+            stale = bool(quote.get('quoteIsStale'))
+            currency = str(quote.get('currency') or 'BRL').upper()
+            if _first_positive_price(quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')) <= 0:
+                candidates, list_stale, list_error = _variable_quote_list(tipo, ticker, 1)
+                match = next((candidate for candidate in candidates
+                              if str(candidate.get('ticker') or '').upper() == ticker), None)
+                if match:
+                    listed_price = _first_positive_price(match.get('preco'), match.get('close'), match.get('price'))
+                    if listed_price > 0:
+                        quote = {
+                            'regularMarketPrice': listed_price,
+                            'quoteProvider': match.get('provider') or provider,
+                            'currency': match.get('moeda') or currency,
+                            'quoteLastUpdated': match.get('quoteLastUpdated'),
+                            'quoteIsStale': bool(list_stale),
+                        }
+                        provider = str(quote.get('quoteProvider') or provider)
+                        currency = str(quote.get('currency') or currency).upper()
+                        stale = bool(list_stale)
+                error = list_error or error
+    except Exception as exc:
+        app.logger.warning('Não foi possível atualizar a cotação do favorito %s (%s): %s',
+                           ticker, tipo, safe_error_text(exc, 120))
+        error = safe_error_text(exc, 160)
+
+    price = _first_positive_price(
+        quote.get('regularMarketPrice'), quote.get('current_price'),
+        quote.get('close'), quote.get('price'), quote.get('currentPrice')
+    )
+    updated_at = quote.get('quoteLastUpdated') or quote.get('regularMarketTime') or quote.get('last_updated')
+    if not updated_at and quote.get('date'):
+        updated_at = quote.get('date')
+    if updated_at:
+        try:
+            parsed = datetime.fromisoformat(str(updated_at).replace('Z', '+00:00'))
+            if parsed.tzinfo is None:
+                parsed = parsed.replace(tzinfo=TZ)
+            # Para mercados tradicionais, uma observação com mais de cinco dias
+            # deve ser identificada como fechamento antigo. Cripto negocia 24/7.
+            age_days = (datetime.now(TZ) - parsed.astimezone(TZ)).total_seconds() / 86400
+            if tipo != 'cripto' and age_days > 5:
+                stale = True
+        except (TypeError, ValueError, OverflowError):
+            pass
+    stale = bool(stale or quote.get('quoteIsStale'))
+    result = {
+        'cotacao_disponivel': bool(price > 0),
+        'cotacao': round(price, 8) if price > 0 else None,
+        'moeda': currency or ('USD' if tipo in ('stocks', 'reit') else 'BRL'),
+        'fonte': provider,
+        'atualizado_em': str(updated_at) if updated_at else None,
+        'desatualizada': stale,
+        'erro': error if price <= 0 else '',
+    }
+    with FAVORITES_QUOTE_CACHE_LOCK:
+        FAVORITES_QUOTE_CACHE[cache_key] = (now, result)
+    return {**row, **result}
+
+
+
+def _favorite_asset_quote_worker(item, force_refresh=False):
+    # O worker precisa do contexto Flask para acessar o banco de tokens criptografados.
+    with app.app_context():
+        return _favorite_asset_quote_snapshot(item, force_refresh=force_refresh)
+
+
+@app.route('/api/favoritos/cotacoes')
+def favorite_asset_quotes():
+    """Atualiza cotações dos ativos favoritados sem alterar posições ou operações."""
+    rows = [dict(row) for row in db().execute(
+        'SELECT ticker,tipo,nome,logo,provider,created_at,updated_at '
+        'FROM watchlist_assets ORDER BY tipo COLLATE NOCASE,ticker COLLATE NOCASE'
+    ).fetchall()]
+    force_refresh = str(request.args.get('atualizar') or '').strip().lower() in ('1', 'true', 'sim')
+    if force_refresh:
+        with FAVORITES_QUOTE_CACHE_LOCK:
+            for row in rows:
+                FAVORITES_QUOTE_CACHE.pop((str(row.get('tipo') or '').lower(),
+                                           str(row.get('ticker') or '').upper()), None)
+    if not rows:
+        return jsonify(ok=True, itens=[], total=0, requested_at=datetime.now(TZ).isoformat(timespec='seconds'))
+    try:
+        with ThreadPoolExecutor(max_workers=min(4, len(rows))) as executor:
+            results = list(_map_with_wallet_context(
+                executor, lambda row: _favorite_asset_quote_worker(row, force_refresh=force_refresh), rows
+            ))
+    except Exception as exc:
+        app.logger.exception('Falha ao atualizar cotações da lista de favoritos.')
+        return jsonify(ok=False, erro='Não foi possível consultar as cotações dos favoritos: '
+                       + safe_error_text(exc, 140)), 502
+    return jsonify(ok=True, itens=results, total=len(results),
+                   requested_at=datetime.now(TZ).isoformat(timespec='seconds'))
 
 
 @app.route('/api/consulta-ativos/ranking')

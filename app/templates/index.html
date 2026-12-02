@@ -3425,6 +3425,12 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 }
 </style>
 
+<style id="v7-0-6-favorites-page">
+.favorites-search-panel{margin-bottom:18px}.favorites-search-grid{display:grid;grid-template-columns:minmax(170px,.8fr) minmax(220px,1.5fr) auto;align-items:end;gap:12px}.favorites-search-button{min-height:42px;white-space:nowrap}.favorites-message{margin-top:11px;min-height:18px}.favorites-search-results{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:10px;margin-top:14px}.favorites-list-head{margin-top:20px;align-items:baseline}.favorites-list-head h2{display:flex;align-items:baseline;gap:8px}.favorites-asset-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.favorites-class-group{min-width:0;padding:15px}.favorites-class-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:11px;margin-bottom:10px;border-bottom:1px solid var(--line)}.favorites-class-heading h3{display:flex;align-items:center;gap:9px;font-size:14px;margin:0}.favorites-class-count{color:var(--muted);font-size:11px}.favorites-asset-list{display:grid;gap:8px}.favorite-asset-card{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 11px;background:var(--panel-2,var(--bg));border:1px solid var(--line);border-radius:10px;min-width:0}.favorite-asset-main{display:flex;align-items:center;gap:10px;min-width:0}.favorite-asset-identity{min-width:0;display:grid;gap:3px}.favorite-asset-identity strong{font-size:13px;overflow-wrap:anywhere}.favorite-investidor10-name{color:inherit;text-decoration:none;text-underline-offset:3px;transition:color .15s ease}.favorite-investidor10-name:hover,.favorite-investidor10-name:focus-visible{color:var(--accent);text-decoration:underline}.favorite-investidor10-name:focus-visible{outline:2px solid var(--focus-ring,var(--accent));outline-offset:2px;border-radius:3px}.favorite-asset-ticker{font-size:11px;color:var(--muted)}.favorite-asset-quote{display:grid;justify-items:end;gap:3px;text-align:right;min-width:105px}.favorite-asset-price{font-size:14px;font-weight:700;white-space:nowrap}.favorite-asset-meta{font-size:10px;color:var(--muted);line-height:1.35}.favorite-asset-stale{color:var(--warning,#d9a441)}.favorite-asset-actions{display:flex;align-items:center;gap:6px;justify-content:flex-end}.favorite-add-button,.favorite-remove-button{min-height:34px;padding:6px 10px;font-size:11px;white-space:nowrap}.favorite-result-card{align-items:center}.favorite-result-main{display:flex;align-items:center;gap:10px;min-width:0}.favorite-result-info{min-width:0;display:grid;gap:3px}.favorite-result-info strong{font-size:13px;overflow-wrap:anywhere}.favorite-empty{padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+@media(max-width:900px){.favorites-asset-groups{grid-template-columns:1fr}}
+@media(max-width:760px){.favorites-search-grid{grid-template-columns:minmax(0,1fr);gap:9px}.favorites-search-button{width:100%}.favorites-search-results{grid-template-columns:minmax(0,1fr)}.favorites-asset-groups{grid-template-columns:minmax(0,1fr)}.favorite-asset-card{grid-template-columns:minmax(0,1fr);gap:9px}.favorite-asset-main{align-items:flex-start}.favorite-asset-quote{justify-items:start;text-align:left;min-width:0;padding-left:39px}.favorite-asset-actions{padding-left:39px}.favorite-add-button,.favorite-remove-button{width:100%}.favorites-list-head{align-items:flex-start;flex-direction:column;gap:4px}}
+@media(max-width:380px){.favorites-class-group{padding:12px}.favorite-asset-card{padding:9px}.favorite-asset-price{font-size:13px}}
+</style>
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -3435,7 +3441,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait active" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -3521,6 +3527,21 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
+</section>
+<section id="page-favoritos" class="page hidden">
+<div class="pagehead"><div><h1>Favoritos</h1><div class="sub">Acompanhe ativos de renda variável que você deseja observar, sem adicioná-los à sua carteira.</div></div><button class="ghost" id="favoriteRefreshQuotes" type="button" onclick="loadFavoritesPage(true)">↻ Atualizar cotações</button></div>
+<div class="panel favorites-search-panel">
+ <div class="panelhead"><div><h2>Buscar ativos</h2><div class="mini">Pesquise por ticker ou nome e adicione à sua lista de acompanhamento.</div></div></div>
+ <div class="favorites-search-grid">
+  <div class="field"><label for="favoriteAssetType">Classe de ativo</label><select id="favoriteAssetType"><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option></select></div>
+  <div class="field"><label for="favoriteSearchQuery">Ticker ou nome do ativo</label><input id="favoriteSearchQuery" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: PETR4, Petrobras, Bitcoin" onkeydown="if(event.key==='Enter'){event.preventDefault();searchFavoriteAssets()}"></div>
+  <button class="primary favorites-search-button" type="button" onclick="searchFavoriteAssets()">⌕ Buscar</button>
+ </div>
+ <div id="favoriteSearchMessage" class="mini favorites-message" role="status" aria-live="polite">Selecione a classe e informe ao menos dois caracteres para pesquisar.</div>
+ <div id="favoriteSearchResults" class="favorites-search-results" hidden></div>
+</div>
+<div class="sectionhead favorites-list-head"><h2>Minha lista <span class="mini" id="favoriteAssetCount">(0)</span></h2><span class="mini">Organizada por classe de ativo</span></div>
+<div id="favoriteAssetGroups" class="favorites-asset-groups"><div class="panel mini">Carregando favoritos…</div></div>
 </section>
 <section id="page-apis" class="page hidden"><div class="pagehead"><div><h1>Integrações e APIs</h1><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></section>
 <section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
@@ -6428,7 +6449,138 @@ async function deleteAPIProvider(id){
  catch(error){toast(error.message);}
 }
 
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+const FAVORITE_ASSET_TYPES = {
+ acao:'Ações', fii:'FIIs', etf:'ETFs', internacional:'ETFs Internacionais',
+ bdr:'BDRs', stocks:'Stocks', reit:'REITs', cripto:'Criptomoedas'
+};
+const FAVORITE_ASSET_ORDER = Object.keys(FAVORITE_ASSET_TYPES);
+let favoritePageState = {items:[], quotes:{}, searchResults:[], loading:false, searching:false};
+function favoriteCurrency(value,currency='BRL',tipo=''){
+ const number=Number(value);
+ if(!Number.isFinite(number)||number<=0)return 'Cotação indisponível';
+ const decimals=tipo==='cripto'?8:2;
+ try{return new Intl.NumberFormat('pt-BR',{style:'currency',currency:currency||'BRL',minimumFractionDigits:2,maximumFractionDigits:decimals}).format(number)}
+ catch(error){return `${number.toLocaleString('pt-BR',{maximumFractionDigits:decimals})} ${escapeHTML(currency||'')}`.trim()}
+}
+function favoriteQuoteDate(value){
+ if(!value)return '';
+ let parsed;
+ try{parsed=new Date(String(value).length===10?`${value}T12:00:00`:value)}catch(error){return ''}
+ if(!Number.isFinite(parsed.getTime()))return '';
+ return parsed.toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+}
+function favoriteIsSaved(item){return favoritePageState.items.some(saved=>String(saved.ticker||'').toUpperCase()===String(item.ticker||'').toUpperCase()&&String(saved.tipo||'').toLowerCase()===String(item.tipo||'').toLowerCase())}
+function favoriteInvestidor10NameMarkup(item,kind=''){
+ const ticker=String(item?.ticker||'').trim().toUpperCase();
+ const name=String(item?.nome||ticker).trim()||ticker;
+ const url=investidor10AssetUrl(ticker,kind||item?.tipo||'');
+ if(!url)return `<strong>${escapeHTML(name)}</strong>`;
+ return `<strong><a class="favorite-investidor10-name" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${escapeHTML(name)} (${escapeHTML(ticker)}) no Investidor10">${escapeHTML(name)}</a></strong>`;
+}
+function favoritePriceMarkup(item,quote=null,searchResult=false){
+ const price=searchResult?item.preco:quote?.cotacao;
+ const currency=searchResult?(item.moeda||'BRL'):(quote?.moeda||'BRL');
+ const provider=searchResult?(item.provider||'Fonte de busca'):(quote?.fonte||'');
+ const updated=searchResult?'':favoriteQuoteDate(quote?.atualizado_em);
+ const stale=!searchResult&&Boolean(quote?.desatualizada);
+ const status=searchResult?(price>0?'Preço retornado pela busca':'Cotação indisponível'):(price>0?(stale?'Último preço disponível':'Cotação atual'):'Cotação indisponível');
+ const meta=[stale?'Última cotação conhecida':status,provider,updated].filter(Boolean).join(' · ');
+ return `<div class="favorite-asset-quote"><strong class="favorite-asset-price">${favoriteCurrency(price,currency,item.tipo)}</strong><span class="favorite-asset-meta${stale?' favorite-asset-stale':''}">${escapeHTML(meta||status)}</span></div>`;
+}
+function renderFavoriteSearchResults(){
+ const host=document.getElementById('favoriteSearchResults');if(!host)return;
+ const rows=favoritePageState.searchResults||[];
+ if(!rows.length){host.hidden=true;host.innerHTML='';return;}
+ host.hidden=false;
+ host.innerHTML=rows.map(item=>{
+  const saved=favoriteIsSaved(item);
+  return `<article class="favorite-asset-card favorite-result-card"><div class="favorite-result-main">${assetLogoMarkup(item.ticker,item.tipo,'standard',item.logo||'')}<div class="favorite-result-info">${favoriteInvestidor10NameMarkup(item,item.tipo)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)} · ${escapeHTML(FAVORITE_ASSET_TYPES[item.tipo]||item.tipo)}</span></div></div><div class="favorite-asset-actions">${favoritePriceMarkup(item,null,true)}<button class="${saved?'ghost':'primary'} ${saved?'favorite-remove-button':'favorite-add-button'}" type="button" ${saved?'disabled':''} onclick='addFavoriteAsset(${jsArg(item.ticker)},${jsArg(item.tipo)},${jsArg(item.nome||item.ticker)},${jsArg(item.provider||'')},${jsArg(item.logo||'')})'>${saved?'✓ Favorito':'＋ Adicionar'}</button></div></article>`;
+ }).join('');
+}
+function renderFavoriteGroups(){
+ const host=document.getElementById('favoriteAssetGroups');if(!host)return;
+ const count=document.getElementById('favoriteAssetCount');if(count)count.textContent=`(${favoritePageState.items.length})`;
+ if(!favoritePageState.items.length){host.innerHTML='<div class="panel favorite-empty">Você ainda não adicionou ativos aos favoritos. Use a busca acima para montar sua lista de acompanhamento.</div>';return;}
+ const grouped={};
+ favoritePageState.items.forEach(item=>{const key=String(item.tipo||'outros').toLowerCase();(grouped[key]||(grouped[key]=[])).push(item)});
+ const sections=FAVORITE_ASSET_ORDER.filter(key=>(grouped[key]||[]).length).map(key=>{
+  const rows=grouped[key]||[];
+  return `<section class="panel favorites-class-group"><div class="favorites-class-heading"><h3><span class="asset-class-icon" aria-hidden="true">▤</span>${escapeHTML(FAVORITE_ASSET_TYPES[key])}</h3><span class="favorites-class-count">${rows.length} ${rows.length===1?'ativo':'ativos'}</span></div><div class="favorites-asset-list">${rows.map(item=>{
+   const quote=favoritePageState.quotes[`${key}:${String(item.ticker).toUpperCase()}`]||item;
+   return `<article class="favorite-asset-card"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
+  }).join('')}</div></section>`;
+ }).join('');
+ host.innerHTML=sections||'<div class="panel favorite-empty">Nenhum favorito encontrado.</div>';
+}
+async function loadFavoritesPage(forceQuotes=false){
+ if(favoritePageState.loading)return;
+ favoritePageState.loading=true;
+ const host=document.getElementById('favoriteAssetGroups');
+ const refreshButton=document.getElementById('favoriteRefreshQuotes');
+ if(host&&!favoritePageState.items.length)host.innerHTML='<div class="panel mini">Carregando sua lista de favoritos…</div>';
+ if(refreshButton){refreshButton.disabled=true;refreshButton.textContent='↻ Atualizando…'}
+ try{
+  const saved=await api('/api/favoritos',{skipAutoRefresh:true});
+  favoritePageState.items=Array.isArray(saved.itens)?saved.itens:[];
+  favoritePageState.quotes={};
+  renderFavoriteGroups();
+  if(favoritePageState.items.length){
+   try{
+    const quoteData=await api('/api/favoritos/cotacoes'+(forceQuotes?'?atualizar=1':''),{skipAutoRefresh:true,timeoutMs:60000});
+    (quoteData.itens||[]).forEach(item=>{favoritePageState.quotes[`${item.tipo}:${String(item.ticker).toUpperCase()}`]=item});
+   }catch(quoteError){
+    const message=document.getElementById('favoriteSearchMessage');if(message)message.textContent='Não foi possível atualizar todas as cotações. Os favoritos continuam salvos; tente atualizar novamente.';
+   }
+  }
+  renderFavoriteGroups();renderFavoriteSearchResults();
+ }catch(error){
+  if(host)host.innerHTML=`<div class="panel favorite-empty">${escapeHTML(error.message||'Não foi possível carregar os favoritos.')}</div>`;
+ }finally{
+  favoritePageState.loading=false;
+  if(refreshButton){refreshButton.disabled=false;refreshButton.textContent='↻ Atualizar cotações'}
+ }
+}
+async function searchFavoriteAssets(){
+ const input=document.getElementById('favoriteSearchQuery');
+ const type=document.getElementById('favoriteAssetType');
+ const message=document.getElementById('favoriteSearchMessage');
+ const host=document.getElementById('favoriteSearchResults');
+ const query=String(input?.value||'').trim();const kind=String(type?.value||'acao');
+ if(query.length<2){if(message)message.textContent='Digite ao menos dois caracteres do ticker ou nome do ativo.';favoritePageState.searchResults=[];renderFavoriteSearchResults();return}
+ if(message)message.textContent='Consultando fontes de mercado…';
+ if(host){host.hidden=false;host.innerHTML='<div class="panel mini">Pesquisando ativos…</div>'}
+ const requestId=(favoritePageState.searchRequest||0)+1;favoritePageState.searchRequest=requestId;
+ try{
+  const data=await api('/api/ativos/busca?q='+encodeURIComponent(query)+'&tipo='+encodeURIComponent(kind),{skipAutoRefresh:true,timeoutMs:35000});
+  if(requestId!==favoritePageState.searchRequest)return;
+  favoritePageState.searchResults=Array.isArray(data.itens)?data.itens:[];
+  if(message)message.textContent=data.stale?'Resultados com dados em cache; confira a data antes de tomar decisões.':(data.mensagem||`${favoritePageState.searchResults.length} resultado(s) encontrado(s).`);
+  renderFavoriteSearchResults();
+ }catch(error){
+  if(requestId!==favoritePageState.searchRequest)return;
+  favoritePageState.searchResults=[];renderFavoriteSearchResults();
+  if(message)message.textContent=error.message||'Não foi possível pesquisar ativos agora.';
+ }
+}
+async function addFavoriteAsset(ticker,tipo,nome,provider,logo){
+ try{
+  const data=await api('/api/favoritos',{method:'POST',body:JSON.stringify({ticker,tipo,nome,provider,logo}),skipAutoRefresh:true});
+  if(data.adicionado===false){toast(data.mensagem||'Este ativo já está nos favoritos.');return}
+  toast(`${ticker} adicionado aos favoritos.`);
+  await loadFavoritesPage();
+  renderFavoriteSearchResults();
+ }catch(error){toast(error.message||'Não foi possível adicionar o favorito.')}
+}
+async function removeFavoriteAsset(ticker,tipo){
+ try{
+  await api('/api/favoritos',{method:'DELETE',body:JSON.stringify({ticker,tipo}),skipAutoRefresh:true});
+  favoritePageState.items=favoritePageState.items.filter(item=>!(String(item.ticker).toUpperCase()===String(ticker).toUpperCase()&&String(item.tipo).toLowerCase()===String(tipo).toLowerCase()));
+  delete favoritePageState.quotes[`${tipo}:${String(ticker).toUpperCase()}`];
+  renderFavoriteGroups();renderFavoriteSearchResults();toast(`${ticker} removido dos favoritos.`);
+ }catch(error){toast(error.message||'Não foi possível remover o favorito.')}
+}
+
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',lancamentos:'Lançamentos',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
 function showPage(name,historyMode='push'){
@@ -6437,7 +6589,7 @@ function showPage(name,historyMode='push'){
  resetPageFilterDefaults(name);
  document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
  if(historyMode==='push'){const url='/?page='+encodeURIComponent(name);if(window.location.pathname+'?'+window.location.search.replace(/^\?/,'')!==url)window.history.pushState({page:name},'',url);}
- updateDocumentIdentity(name);if(name==='distribuicao')loadDistribution();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
+ updateDocumentIdentity(name);if(name==='distribuicao')loadDistribution();if(name==='favoritos')loadFavoritesPage();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);
  window.scrollTo({top:0,behavior:'smooth'});
 }
