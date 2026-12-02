@@ -93,10 +93,10 @@ def test_quote_refresh_endpoint_is_read_only_and_uses_active_wallet_context():
     assert 'requested_at' in route
 
 
-def test_release_metadata_is_v706_and_readme_remains_version_neutral():
+def test_release_metadata_is_v707_and_readme_remains_version_neutral():
     compose_version = f'version: "{VERSION}"'
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.6'
+    assert VERSION == '7.0.7'
     assert compose_version in COMPOSE
     assert COMPOSE.count(f'v={VERSION}') == 2
     assert chart['application_version'] == VERSION
@@ -126,3 +126,28 @@ def test_favorite_search_results_and_saved_cards_use_the_investidor10_name_link(
     assert 'favoriteInvestidor10NameMarkup(item,key)' in saved
     assert 'addFavoriteAsset(' in search
     assert 'removeFavoriteAsset(' in saved
+
+
+def test_favorites_search_is_live_autocomplete_and_not_a_manual_only_search():
+    page = block_after(HTML, '<section id="page-favoritos"', '<section id="page-apis"')
+    assert 'oninput="scheduleFavoriteAssetSearch()"' in page
+    assert 'onchange="scheduleFavoriteAssetSearch(0)"' in page
+    assert 'id="favoriteSearchResults"' in page
+    assert 'role="list"' in page
+    js = block_after(HTML, 'function scheduleFavoriteAssetSearch(', 'function renderFavoriteGroups(){')
+    assert 'setTimeout(()=>{favoritePageState.searchTimer=null;searchFavoriteAssets();}' in js
+    assert 'favoritePageState.searchController.abort()' in js
+    assert 'closeFavoriteSearchSuggestions()' in js
+
+
+def test_favorite_autocomplete_rows_have_consistent_full_width_layout():
+    styles = block_after(HTML, '<style id="v7-0-7-favorites-autocomplete">', '</style>')
+    assert '.favorites-search-results{position:absolute' in styles
+    assert 'grid-template-columns:minmax(0,1fr)' in styles
+    assert 'width:100%' in styles
+    assert '.favorite-result-card{' in styles and 'width:100%' in styles
+    assert 'box-sizing:border-box' in styles
+    render = block_after(HTML, 'function renderFavoriteSearchResults(){', 'function scheduleFavoriteAssetSearch(')
+    assert 'favorite-result-card' in render
+    assert 'favorite-result-actions' in render
+    assert 'favoritePriceMarkup(item,null,true)' in render

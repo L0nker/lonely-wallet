@@ -3431,6 +3431,34 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 @media(max-width:760px){.favorites-search-grid{grid-template-columns:minmax(0,1fr);gap:9px}.favorites-search-button{width:100%}.favorites-search-results{grid-template-columns:minmax(0,1fr)}.favorites-asset-groups{grid-template-columns:minmax(0,1fr)}.favorite-asset-card{grid-template-columns:minmax(0,1fr);gap:9px}.favorite-asset-main{align-items:flex-start}.favorite-asset-quote{justify-items:start;text-align:left;min-width:0;padding-left:39px}.favorite-asset-actions{padding-left:39px}.favorite-add-button,.favorite-remove-button{width:100%}.favorites-list-head{align-items:flex-start;flex-direction:column;gap:4px}}
 @media(max-width:380px){.favorites-class-group{padding:12px}.favorite-asset-card{padding:9px}.favorite-asset-price{font-size:13px}}
 </style>
+
+<style id="v7-0-7-favorites-autocomplete">
+.favorites-search-panel{position:relative;z-index:5;overflow:visible}
+.favorites-query-field{position:relative;z-index:6;min-width:0}
+.favorites-search-results{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:90;display:grid;grid-template-columns:minmax(0,1fr);gap:0;width:100%;max-height:370px;overflow-y:auto;overflow-x:hidden;margin:0;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 16px 36px rgba(0,0,0,.32);box-sizing:border-box}
+#favoriteSearchResults[hidden]{display:none!important}
+.favorite-result-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px;width:100%;min-width:0;min-height:66px;padding:10px 11px;margin:0;box-sizing:border-box;background:var(--panel-2,var(--bg));border:0;border-bottom:1px solid var(--line);border-radius:0}
+.favorite-result-card:first-child{border-radius:7px 7px 0 0}
+.favorite-result-card:last-child{border-bottom:0;border-radius:0 0 7px 7px}
+.favorite-result-main{display:flex;align-items:center;gap:10px;min-width:0;width:100%}
+.favorite-result-info{display:grid;gap:3px;min-width:0;flex:1}
+.favorite-result-info strong{display:block;min-width:0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.favorite-result-actions{display:flex;align-items:center;justify-content:flex-end;gap:14px;min-width:0}
+.favorite-result-actions .favorite-asset-quote{min-width:112px;max-width:180px}
+.favorite-result-actions .favorite-asset-meta{max-width:180px;overflow-wrap:anywhere}
+.favorite-result-actions .favorite-add-button,.favorite-result-actions .favorite-remove-button{flex:0 0 auto}
+.favorite-suggestion-empty{width:100%;box-sizing:border-box;padding:13px 14px;color:var(--muted);font-size:12px}
+@media(max-width:620px){
+ .favorites-search-results{max-height: min(55vh,360px)}
+ .favorite-result-card{grid-template-columns:minmax(0,1fr);gap:8px;min-height:0;padding:11px}
+ .favorite-result-actions{justify-content:space-between;padding-left:44px}
+ .favorite-result-actions .favorite-asset-quote{justify-items:start;text-align:left;min-width:0;max-width:calc(100% - 112px)}
+ .favorite-result-actions .favorite-asset-meta{max-width:100%}
+ .favorite-result-actions .favorite-add-button,.favorite-result-actions .favorite-remove-button{width:auto;min-width:104px}
+}
+body.light-theme .favorites-search-results{background:#fff;border-color:#d8dee8;box-shadow:0 14px 32px rgba(23,32,51,.16)}
+body.light-theme .favorite-result-card{background:#fff;border-color:#e0e6ee}
+</style>
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -3533,12 +3561,11 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 <div class="panel favorites-search-panel">
  <div class="panelhead"><div><h2>Buscar ativos</h2><div class="mini">Pesquise por ticker ou nome e adicione à sua lista de acompanhamento.</div></div></div>
  <div class="favorites-search-grid">
-  <div class="field"><label for="favoriteAssetType">Classe de ativo</label><select id="favoriteAssetType"><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option></select></div>
-  <div class="field"><label for="favoriteSearchQuery">Ticker ou nome do ativo</label><input id="favoriteSearchQuery" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: PETR4, Petrobras, Bitcoin" onkeydown="if(event.key==='Enter'){event.preventDefault();searchFavoriteAssets()}"></div>
+  <div class="field"><label for="favoriteAssetType">Classe de ativo</label><select id="favoriteAssetType" onchange="scheduleFavoriteAssetSearch(0)"><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option></select></div>
+  <div class="field favorites-query-field" id="favoriteSearchField"><label for="favoriteSearchQuery">Ticker ou nome do ativo</label><input id="favoriteSearchQuery" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: PETR4, Petrobras, Bitcoin" oninput="scheduleFavoriteAssetSearch()" onfocus="if(this.value.trim().length>=2&&favoritePageState.searchResults.length)openFavoriteSearchSuggestions()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchFavoriteAssets()}else if(event.key==='Escape){closeFavoriteSearchSuggestions()}"><div id="favoriteSearchResults" class="favorites-search-results" role="list" aria-label="Sugestões de ativos" hidden></div></div>
   <button class="primary favorites-search-button" type="button" onclick="searchFavoriteAssets()">⌕ Buscar</button>
  </div>
- <div id="favoriteSearchMessage" class="mini favorites-message" role="status" aria-live="polite">Selecione a classe e informe ao menos dois caracteres para pesquisar.</div>
- <div id="favoriteSearchResults" class="favorites-search-results" hidden></div>
+ <div id="favoriteSearchMessage" class="mini favorites-message" role="status" aria-live="polite">Digite pelo menos dois caracteres para ver sugestões de ativos.</div>
 </div>
 <div class="sectionhead favorites-list-head"><h2>Minha lista <span class="mini" id="favoriteAssetCount">(0)</span></h2><span class="mini">Organizada por classe de ativo</span></div>
 <div id="favoriteAssetGroups" class="favorites-asset-groups"><div class="panel mini">Carregando favoritos…</div></div>
@@ -6454,7 +6481,7 @@ const FAVORITE_ASSET_TYPES = {
  bdr:'BDRs', stocks:'Stocks', reit:'REITs', cripto:'Criptomoedas'
 };
 const FAVORITE_ASSET_ORDER = Object.keys(FAVORITE_ASSET_TYPES);
-let favoritePageState = {items:[], quotes:{}, searchResults:[], loading:false, searching:false};
+let favoritePageState = {items:[], quotes:{}, searchResults:[], loading:false, searching:false, searchTimer:null, searchController:null, searchRequest:0};
 function favoriteCurrency(value,currency='BRL',tipo=''){
  const number=Number(value);
  if(!Number.isFinite(number)||number<=0)return 'Cotação indisponível';
@@ -6487,16 +6514,39 @@ function favoritePriceMarkup(item,quote=null,searchResult=false){
  const meta=[stale?'Última cotação conhecida':status,provider,updated].filter(Boolean).join(' · ');
  return `<div class="favorite-asset-quote"><strong class="favorite-asset-price">${favoriteCurrency(price,currency,item.tipo)}</strong><span class="favorite-asset-meta${stale?' favorite-asset-stale':''}">${escapeHTML(meta||status)}</span></div>`;
 }
+function openFavoriteSearchSuggestions(){
+ const host=document.getElementById('favoriteSearchResults');
+ if(host&&(favoritePageState.searchResults.length||host.textContent.includes('Pesquisando')))host.hidden=false;
+}
+function closeFavoriteSearchSuggestions(){
+ const host=document.getElementById('favoriteSearchResults');
+ if(host)host.hidden=true;
+}
 function renderFavoriteSearchResults(){
  const host=document.getElementById('favoriteSearchResults');if(!host)return;
  const rows=favoritePageState.searchResults||[];
  if(!rows.length){host.hidden=true;host.innerHTML='';return;}
- host.hidden=false;
  host.innerHTML=rows.map(item=>{
   const saved=favoriteIsSaved(item);
-  return `<article class="favorite-asset-card favorite-result-card"><div class="favorite-result-main">${assetLogoMarkup(item.ticker,item.tipo,'standard',item.logo||'')}<div class="favorite-result-info">${favoriteInvestidor10NameMarkup(item,item.tipo)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)} · ${escapeHTML(FAVORITE_ASSET_TYPES[item.tipo]||item.tipo)}</span></div></div><div class="favorite-asset-actions">${favoritePriceMarkup(item,null,true)}<button class="${saved?'ghost':'primary'} ${saved?'favorite-remove-button':'favorite-add-button'}" type="button" ${saved?'disabled':''} onclick='addFavoriteAsset(${jsArg(item.ticker)},${jsArg(item.tipo)},${jsArg(item.nome||item.ticker)},${jsArg(item.provider||'')},${jsArg(item.logo||'')})'>${saved?'✓ Favorito':'＋ Adicionar'}</button></div></article>`;
+  return `<article class="favorite-asset-card favorite-result-card" role="listitem"><div class="favorite-result-main">${assetLogoMarkup(item.ticker,item.tipo,'standard',item.logo||'')}<div class="favorite-result-info">${favoriteInvestidor10NameMarkup(item,item.tipo)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)} · ${escapeHTML(FAVORITE_ASSET_TYPES[item.tipo]||item.tipo)}</span></div></div><div class="favorite-result-actions">${favoritePriceMarkup(item,null,true)}<button class="${saved?'ghost':'primary'} ${saved?'favorite-remove-button':'favorite-add-button'}" type="button" ${saved?'disabled':''} onclick='addFavoriteAsset(${jsArg(item.ticker)},${jsArg(item.tipo)},${jsArg(item.nome||item.ticker)},${jsArg(item.provider||'')},${jsArg(item.logo||'')})'>${saved?'✓ Favorito':'＋ Adicionar'}</button></div></article>`;
  }).join('');
+ host.hidden=false;
 }
+function scheduleFavoriteAssetSearch(delay=320){
+ if(favoritePageState.searchTimer)clearTimeout(favoritePageState.searchTimer);
+ if(favoritePageState.searchController){favoritePageState.searchController.abort();favoritePageState.searchController=null;}
+ favoritePageState.searchRequest=(favoritePageState.searchRequest||0)+1;
+ const input=document.getElementById('favoriteSearchQuery');
+ const message=document.getElementById('favoriteSearchMessage');
+ const query=String(input?.value||'').trim();
+ if(query.length<2){favoritePageState.searchResults=[];renderFavoriteSearchResults();if(message)message.textContent='Digite pelo menos dois caracteres para ver sugestões de ativos.';return;}
+ favoritePageState.searchResults=[];renderFavoriteSearchResults();
+ if(message)message.textContent='Digite para pesquisar ou aguarde as sugestões…';
+ favoritePageState.searchTimer=setTimeout(()=>{favoritePageState.searchTimer=null;searchFavoriteAssets();},Math.max(0,Number(delay)||0));
+}
+document.addEventListener('click',event=>{
+ if(!event.target.closest('#favoriteSearchField'))closeFavoriteSearchSuggestions();
+});
 function renderFavoriteGroups(){
  const host=document.getElementById('favoriteAssetGroups');if(!host)return;
  const count=document.getElementById('favoriteAssetCount');if(count)count.textContent=`(${favoritePageState.items.length})`;
@@ -6545,13 +6595,16 @@ async function searchFavoriteAssets(){
  const type=document.getElementById('favoriteAssetType');
  const message=document.getElementById('favoriteSearchMessage');
  const host=document.getElementById('favoriteSearchResults');
- const query=String(input?.value||'').trim();const kind=String(type?.value||'acao');
- if(query.length<2){if(message)message.textContent='Digite ao menos dois caracteres do ticker ou nome do ativo.';favoritePageState.searchResults=[];renderFavoriteSearchResults();return}
- if(message)message.textContent='Consultando fontes de mercado…';
- if(host){host.hidden=false;host.innerHTML='<div class="panel mini">Pesquisando ativos…</div>'}
+ if(favoritePageState.searchTimer){clearTimeout(favoritePageState.searchTimer);favoritePageState.searchTimer=null;}
  const requestId=(favoritePageState.searchRequest||0)+1;favoritePageState.searchRequest=requestId;
+ if(favoritePageState.searchController){favoritePageState.searchController.abort();favoritePageState.searchController=null;}
+ const query=String(input?.value||'').trim();const kind=String(type?.value||'acao');
+ if(query.length<2){favoritePageState.searchResults=[];renderFavoriteSearchResults();if(message)message.textContent='Digite pelo menos dois caracteres para ver sugestões de ativos.';return;}
+ const controller=new AbortController();favoritePageState.searchController=controller;
+ if(message)message.textContent='Consultando fontes de mercado…';
+ if(host){host.hidden=false;host.innerHTML='<div class="favorite-suggestion-empty">Buscando ativos…</div>';}
  try{
-  const data=await api('/api/ativos/busca?q='+encodeURIComponent(query)+'&tipo='+encodeURIComponent(kind),{skipAutoRefresh:true,timeoutMs:35000});
+  const data=await api('/api/ativos/busca?q='+encodeURIComponent(query)+'&tipo='+encodeURIComponent(kind),{skipAutoRefresh:true,timeoutMs:35000,signal:controller.signal});
   if(requestId!==favoritePageState.searchRequest)return;
   favoritePageState.searchResults=Array.isArray(data.itens)?data.itens:[];
   if(message)message.textContent=data.stale?'Resultados com dados em cache; confira a data antes de tomar decisões.':(data.mensagem||`${favoritePageState.searchResults.length} resultado(s) encontrado(s).`);
@@ -6560,6 +6613,8 @@ async function searchFavoriteAssets(){
   if(requestId!==favoritePageState.searchRequest)return;
   favoritePageState.searchResults=[];renderFavoriteSearchResults();
   if(message)message.textContent=error.message||'Não foi possível pesquisar ativos agora.';
+ }finally{
+  if(requestId===favoritePageState.searchRequest)favoritePageState.searchController=null;
  }
 }
 async function addFavoriteAsset(ticker,tipo,nome,provider,logo){
