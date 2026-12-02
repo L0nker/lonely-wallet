@@ -58,6 +58,6 @@ def test_api_provider_logos_have_brand_fallback_when_remote_favicon_is_unavailab
 def test_v703_release_metadata():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert version == "7.0.7"
-    assert 'version: "7.0.7"' in compose
-    assert compose.count("v=7.0.7") == 2
+    assert version == "7.0.8"
+    assert 'version: "7.0.8"' in compose
+    assert compose.count("v=7.0.8") == 2
