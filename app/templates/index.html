@@ -4728,8 +4728,10 @@ function renderProfitPositionsModal(){
  document.getElementById('profitPositionsRows').innerHTML=page.length?page.map(item=>{
   const variableTypes=new Set(['acao','fii','stocks','bdr','etf','internacional','reit','cripto']);
   const investidorUrl=investidor10AssetUrl(item.ticker,item.tipo);const name=variableTypes.has(String(item.tipo||'').toLowerCase())&&investidorUrl?`<a class="asset-market-link" href="${escapeHTML(investidorUrl)}" target="_blank" rel="noopener noreferrer" data-hint="Abrir no Investidor10 · ${escapeHTML(item.nome||item.ticker)} (${escapeHTML(item.ticker)})" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()">${escapeHTML(item.ticker)}</a>`:escapeHTML(item.ticker);
+  const logo=assetLogoMarkup(item.ticker,item.tipo,'compact',item.logo||'');
+  const tickerLabel=`<span class="asset-inline-label">${logo}<span>${name}</span></span>`;
   const variation=Number(item.preco_medio)>0&&Number(item.preco_atual)>0?(Number(item.preco_atual)/Number(item.preco_medio)-1)*100:null;
-  return `<tr><td class="ticker">${name}</td><td>${brl(item.valor_atual)}</td><td><span class="value-pill ${Number(variation||0)>=0?'positive':'negative'}">${variation==null?'—':pct(variation)} ${variation==null?'':variation>=0?'▲':'▼'}</span></td><td><span class="value-pill ${profitPositionReturnPct(item)>=0?'positive':'negative'}">${pct(profitPositionReturnPct(item))} ${profitPositionReturnPct(item)>=0?'↗':'↘'}</span></td></tr>`;
+  return `<tr><td class="ticker">${tickerLabel}</td><td>${brl(item.valor_atual)}</td><td><span class="value-pill ${Number(variation||0)>=0?'positive':'negative'}">${variation==null?'—':pct(variation)} ${variation==null?'':variation>=0?'▲':'▼'}</span></td><td><span class="value-pill ${profitPositionReturnPct(item)>=0?'positive':'negative'}">${pct(profitPositionReturnPct(item))} ${profitPositionReturnPct(item)>=0?'↗':'↘'}</span></td></tr>`;
  }).join(''):rowEmpty(4,profitPositionsFilter==='lucro'?'Nenhuma posição no lucro.':'Nenhuma posição no prejuízo.');
  document.getElementById('profitWinnersTab').classList.toggle('active',profitPositionsFilter==='lucro');
  document.getElementById('profitLosersTab').classList.toggle('active',profitPositionsFilter==='prejuizo');
@@ -5475,6 +5477,12 @@ function assetTypeIconMarkup(type){
  const glyphs={acao:'▣',fii:'▥',stocks:'◎',bdr:'▧',etf:'◉',internacional:'◎',reit:'▥',cripto:'₿',renda_fixa:'▤',tesouro:'▤',fundo:'▤',outros:'▧'};
  return `<span class="asset-type-icon" aria-hidden="true">${glyphs[key]||'▧'}</span>`;
 }
+/* Ícone exclusivo de classe: segue o mesmo símbolo dourado de Renda Fixa em Meus ativos.
+   Não representa empresas/tickers; ativos individuais continuam usando assetLogoMarkup(). */
+function assetClassIconMarkup(type){
+ const key=categoryKeyFromName(type)||String(type||'outros').toLowerCase();
+ return `<span class="asset-category-icon patrimony-class-icon" data-asset-class="${escapeHTML(key)}" aria-hidden="true">▤</span>`;
+}
 function formatLaunchAssetType(value){
  const raw=String(value||'outros').trim();
  const key=raw.toLocaleLowerCase('pt-BR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[\s-]+/g,'_');
@@ -5622,7 +5630,7 @@ function renderPatrimonyDashboard(){
  const classColors=getDistinctChartColors(classes.length);
  chart('patrimonyChart','doughnut',{labels:names,datasets:[{data:classValues,backgroundColor:classColors,borderWidth:0,hoverOffset:4}]},{cutout:'66%',plugins:{legend:{display:false}}});
  const list=document.getElementById('allocationList');
- if(list)list.innerHTML=classes.length?classes.map((key,i)=>{const share=total?classValues[i]/total*100:0;return `<div class="patrimony-class-row"><b class="patrimony-class-name">${assetTypeIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></b><strong>${brl(classValues[i])} · ${pct(share)}</strong><div class="bar"><span style="width:${share}%;background:${classColors[i]}"></span></div></div>`}).join(''):'<div class="empty">Sem posições cadastradas.</div>';
+ if(list)list.innerHTML=classes.length?classes.map((key,i)=>{const share=total?classValues[i]/total*100:0;return `<div class="patrimony-class-row"><b class="patrimony-class-name">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></b><strong>${brl(classValues[i])} · ${pct(share)}</strong><div class="bar"><span style="width:${share}%;background:${classColors[i]}"></span></div></div>`}).join(''):'<div class="empty">Sem posições cadastradas.</div>';
  const host=document.getElementById('patrimonyCategoryBreakdown');
  if(!host)return;
  host.innerHTML=classes.map((key,index)=>{
@@ -5631,7 +5639,7 @@ function renderPatrimonyDashboard(){
   const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
   const assetColors=getDistinctChartColors(group.length);
   const legend=group.map((item,itemIndex)=>{const value=Number(item.valor_atual||item.investido||0),share=groupTotal?value/groupTotal*100:0;return `<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></b><strong>${brl(value)}</strong><div class="bar"><span style="width:${share}%;background:${assetColors[itemIndex]}"></span></div></div>`}).join('');
-  return `<div class="panel patrimony-category-card"><div class="panelhead"><h2 class="patrimony-category-title">${assetTypeIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></h2><span class="mini">${group.length} ativo(s) · ${brl(groupTotal)}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend}</div></div></div>`;
+  return `<div class="panel patrimony-category-card"><div class="panelhead"><h2 class="patrimony-category-title">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></h2><span class="mini">${group.length} ativo(s) · ${brl(groupTotal)}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend}</div></div></div>`;
  }).join('');
  classes.forEach((key,index)=>{
   const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
@@ -5998,8 +6006,8 @@ function renderOperationsByType(allOps){
   const currentPage=Math.min(Math.max(1,Number(operationGroupPages[key])||1),totalPages);
   operationGroupPages[key]=currentPage;
   const visibleRows=rows.slice((currentPage-1)*OPERATION_GROUP_PAGE_SIZE,currentPage*OPERATION_GROUP_PAGE_SIZE);
-  return `<section class="operation-group"><div class="operation-group-head"><div><div class="operation-group-title">${escapeHTML(labels[key]||key)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Execução / agendamento</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
-   const when=o.data_execucao?new Date(o.data_execucao).toLocaleString('pt-BR'):(o.data||'');
+  return `<section class="operation-group"><div class="operation-group-head"><div><div class="operation-group-title">${escapeHTML(labels[key]||key)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
+   const when=dateBR(o.data_execucao||o.data);
    const metadata=(()=>{try{return typeof o.detalhes==='string'?JSON.parse(o.detalhes||'{}'):(o.detalhes||{})}catch{return {}}})();
    const details=metadata.descricao||metadata.observacoes||'';
    const source=metadata.origem==='Pluggy'?' · Pluggy':metadata.origem==='Importação B3'?' · B3':'';
@@ -10634,6 +10642,192 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
     grid-column: 3 !important;
     grid-row: 2 / span 3 !important;
   }
+}
+</style>
+
+
+<style id="v7-0-5-fixed-income-category-uniform-mobile">
+/* v7.0.5: a Renda Fixa usa a mesma altura e a mesma estrutura das demais
+   categorias recolhidas; seus controles nunca mudam para uma linha horizontal. */
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head) .position-category-move {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  align-self: center !important;
+  width: 28px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  gap: 3px !important;
+}
+.summary-position-groups .summary-category-head:has(.fixed-income-category-head) .position-category-arrow {
+  flex: 0 0 24px !important;
+  width: 25px !important;
+  height: 24px !important;
+}
+@media (min-width: 761px) {
+  .summary-position-groups .summary-category-head:has(.fixed-income-category-head) {
+    box-sizing: border-box !important;
+    height: 70px !important;
+    min-height: 70px !important;
+    max-height: 70px !important;
+    align-items: stretch !important;
+  }
+  .summary-position-groups .summary-category-toggle.fixed-income-category-head {
+    box-sizing: border-box !important;
+    height: 69px !important;
+    min-height: 69px !important;
+    max-height: 69px !important;
+    padding: 15px 4px !important;
+    overflow: hidden !important;
+  }
+}
+@media (max-width: 760px) {
+  #summaryGroups .summary-category-head:has(.fixed-income-category-head) {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #summaryGroups .summary-category-toggle.fixed-income-category-head {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+
+  #summaryGroups .summary-category-head {
+    position: relative !important;
+    display: block !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    padding: 14px !important;
+    overflow: visible !important;
+  }
+
+  #summaryGroups .summary-category-head:has(.fixed-income-category-head) .position-category-move {
+    position: absolute !important;
+    top: 14px !important;
+    right: 14px !important;
+    left: auto !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    width: 27px !important;
+    min-width: 27px !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    z-index: 4 !important;
+  }
+  #summaryGroups .summary-category-head:has(.fixed-income-category-head) .position-category-arrow {
+    display: grid !important;
+    place-items: center !important;
+    flex: 0 0 27px !important;
+    width: 27px !important;
+    height: 27px !important;
+    min-height: 27px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border-radius: 8px !important;
+    line-height: 1 !important;
+  }
+
+  /* As três linhas têm alturas explícitas e idênticas em todas as classes.
+     O valor com descontos ocupa uma célula existente, sem criar linha extra. */
+  #summaryGroups .summary-category-toggle,
+  #summaryGroups .summary-category-toggle.fixed-income-category-head {
+    box-sizing: border-box !important;
+    grid-template-rows: 30px 43px 43px !important;
+    align-items: stretch !important;
+    align-content: start !important;
+  }
+  #summaryGroups .summary-category-toggle > .asset-category-title,
+  #summaryGroups .summary-category-toggle > .fixed-income-leading-group > .asset-category-title {
+    min-height: 30px !important;
+    height: 30px !important;
+    box-sizing: border-box !important;
+  }
+  #summaryGroups .summary-category-toggle > .asset-category-metric,
+  #summaryGroups .summary-category-toggle .fixed-income-discount-total {
+    box-sizing: border-box !important;
+    height: 43px !important;
+    min-height: 43px !important;
+    max-height: 43px !important;
+    align-self: stretch !important;
+    justify-content: space-between !important;
+    overflow: hidden !important;
+  }
+  #summaryGroups .summary-category-toggle .fixed-income-discount-total {
+    gap: 2px !important;
+    line-height: 1.12 !important;
+  }
+  #summaryGroups .summary-category-toggle .fixed-income-discount-total b {
+    margin-top: 2px !important;
+    line-height: 1.15 !important;
+  }
+}
+
+@media (max-width: 340px) {
+  #summaryGroups .summary-category-toggle,
+  #summaryGroups .summary-category-toggle.fixed-income-category-head {
+    grid-template-rows: 30px 43px 43px 43px !important;
+  }
+  #summaryGroups .summary-category-toggle > .asset-category-title,
+  #summaryGroups .summary-category-toggle > .fixed-income-leading-group > .asset-category-title {
+    height: 30px !important;
+    min-height: 30px !important;
+  }
+  #summaryGroups .summary-category-toggle > .asset-category-metric,
+  #summaryGroups .summary-category-toggle .fixed-income-discount-total {
+    height: 43px !important;
+    min-height: 43px !important;
+    max-height: 43px !important;
+  }
+}
+
+/* Logos na tabela aberta pelo card Posições no lucro/prejuízo. */
+#profitPositionsRows .asset-inline-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+#profitPositionsRows .asset-inline-label > span:last-child,
+#profitPositionsRows .asset-inline-label > a {
+  min-width: 0;
+}
+</style>
+
+
+<style id="v7-0-5-patrimony-class-icon-standard">
+/* Todas as classes patrimoniais usam o mesmo símbolo dourado de classe de Renda Fixa.
+   Logos de empresas/ativos individuais continuam sendo renderizados por assetLogoMarkup(). */
+.patrimony-class-name .patrimony-class-icon,
+.patrimony-category-title .patrimony-class-icon {
+  display: inline-grid !important;
+  place-items: center !important;
+  flex: 0 0 28px !important;
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 7px !important;
+  background: #303745 !important;
+  color: #d7b16e !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  font-weight: 800 !important;
+}
+body.light-theme .patrimony-class-name .patrimony-class-icon,
+body.light-theme .patrimony-category-title .patrimony-class-icon {
+  background: #e9edf3 !important;
+  color: #8b681e !important;
 }
 </style>
 

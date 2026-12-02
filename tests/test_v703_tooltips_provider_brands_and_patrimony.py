@@ -35,7 +35,7 @@ def test_launch_consolidation_chart_explains_net_amount_in_tooltip():
 def test_patrimony_lists_include_asset_logos_and_category_marks():
     renderer = block_after("function renderPatrimonyDashboard(){", "\nlet returnPageInitialized=")
     assert "assetLogoMarkup(item.ticker,item.tipo)" in renderer
-    assert "assetTypeIconMarkup(key)" in renderer
+    assert "assetClassIconMarkup(key)" in renderer
     assert "patrimony-asset-name" in renderer
     assert "patrimony-category-title" in renderer
 
@@ -58,6 +58,6 @@ def test_api_provider_logos_have_brand_fallback_when_remote_favicon_is_unavailab
 def test_v703_release_metadata():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert version == "7.0.4"
-    assert 'version: "7.0.4"' in compose
-    assert compose.count("v=7.0.4") == 2
+    assert version == "7.0.5"
+    assert 'version: "7.0.5"' in compose
+    assert compose.count("v=7.0.5") == 2
