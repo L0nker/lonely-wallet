@@ -3079,7 +3079,6 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
   .insight-recent-row > div { min-width: 0; }
   .insight-recent-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .insight-recent-row time { flex: 0 0 auto; font-size: 9px; }
-  .insight-recent-row .insight-recent-meta { font-size: 9px; line-height: 1.3; }
   .insight-ranking-split { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; gap: 12px !important; min-height: 0 !important; }
   .insight-ranking-column { min-width: 0 !important; width: 100%; }
   .insight-ranking-items { gap: 8px !important; }
@@ -4993,7 +4992,7 @@ function renderPositionInsights(rows){
   <article class="insight-card insight-recent-card">
    <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com lançamentos mais recentes na carteira.">i</span></div>
    <div class="insight-recent-list">
-    ${recentAssets.length?recentAssets.map(asset=>{const holding=recentHoldingFor(asset);return `<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span><div class="insight-recent-meta"><span class="insight-recent-quantity">Qtd. ${recentQuantityLabel(holding)}</span><span class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}</span></div></div><time>${recentDateLabel(asset.date)}</time></div>`;}).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
+    ${recentAssets.length?recentAssets.map(asset=>{const holding=recentHoldingFor(asset);return `<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><span class="insight-recent-quantity">Qtd. ${recentQuantityLabel(holding)}</span><span class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}</span><time>${recentDateLabel(asset.date)}</time></div>`;}).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
    </div>
   </article>
   <article class="insight-card">
@@ -5320,7 +5319,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   ['roe','ROE',i=>`<td data-col="roe">—</td>`],['margem_liquida','Margem Líquida',i=>`<td data-col="margem_liquida">—</td>`],
   ['margem_bruta','Margem Bruta',i=>`<td data-col="margem_bruta">—</td>`],['cagr_receitas','CAGR Receitas (5 anos)',i=>`<td data-col="cagr_receitas">—</td>`],['cagr_lucros','CAGR Lucros (5 anos)',i=>`<td data-col="cagr_lucros">—</td>`],
   ['portfolioPct','% Carteira',i=>{const confirmedValue=verifiedPositionCurrentValue(i),share=totalPortfolio&&confirmedValue!==null?confirmedValue/totalPortfolio*100:null;return `<td data-col="portfolioPct">${share===null?'<span class="muted">Dados incompletos</span>':portfolioShareTooltipMarkup(i,share,totalPortfolio)}</td>`;}],
-  ['idealPct','% Ideal',i=>{const ideal=idealPercentForAsset(i),current=verifiedPositionCurrentValue(i);if(ideal===null)return `<td data-col="idealPct"><span class="muted">Não configurada</span></td>`;if(current===null||!totalPortfolio){if(Object.prototype.hasOwnProperty.call(i,'summary_ideal_pct_cache'))return `<td data-col="idealPct">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</td>`;return `<td data-col="idealPct"><span class="muted">Dados incompletos</span></td>`;}const share=current/totalPortfolio*100;const hint=idealBalanceHint(current,share,ideal,totalPortfolio);const action=share>ideal+0.005?'sell':share<ideal-0.005?'buy':'neutral';return `<td data-col="idealPct"><span class="ideal-balance-hint" data-action="${action}" tabindex="0" role="note" aria-label="${escapeHTML(hint)}" data-hint="${escapeHTML(hint)}" onmouseenter="showIdealBalanceTooltip(event,this)" onmousemove="moveIdealBalanceTooltip(event,this)" onmouseleave="hideIdealBalanceTooltip()" onfocus="showIdealBalanceTooltip(event,this)" onblur="hideIdealBalanceTooltip()">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</span></td>`;}],
+  ['idealPct','% Ideal',i=>{const ideal=idealPercentForAsset(i),current=verifiedPositionCurrentValue(i);if(ideal===null)return `<td data-col="idealPct"><span class="muted">Não configurada</span></td>`;if(current===null||!totalPortfolio){if(Object.prototype.hasOwnProperty.call(i,'summary_ideal_pct_cache'))return `<td data-col="idealPct">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</td>`;return `<td data-col="idealPct"><span class="muted">Dados incompletos</span></td>`;}const share=current/totalPortfolio*100;const label=ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';return `<td data-col="idealPct">${idealBalanceTooltipMarkup(current,share,ideal,totalPortfolio,label)}</td>`;}],
   ['comprar','Comprar?',i=>{const ideal=idealPercentForAsset(i);if(ideal===null)return `<td data-col="comprar"><span class="muted">Meta não configurada</span></td>`;const decision=buyDecisionForAsset(i,totalPortfolio);if(decision===null)return `<td data-col="comprar"><span class="muted">Dados incompletos</span></td>`;return `<td data-col="comprar">${decision?'<span class="buy-yes">✓ Sim</span>':'<span class="buy-no">⊗ Não</span>'}</td>`;}]
  ];
  host.innerHTML=visibleCategories.map((cat,categoryIndex)=>{
@@ -5416,6 +5415,20 @@ function idealBalanceHint(assetValue,share,ideal,totalPortfolio){
  return `Quanto preciso aportar para atingir o balanceamento ideal?\n${brl(Math.max(0,amount))}`;
 }
 
+function idealBalanceTooltipMarkup(assetValue,share,ideal,totalPortfolio,label){
+ const safeLabel=String(label??'');
+ const numericIdeal=Number(ideal);
+ const hasIdeal=ideal!==null&&ideal!==undefined&&ideal!==''&&Number.isFinite(numericIdeal);
+ const hasMetrics=assetValue!==null&&assetValue!==undefined&&assetValue!==''&&Number.isFinite(Number(assetValue))&&Number(totalPortfolio)>0&&Number.isFinite(Number(share));
+ const hint=!hasIdeal
+  ?'Configure uma meta de Distribuição para calcular o aporte necessário.'
+  :!hasMetrics
+   ?'Dados insuficientes para calcular o aporte necessário.'
+   :idealBalanceHint(assetValue,share,numericIdeal,totalPortfolio);
+ const action=!hasIdeal||!hasMetrics?'neutral':Number(share)>numericIdeal+0.005?'sell':Number(share)<numericIdeal-0.005?'buy':'neutral';
+ return `<span class="ideal-balance-hint" data-action="${action}" tabindex="0" role="note" aria-label="${escapeHTML(hint)}" data-hint="${escapeHTML(hint)}" onmouseenter="showIdealBalanceTooltip(event,this)" onmousemove="moveIdealBalanceTooltip(event,this)" onmouseleave="hideIdealBalanceTooltip()" onfocus="showIdealBalanceTooltip(event,this)" onblur="hideIdealBalanceTooltip()">${escapeHTML(safeLabel)}</span>`;
+}
+
 function hideIdealBalanceTooltip(){
  const tip=document.getElementById('idealBalanceFloatingTooltip');
  if(tip)tip.remove();
@@ -5430,7 +5443,7 @@ function showIdealBalanceTooltip(event,el){
   document.body.appendChild(tip);
  }
  const action=el?.dataset?.action||'neutral';
- tip.className='variation-money-floating-tooltip '+(action==='sell'?'is-negative':action==='buy'?'is-positive':'is-neutral');
+ tip.className='ideal-balance-floating-tooltip '+(action==='sell'?'is-sell':action==='buy'?'is-buy':'is-neutral');
  tip.textContent=text;
  tip.style.visibility='hidden';
  tip.style.display='block';
@@ -5793,7 +5806,7 @@ function renderOpportunityModal(){
    <td class="ticker"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></td>
    <td>${brl(item.preco_medio)}</td>
    <td class="red">${brl(item.preco_atual)}</td>
-   <td>${portfolioShareTooltipMarkup(item,item.portfolioPct,item.portfolioTotal)}</td>
+   <td>${idealBalanceTooltipMarkup(verifiedPositionCurrentValue(item),item.portfolioPct,item.idealPct,item.portfolioTotal,Number(item.portfolioPct).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%')}</td>
    <td>${item.allocationNotConfigured?'Não configurada':pct(item.idealPct)}</td>
   </tr>`).join(''):rowEmpty(5,'Nenhuma oportunidade encontrada.');
  document.getElementById('opportunityPagination').innerHTML=totalPages>1
@@ -10181,7 +10194,6 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 .insight-recent-row>div{display:grid;gap:2px;min-width:0}
 .insight-recent-row b{font-size:13px;line-height:1.25}
 .insight-recent-row span,.insight-recent-row time{font-size:10px;color:var(--muted)}
-.insight-recent-row .insight-recent-meta{display:block;font-size:10px;line-height:1.25;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .insight-recent-row time{white-space:nowrap;font-variant-numeric:tabular-nums}
 .insight-recent-empty{font-size:11px;color:var(--muted);padding:12px 0}
 
@@ -13061,34 +13073,30 @@ body.light-theme .app-native-theme-tooltip {
 
 
 <style id="v7-0-29-recent-assets-meta-layout-fix">
-/* Card Últimos ativos lançados: identidade à esquerda, quantidade/valor em coluna
-   própria à direita e data no limite direito. Nenhum metadado fica abaixo do ticker. */
+/* Últimos ativos lançados: ticker, quantidade, valor e data em colunas horizontais. */
 .position-insights .insight-recent-card .insight-recent-list{
   display:grid!important;
   grid-template-columns:minmax(0,1fr)!important;
   align-content:start!important;
-  justify-content:initial!important;
   gap:0!important;
   min-height:0!important;
 }
 .position-insights .insight-recent-card .insight-recent-row{
   display:grid!important;
-  grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-columns:minmax(74px,1fr) auto auto auto!important;
   align-items:center!important;
-  column-gap:10px!important;
-  flex:0 0 auto!important;
+  column-gap:8px!important;
   min-width:0!important;
   min-height:0!important;
   height:auto!important;
-  padding:9px 0!important;
+  padding:10px 0!important;
 }
 .position-insights .insight-recent-card .insight-asset-copy{
   display:grid!important;
-  grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-columns:minmax(0,1fr)!important;
   grid-template-rows:auto auto!important;
   align-items:center!important;
   align-content:center!important;
-  column-gap:10px!important;
   row-gap:2px!important;
   min-width:0!important;
 }
@@ -13096,54 +13104,50 @@ body.light-theme .app-native-theme-tooltip {
   grid-column:1!important;
   grid-row:1!important;
   min-width:0!important;
+  white-space:nowrap!important;
 }
 .position-insights .insight-recent-card .insight-asset-copy>span:not(.asset-inline-label){
   grid-column:1!important;
   grid-row:2!important;
   min-width:0!important;
-}
-.position-insights .insight-recent-card .insight-recent-meta{
-  grid-column:2!important;
-  grid-row:1 / span 2!important;
-  display:grid!important;
-  grid-template-columns:minmax(0,1fr)!important;
-  align-content:center!important;
-  justify-items:end!important;
-  gap:2px!important;
-  min-width:0!important;
-  max-width:100%!important;
-  font-size:10px!important;
-  line-height:1.3!important;
-  text-align:right!important;
   white-space:nowrap!important;
-  font-variant-numeric:tabular-nums;
 }
-.position-insights .insight-recent-card .insight-recent-meta>span{
+.position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,
+.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value{
   display:block!important;
   min-width:0!important;
   max-width:100%!important;
+  justify-self:end!important;
+  align-self:center!important;
   overflow:hidden!important;
   text-overflow:ellipsis!important;
   white-space:nowrap!important;
+  font-size:9px!important;
+  line-height:1.3!important;
+  text-align:right!important;
+  font-variant-numeric:tabular-nums;
 }
 .position-insights .insight-recent-card .insight-recent-row>time{
-  align-self:start!important;
   justify-self:end!important;
+  align-self:center!important;
+  min-width:0!important;
   white-space:nowrap!important;
-  margin-top:2px!important;
-  flex:0 0 auto!important;
+  margin:0!important;
+  font-size:9px!important;
+  line-height:1.3!important;
+  text-align:right!important;
+  font-variant-numeric:tabular-nums;
 }
 @media(max-width:700px){
-  .position-insights .insight-recent-card .insight-recent-row{column-gap:7px!important;padding:8px 0!important}
-  .position-insights .insight-recent-card .insight-asset-copy{column-gap:7px!important}
-  .position-insights .insight-recent-card .insight-recent-meta{font-size:9px!important;line-height:1.3!important}
-  .position-insights .insight-recent-card .insight-recent-row>time{font-size:9px!important}
+  .position-insights .insight-recent-card .insight-recent-row{grid-template-columns:minmax(68px,1fr) auto auto auto!important;column-gap:6px!important;padding:9px 0!important}
+  .position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value,.position-insights .insight-recent-card .insight-recent-row>time{font-size:8.5px!important}
+  .position-insights .insight-recent-card .insight-recent-row .asset-inline-label{gap:5px!important}
 }
 @media(max-width:380px){
-  .position-insights .insight-recent-card .insight-recent-row{column-gap:5px!important}
-  .position-insights .insight-recent-card .insight-asset-copy{column-gap:5px!important}
-  .position-insights .insight-recent-card .insight-recent-meta{font-size:8px!important}
-  .position-insights .insight-recent-card .insight-recent-row>time{font-size:8px!important}
+  .position-insights .insight-recent-card .insight-recent-row{grid-template-columns:minmax(60px,1fr) auto auto auto!important;column-gap:4px!important}
+  .position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value,.position-insights .insight-recent-card .insight-recent-row>time{font-size:7.5px!important}
+  .position-insights .insight-recent-card .insight-recent-row .asset-inline-label{gap:4px!important}
+  .position-insights .insight-recent-card .insight-recent-row .asset-inline-label img{width:20px!important;height:20px!important}
 }
 </style>
 

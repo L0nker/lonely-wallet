@@ -33,46 +33,52 @@ def test_recent_assets_card_shows_current_position_quantity_and_value():
     assert "categoryKeyFromName(item?.tipo||item?.classe)===category" in block
     assert "const recentQuantityLabel=item=>" in block
     assert "const recentCurrentValueLabel=item=>" in block
-    assert 'class="insight-recent-meta"' in block
     assert 'class="insight-recent-quantity">Qtd. ${recentQuantityLabel(holding)}' in block
     assert 'class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}' in block
+    assert block.index('class="insight-recent-quantity"') < block.index('class="insight-recent-value"') < block.index('<time>')
+    assert '</div><span class="insight-recent-quantity">' in block
 
 
-def test_recent_asset_position_meta_is_displayed_to_the_right_of_asset_identity():
+def test_recent_asset_quantity_value_and_date_share_one_horizontal_row():
     assert 'id="v7-0-29-recent-assets-meta-layout-fix"' in HTML
-    assert ".insight-asset-copy{\n  display:grid!important;\n  grid-template-columns:minmax(0,1fr) auto!important;" in HTML
-    assert ".insight-asset-copy>.asset-inline-label{\n  grid-column:1!important;" in HTML
-    assert ".insight-recent-meta{\n  grid-column:2!important;\n  grid-row:1 / span 2!important;\n  display:grid!important;" in HTML
-    assert "justify-items:end!important;" in HTML
-    assert "text-align:right!important;" in HTML
-    assert "white-space:nowrap!important;" in HTML
-    assert "height:auto!important;" in HTML
-    assert "grid-template-columns:minmax(0,1fr) auto!important;" in HTML
+    style = HTML[HTML.index('<style id="v7-0-29-recent-assets-meta-layout-fix">'):HTML.index('</style>', HTML.index('<style id="v7-0-29-recent-assets-meta-layout-fix">'))]
+    assert 'grid-template-columns:minmax(74px,1fr) auto auto auto!important;' in style
+    assert 'grid-template-columns:minmax(68px,1fr) auto auto auto!important;' in style
+    assert '.insight-recent-row>.insight-recent-quantity' in style
+    assert '.insight-recent-row>.insight-recent-value' in style
+    assert '.insight-recent-row>time' in style
+    assert 'align-items:center!important;' in style
+    assert 'white-space:nowrap!important;' in style
+    assert '@media(max-width:700px)' in style
+    assert '@media(max-width:380px)' in style
 
 
 def test_release_version_remains_729():
     assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.29"
 
 
-def test_portfolio_share_tooltip_is_shared_by_asset_rows_and_buy_opportunities():
-    helper_start = HTML.index("function portfolioShareMoneyHint(")
-    helper_end = HTML.index("\nfunction categoryProfitabilitySummary", helper_start)
+def test_opportunity_portfolio_cell_uses_the_green_ideal_balance_apport_tooltip():
+    helper_start = HTML.index("function idealBalanceTooltipMarkup(")
+    helper_end = HTML.index("\nfunction hideIdealBalanceTooltip", helper_start)
     helper = HTML[helper_start:helper_end]
-    assert "Quanto ${pct(share)} representa na carteira?" in helper
-    assert "${brl(value)} de ${brl(total)}" in helper
-    assert 'class="portfolio-share-money-trigger variation-money-trigger"' in helper
-    assert 'showVariationMoneyTooltip(event,this)' in helper
-    assert 'moveVariationMoneyTooltip(event,this)' in helper
-    assert 'hideVariationMoneyTooltip()' in helper
-    assert 'tabindex="0"' in helper
+    assert "idealBalanceHint(assetValue,share,numericIdeal,totalPortfolio)" in helper
+    assert "Quanto preciso aportar para atingir o balanceamento ideal?" in HTML
+    assert 'class=\"ideal-balance-hint\"' in helper
+    assert 'showIdealBalanceTooltip(event,this)' in helper
+    assert 'moveIdealBalanceTooltip(event,this)' in helper
+    assert 'data-action=\"${action}\"' in helper
+    assert "action==='buy'?'is-buy'" in HTML
+    assert "const hasMetrics=assetValue!==null" in helper
+    assert "!hasIdeal||!hasMetrics?'neutral'" in helper
+    assert '.ideal-balance-floating-tooltip.is-buy{border-color:#12c98b;color:#12c98b}' in HTML
 
-    asset_cell = HTML[HTML.index("['portfolioPct','% Carteira'"):HTML.index("['idealPct','% Ideal'")]
-    assert "portfolioShareTooltipMarkup(i,share,totalPortfolio)" in asset_cell
+    asset_cell = HTML[HTML.index("['idealPct','% Ideal'"):HTML.index("['comprar','Comprar?'")]
+    assert "idealBalanceTooltipMarkup(current,share,ideal,totalPortfolio,label)" in asset_cell
 
     opportunity_start = HTML.index("function renderOpportunityModal(){")
     opportunity_end = HTML.index("\nfunction changeOpportunityPage", opportunity_start)
     opportunity = HTML[opportunity_start:opportunity_end]
-    assert "portfolioShareTooltipMarkup(item,item.portfolioPct,item.portfolioTotal)" in opportunity
+    assert "idealBalanceTooltipMarkup(verifiedPositionCurrentValue(item),item.portfolioPct,item.idealPct,item.portfolioTotal" in opportunity
 
 
 def test_opportunity_portfolio_percentage_uses_the_same_verified_total_as_asset_rows():
