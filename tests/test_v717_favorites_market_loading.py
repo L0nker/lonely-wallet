@@ -17,7 +17,7 @@ def block_after(text, start, end):
 
 def test_favorite_quote_has_source_tooltip_without_caption_or_help_cursor():
     helper = block_after(HTML, 'function favoritePriceMarkup(', 'function favoriteMetricValue(')
-    assert 'Tipo de cotação:' in helper
+    assert 'Tipo de cotação:' not in helper
     assert 'Fonte:' in helper
     assert 'Data e hora:' in helper
     assert 'data-hint=' in helper
@@ -97,9 +97,12 @@ def test_currency_12m_parser_ui_and_yahoo_batch_fallback_are_source_grounded():
 def test_initial_loading_waits_for_dashboard_payload_and_empty_or_failed_pages_explain_state():
     boot = block_after(HTML, 'async function detectDashboardBoot()', 'function dashboardRetryDelay(')
     assert 'dashboardBootLoaderVisible=true' in boot
-    assert "setDashboardDataWait('Carregando dados salvos da carteira…',true)" in boot
+    assert 'setDashboardDataWait(' not in boot
+    assert 'dashboardCacheWaitTimer' in HTML
     refresh = block_after(HTML, 'async function refresh(){', '\n\n\nfunction categoryKeyFromName')
     assert 'dashboardPayloadReady(state)' in refresh
+    assert '},700)' in refresh
+    assert '<body>' in HTML and '<body class="dashboard-wait-lock">' not in HTML
     assert 'showDashboardDataError' in HTML
     assert 'A consulta inicial falhou após três tentativas' in HTML
     allocation = block_after(HTML, 'function renderAllocationChart(){', 'function renderLaunchConsolidation(){')
@@ -114,10 +117,10 @@ def test_initial_loading_waits_for_dashboard_payload_and_empty_or_failed_pages_e
 
 
 def test_release_metadata_matches_v717():
-    assert VERSION == '7.0.17'
+    assert VERSION == '7.0.18'
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert 'version: "7.0.17"' in compose
+    assert 'version: "7.0.18"' in compose
     assert status['application_version'] == VERSION
 
 

@@ -333,65 +333,72 @@ def _checkpoint_dashboard_cache_sources():
 
 
 def _read_dashboard_snapshot():
-    """Carrega apenas um snapshot completo que ainda corresponde aos dados persistidos."""
+    """Load the last complete wallet snapshot from SQLite, even when stale.
+
+    The browser can render this immediately and request a background refresh.
+    Database changes no longer make the only available snapshot disappear.
+    """
+    cached = _wallet_snapshot_get('dashboard')
+    if cached:
+        payload = cached.get('payload') or {}
+        if isinstance(payload, dict) and isinstance(payload.get('itens'), list):
+            updated_at = float(cached.get('updated_at') or 0)
+            return {
+                'payload': payload,
+                'saved_at': datetime.fromtimestamp(updated_at, TZ).isoformat(timespec='seconds') if updated_at else '',
+                'age_seconds': max(0, int(time.time() - updated_at)) if updated_at else 0,
+                'needs_refresh': True,
+                'source': cached.get('source') or 'SQLite'
+            }
+    # One-time migration fallback for installations that still have the legacy
+    # JSON cache but have not yet generated the new SQLite snapshot.
     try:
         cache_path = active_dashboard_cache_path()
         with DASHBOARD_CACHE_LOCK:
             with open(cache_path, 'r', encoding='utf-8') as handle:
                 record = json.load(handle)
-            if not isinstance(record, dict) or record.get('format') != DASHBOARD_CACHE_FORMAT:
-                # A troca de contrato invalida snapshots antigos, inclusive campos
-                # de recursos aposentados que não devem continuar persistidos em cache.
-                try:
-                    os.unlink(cache_path)
-                except FileNotFoundError:
-                    pass
-                return None
-        if record.get('signature') != _dashboard_cache_signature():
+        if not isinstance(record, dict):
             return None
         payload = record.get('payload')
         if not isinstance(payload, dict) or not isinstance(payload.get('itens'), list):
             return None
+        saved_epoch = float(record.get('saved_at_epoch') or time.time())
+        _wallet_snapshot_store('dashboard', payload, source='Migração do cache JSON')
         return {
             'payload': payload,
             'saved_at': str(record.get('saved_at') or ''),
-            'age_seconds': max(0, int(time.time() - float(record.get('saved_at_epoch') or time.time())))
+            'age_seconds': max(0, int(time.time() - saved_epoch)),
+            'needs_refresh': True,
+            'source': 'Cache legado'
         }
     except (OSError, ValueError, TypeError, json.JSONDecodeError):
         return None
 
 
 def _write_dashboard_snapshot(payload):
-    """Grava atomicamente o resultado completo; nunca publica dados parciais."""
-    if not isinstance(payload, dict):
+    """Persist the last complete dashboard payload in the active wallet SQLite DB."""
+    if not isinstance(payload, dict) or not isinstance(payload.get('itens'), list):
         return ''
-    _checkpoint_dashboard_cache_sources()
     saved_at = datetime.now(TZ).isoformat(timespec='seconds')
-    record = {
-        'format': DASHBOARD_CACHE_FORMAT,
-        'saved_at': saved_at,
-        'saved_at_epoch': time.time(),
-        'signature': _dashboard_cache_signature(),
-        'payload': payload
+    # Dashboard snapshots contain derived totals, operations, current positions,
+    # paid/forecast dividends and current market values. They are wallet-scoped
+    # because active_db_path() resolves to the selected user's wallet database.
+    if not _wallet_snapshot_store('dashboard', payload, source='Dashboard'):
+        raise sqlite3.OperationalError('Não foi possível salvar o snapshot da carteira no SQLite.')
+    durable = _wallet_snapshot_get('dashboard')
+    saved_payload = durable.get('payload') if durable and isinstance(durable.get('payload'), dict) else payload
+    # Separate keys let each page render its own last-known values immediately;
+    # the complete dashboard remains the canonical, wallet-scoped snapshot.
+    sidecars = {
+        'positions': {key: saved_payload.get(key) for key in ('itens', 'resumo', 'alocacao') if key in saved_payload},
+        'calculated-totals': {key: saved_payload.get(key) for key in ('resumo', 'proventos_dashboard', 'aportes_mensais', 'proventos_mensais') if key in saved_payload},
+        'proventos-dashboard': saved_payload.get('proventos_dashboard') or {},
+        'operations-history': {key: saved_payload.get(key) for key in ('operacoes', 'agendadas', 'proventos', 'saldos_importados', 'data_base_snapshot') if key in saved_payload},
+        'historical-data': {key: saved_payload.get(key) for key in ('rentabilidade_historica', 'rentabilidade_por_tipo', 'performance_history_signature') if key in saved_payload}
     }
-    cache_path = active_dashboard_cache_path()
-    directory = os.path.dirname(cache_path) or '.'
-    os.makedirs(directory, exist_ok=True)
-    tmp_path = cache_path + '.tmp'
-    with DASHBOARD_CACHE_LOCK:
-        try:
-            with open(tmp_path, 'w', encoding='utf-8') as handle:
-                json.dump(record, handle, ensure_ascii=False, separators=(',', ':'))
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.chmod(tmp_path, 0o600)
-            os.replace(tmp_path, cache_path)
-        finally:
-            try:
-                if os.path.exists(tmp_path):
-                    os.remove(tmp_path)
-            except OSError:
-                pass
+    for key, value in sidecars.items():
+        if isinstance(value, dict) and value:
+            _wallet_snapshot_store(key, value, source='Dashboard SQLite')
     return saved_at
 
 
@@ -727,6 +734,147 @@ def _api_cache_store(cache_key, provider, endpoint, payload, status_code, ttl, s
         if connection is not None:
             connection.close()
 
+
+
+def _snapshot_merge_valid(old, new):
+    """Merge a successful snapshot without erasing last-known valid fields.
+
+    Empty/null payload pieces are treated as missing data. A source must provide
+    a non-empty, successful payload before it can replace a persisted value.
+    Explicit numeric zero remains valid and is preserved.
+    """
+    if isinstance(old, dict) and isinstance(new, dict):
+        merged = dict(old)
+        for key, value in new.items():
+            if value is None or value == '' or value == [] or value == {}:
+                continue
+            if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
+                merged[key] = _snapshot_merge_valid(merged[key], value)
+            else:
+                merged[key] = value
+        return merged
+    if new is None or new == '' or new == [] or new == {}:
+        return old
+    return new
+
+
+def _wallet_snapshot_get(cache_key):
+    """Read a durable last-valid snapshot from this user's active wallet DB."""
+    connection = None
+    try:
+        connection = _api_cache_connection()
+        row = connection.execute(
+            'SELECT payload_json,updated_at,source FROM wallet_snapshot_cache WHERE cache_key=?',
+            (str(cache_key),)
+        ).fetchone()
+        if not row:
+            return None
+        payload = json.loads(row[0] or '{}')
+        if not isinstance(payload, dict):
+            return None
+        return {
+            'payload': payload,
+            'updated_at': float(row[1] or 0),
+            'source': str(row[2] or '')
+        }
+    except (sqlite3.Error, ValueError, TypeError, OSError):
+        return None
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+def _wallet_snapshot_store(cache_key, payload, source=''):
+    """Persist only successful snapshots; preserve every previously valid field."""
+    if not isinstance(payload, dict) or payload.get('ok') is False or payload.get('erro'):
+        return False
+    if not payload:
+        return False
+    connection = None
+    try:
+        connection = _api_cache_connection()
+        row = connection.execute(
+            'SELECT payload_json FROM wallet_snapshot_cache WHERE cache_key=?',
+            (str(cache_key),)
+        ).fetchone()
+        old = {}
+        if row and row[0]:
+            try:
+                parsed = json.loads(row[0])
+                if isinstance(parsed, dict):
+                    old = parsed
+            except (ValueError, TypeError):
+                old = {}
+        if str(cache_key) == 'dashboard':
+            merged = dict(payload)
+            # Reconcile per-asset values so a provider timeout cannot erase a
+            # previously valid price, indicator or institutional balance.
+            old_items = {str(item.get('ticker') or '').strip().upper(): item
+                         for item in (old.get('itens') or []) if isinstance(item, dict) and item.get('ticker')}
+            current_items = []
+            for item in (payload.get('itens') or []):
+                if not isinstance(item, dict):
+                    continue
+                ticker = str(item.get('ticker') or '').strip().upper()
+                previous = old_items.get(ticker, {})
+                current = _snapshot_merge_valid(previous, item) if previous else dict(item)
+                # Distinguish a retained quote from a fresh quote. The old
+                # number remains usable, but its provenance is explicitly stale.
+                if previous and item.get('preco_atual') in (None, '') and previous.get('preco_atual') not in (None, ''):
+                    # Keep the complete last valid market valuation, not the
+                    # temporary cost-average fallback produced by a failed quote.
+                    for field in ('preco_atual', 'valor_atual', 'lucro', 'lucro_pct',
+                                  'variacao_valor', 'variacao_pct', 'pluggy_retorno_pct',
+                                  'pluggy_retorno_valor', 'cotacao_ultima_atualizacao'):
+                        if previous.get(field) not in (None, ''):
+                            current[field] = previous[field]
+                    current['cotacao_referencia_disponivel'] = bool(previous.get('cotacao_referencia_disponivel') or previous.get('cotacao_disponivel') or previous.get('cotacao_desatualizada'))
+                    current['cotacao_disponivel'] = False
+                    current['cotacao_desatualizada'] = True
+                    current['rentabilidade_parcial'] = bool(previous.get('rentabilidade_parcial', False))
+                    current['valor_atual_origem'] = 'Última cotação válida (cache persistente)'
+                    current['cotacao_origem'] = 'Última cotação válida (cache persistente)'
+                current_items.append(current)
+            if isinstance(payload.get('itens'), list):
+                merged['itens'] = current_items
+                # Recompute totals from the reconciled asset values so the
+                # dashboard total never falls to the cost-average fallback.
+                invested_total = round(sum(float(item.get('investido') or 0) for item in current_items), 2)
+                current_total = round(sum(float(item.get('valor_atual') or 0) for item in current_items), 2)
+                summary = dict(merged.get('resumo') or {})
+                summary.update({'investido': invested_total, 'atual': current_total,
+                                'lucro': round(current_total - invested_total, 2),
+                                'lucro_pct': round((current_total / invested_total - 1) * 100, 2) if invested_total else 0.0,
+                                'ativos': len(current_items)})
+                merged['resumo'] = summary
+                allocation = {}
+                for item in current_items:
+                    key = str(item.get('tipo') or 'outros')
+                    allocation[key] = round(allocation.get(key, 0.0) + float(item.get('valor_atual') or 0), 2)
+                merged['alocacao'] = allocation
+            # A newly computed summary remains authoritative when it is complete.
+            # Empty history objects during asynchronous reconstruction are not.
+            if payload.get('performance_history_pending'):
+                for field in ('rentabilidade_historica', 'rentabilidade_por_tipo'):
+                    if not payload.get(field) and old.get(field):
+                        merged[field] = old[field]
+            # Sidecars keep the variable datasets addressable by domain as well.
+        else:
+            merged = _snapshot_merge_valid(old, payload)
+        encoded = json.dumps(merged, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+        now = time.time()
+        connection.execute(
+            "INSERT INTO wallet_snapshot_cache(cache_key,payload_json,updated_at,source) VALUES(?,?,?,?) ON CONFLICT(cache_key) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at,source=excluded.source",
+            (str(cache_key), encoded, now, str(source or ''))
+        )
+        connection.commit()
+        return True
+    except (sqlite3.Error, TypeError, ValueError, OSError) as exc:
+        app.logger.warning('Não foi possível persistir o snapshot %s: %s', cache_key, exc)
+        return False
+    finally:
+        if connection is not None:
+            connection.close()
 
 def _api_cache_delete(cache_key):
     """Remove a malformed cached response so it cannot hide a later valid reply."""
@@ -1601,6 +1749,13 @@ def init_db():
       PRIMARY KEY(tipo,ticker)
     );
     CREATE INDEX IF NOT EXISTS idx_favorite_market_cache_updated ON favorite_market_cache(updated_at);
+    CREATE TABLE IF NOT EXISTS wallet_snapshot_cache (
+      cache_key TEXT PRIMARY KEY,
+      payload_json TEXT NOT NULL,
+      updated_at REAL NOT NULL,
+      source TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_wallet_snapshot_cache_updated ON wallet_snapshot_cache(updated_at);
     -- Standalone goals are retired; legacy goal/favorites tables are removed by the cleanup migration below.
     CREATE TABLE IF NOT EXISTS distribuicao_alvo (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -5390,25 +5545,35 @@ def _quote_candle_date(value):
 
 
 def _load_last_valid_quote(ticker):
-    """Retorna a última cotação válida persistida, identificada como desatualizada."""
-    try:
-        with QUOTE_HISTORY_LOCK:
-            with open(QUOTE_HISTORY_PATH, 'r', encoding='utf-8') as handle:
-                records = json.load(handle)
-        record = records.get(str(ticker or '').upper()) if isinstance(records, dict) else None
-        if not isinstance(record, dict):
-            return {}
-        price = float(record.get('regularMarketPrice') or 0)
-        if not math.isfinite(price) or price <= 0:
-            return {}
-        record = dict(record)
-        record['regularMarketPrice'] = price
-        record['quoteIsStale'] = True
-        record['quoteLastUpdated'] = record.get('quoteLastUpdated')
-        record['quoteProvider'] = record.get('quoteProvider') or 'Última cotação salva'
-        return record
-    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+    """Retorna a última cotação válida do SQLite, identificada como desatualizada."""
+    symbol = str(ticker or '').upper()
+    cached = _wallet_snapshot_get('quote:' + symbol)
+    record = cached.get('payload') if cached else None
+    if not isinstance(record, dict):
+        # Migração transparente do arquivo JSON usado por versões anteriores.
+        try:
+            with QUOTE_HISTORY_LOCK:
+                with open(QUOTE_HISTORY_PATH, 'r', encoding='utf-8') as handle:
+                    records = json.load(handle)
+            record = records.get(symbol) if isinstance(records, dict) else None
+            if isinstance(record, dict):
+                _wallet_snapshot_store('quote:' + symbol, record, source='Migração do cache de cotações')
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            record = None
+    if not isinstance(record, dict):
         return {}
+    try:
+        price = float(record.get('regularMarketPrice') or 0)
+    except (TypeError, ValueError):
+        return {}
+    if not math.isfinite(price) or price <= 0:
+        return {}
+    record = dict(record)
+    record['regularMarketPrice'] = price
+    record['quoteIsStale'] = True
+    record['quoteLastUpdated'] = record.get('quoteLastUpdated')
+    record['quoteProvider'] = record.get('quoteProvider') or 'Última cotação salva'
+    return record
 
 
 def cotacao_cacheada(ticker):
@@ -5426,7 +5591,7 @@ def cotacao_cacheada(ticker):
 
 
 def _save_last_valid_quote(ticker, quote):
-    """Persiste somente preços positivos e finitos, sem sobrescrever cache válido por falha."""
+    """Persiste somente preços positivos e finitos no SQLite e mantém o fallback legado."""
     try:
         price = _first_positive_price(quote.get('regularMarketPrice'), quote.get('close'), quote.get('price'))
         if price <= 0:
@@ -5437,6 +5602,11 @@ def _save_last_valid_quote(ticker, quote):
             'quoteLastUpdated': _quote_updated_at(quote) or (None if quote.get('quoteIsStale') else datetime.now(TZ).isoformat(timespec='seconds')),
             'longName': quote.get('longName') or quote.get('shortName') or str(ticker).upper(),
         }
+        symbol = str(ticker).upper()
+        stored = _wallet_snapshot_store('quote:' + symbol, record, source=record['quoteProvider'])
+        if stored:
+            return
+        # Preserve quote availability even when the SQLite cache is temporarily busy.
         with QUOTE_HISTORY_LOCK:
             os.makedirs(os.path.dirname(QUOTE_HISTORY_PATH) or '.', exist_ok=True)
             try:
@@ -5446,14 +5616,14 @@ def _save_last_valid_quote(ticker, quote):
                     records = {}
             except (OSError, ValueError, json.JSONDecodeError):
                 records = {}
-            records[str(ticker).upper()] = record
+            records[symbol] = record
             temporary = QUOTE_HISTORY_PATH + '.tmp'
             with open(temporary, 'w', encoding='utf-8') as handle:
                 json.dump(records, handle, ensure_ascii=False, separators=(',', ':'))
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, QUOTE_HISTORY_PATH)
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, sqlite3.Error):
         # Falha no cache persistente não deve interromper a consulta da carteira.
         pass
 
@@ -5645,17 +5815,25 @@ def _fallback_market_quote(ticker):
 
 
 def _load_sgs_cache_from_disk():
-    """Load validated SGS series from the persistent /data cache once per process."""
+    """Load validated SGS series from wallet SQLite, with legacy JSON migration."""
     global SGS_CACHE_LOADED
     with SGS_CACHE_LOCK:
         if SGS_CACHE_LOADED:
             return
         SGS_CACHE_LOADED = True
+        cached_snapshot = _wallet_snapshot_get('macro:sgs')
+        raw = cached_snapshot.get('payload') if cached_snapshot else None
+        if not isinstance(raw, dict):
+            try:
+                if os.path.isfile(SGS_CACHE_PATH) and os.path.getsize(SGS_CACHE_PATH) <= 12 * 1024 * 1024:
+                    with open(SGS_CACHE_PATH, 'r', encoding='utf-8') as handle:
+                        raw = json.load(handle)
+                    if isinstance(raw, dict):
+                        _wallet_snapshot_store('macro:sgs', raw, source='Migração do cache SGS JSON')
+            except (OSError, ValueError, TypeError) as exc:
+                app.logger.warning('Não foi possível carregar o cache legado SGS: %s', type(exc).__name__)
+                raw = None
         try:
-            if not os.path.isfile(SGS_CACHE_PATH) or os.path.getsize(SGS_CACHE_PATH) > 12 * 1024 * 1024:
-                return
-            with open(SGS_CACHE_PATH, 'r', encoding='utf-8') as handle:
-                raw = json.load(handle)
             entries = raw.get('series', {}) if isinstance(raw, dict) else {}
             if not isinstance(entries, dict):
                 return
@@ -5705,7 +5883,9 @@ def _persist_sgs_cache():
                 }
             except (TypeError, ValueError, IndexError):
                 continue
-        payload = json.dumps({'version': 1, 'series': entries}, ensure_ascii=False, separators=(',', ':'))
+        snapshot_payload = {'version': 1, 'series': entries}
+        _wallet_snapshot_store('macro:sgs', snapshot_payload, source='Banco Central do Brasil · SGS')
+        payload = json.dumps(snapshot_payload, ensure_ascii=False, separators=(',', ':'))
         directory = os.path.dirname(SGS_CACHE_PATH) or '.'
         os.makedirs(directory, exist_ok=True)
         tmp_path = SGS_CACHE_PATH + f'.tmp-{os.getpid()}-{threading.get_ident()}'
@@ -7548,8 +7728,18 @@ def delete_operacao(op_id):
 
 @app.route('/api/proventos', methods=['GET'])
 def proventos():
-    rows = db().execute('SELECT * FROM proventos ORDER BY data DESC,id DESC').fetchall()
-    return jsonify(itens=[dict(r) for r in rows])
+    try:
+        rows = db().execute('SELECT * FROM proventos ORDER BY data DESC,id DESC').fetchall()
+        payload = {'itens': [dict(r) for r in rows]}
+        _wallet_snapshot_store('proventos:manual', payload, source='SQLite · lançamentos manuais')
+        return jsonify(payload)
+    except sqlite3.Error:
+        cached = _wallet_snapshot_get('proventos:manual')
+        if cached and isinstance(cached.get('payload'), dict):
+            payload = dict(cached['payload'])
+            payload['cache_info'] = {'cached': True, 'stale': True, 'updated_at': datetime.fromtimestamp(cached.get('updated_at') or 0, TZ).isoformat(timespec='seconds')}
+            return jsonify(payload)
+        raise
 
 
 @app.route('/api/proventos/sincronizar', methods=['POST'])
@@ -8101,7 +8291,9 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
         else:
             variation_value = None
             variation_pct = None
-            profitability_pct = None if kind == 'renda_fixa' else 0.0
+            # Sem cotação/valuation utilizável, rentabilidade é desconhecida.
+            # Não publicar 0% como se fosse resultado efetivamente calculado.
+            profitability_pct = None
             net_profit_value = None
         if kind == 'renda_fixa' and fixed_calc_ok:
             display_price = price
@@ -10412,9 +10604,8 @@ def _benchmark_latest_month(points):
 
 
 
-@app.route('/api/benchmarks')
-def api_benchmarks():
-    """Séries mensais com prioridade de fontes e procedência explícita; sem interpolação."""
+def _build_benchmarks_snapshot():
+    """Build benchmark series from official/market providers; never interpolate."""
     today = datetime.now(TZ).date()
     # A página de Rentabilidade precisa disponibilizar o histórico integral de cada
     # benchmark, independentemente da data da primeira operação da carteira.
@@ -10424,8 +10615,6 @@ def api_benchmarks():
     end = today
     cache_key = requested_start.isoformat()
     cached = BENCHMARK_CACHE.get(cache_key)
-    if cached and time.time() - cached['time'] < BENCHMARK_CACHE_TTL:
-        return jsonify(cached['data'])
 
     series = {}
     source_map = {}
@@ -10588,7 +10777,66 @@ def api_benchmarks():
             'IVVB11': 'IVVB11 é um ETF, não um índice. Usa fechamento ajustado quando o provedor oferece esse campo.'
         }
     }
+    # Se uma fonte falhar em uma atualização, mantenha a última série válida
+    # em vez de apagar a série ou substituir seu valor por indisponível.
+    previous = _wallet_snapshot_get('benchmarks:' + cache_key)
+    if previous and isinstance(previous.get('payload'), dict):
+        prior_payload = previous['payload']
+        result = _snapshot_merge_valid(prior_payload, result)
+        series_payload = result.get('series') if isinstance(result.get('series'), dict) else {}
+        unavailable_payload = result.get('unavailable') if isinstance(result.get('unavailable'), list) else []
+        result['unavailable'] = [code for code in unavailable_payload if code not in series_payload]
+        result['cache_info'] = {'persistido': True, 'atualizado_em': previous.get('updated_at'), 'fonte': previous.get('source') or 'SQLite'}
+    else:
+        result['cache_info'] = {'persistido': False}
+    _wallet_snapshot_store('benchmarks:' + cache_key, result, source='BCB/IBGE/Dados B3/Yahoo Finance')
     BENCHMARK_CACHE[cache_key] = {'time': time.time(), 'data': result}
+    return result
+
+BENCHMARK_REFRESH_LOCK = threading.RLock()
+BENCHMARK_REFRESH_RUNNING = False
+
+def _queue_benchmarks_refresh():
+    global BENCHMARK_REFRESH_RUNNING
+    with BENCHMARK_REFRESH_LOCK:
+        if BENCHMARK_REFRESH_RUNNING:
+            return False
+        BENCHMARK_REFRESH_RUNNING = True
+    context = contextvars.copy_context()
+    def worker():
+        global BENCHMARK_REFRESH_RUNNING
+        try:
+            with app.app_context():
+                result = _build_benchmarks_snapshot()
+                if isinstance(result, dict):
+                    BENCHMARK_CACHE['1990-01-01'] = {'time': time.time(), 'data': result}
+        except Exception:
+            app.logger.exception('Falha ao atualizar benchmarks em segundo plano; cache válido preservado.')
+        finally:
+            with BENCHMARK_REFRESH_LOCK:
+                BENCHMARK_REFRESH_RUNNING = False
+    threading.Thread(target=lambda: context.run(worker), name='benchmarks-refresh', daemon=True).start()
+    return True
+
+@app.route('/api/benchmarks')
+def api_benchmarks():
+    cache_key = '1990-01-01'
+    cached = _wallet_snapshot_get('benchmarks:' + cache_key)
+    force = str(request.args.get('refresh') or '').strip().lower() in ('1', 'true', 'sim')
+    if cached and isinstance(cached.get('payload'), dict) and not force:
+        age = max(0, time.time() - float(cached.get('updated_at') or 0))
+        payload = dict(cached['payload'])
+        payload['cache_info'] = {
+            'persistido': True, 'stale': age >= BENCHMARK_CACHE_TTL,
+            'atualizando': age >= BENCHMARK_CACHE_TTL,
+            'updated_at': datetime.fromtimestamp(cached.get('updated_at') or time.time(), TZ).isoformat(timespec='seconds'),
+            'age_seconds': int(age)
+        }
+        BENCHMARK_CACHE[cache_key] = {'time': float(cached.get('updated_at') or time.time()), 'data': payload}
+        if age >= BENCHMARK_CACHE_TTL:
+            _queue_benchmarks_refresh()
+        return jsonify(payload)
+    result = _build_benchmarks_snapshot()
     return jsonify(result)
 
 def _performance_history_signature(inputs):
@@ -10632,38 +10880,26 @@ def _compute_performance_history(inputs):
 
 
 def _persist_performance_history_snapshot(signature, result):
-    """Atualiza só os campos históricos se o snapshot ainda for da mesma carteira."""
-    try:
-        with DASHBOARD_CACHE_LOCK:
-            with open(active_dashboard_cache_path(), 'r', encoding='utf-8') as handle:
-                record = json.load(handle)
-            if not isinstance(record, dict) or record.get('format') != DASHBOARD_CACHE_FORMAT:
-                return False
-            payload = record.get('payload')
-            if not isinstance(payload, dict) or payload.get('performance_history_signature') != signature:
-                return False
-            if record.get('signature') != _dashboard_cache_signature():
-                return False
-            payload.update(result)
-            payload['performance_history_pending'] = False
-            integrity = payload.setdefault('integridade_dados', {})
-            integrity['historico_precos'] = result['rentabilidade_historica'].get('fontes_historico', {})
-            record['payload'] = payload
-            tmp_path = active_dashboard_cache_path() + '.tmp'
-            with open(tmp_path, 'w', encoding='utf-8') as handle:
-                json.dump(record, handle, ensure_ascii=False, separators=(',', ':'))
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.chmod(tmp_path, 0o600)
-            os.replace(tmp_path, active_dashboard_cache_path())
-            return True
-    except (FileNotFoundError, WalletDeletionInProgress):
-        # A carteira pode ser excluída enquanto o worker calcula o histórico.
-        # O snapshot é cache descartável: não recriar o diretório apagado nem
-        # emitir um falso alerta de falha quando a exclusão venceu a corrida.
+    """Persist history separately and merge it into the last wallet snapshot."""
+    if not isinstance(result, dict):
         return False
-    except (OSError, ValueError, TypeError, RuntimeError, json.JSONDecodeError, sqlite3.Error) as exc:
-        app.logger.warning('Não foi possível atualizar o cache com o histórico patrimonial: %s', exc)
+    cache_key = 'performance-history:' + str(signature)
+    if not _wallet_snapshot_store(cache_key, result, source='Histórico patrimonial'):
+        return False
+    try:
+        cached = _wallet_snapshot_get('dashboard')
+        if not cached or not isinstance(cached.get('payload'), dict):
+            return True
+        payload = dict(cached['payload'])
+        if payload.get('performance_history_signature') != signature:
+            return True
+        payload.update(result)
+        payload['performance_history_pending'] = False
+        integrity = payload.setdefault('integridade_dados', {})
+        integrity['historico_precos'] = result.get('rentabilidade_historica', {}).get('fontes_historico', {})
+        return _wallet_snapshot_store('dashboard', payload, source='Dashboard + histórico')
+    except (OSError, ValueError, TypeError, RuntimeError, sqlite3.Error) as exc:
+        app.logger.warning('Não foi possível atualizar o cache SQLite com o histórico patrimonial: %s', exc)
         return False
 
 
@@ -10707,6 +10943,15 @@ def _performance_history_worker(initial_inputs, initial_signature):
 
 def _queue_performance_history(inputs):
     signature = _performance_history_signature(inputs)
+    persisted = _wallet_snapshot_get('performance-history:' + signature)
+    if persisted and isinstance(persisted.get('payload'), dict):
+        with PERFORMANCE_HISTORY_LOCK:
+            _performance_history_state().update({
+                'status': 'ready', 'signature': signature, 'pending_signature': '',
+                'result': persisted['payload'], 'error': '',
+                'updated_at': datetime.fromtimestamp(persisted.get('updated_at') or time.time(), TZ).isoformat(timespec='seconds')
+            })
+        return signature
     with PERFORMANCE_HISTORY_LOCK:
         status = _performance_history_state().get('status')
         current_signature = _performance_history_state().get('signature')
@@ -10776,6 +11021,9 @@ def dashboard():
                 app.logger.debug('Não foi possível enfileirar atualização de proventos no dashboard cacheado: %s', sync_exc)
             cached_payload['cache_info'] = {
                 'cached': True,
+                'stale': True,
+                'needs_refresh': True,
+                'source': cached_snapshot.get('source') or 'SQLite',
                 'saved_at': cached_snapshot['saved_at'],
                 'age_seconds': cached_snapshot['age_seconds']
             }
@@ -11062,7 +11310,10 @@ def dashboard():
     if full_refresh:
         try:
             saved_at = _write_dashboard_snapshot(response_payload)
-            response_payload['cache_info'] = {'cached': False, 'saved_at': saved_at, 'age_seconds': 0}
+            persisted_dashboard = _wallet_snapshot_get('dashboard')
+            if persisted_dashboard and isinstance(persisted_dashboard.get('payload'), dict):
+                response_payload = dict(persisted_dashboard['payload'])
+            response_payload['cache_info'] = {'cached': False, 'saved_at': saved_at, 'age_seconds': 0, 'source': 'SQLite'}
             if performance_signature:
                 with PERFORMANCE_HISTORY_LOCK:
                     ready_result = (_performance_history_state().get('result')
@@ -11070,7 +11321,7 @@ def dashboard():
                                     and _performance_history_state().get('signature') == performance_signature else None)
                 if ready_result:
                     _persist_performance_history_snapshot(performance_signature, ready_result)
-        except (OSError, TypeError, ValueError) as cache_error:
+        except (OSError, TypeError, ValueError, sqlite3.Error) as cache_error:
             app.logger.warning('Não foi possível salvar o cache do dashboard: %s', cache_error)
             response_payload['cache_info'] = {'cached': False, 'saved_at': '', 'cache_error': True}
     else:
@@ -12220,19 +12471,24 @@ def _market_overview_snapshot(kind, force_refresh=False, cache_only=False):
     seed = _market_overview_seed(kind)
     seed_rows = seed.get('items') if isinstance(seed.get('items'), list) else []
     seed_map = {str(x.get('id') or '').lower(): x for x in seed_rows if isinstance(x, dict)}
+    persisted_snapshot = _wallet_snapshot_get('market-overview:' + kind)
+    persisted_payload = persisted_snapshot.get('payload') if persisted_snapshot else {}
+    persisted_rows = persisted_payload.get('itens') if isinstance(persisted_payload, dict) else []
+    persisted_map = {str(x.get('id') or '').lower(): x for x in (persisted_rows or []) if isinstance(x, dict) and x.get('id')}
     live_map = {str(x.get('id') or '').lower(): x for x in live_items if isinstance(x, dict) and x.get('id')}
-    merged, ordered = [], list(live_map) + [key for key in seed_map if key not in live_map]
+    merged, ordered = [], list(live_map) + [key for key in persisted_map if key not in live_map] + [key for key in seed_map if key not in live_map and key not in persisted_map]
     for key in ordered:
-        live, fallback = live_map.get(key) or {}, seed_map.get(key) or {}
-        item = {**fallback, **{k:v for k,v in live.items() if v not in (None,'',[],{})}}
+        live, persisted_item, fallback = live_map.get(key) or {}, persisted_map.get(key) or {}, seed_map.get(key) or {}
+        item = {**fallback, **{k:v for k,v in persisted_item.items() if v not in (None,'',[],{})}, **{k:v for k,v in live.items() if v not in (None,'',[],{})}}
         # Merge nested metrics field-by-field. A fresh HTML response can omit a
         # metric that was present in the previous reference snapshot; replacing
         # the whole nested dictionary would erase that last known value before
         # the alternate provider has a chance to complete it.
         fallback_metrics = fallback.get('metrica') if isinstance(fallback.get('metrica'), dict) else {}
+        persisted_metrics = persisted_item.get('metrica') if isinstance(persisted_item.get('metrica'), dict) else {}
         live_metrics_payload = live.get('metrica') if isinstance(live.get('metrica'), dict) else {}
-        if fallback_metrics or live_metrics_payload:
-            item['metrica'] = {**fallback_metrics, **{k: v for k, v in live_metrics_payload.items() if v not in (None, '', [], {})}}
+        if fallback_metrics or persisted_metrics or live_metrics_payload:
+            item['metrica'] = {**fallback_metrics, **{k: v for k, v in persisted_metrics.items() if v not in (None, '', [], {})}, **{k: v for k, v in live_metrics_payload.items() if v not in (None, '', [], {})}}
         if kind == 'commodities':
             # Prefer the parser's local packaged icon. Never retain an image URL
             # that depends on a relative page path or a temporary external asset.
@@ -12300,12 +12556,18 @@ def _market_overview_snapshot(kind, force_refresh=False, cache_only=False):
     if fetched_at:
         try: timestamp = datetime.fromtimestamp(float(fetched_at), TZ).isoformat(timespec='seconds')
         except (TypeError, ValueError, OSError): pass
+    if not timestamp and persisted_snapshot and persisted_snapshot.get('updated_at'):
+        timestamp = datetime.fromtimestamp(float(persisted_snapshot['updated_at']), TZ).isoformat(timespec='seconds')
     if not timestamp: timestamp = str(seed.get('snapshot_at') or '') or None
-    return {'ok': bool(merged), 'tipo': kind, 'itens': merged, 'total': len(merged),
-            'fonte': 'Investidor10' if live_items else 'Captura de referência do Investidor10',
-            'atualizado_em': timestamp, 'desatualizada': bool(is_stale or not live_items),
-            'mensagem': live_error or ('Dados de referência salvos; a fonte ao vivo não respondeu.' if not live_items else ''),
-            'requested_at': datetime.now(TZ).isoformat(timespec='seconds')}
+    result = {'ok': bool(merged), 'tipo': kind, 'itens': merged, 'total': len(merged),
+              'fonte': 'Investidor10' if live_items else (persisted_payload.get('fonte') if persisted_payload else 'Captura de referência do Investidor10'),
+              'atualizado_em': timestamp, 'desatualizada': bool(is_stale or not live_items),
+              'mensagem': live_error or ('Últimos dados válidos em cache; a fonte ao vivo não respondeu.' if not live_items else ''),
+              'cache_info': {'persistido': bool(persisted_snapshot), 'atualizado_em': timestamp},
+              'requested_at': datetime.now(TZ).isoformat(timespec='seconds')}
+    if result['ok']:
+        _wallet_snapshot_store('market-overview:' + kind, result, source='Investidor10/mercado')
+    return result
 
 
 @app.route('/api/mercado/<kind>')

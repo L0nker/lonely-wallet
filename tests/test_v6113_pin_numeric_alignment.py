@@ -97,104 +97,75 @@ class PinNumericAndAlignmentTests(unittest.TestCase):
         self.assertIn('↪ Sair</button>', button)
         self.assertNotIn('Sair e bloquear', button)
 
-    def test_missing_wallet_cache_during_background_write_is_silently_skipped(self):
+    def _history_persist_globals(self, store, get, app):
+        return {
+            '_wallet_snapshot_store': store,
+            '_wallet_snapshot_get': get,
+            'app': app,
+            'sqlite3': sqlite3,
+        }
+
+    def test_missing_wallet_database_during_history_persist_is_silently_skipped(self):
         class Logger:
-            def __init__(self):
-                self.warnings = []
-            def warning(self, *args):
-                self.warnings.append(args)
+            def __init__(self): self.warnings = []
+            def warning(self, *args): self.warnings.append(args)
         class App:
-            def __init__(self):
-                self.logger = Logger()
+            def __init__(self): self.logger = Logger()
         app = App()
-
-        def missing_cache_path():
-            raise FileNotFoundError("wallet cache directory was moved during deletion")
-
         persist = load_function(
-            "_persist_performance_history_snapshot",
-            DASHBOARD_CACHE_LOCK=threading.RLock(),
-            active_dashboard_cache_path=missing_cache_path,
-            app=app,
-            json=json,
-            sqlite3=sqlite3,
+            '_persist_performance_history_snapshot',
+            **self._history_persist_globals(lambda *args, **kwargs: False, lambda key: None, app)
         )
-        self.assertFalse(persist("signature", {}))
+        self.assertFalse(persist('signature', {'rentabilidade_historica': {}}))
         self.assertEqual(app.logger.warnings, [])
 
-    def test_wallet_deletion_marker_during_background_write_is_silently_skipped(self):
+    def test_wallet_deletion_during_history_persist_is_silently_skipped(self):
         class Logger:
-            def __init__(self):
-                self.warnings = []
-            def warning(self, *args):
-                self.warnings.append(args)
+            def __init__(self): self.warnings = []
+            def warning(self, *args): self.warnings.append(args)
         class App:
-            def __init__(self):
-                self.logger = Logger()
+            def __init__(self): self.logger = Logger()
         app = App()
-
-        def deleting_cache_path():
-            raise WalletDeletionInProgress("Esta carteira está sendo excluída")
-
         persist = load_function(
-            "_persist_performance_history_snapshot",
-            DASHBOARD_CACHE_LOCK=threading.RLock(),
-            active_dashboard_cache_path=deleting_cache_path,
-            app=app,
-            json=json,
-            sqlite3=sqlite3,
+            '_persist_performance_history_snapshot',
+            **self._history_persist_globals(lambda *args, **kwargs: False, lambda key: None, app)
         )
-        self.assertFalse(persist("signature", {}))
+        self.assertFalse(persist('signature', {'rentabilidade_historica': {}}))
         self.assertEqual(app.logger.warnings, [])
 
-    def test_unrelated_runtime_errors_are_still_logged(self):
+    def test_unrelated_runtime_errors_during_dashboard_merge_are_logged(self):
         class Logger:
-            def __init__(self):
-                self.warnings = []
-            def warning(self, *args):
-                self.warnings.append(args)
+            def __init__(self): self.warnings = []
+            def warning(self, *args): self.warnings.append(args)
         class App:
-            def __init__(self):
-                self.logger = Logger()
+            def __init__(self): self.logger = Logger()
         app = App()
-
-        def unexpected_runtime_error():
-            raise RuntimeError("unexpected storage failure")
-
+        cached = {'payload': {'performance_history_signature': 'signature'}}
+        def store(cache_key, payload, source=''):
+            if cache_key == 'performance-history:signature': return True
+            raise RuntimeError('unexpected storage failure')
         persist = load_function(
-            "_persist_performance_history_snapshot",
-            DASHBOARD_CACHE_LOCK=threading.RLock(),
-            active_dashboard_cache_path=unexpected_runtime_error,
-            app=app,
-            json=json,
-            sqlite3=sqlite3,
+            '_persist_performance_history_snapshot',
+            **self._history_persist_globals(store, lambda key: cached, app)
         )
-        self.assertFalse(persist("signature", {}))
+        self.assertFalse(persist('signature', {'rentabilidade_historica': {}}))
         self.assertEqual(len(app.logger.warnings), 1)
 
-    def test_real_cache_permission_errors_are_still_logged(self):
+    def test_real_cache_permission_errors_during_dashboard_merge_are_logged(self):
         class Logger:
-            def __init__(self):
-                self.warnings = []
-            def warning(self, *args):
-                self.warnings.append(args)
+            def __init__(self): self.warnings = []
+            def warning(self, *args): self.warnings.append(args)
         class App:
-            def __init__(self):
-                self.logger = Logger()
+            def __init__(self): self.logger = Logger()
         app = App()
-
-        def inaccessible_cache_path():
-            raise PermissionError("permission denied")
-
+        def permission_error(key):
+            if key == 'dashboard': raise PermissionError('permission denied')
+            return None
         persist = load_function(
-            "_persist_performance_history_snapshot",
-            DASHBOARD_CACHE_LOCK=threading.RLock(),
-            active_dashboard_cache_path=inaccessible_cache_path,
-            app=app,
-            json=json,
-            sqlite3=sqlite3,
+            '_persist_performance_history_snapshot',
+            **self._history_persist_globals(lambda *args, **kwargs: True, permission_error, app)
         )
-        self.assertFalse(persist("signature", {}))
+        self.assertFalse(persist('signature', {'rentabilidade_historica': {}}))
         self.assertEqual(len(app.logger.warnings), 1)
 
 

@@ -50,13 +50,15 @@ def test_operation_save_has_single_confirmed_post_and_no_duplicate_refresh():
     assert "data.data=String(data.data_hora||'').slice(0,10);" in fn
 
 
-def test_dashboard_cache_contract_is_invalidated_after_retiring_feature_payloads():
-    assert 'DASHBOARD_CACHE_FORMAT = 29' in MAIN
+def test_dashboard_cache_uses_persistent_wallet_sqlite_with_legacy_json_migration():
+    assert 'CREATE TABLE IF NOT EXISTS wallet_snapshot_cache' in MAIN
+    assert "cached = _wallet_snapshot_get('dashboard')" in MAIN
     snapshot_reader = MAIN[MAIN.index('def _read_dashboard_snapshot()'):MAIN.index('def _write_dashboard_snapshot(')]
-    assert "record.get('format') != DASHBOARD_CACHE_FORMAT" in snapshot_reader
-    assert 'os.unlink(cache_path)' in snapshot_reader
-    worker = MAIN[MAIN.index('def _persist_performance_history_snapshot'):MAIN.index('def _performance_history_worker')]
-    assert "record.get('format') != DASHBOARD_CACHE_FORMAT" in worker
+    assert "_wallet_snapshot_store('dashboard', payload, source='Migração do cache JSON')" in snapshot_reader
+    writer = MAIN[MAIN.index('def _write_dashboard_snapshot('):MAIN.index('PROVENTOS_SYNC_CACHE =')]
+    for cache_key in ('positions', 'calculated-totals', 'proventos-dashboard', 'operations-history', 'historical-data'):
+        assert repr(cache_key) in writer
+    assert "_wallet_snapshot_store('dashboard', payload, source='Dashboard')" in writer
 
 
 def test_database_cleanup_drops_only_retired_feature_tables():

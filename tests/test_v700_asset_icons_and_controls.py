@@ -34,18 +34,19 @@ def test_portfolio_highlights_show_two_best_and_two_worst_with_icons():
     assert "Melhores posições" in insights
     assert "Piores posições" in insights
     assert "assetLogoMarkup(item.ticker,item.tipo)" in insights
-    assert "Exibe as duas maiores e as duas menores variações do capital investido" in insights
+    assert "Aguardando dados de custo e valuation confiáveis" in insights
+    assert "const sorted=allRows.filter" in insights
 
 
 def test_portfolio_highlights_rank_by_variation_without_dividends():
     insights = block_after("function renderPositionInsights(rows){", "\nfunction toggleAssetGroup(")
-    assert "const variationPct=x=>" in insights
-    assert "x?.pluggy_variacao_pct" in insights
-    assert "x?.variacao_pct" in insights
-    assert "Number.isFinite(variationPct(x))" in insights
-    assert "sort((a,b)=>variationPct(b)-variationPct(a))" in insights
+    assert "const appreciationPct=item=>" in insights
+    assert "const pluggy=item?.pluggy_variacao_pct" in insights
+    assert "const raw=item?.variacao_pct" in insights
+    assert "appreciationPct(item)!==null" in insights
+    assert "sort((a,b)=>appreciationPct(b)-appreciationPct(a))" in insights
     assert "Rentabilidade desde a primeira compra" not in insights
-    assert "Variação desde a primeira compra" in insights
+    assert "Variação do capital investido" in insights
 
 
 def test_fixed_income_operations_asset_column_is_left_aligned_like_other_asset_groups():
@@ -104,9 +105,9 @@ def test_release_metadata_is_v702():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     chart_status = json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))
-    assert version == "7.0.17"
-    assert 'version: "7.0.17"' in compose
-    assert compose.count("v=7.0.17") == 2
+    assert version == "7.0.18"
+    assert 'version: "7.0.18"' in compose
+    assert compose.count("v=7.0.18") == 2
     assert chart_status["application_version"] == version
 
 
