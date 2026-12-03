@@ -12,7 +12,8 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
-from app.irpf import build_irpf_declaration, valid_cnpj
+from app.irpf import (build_irpf_declaration, valid_cnpj, valid_cpf, cpf_mask,
+                      cpf_from_pluggy_identity, cpf_from_pluggy_account)
 from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_investidor10_asset_rankings
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
@@ -2014,7 +2015,8 @@ def init_db():
       ticker TEXT PRIMARY KEY, nome TEXT NOT NULL DEFAULT '', cnpj TEXT NOT NULL DEFAULT '',
       classificacao TEXT NOT NULL DEFAULT '', grupo TEXT NOT NULL DEFAULT '', codigo TEXT NOT NULL DEFAULT '',
       fii_isencao TEXT NOT NULL DEFAULT 'nao_verificada', eventos_conferidos INTEGER NOT NULL DEFAULT 0,
-      observacoes TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT ''
+      observacoes TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '',
+      cnpj_origem TEXT NOT NULL DEFAULT '', cnpj_consultado_em TEXT NOT NULL DEFAULT ''
     );
     CREATE TABLE IF NOT EXISTS irpf_eventos_corporativos (
       id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, data TEXT NOT NULL,
@@ -2221,6 +2223,11 @@ def init_db():
     irpf_income_columns = [row[1] for row in con.execute('PRAGMA table_info(irpf_lancamentos)').fetchall()]
     if 'irrf' not in irpf_income_columns:
         con.execute('ALTER TABLE irpf_lancamentos ADD COLUMN irrf REAL')
+    irpf_meta_columns = {row[1] for row in con.execute('PRAGMA table_info(irpf_ativos_meta)').fetchall()}
+    if 'cnpj_origem' not in irpf_meta_columns:
+        con.execute("ALTER TABLE irpf_ativos_meta ADD COLUMN cnpj_origem TEXT NOT NULL DEFAULT ''")
+    if 'cnpj_consultado_em' not in irpf_meta_columns:
+        con.execute("ALTER TABLE irpf_ativos_meta ADD COLUMN cnpj_consultado_em TEXT NOT NULL DEFAULT ''")
     columns = [row[1] for row in con.execute('PRAGMA table_info(operacoes)').fetchall()]
     if 'custos' not in columns:
         con.execute('ALTER TABLE operacoes ADD COLUMN custos REAL NOT NULL DEFAULT 0')
@@ -4282,7 +4289,7 @@ API_PROVIDERS = {
     'b3': {'name':'B3 · APIs oficiais', 'category':'Brasil · dados oficiais de mercado e investidor', 'description':'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença e autorização do investidor; a B3 informa que as APIs do catálogo são voltadas a clientes B2B.', 'auth':False, 'url':'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/', 'docs':'https://developers.b3.com.br/apis'},
     'yahoo': {'name':'Yahoo Finance', 'category':'Global · fonte complementar', 'description':'Histórico e cotações usados como fonte complementar por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença para uso comercial.', 'auth':False, 'url':'https://finance.yahoo.com/', 'docs':'https://finance.yahoo.com/'},
     'coingecko': {'name':'CoinGecko', 'category':'Global · dados de criptomoedas', 'description':'Fonte complementar para preço, capitalização de mercado, volume, oferta circulante, classificação, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica dependem do plano.', 'auth':True, 'url':'https://www.coingecko.com/en/api', 'docs':'https://docs.coingecko.com/reference/introduction'},
-    'dadosb3': {'name':'Dados B3 · Índices históricos', 'category':'Brasil · índices de retorno total', 'description':'Séries diárias de IBOV, IFIX, SMLL e IDIV, com retorno total. Sem chave, a API libera apenas os últimos 30 pregões; a chave grátis libera a série completa (200 consultas/dia). Serviço independente que organiza dados públicos da B3, não é a API oficial da B3.', 'auth':True, 'url':'https://dadosb3.com/chave-gratis?de=api', 'docs':'https://dadosb3.com/api'},
+    'dadosb3': {'name':'Dados B3 · Cadastros e índices', 'category':'Brasil · CNPJ cadastral e índices históricos', 'description':'Consulta cadastral de CNPJ por ticker para ações brasileiras (/empresas) e FIIs (/fiis), sem chave; ETFs nacionais (/etfs) podem exigir chave. Também oferece séries históricas de índices. Serviço independente baseado em dados públicos CVM/B3, não é API oficial da B3; limites variam por endpoint.', 'auth':True, 'url':'https://dadosb3.com/chave-gratis?de=api', 'docs':'https://dadosb3.com/api'},
 }
 
 
@@ -5220,6 +5227,12 @@ def pluggy_remove_item(item_id):
     db().execute('UPDATE pluggy_items SET active=0,updated_at=? WHERE item_id=?',
                  (datetime.now(TZ).isoformat(timespec='seconds'), item_id))
     db().commit()
+    try:
+        secrets_db = _irpf_identity_cache_ensure()
+        secrets_db.execute('DELETE FROM irpf_pluggy_identity_cache WHERE item_id=?', (item_id,))
+        secrets_db.commit()
+    except sqlite3.Error:
+        app.logger.warning('Não foi possível remover o cache de identidade Pluggy da conexão desconectada.')
     return jsonify(ok=True)
 
 
@@ -15089,6 +15102,283 @@ def build_irpf_summary(year):
                    'exclusivos': round(exclusive, 2), 'resultado_vendas': round(sum(x['resultado'] for x in monthly_sales), 2)}}
 
 
+# IRPF identity and issuer registry helpers. Sensitive holder data is encrypted
+# in the per-user token vault; raw CPF is returned only for an explicit copy action.
+IRPF_IDENTITY_FOUND_TTL = 30 * 24 * 60 * 60
+IRPF_IDENTITY_MISSING_TTL = 12 * 60 * 60
+
+
+def _irpf_identity_cache_ensure():
+    connection = token_db()
+    connection.execute('''CREATE TABLE IF NOT EXISTS irpf_pluggy_identity_cache (
+        item_id TEXT PRIMARY KEY,
+        status TEXT NOT NULL DEFAULT 'unavailable',
+        payload_encrypted TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL
+    )''')
+    connection.commit()
+    return connection
+
+
+def _irpf_identity_cache_read(item_id):
+    try:
+        connection = _irpf_identity_cache_ensure()
+        row = connection.execute(
+            'SELECT status,payload_encrypted,updated_at FROM irpf_pluggy_identity_cache WHERE item_id=?',
+            (str(item_id),)
+        ).fetchone()
+        if not row:
+            return None
+        payload = {}
+        if row['payload_encrypted']:
+            payload = json.loads(_api_fernet().decrypt(row['payload_encrypted'].encode()).decode())
+        return {'status': row['status'], 'payload': payload if isinstance(payload, dict) else {},
+                'updated_at': row['updated_at']}
+    except (sqlite3.Error, InvalidToken, ValueError, TypeError, OSError):
+        app.logger.warning('Não foi possível ler o cache criptografado da identidade IRPF.')
+        return None
+
+
+def _irpf_identity_cache_write(item_id, status, payload):
+    connection = _irpf_identity_cache_ensure()
+    safe_payload = payload if isinstance(payload, dict) else {}
+    encrypted = _api_fernet().encrypt(json.dumps(safe_payload, ensure_ascii=False).encode()).decode()
+    updated_at = datetime.now(TZ).isoformat(timespec='seconds')
+    connection.execute('''INSERT INTO irpf_pluggy_identity_cache(item_id,status,payload_encrypted,updated_at)
+        VALUES(?,?,?,?) ON CONFLICT(item_id) DO UPDATE SET status=excluded.status,
+        payload_encrypted=excluded.payload_encrypted,updated_at=excluded.updated_at''',
+        (str(item_id), str(status), encrypted, updated_at))
+    connection.commit()
+    return {'status': str(status), 'payload': safe_payload, 'updated_at': updated_at}
+
+
+def _irpf_identity_cache_is_fresh(entry):
+    if not entry:
+        return False
+    try:
+        updated = datetime.fromisoformat(str(entry.get('updated_at') or '').replace('Z', '+00:00'))
+        if updated.tzinfo is None:
+            updated = updated.replace(tzinfo=TZ)
+        age = max(0, (datetime.now(TZ) - updated.astimezone(TZ)).total_seconds())
+    except (TypeError, ValueError):
+        return False
+    ttl = IRPF_IDENTITY_FOUND_TTL if entry.get('status') == 'found' else IRPF_IDENTITY_MISSING_TTL
+    return age < ttl
+
+
+def _irpf_fetch_pluggy_holder_identity(item_id):
+    """Fetch a PF CPF from Identity; use Accounts taxNumber only if it validates as CPF."""
+    identity = {}
+    identity_is_company = False
+    try:
+        response = _pluggy_request('GET', '/identity', params={'itemId': item_id})
+        identity = response if isinstance(response, dict) else {}
+        identity_is_company = str(identity.get('documentType') or '').upper() == 'CNPJ'
+        accepted = cpf_from_pluggy_identity(identity)
+        if accepted:
+            accepted['fonte'] = 'Pluggy Identity'
+            return 'found', accepted
+    except requests.HTTPError as exc:
+        status = exc.response.status_code if exc.response is not None else 0
+        if status not in (404, 422):
+            raise
+    # Some connectors do not expose Identity, but Accounts may include taxNumber.
+    # A CNPJ identity must never fall through to a person/business account field.
+    if not identity_is_company:
+        account_cpf_candidates = {}
+        for account in _pluggy_results('/accounts', {'itemId': item_id}):
+            accepted = cpf_from_pluggy_account(account)
+            if accepted:
+                account_cpf_candidates[accepted['cpf']] = accepted
+        if len(account_cpf_candidates) == 1:
+            accepted = next(iter(account_cpf_candidates.values()))
+            accepted['fonte'] = 'Pluggy Accounts · taxNumber validado como CPF'
+            return 'found', accepted
+        if len(account_cpf_candidates) > 1:
+            return 'ambiguous', {'candidate_count': len(account_cpf_candidates)}
+    return 'unavailable', {'motivo': 'A instituição/conector não disponibilizou CPF para esta conexão.'}
+
+
+def _irpf_holder_identity_response(force=False, reveal=False):
+    items = db().execute(
+        'SELECT item_id,label,connector_name FROM pluggy_items WHERE active=1 ORDER BY created_at LIMIT 10'
+    ).fetchall()
+    if not items:
+        return {'status': 'not_configured', 'nome': '', 'cpf_mascarado': '',
+                'mensagem': 'Não há conexão Pluggy ativa nesta carteira.'}
+
+    candidates = {}
+    errors = 0
+    missing_credentials = False
+    cached_dates = []
+    for item in items:
+        item_id = str(item['item_id'])
+        entry = _irpf_identity_cache_read(item_id)
+        if force or not _irpf_identity_cache_is_fresh(entry):
+            try:
+                status, payload = _irpf_fetch_pluggy_holder_identity(item_id)
+                entry = _irpf_identity_cache_write(item_id, status, payload)
+            except (ValueError, RuntimeError, requests.RequestException, sqlite3.Error) as exc:
+                errors += 1
+                if isinstance(exc, ValueError) and 'Cadastre Client ID e Client Secret' in str(exc):
+                    missing_credentials = True
+                # Keep an older, encrypted value available if a refresh fails.
+                if not entry:
+                    entry = {'status': 'error', 'payload': {}, 'updated_at': ''}
+                app.logger.warning('Consulta de identidade Pluggy indisponível para uma conexão IRPF: %s',
+                                   safe_error_text(exc, 100))
+        if not entry:
+            continue
+        if entry.get('updated_at'):
+            cached_dates.append(entry['updated_at'])
+        payload = entry.get('payload') or {}
+        if entry.get('status') == 'found' and valid_cpf(payload.get('cpf')):
+            cpf = re.sub(r'\D', '', str(payload.get('cpf') or ''))
+            candidate = candidates.setdefault(cpf, {'cpf': cpf, 'nome': str(payload.get('nome') or ''),
+                                                     'fontes': set()})
+            if payload.get('fonte'):
+                candidate['fontes'].add(str(payload['fonte']))
+
+    if len(candidates) > 1:
+        return {'status': 'conflict', 'nome': '', 'cpf_mascarado': '',
+                'mensagem': 'As conexões Pluggy retornaram CPFs diferentes. Não foi escolhido um titular automaticamente.',
+                'atualizado_em': max(cached_dates) if cached_dates else ''}
+    if candidates:
+        candidate = next(iter(candidates.values()))
+        result = {'status': 'found', 'nome': candidate['nome'],
+                  'cpf_mascarado': cpf_mask(candidate['cpf']),
+                  'fontes': sorted(candidate['fontes']),
+                  'atualizado_em': max(cached_dates) if cached_dates else ''}
+        if reveal:
+            result['cpf'] = candidate['cpf']
+        return result
+    if missing_credentials:
+        message = 'Configure Client ID e Client Secret da Pluggy na página APIs para consultar o CPF do titular.'
+    elif errors:
+        message = 'A consulta Pluggy falhou temporariamente. Confira as credenciais e tente novamente.'
+    else:
+        message = 'As conexões ativas não disponibilizaram um CPF de pessoa física. O suporte depende da instituição e do conector Pluggy.'
+    return {'status': 'unavailable', 'nome': '', 'cpf_mascarado': '', 'mensagem': message,
+            'atualizado_em': max(cached_dates) if cached_dates else ''}
+
+
+def _irpf_classify_for_cnpj_lookup(ticker, meta):
+    classification = unicodedata.normalize('NFKD', str((meta or {}).get('classificacao') or '')).encode('ascii', 'ignore').decode().lower()
+    asset_type = ''
+    try:
+        declaration = build_irpf_declaration(db(), datetime.now(TZ).year, datetime.now(TZ).date())
+        position = next((item for item in declaration.get('posicoes', []) if item.get('ticker') == ticker), None)
+        asset_type = str((position or {}).get('tipo') or '')
+    except Exception:
+        asset_type = ''
+    normalized_type = unicodedata.normalize('NFKD', asset_type).encode('ascii', 'ignore').decode().lower()
+    # Dados B3 documents a /fiis/{ticker} endpoint, not a Fiagro-specific
+    # registry route. Do not query it for Fiagro until the provider confirms coverage.
+    if classification == 'fiagro' or 'fiagro' in normalized_type:
+        return ''
+    if classification in ('fii', 'fiis') or 'fii' in normalized_type or 'fundos imobiliarios' in normalized_type:
+        return 'fiis'
+    if classification == 'etf' or normalized_type in ('etf', 'etfs'):
+        return 'etfs'
+    if classification == 'acao' or normalized_type in ('acao', 'acoes', 'acao a vista', 'acoes a vista'):
+        return 'empresas'
+    return ''
+
+
+def _irpf_lookup_issuer_cnpj(ticker, endpoint_type):
+    safe_ticker = re.sub(r'[^A-Z0-9]', '', str(ticker or '').upper())
+    if not safe_ticker or safe_ticker != str(ticker or '').upper():
+        raise ValueError('Ticker inválido para consulta cadastral.')
+    endpoint = {'empresas': 'empresas', 'fiis': 'fiis', 'etfs': 'etfs'}.get(endpoint_type)
+    if not endpoint:
+        raise ValueError('Esta classe não possui consulta automática de CNPJ nacional compatível.')
+    url = f'https://dadosb3.com/{endpoint}/{safe_ticker}'
+    headers = {'Accept': 'application/json', 'User-Agent': 'LonelyWallet/7.0.26'}
+    if endpoint == 'etfs':
+        token = _get_api_token('dadosb3')
+        if token:
+            headers['X-API-Key'] = token
+    response = _provider_get('dadosb3', url, headers=headers, timeout=12,
+                             cache_ttl=24 * 60 * 60, stale_ttl=7 * 24 * 60 * 60)
+    if response.status_code in (401, 403) and endpoint == 'etfs':
+        raise ValueError('A API Dados B3 exige uma chave cadastrada para consultar este ETF. Configure Dados B3 em APIs ou confira o cadastro na CVM.')
+    response.raise_for_status()
+    data = response.json() if response.content else {}
+    data = data if isinstance(data, dict) else {}
+    registry = data.get('cadastro') or data.get('fundo') or data
+    returned_tickers = {str(data.get('ticker') or '').upper(), str(registry.get('ticker') or '').upper()}
+    returned_tickers.update(str(value or '').upper() for value in (data.get('tickers') or []) if value)
+    if safe_ticker not in returned_tickers:
+        raise ValueError('O cadastro consultado não confirmou correspondência exata com o ticker. Nenhum CNPJ foi gravado.')
+    cnpj = re.sub(r'[^0-9A-Z]', '', str(registry.get('cnpj') or data.get('cnpj') or '').upper())
+    if not valid_cnpj(cnpj):
+        raise ValueError('A fonte não retornou CNPJ com dígitos verificadores válidos.')
+    return cnpj, f'Dados B3 · endpoint /{endpoint}/{safe_ticker} (base pública CVM/B3, fonte de terceiro)'
+
+
+@app.route('/api/irpf/identidade', methods=['GET'])
+def irpf_holder_identity():
+    try:
+        force = request.args.get('force') == '1'
+        reveal = request.args.get('reveal') == '1'
+        payload = _irpf_holder_identity_response(force=force, reveal=reveal)
+        response = jsonify(payload)
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+        return response
+    except Exception as exc:
+        app.logger.exception('Falha ao consultar identidade Pluggy para IRPF.')
+        return json_error('Não foi possível consultar os dados do titular na Pluggy: ' + safe_error_text(exc, 100), 502)
+
+
+@app.route('/api/irpf/ativos/<ticker>/consultar-cnpj', methods=['POST'])
+def irpf_lookup_asset_cnpj(ticker):
+    ticker = str(ticker or '').strip().upper()
+    meta_row = db().execute('SELECT * FROM irpf_ativos_meta WHERE ticker=?', (ticker,)).fetchone()
+    meta = dict(meta_row) if meta_row else {}
+    if meta.get('cnpj') and valid_cnpj(meta.get('cnpj')):
+        return jsonify(ok=True, saved=False, existing=True, cnpj=meta['cnpj'],
+                       origem=meta.get('cnpj_origem') or 'Informado anteriormente',
+                       mensagem='Este ativo já possui CNPJ cadastrado. O valor existente foi preservado.')
+    endpoint_type = _irpf_classify_for_cnpj_lookup(ticker, meta)
+    if not endpoint_type:
+        return json_error('Consulta automática disponível apenas para ações brasileiras, FIIs e ETFs nacionais. Para BDRs e ativos estrangeiros, confira o documento oficial do emissor.', 422)
+    try:
+        cnpj, source = _irpf_lookup_issuer_cnpj(ticker, endpoint_type)
+    except requests.HTTPError as exc:
+        code = exc.response.status_code if exc.response is not None else 502
+        return json_error(f'A fonte cadastral não respondeu à consulta (HTTP {code}). Confira o cadastro oficial da CVM.', 502)
+    except (requests.RequestException, ValueError) as exc:
+        return json_error(safe_error_text(exc, 180), 502)
+    now_text = datetime.now(TZ).isoformat(timespec='seconds')
+    connection = db()
+    asset_name = str(meta.get('nome') or '').strip()
+    try:
+        current_declaration = build_irpf_declaration(connection, datetime.now(TZ).year, datetime.now(TZ).date())
+        current_position = next((item for item in current_declaration.get('posicoes', [])
+                                 if str(item.get('ticker') or '').upper() == ticker), None)
+        if not asset_name and current_position:
+            asset_name = str(current_position.get('nome') or '').strip()
+    except Exception:
+        current_position = None
+    asset_name = asset_name or ticker
+    default_classification = {'empresas': 'acao', 'fiis': 'fii', 'etfs': 'etf'}.get(endpoint_type, '')
+    connection.execute('''INSERT OR IGNORE INTO irpf_ativos_meta(ticker,nome,cnpj,classificacao,updated_at)
+                          VALUES(?,?,?,?,?)''', (ticker, asset_name, '', default_classification, now_text))
+    connection.execute('''UPDATE irpf_ativos_meta SET cnpj=?,cnpj_origem=?,cnpj_consultado_em=?,updated_at=?
+                          WHERE ticker=? AND (cnpj IS NULL OR trim(cnpj)='')''',
+                       (cnpj, source, now_text, now_text, ticker))
+    saved = connection.execute('SELECT cnpj FROM irpf_ativos_meta WHERE ticker=?', (ticker,)).fetchone()
+    connection.commit()
+    if not saved or saved['cnpj'] != cnpj:
+        return jsonify(ok=True, saved=False, existing=True, cnpj=saved['cnpj'] if saved else '',
+                       candidato=cnpj, origem=source,
+                       mensagem='O CNPJ existente não foi substituído. Compare o resultado com o informe oficial antes de alterar manualmente.'), 200
+    return jsonify(ok=True, saved=True, cnpj=cnpj, origem=source, consultado_em=now_text,
+                   mensagem='CNPJ encontrado, validado e salvo no cadastro fiscal do ativo.')
+
+
+
 @app.route('/api/irpf/resumo')
 def irpf_resumo():
     try:
@@ -15219,14 +15509,20 @@ def irpf_ativo_meta(ticker):
     except (TypeError, ValueError):
         return json_error('Confira ticker, CNPJ, classificação, grupo e código. O CNPJ deve conter 14 posições e dígitos verificadores válidos.')
     db().execute('''
-        INSERT INTO irpf_ativos_meta(ticker,nome,cnpj,classificacao,grupo,codigo,fii_isencao,eventos_conferidos,observacoes,updated_at)
-        VALUES(?,?,?,?,?,?,?,?,?,?)
+        INSERT INTO irpf_ativos_meta(ticker,nome,cnpj,classificacao,grupo,codigo,fii_isencao,eventos_conferidos,observacoes,updated_at,cnpj_origem,cnpj_consultado_em)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
         ON CONFLICT(ticker) DO UPDATE SET nome=excluded.nome,cnpj=excluded.cnpj,
           classificacao=excluded.classificacao,grupo=excluded.grupo,codigo=excluded.codigo,
           fii_isencao=excluded.fii_isencao,eventos_conferidos=excluded.eventos_conferidos,
-          observacoes=excluded.observacoes,updated_at=excluded.updated_at
+          observacoes=excluded.observacoes,updated_at=excluded.updated_at,
+          cnpj_origem=CASE WHEN excluded.cnpj='' THEN irpf_ativos_meta.cnpj_origem
+                           WHEN excluded.cnpj<>irpf_ativos_meta.cnpj THEN 'Informado manualmente'
+                           ELSE irpf_ativos_meta.cnpj_origem END,
+          cnpj_consultado_em=CASE WHEN excluded.cnpj<>irpf_ativos_meta.cnpj THEN ''
+                                  ELSE irpf_ativos_meta.cnpj_consultado_em END
     ''', (ticker, nome, cnpj_clean, classificacao, grupo, codigo, fii_isencao,
-          eventos_conferidos, observacoes, datetime.now(TZ).isoformat()))
+          eventos_conferidos, observacoes, datetime.now(TZ).isoformat(),
+          'Informado manualmente' if cnpj_clean else '', ''))
     db().commit()
     return jsonify(ok=True)
 

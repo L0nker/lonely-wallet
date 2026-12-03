@@ -16,4 +16,4 @@ assert(html.includes("function renderIRPFPrintAll()") && html.includes("/api/irp
 assert(!html.includes('body.irpf-print-mode>*{display:none!important}'), 'PDF printing must not hide the parent of the report');
 const irpfPage = html.slice(html.indexOf('id="page-irpf"'), html.indexOf('id="page-seguranca"'));
 assert(!irpfPage.includes('Investidor10'), 'IRPF page must use Lonely Wallet visual identity and original copy');
-console.log('v7.0.25 IRPF runtime contract: navigation, base-year loading, five sections, copy controls, PDF/Excel export and print container passed.');
+console.log('v7.0.26 IRPF runtime contract: navigation, base-year loading, five sections, copy controls, PDF/Excel export and print container passed.');

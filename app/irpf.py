@@ -69,6 +69,26 @@ OFFICIAL_SOURCES = [
         "url": "https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/cnpj-alfanumerico/cnpj-alfa",
         "nota": "Desde julho de 2026 novas inscrições podem ser alfanuméricas; os 12 primeiros caracteres aceitam letras/números e os dois verificadores seguem numéricos.",
     },
+    {
+        "titulo": "CVM · Dados abertos de companhias e fundos",
+        "url": "https://dados.cvm.gov.br/",
+        "nota": "Bases cadastrais públicas para conferência de CNPJ de companhias abertas e fundos; a identificação da classe/fundo deve ser confirmada pelo ticker e cadastro correspondente.",
+    },
+    {
+        "titulo": "Pluggy · API Identity (document/documentType)",
+        "url": "https://docs.pluggy.ai/pt/reference/identity/identity-find-by-item",
+        "nota": "O endpoint GET /identity?itemId pode retornar o documento principal e seu tipo (CPF/CNPJ), quando disponibilizados pelo conector/instituição. O CPF é dado do titular, não CNPJ do emissor.",
+    },
+    {
+        "titulo": "Pluggy · API Accounts (taxNumber)",
+        "url": "https://docs.pluggy.ai/pt/docs/products/accounts",
+        "nota": "taxNumber pode ser CPF ou CNPJ e varia por conector; para contas PAYMENT_ACCOUNT representa o CNPJ da empresa. O app só o aceita como CPF após validação dos 11 dígitos verificadores.",
+    },
+    {
+        "titulo": "Dados B3 · API pública de cadastro (terceiro independente)",
+        "url": "https://dadosb3.com/api?lang=pt",
+        "nota": "Endpoints /empresas/{ticker}, /fiis/{ticker} e /etfs/{ticker} agregam dados públicos CVM/B3 e retornam CNPJ cadastral. Serviço de terceiro, não é API oficial da B3; resposta precisa validar ticker e dígitos verificadores.",
+    },
 ]
 
 
@@ -88,6 +108,51 @@ def _normal(value):
 def _cnpj_digits(value):
     # Preserve the 12 alphanumeric base positions introduced by RFB in 2026.
     return re.sub(r"[^0-9A-Z]", "", str(value or "").upper())
+
+
+def _cpf_digits(value):
+    return re.sub(r"\D", "", str(value or ""))
+
+
+def valid_cpf(value):
+    """Validate a Brazilian CPF, including both check digits."""
+    cpf = _cpf_digits(value)
+    if len(cpf) != 11 or len(set(cpf)) == 1:
+        return False
+
+    def check_digit(numbers, weights):
+        total = sum(int(number) * weight for number, weight in zip(numbers, weights))
+        remainder = total % 11
+        return "0" if remainder < 2 else str(11 - remainder)
+
+    first = check_digit(cpf[:9], range(10, 1, -1))
+    second = check_digit(cpf[:9] + first, range(11, 1, -1))
+    return cpf[-2:] == first + second
+
+
+def cpf_mask(value):
+    cpf = _cpf_digits(value)
+    return "***.***.***-**" if valid_cpf(cpf) else ""
+
+
+def cpf_from_pluggy_identity(payload):
+    """Accept only the primary identity document explicitly typed as CPF."""
+    if not isinstance(payload, dict) or str(payload.get("documentType") or "").strip().upper() != "CPF":
+        return None
+    cpf = _cpf_digits(payload.get("document"))
+    if not valid_cpf(cpf):
+        return None
+    return {"cpf": cpf, "nome": str(payload.get("fullName") or "").strip()[:180]}
+
+
+def cpf_from_pluggy_account(payload):
+    """Use account taxNumber only when its value validates as an 11-digit CPF."""
+    if not isinstance(payload, dict):
+        return None
+    cpf = _cpf_digits(payload.get("taxNumber"))
+    if not valid_cpf(cpf):
+        return None
+    return {"cpf": cpf, "nome": str(payload.get("owner") or "").strip()[:180]}
 
 
 def valid_cnpj(value):
@@ -480,6 +545,8 @@ def build_irpf_declaration(connection, year, today):
             "custo_anterior": round(cost_old, 2), "quantidade_atual": round(qty_now, 8),
             "preco_medio": round(cost_now / qty_now, 8) if qty_now > 0 else 0.0,
             "custo_atual": round(cost_now, 2), "grupo": group, "codigo": code,
+            "cnpj_origem": str(meta.get("cnpj_origem") or ""),
+            "cnpj_consultado_em": str(meta.get("cnpj_consultado_em") or ""),
             "discriminacao": discrimination, "status": "Incompleta" if faltas else ("Parcial" if partial else "Pronta"),
             "faltas": faltas, "eventos_conferidos": bool(meta.get("eventos_conferidos")),
         })

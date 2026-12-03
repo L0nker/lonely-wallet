@@ -158,12 +158,12 @@ def test_dividends_over_50k_same_issuer_month_are_not_assumed_exempt():
 
 def test_release_metadata_targets_v725():
     import json
-    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.25'
+    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.26'
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-    assert 'version: "7.0.25"' in compose
-    assert compose.count('v=7.0.25') == 2
+    assert 'version: "7.0.26"' in compose
+    assert compose.count('v=7.0.26') == 2
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert status['application_version'] == '7.0.25'
+    assert status['application_version'] == '7.0.26'
 
 
 def test_manual_dividends_participate_in_same_issuer_month_threshold():

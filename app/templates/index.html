@@ -4208,6 +4208,7 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
  <div class="irpf-warning" role="note"><strong>Conferência obrigatória</strong><span>Os dados devem ser conferidos pelo usuário com informes de rendimentos, notas de corretagem e documentos oficiais. Esta ferramenta é auxiliar e não substitui a consulta a um profissional qualificado nem o programa da Receita Federal.</span></div>
  <div id="irpfPartialNotice" class="irpf-partial-notice" hidden></div>
  <div class="irpf-status-strip"><span id="irpfExerciseLabel">Ano-base 2026 · Exercício 2027</span><span id="irpfCutoffLabel">Data de corte: —</span><span id="irpfGeneralStatus" class="irpf-status-pill">Carregando</span></div>
+ <section class="panel irpf-holder-panel" aria-labelledby="irpfHolderTitle"><div><h2 id="irpfHolderTitle">Identificação do titular</h2><div class="mini">CPF da pessoa física responsável pela declaração. A consulta usa a identidade das conexões Pluggy e depende dos dados disponibilizados por cada instituição. O CPF não substitui o CNPJ do emissor/fundo.</div><div id="irpfHolderIdentityStatus" class="irpf-holder-status" role="status" aria-live="polite">Verificando se a Pluggy disponibiliza a identidade…</div></div><div class="irpf-holder-actions"><button class="ghost" type="button" onclick="loadIRPFHolderIdentity(true)">↻ Consultar Pluggy</button><button class="primary" id="irpfHolderCopyButton" type="button" onclick="copyIRPFHolderCPF()" disabled>Copiar CPF</button></div></section>
  <div id="irpfDividendAlerts"></div>
  <div class="irpf-section-grid" id="irpfSectionCards">
   <div class="panel mini">Carregando dados da declaração…</div>
@@ -4221,6 +4222,7 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 
  <div class="modalback" id="irpfAssetMetaBack" onclick="if(event.target===this)closeIRPFModal('irpfAssetMetaBack')"><div class="modal tax-entry-modal"><div class="modalhead"><div><h2>Dados fiscais do ativo</h2><div class="sub" id="irpfAssetMetaSubtitle">Informe apenas dados confirmados no documento do emissor.</div></div><button class="close" onclick="closeIRPFModal('irpfAssetMetaBack')">×</button></div><form id="irpfAssetMetaForm" class="formgrid">
   <input type="hidden" name="ticker" id="irpfMetaTicker"><div class="field"><label>Ativo / emissor</label><input name="nome" id="irpfMetaName" maxlength="180"></div><div class="field"><label>CNPJ (14 caracteres, sem inventar)</label><input name="cnpj" id="irpfMetaCnpj" maxlength="18" placeholder="00.000.000/0000-00"></div>
+  <div class="field full"><button class="ghost" type="button" id="irpfMetaLookupCnpjButton" onclick="lookupIRPFAssetCNPJ()">⌕ Consultar CNPJ em cadastro público</button><div id="irpfMetaCnpjLookupStatus" class="mini" role="status" aria-live="polite">Consulta disponível para ações brasileiras, FIIs e ETFs nacionais. O CNPJ manual nunca é sobrescrito.</div></div>
   <div class="field"><label>Classificação fiscal</label><select name="classificacao" id="irpfMetaClass"><option value="">Não informada</option><option value="acao">Ação</option><option value="fii">FII</option><option value="fiagro">Fiagro</option><option value="etf">ETF nacional</option><option value="etf_exterior">ETF internacional</option><option value="bdr">BDR</option><option value="stocks">Stocks</option><option value="reit">REIT</option><option value="cripto">Criptoativo</option><option value="renda_fixa">Renda fixa</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundo de investimento</option><option value="outros">Outros</option></select></div>
   <div class="field"><label>Grupo de Bens e Direitos</label><input name="grupo" id="irpfMetaGroup" inputmode="numeric" maxlength="2" placeholder="Ex.: 03"></div><div class="field"><label>Código</label><input name="codigo" id="irpfMetaCode" inputmode="numeric" maxlength="2" placeholder="Ex.: 01"></div>
   <div class="field full"><label>Rendimentos de FII/Fiagro</label><select name="fii_isencao" id="irpfMetaFiiExemption"><option value="nao_verificada">Não verificado</option><option value="isenta_confirmada">Isenção confirmada em documentos/requisitos legais</option><option value="tributavel_confirmada">Tributável conforme informe</option></select></div>
@@ -7010,7 +7012,7 @@ const API_PROVIDER_FALLBACK=[
  {id:'b3',name:'B3 · APIs oficiais',category:'Brasil · dados oficiais',description:'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença B2B e autorização do investidor.',auth:false,url:'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/',docs:'https://developers.b3.com.br/apis'},
  {id:'yahoo',name:'Yahoo Finance',category:'Global · fonte complementar',description:'Histórico e cotações por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença comercial.',auth:false,url:'https://finance.yahoo.com/',docs:'https://finance.yahoo.com/'},
  {id:'coingecko',name:'CoinGecko',category:'Global · dados de criptomoedas',description:'Preço, capitalização de mercado, volume, oferta circulante, ranking, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica variam por plano.',auth:true,url:'https://www.coingecko.com/en/api',docs:'https://docs.coingecko.com/reference/introduction'},
- {id:'dadosb3',name:'Dados B3 · Índices históricos',connected:true,category:'Brasil · índices de retorno total',description:'Séries diárias de IBOV, IFIX, SMLL e IDIV, com retorno total. Sem chave, a API libera apenas os últimos 30 pregões; a chave grátis libera a série completa (200 consultas/dia). Serviço independente que organiza dados públicos da B3, não é a API oficial da B3.',auth:true,url:'https://dadosb3.com/chave-gratis?de=api',docs:'https://dadosb3.com/api'}
+ {id:'dadosb3',name:'Dados B3 · Cadastros e índices',connected:true,category:'Brasil · CNPJ cadastral e índices históricos',description:'Consulta cadastral de CNPJ por ticker para ações brasileiras (/empresas) e FIIs (/fiis), sem chave; ETFs nacionais (/etfs) podem exigir chave. Também oferece séries históricas de índices. Serviço independente baseado em dados públicos CVM/B3, não é API oficial da B3; limites variam por endpoint.',auth:true,url:'https://dadosb3.com/chave-gratis?de=api',docs:'https://dadosb3.com/api'}
 ];
 let apiProviders=[];
 async function loadAPIUsage(){
@@ -12442,7 +12444,38 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
 
 <script>
 let irpfDeclaration={};
+let irpfHolderIdentity={};
 let activeIRPFSection='bens';
+async function loadIRPFHolderIdentity(force=false){
+ const status=document.getElementById('irpfHolderIdentityStatus');const copy=document.getElementById('irpfHolderCopyButton');if(status&&!irpfHolderIdentity.status)status.textContent='Consultando identidade Pluggy…';if(copy)copy.disabled=true;
+ try{
+  const result=await api(`/api/irpf/identidade${force?'?force=1':''}`,{cache:'no-store'});irpfHolderIdentity=result||{};
+  if(status){
+   if(result.status==='found')status.innerHTML=`<strong>${escapeHTML(result.nome||'Titular não informado')}</strong><span>CPF: ${escapeHTML(result.cpf_mascarado||'***.***.***-**')}</span><span class="mini">Fonte: ${escapeHTML((result.fontes||[]).join(', ')||'Pluggy')} · atualizado ${escapeHTML(result.atualizado_em?dateBR(result.atualizado_em):'recentemente')}</span>`;
+   else status.textContent=result.mensagem||'A Pluggy não disponibilizou CPF para esta carteira.';
+  }
+  if(copy)copy.disabled=result.status!=='found';
+ }catch(error){irpfHolderIdentity={status:'error'};if(status)status.textContent='Não foi possível consultar a Pluggy: '+(error.message||'erro desconhecido');}
+}
+async function copyIRPFHolderCPF(){
+ let cpf='';try{
+  const result=await api('/api/irpf/identidade?reveal=1',{cache:'no-store'});cpf=String(result.cpf||'');
+  if(result.status!=='found'||!/^\d{11}$/.test(cpf)){toast(result.mensagem||'CPF não disponível na Pluggy.');return;}
+  if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(cpf);else{const area=document.createElement('textarea');area.value=cpf;area.style.position='fixed';area.style.opacity='0';document.body.appendChild(area);area.select();document.execCommand('copy');area.remove();}
+  toast('CPF copiado.');
+ }catch(error){toast(error.message||'Não foi possível copiar o CPF.');}finally{cpf='';}
+}
+async function lookupIRPFAssetCNPJ(){
+ const ticker=document.getElementById('irpfMetaTicker')?.value||'';const button=document.getElementById('irpfMetaLookupCnpjButton');const status=document.getElementById('irpfMetaCnpjLookupStatus');
+ if(!ticker)return;if(button){button.disabled=true;button.textContent='Consultando cadastro…';}if(status)status.textContent='Consultando a base pública CVM/B3 por meio da API Dados B3…';
+ try{
+  const result=await api(`/api/irpf/ativos/${encodeURIComponent(ticker)}/consultar-cnpj`,{method:'POST',body:JSON.stringify({})});
+  if(result.saved){document.getElementById('irpfMetaCnpj').value=result.cnpj; if(status)status.textContent=`${result.mensagem} Fonte: ${result.origem}.`;toast('CNPJ cadastral localizado e salvo.');}
+  else if(result.existing){if(status)status.textContent=result.mensagem+(result.candidato?` Candidato encontrado: ${result.candidato} · ${result.origem}. Compare antes de editar.`:'');toast(result.mensagem||'CNPJ existente preservado.');}
+  else if(status)status.textContent=result.mensagem||'Nenhum CNPJ confirmado.';
+ }catch(error){if(status)status.textContent=error.message||'Não foi possível consultar o CNPJ.';toast(error.message||'Falha na consulta cadastral.');}
+ finally{if(button){button.disabled=false;button.textContent='⌕ Consultar CNPJ em cadastro público';}}
+}
 function setupIRPFBaseYear(){
  const select=document.getElementById('irpfBaseYear');if(!select||select.options.length)return;
  // Only expose the base year whose legal rules were verified in this release.
@@ -12458,6 +12491,7 @@ async function loadIRPFDeclaration(){
   irpfDeclaration=await api(`/api/irpf/declaracao?ano=${encodeURIComponent(year)}`,{cache:'no-store'});
   irpfData=irpfDeclaration;
   renderIRPFDeclaration();
+  loadIRPFHolderIdentity(false);
  }catch(error){
   if(host)host.innerHTML=`<div class="panel irpf-empty">Não foi possível montar a declaração: ${escapeHTML(error.message||'erro desconhecido')}</div>`;
   toast(error.message||'Falha ao carregar IRPF.');
@@ -12533,6 +12567,7 @@ function renderIRPFBens(){
    ${irpfField('Preço médio de aquisição',brl(item.preco_medio))}
    ${irpfField('Custo total de aquisição',brl(item.custo_atual))}
    ${irpfField('CNPJ do emissor/fundo',item.cnpj||'Não informado')}
+   ${item.cnpj_origem?`<div class="irpf-cnpj-source mini">Fonte do CNPJ: ${escapeHTML(item.cnpj_origem)}${item.cnpj_consultado_em?` · ${escapeHTML(dateBR(item.cnpj_consultado_em))}`:''}</div>`:''}
    ${irpfField('Grupo de Bens e Direitos',group||'A confirmar',group)}
    ${irpfField('Código',code||'A confirmar',code)}
   </div><div class="irpf-discrimination"><strong>Discriminação</strong><div>${escapeHTML(item.discriminacao||'Não gerada')}</div>${irpfCopyButton(item.discriminacao||'',`Copiar discriminação ${item.ticker}`)}</div>${irpfMissingList(item.faltas)}<div class="irpf-inline-actions"><button class="tax-action" type="button" onclick="openIRPFAssetMeta('${jsArg(item.ticker)}')">Editar dados fiscais</button><button class="tax-action" type="button" onclick="openIRPFCorpEvent('${jsArg(item.ticker)}')">Registrar split/grupamento/bonificação</button></div></article>`;
@@ -12573,6 +12608,7 @@ function openIRPFAssetMeta(ticker){
  document.getElementById('irpfMetaName').value=meta.nome||item.nome||ticker;document.getElementById('irpfMetaCnpj').value=meta.cnpj||item.cnpj||'';
  document.getElementById('irpfMetaClass').value=meta.classificacao||'';document.getElementById('irpfMetaGroup').value=meta.grupo||item.grupo||'';document.getElementById('irpfMetaCode').value=meta.codigo||item.codigo||'';
  document.getElementById('irpfMetaFiiExemption').value=meta.fii_isencao||'nao_verificada';document.getElementById('irpfMetaEventsChecked').checked=Boolean(meta.eventos_conferidos||item.eventos_conferidos);document.getElementById('irpfMetaNotes').value=meta.observacoes||'';
+ const lookupStatus=document.getElementById('irpfMetaCnpjLookupStatus');if(lookupStatus)lookupStatus.textContent=meta.cnpj_origem?`Fonte atual: ${meta.cnpj_origem}${meta.cnpj_consultado_em?' · '+dateBR(meta.cnpj_consultado_em):''}. A consulta não substitui o informe oficial.`:'Consulta disponível para ações brasileiras, FIIs e ETFs nacionais. O CNPJ manual nunca é sobrescrito.';
  document.getElementById('irpfAssetMetaBack').style.display='flex';
 }
 function openIRPFCorpEvent(ticker=''){
@@ -12645,3 +12681,9 @@ body.light-theme .irpf-warning{background:#fff8e8;border-color:#edcf8d;color:#25
 </body></html>
 
 
+
+<style id="v7-0-26-irpf-identification-api">
+.irpf-holder-panel{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;margin:12px 0;border:1px solid var(--line);background:var(--panel);}
+.irpf-holder-panel h2{font-size:14px;margin:0 0 4px}.irpf-holder-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12px}.irpf-holder-status>span{color:var(--muted)}.irpf-holder-actions{display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0}.irpf-cnpj-source{grid-column:1/-1;margin-top:-4px;overflow-wrap:anywhere;color:var(--muted)}
+@media(max-width:700px){.irpf-holder-panel{align-items:flex-start;flex-direction:column}.irpf-holder-actions{width:100%}.irpf-holder-actions button{flex:1}}
+</style>
