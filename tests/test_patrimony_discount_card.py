@@ -21,7 +21,9 @@ class PatrimonyDiscountCardTests(unittest.TestCase):
         self.assertIn('${brl(summaryApplied)}', card)
         self.assertIn('summaryPatrimonyWithProventosReturn', HTML)
         self.assertIn('calculatePatrimonyDiscountReturn(summaryPatrimonyWithProventos,summaryApplied)', HTML)
-        self.assertIn('Patrimônio real mais proventos', HTML)
+        self.assertIn('Patrimônio total com descontos', HTML)
+        self.assertIn('Patrimônio com proventos', HTML)
+        self.assertIn('patrimonyDiscountWithProventosTooltip', HTML)
         self.assertIn('statdetail-value-inline', card)
 
     def test_card_uses_same_two_column_detail_pattern_as_total_profit(self):

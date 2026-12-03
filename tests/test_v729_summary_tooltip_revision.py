@@ -5,7 +5,7 @@ HTML = (Path(__file__).resolve().parents[1] / "app/templates/index.html").read_t
 
 def test_fixed_income_total_uses_project_tooltip_for_real_total():
     assert 'const fixedIncomeRealTooltip=fixedIncomeDiscountSummary.complete' in HTML
-    assert '`Valor total real\\n${brl(fixedIncomeDiscountSummary.total)}`' in HTML
+    assert '`Valor total com desconto\\n${brl(fixedIncomeDiscountSummary.total)}`' in HTML
     assert 'class="fixed-income-total-value-tooltip" data-app-tooltip=' in HTML
     assert 'fixedIncomeDiscountSubmetric' not in HTML
     assert 'Com descontos:' not in HTML
@@ -20,3 +20,18 @@ def test_patrimony_total_uses_floating_tooltip_without_dotted_underline():
 def test_class_tooltip_helpers_return_only_question_and_amount():
     assert 'return `Quanto uma variação de ${pct(percentage)} representa?\\n${brl(result.amount)}`;' in HTML
     assert 'return `Quanto uma rentabilidade de ${pct(percentage)} representa?\\n${brl(result.amount)}`;' in HTML
+
+
+def test_fixed_income_total_label_and_value_keep_separate_vertical_lines():
+    assert '<span class="asset-category-metric metric-total">Valor total${totalValueMarkup}</span>' in HTML
+    assert '.fixed-income-total-value-tooltip{display:block!important' in HTML
+    assert 'Valor total com desconto\\n${brl(fixedIncomeDiscountSummary.total)}' in HTML
+
+
+def test_patrimony_tooltips_show_discounted_total_and_discounted_total_plus_received_proventos():
+    assert "const patrimonyDiscountTooltip=summaryPatrimonyWithDiscounts===null" in HTML
+    assert '`Patrimônio total com descontos\\n${brl(summaryPatrimonyWithDiscounts)}`' in HTML
+    assert "const patrimonyDiscountWithProventosTooltip=summaryRealWithProventos===null" in HTML
+    assert '`Patrimônio com proventos\\n${brl(summaryRealWithProventos)}`' in HTML
+    assert 'data-app-tooltip="${escapeHTML(patrimonyDiscountTooltip)}"' in HTML
+    assert 'data-app-tooltip="${escapeHTML(patrimonyDiscountWithProventosTooltip)}"' in HTML

@@ -34,7 +34,7 @@ def test_mobile_favorites_card_keeps_responsive_three_column_header():
 
 def test_fixed_income_real_total_is_shown_in_global_tooltip_not_as_submetric():
     assert 'class="fixed-income-total-value-tooltip" data-app-tooltip=' in HTML
-    assert 'Valor total real\\n${brl(fixedIncomeDiscountSummary.total)}' in HTML
+    assert 'Valor total com desconto\\n${brl(fixedIncomeDiscountSummary.total)}' in HTML
     assert 'fixedIncomeDiscountSubmetric' not in HTML
     assert 'fixed-income-discount-submetric' not in HTML
     assert 'Com descontos:' not in HTML

@@ -30,7 +30,7 @@ def test_mobile_favorites_outer_and_inner_cards_are_box_sized_and_bounded():
 
 def test_mobile_fixed_income_discount_is_available_from_total_value_tooltip():
     assert 'class="fixed-income-total-value-tooltip" data-app-tooltip=' in HTML
-    assert 'Valor total real' in HTML
+    assert 'Valor total com desconto' in HTML
     assert 'fixed-income-discount-submetric' not in HTML
     assert 'fixedIncomeDiscountSubmetric' not in HTML
 

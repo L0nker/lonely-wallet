@@ -15,5 +15,5 @@ assert.equal(context.calculateTotalProfit(403.35, 502.21), 905.56);
 assert.equal(context.calculateTotalProfit(-120.50, 300.75), 180.25);
 assert.equal(context.calculateTotalProfit(0, 0), 0);
 assert.equal(context.calculateTotalProfit('invalid', 25), 25);
-assert.match(html, /const totalProfit=calculateTotalProfit\(summaryCapitalGain,r\.proventos\|\|0\);/);
+assert.match(html, /const totalProfit=calculateTotalProfit\(summaryCapitalGain,summaryReceivedProventos\);/);
 console.log('4 total-profit runtime checks passed');

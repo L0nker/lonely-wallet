@@ -307,7 +307,7 @@ class FixedIncomeReturnTests(unittest.TestCase):
 
     def test_fixed_income_discount_summary_uses_a_tooltip_on_total_value(self):
         self.assertIn("const fixedIncomeRealTooltip=fixedIncomeDiscountSummary.complete", HTML)
-        self.assertIn('`Valor total real\\n${brl(fixedIncomeDiscountSummary.total)}`', HTML)
+        self.assertIn('`Valor total com desconto\\n${brl(fixedIncomeDiscountSummary.total)}`', HTML)
         self.assertIn('class="fixed-income-total-value-tooltip" data-app-tooltip=', HTML)
         self.assertNotIn('fixedIncomeDiscountSubmetric', HTML)
         self.assertNotIn('fixed-income-discount-submetric', HTML)

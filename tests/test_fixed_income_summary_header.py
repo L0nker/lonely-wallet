@@ -11,7 +11,7 @@ class FixedIncomeSummaryHeaderTests(unittest.TestCase):
     def test_discounted_total_is_a_tooltip_on_shared_total_value(self):
         self.assertIn('const fixedIncomeRealTooltip=fixedIncomeDiscountSummary.complete', HTML)
         self.assertIn('class="fixed-income-total-value-tooltip" data-app-tooltip=', HTML)
-        self.assertIn('Valor total real', HTML)
+        self.assertIn('Valor total com desconto', HTML)
         self.assertNotIn('fixedIncomeDiscountSubmetric', HTML)
         self.assertNotIn('fixed-income-discount-submetric', HTML)
         self.assertNotIn('fixed-income-leading-group', HTML[HTML.index("function renderPositionGroups("):HTML.index("// Os controles ficam em uma coluna própria")])
@@ -34,7 +34,7 @@ class FixedIncomeSummaryHeaderTests(unittest.TestCase):
 
     def test_unknown_line_displays_placeholder_instead_of_partial_sum(self):
         self.assertIn("value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))", HTML)
-        self.assertIn("'Valor total real\\nIndisponível: faltam dados suficientes para calcular o saldo após descontos.'", HTML)
+        self.assertIn("'Valor total com desconto\\nIndisponível: faltam dados suficientes para calcular o saldo após descontos.'", HTML)
 
 if __name__ == "__main__":
     unittest.main()
