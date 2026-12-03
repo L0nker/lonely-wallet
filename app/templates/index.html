@@ -5288,7 +5288,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
  host.innerHTML=visibleCategories.map((cat,categoryIndex)=>{
   const categoryRows=actualRows.filter(item=>positionCategoryKey(item)===cat.key),total=categoryRows.reduce((sum,item)=>sum+(verifiedPositionCurrentValue(item)||0),0),allCategoryItems=sortCategoryItems(categoryRows,cat.key,totalPortfolio),categoryPages=Math.max(1,Math.ceil(allCategoryItems.length/SUMMARY_ASSETS_PAGE_SIZE)),categoryPage=summaryMode?Math.min(Math.max(1,Number(summaryCategoryPages[cat.key]||1)),categoryPages):1,items=summaryMode?allCategoryItems.slice((categoryPage-1)*SUMMARY_ASSETS_PAGE_SIZE,categoryPage*SUMMARY_ASSETS_PAGE_SIZE):allCategoryItems,invested=allCategoryItems.reduce((sum,item)=>sum+Number(item.investido||0),0);
   if(summaryMode)summaryCategoryPages[cat.key]=categoryPage;
-  const validVariationItems=allCategoryItems.filter(item=>item.variacao_pct!==null&&item.variacao_pct!==undefined&&Number.isFinite(Number(item.variacao_pct)));const variation=validVariationItems.length?validVariationItems.reduce((sum,item)=>sum+Number(item.variacao_pct),0)/validVariationItems.length:null;
+  const categoryVariationSummaryData=categoryVariationSummary(allCategoryItems);const validVariationItems=allCategoryItems.filter(item=>Number(item.investido)>0&&item.variacao_pct!==null&&item.variacao_pct!==undefined&&Number.isFinite(Number(item.variacao_pct)));const variation=categoryVariationSummaryData.percentage;
   // Na renda fixa, o retorno consolidado é ponderado pelo capital aplicado,
   // não uma média simples que atribui o mesmo peso a investimentos diferentes.
   const fixedIncomeInvested=allCategoryItems.reduce((sum,item)=>sum+Number(item.investido||0),0);
@@ -5301,10 +5301,10 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
    ? getFixedIncomeDiscountSummary(allCategoryItems)
    : {complete:false,total:null};
   const fixedIncomeNetComplete=allCategoryItems.length>0&&fixedIncomeDiscountSummary.complete&&fixedIncomeInvested>0;
-  const validProfitabilityItems=allCategoryItems.map(item=>({item,value:positionReturnPercentage(item)})).filter(entry=>entry.value!==null&&Number.isFinite(entry.value));
+  const categoryProfitabilitySummaryData=categoryProfitabilitySummary(allCategoryItems);
   const profitability=cat.key==='renda_fixa'
    ? (fixedIncomeNetComplete?(fixedIncomeDiscountSummary.total-fixedIncomeInvested)/fixedIncomeInvested*100:null)
-   : (validProfitabilityItems.length?validProfitabilityItems.reduce((sum,entry)=>sum+entry.value,0)/validProfitabilityItems.length:null);
+   : categoryProfitabilitySummaryData.percentage;
   const fixedIncomeDiscountSubmetric=cat.key==='renda_fixa'
    ? `<small class="fixed-income-discount-submetric">Com descontos: ${fixedIncomeDiscountSummary.complete?brl(fixedIncomeDiscountSummary.total):'—'}</small>`
    : '';
@@ -5327,11 +5327,20 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryUnvaluedCount=allCategoryItems.length-categoryValuedCount;
   const categoryTitleMarkup=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span>`;
   const totalValueLabel=!allCategoryItems.length||categoryValuedCount?brl(total):'Dados incompletos';
-  const categoryVariationHint=categoryVariationAvailable?categoryVariationMoneyHint(allCategoryItems):'';
+  const categoryVariationHint=categoryVariationAvailable?categoryVariationMoneyHint(allCategoryItems,categoryVariationSummaryData,categoryVariation):'';
+  const categoryProfitabilityHint=profitability!==null?categoryProfitabilityMoneyHint(
+   allCategoryItems,
+   categoryProfitabilitySummaryData,
+   profitability,
+   cat.key==='renda_fixa'?'Rentabilidade líquida após descontos estimados.':'Inclui variação e proventos recebidos.'
+  ):'';
   const categoryVariationMarkup=categoryVariationAvailable
    ? `<span class="variation-pill ${categoryVariation>=0?'positive':'negative'} variation-money-trigger" data-hint="${escapeHTML(categoryVariationHint)}" aria-label="${escapeHTML(categoryVariationHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" onclick="event.stopPropagation()" tabindex="0">${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}</span>`
    : '<span class="category-empty-value">-</span>';
-  const categoryMetrics=`${categoryTitleMarkup}<span class="asset-category-metric metric-assets">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric metric-total">Valor total<b>${totalValueLabel}</b>${fixedIncomeDiscountSubmetric}</span><span class="asset-category-metric metric-variation">Variação<b>${categoryVariationMarkup}</b></span><span class="asset-category-metric metric-profitability">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric metric-allocation">% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron">⌄</span>`;
+  const categoryProfitabilityMarkup=profitability===null
+   ? '<span class="category-empty-pill">-</span>'
+   : `<span class="variation-pill ${profitability>=0?'positive':'negative'} profitability-money-trigger" data-hint="${escapeHTML(categoryProfitabilityHint)}" aria-label="${escapeHTML(categoryProfitabilityHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" onclick="event.stopPropagation()" tabindex="0">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`;
+  const categoryMetrics=`${categoryTitleMarkup}<span class="asset-category-metric metric-assets">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric metric-total">Valor total<b>${totalValueLabel}</b>${fixedIncomeDiscountSubmetric}</span><span class="asset-category-metric metric-variation">Variação<b>${categoryVariationMarkup}</b></span><span class="asset-category-metric metric-profitability">Rentabilidade<b>${categoryProfitabilityMarkup}</b></span><span class="asset-category-metric metric-allocation">% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >↑</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >↓</button>`:''}</div>`;
   const header=summaryMode
    ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
@@ -5422,22 +5431,54 @@ function variationMoneyHint(item,change){
  return `Quanto uma variação de ${pct(change)} representa?\n${brl(amount)}`;
 }
 
-function categoryVariationMoneyHint(items){
+function categoryVariationSummary(items){
  const rows=Array.isArray(items)?items:[];
  const evaluated=rows.filter(item=>{
   const invested=Number(item?.investido);
   const variation=item?.variacao_pct;
   return invested>0&&Number.isFinite(invested)&&variation!==null&&variation!==undefined&&variation!==''&&Number.isFinite(Number(variation));
  });
+ const invested=evaluated.reduce((sum,item)=>sum+Number(item.investido),0);
+ // Soma exatamente os valores monetários que aparecem nos tooltips individuais.
  const amount=evaluated.reduce((sum,item)=>sum+(Number(item.investido)*Number(item.variacao_pct)/100),0);
- const coverage=`Ativos avaliados: ${evaluated.length} de ${rows.length}.`;
- return `Variação em reais das posições avaliadas:\n${brl(amount)}\n${coverage}`;
+ return {amount,invested,percentage:invested>0?amount/invested*100:null,evaluated:evaluated.length,total:rows.length};
+}
+
+function categoryVariationMoneyHint(items,summary,percentageOverride){
+ const result=summary||categoryVariationSummary(items);
+ const percentage=Number.isFinite(Number(percentageOverride))?Number(percentageOverride):result.percentage;
+ if(percentage===null||percentage===undefined)return 'Dados insuficientes para calcular a variação da classe.';
+ const coverage=`Ativos avaliados: ${result.evaluated} de ${result.total}.`;
+ return `Quanto uma variação de ${pct(percentage)} representa?\n${brl(result.amount)}\n${coverage}`;
 }
 
 function profitabilityMoneyHint(item,profitability){
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(profitability||0)/100:0;
  return `Quanto uma rentabilidade de ${pct(profitability)} representa?\n${brl(amount)}`;
+}
+
+function categoryProfitabilitySummary(items){
+ const rows=Array.isArray(items)?items:[];
+ const evaluated=rows.filter(item=>{
+  const invested=Number(item?.investido);
+  const profitability=item?.lucro_pct;
+  return invested>0&&Number.isFinite(invested)&&profitability!==null&&profitability!==undefined&&profitability!==''&&Number.isFinite(Number(profitability));
+ });
+ const invested=evaluated.reduce((sum,item)=>sum+Number(item.investido),0);
+ // Soma os mesmos valores em reais exibidos nos tooltips individuais de Rentabilidade.
+ const amount=evaluated.reduce((sum,item)=>sum+(Number(item.investido)*Number(item.lucro_pct)/100),0);
+ return {amount,invested,percentage:invested>0?amount/invested*100:null,evaluated:evaluated.length,total:rows.length};
+}
+
+function categoryProfitabilityMoneyHint(items,summary,percentageOverride,detail){
+ const rows=Array.isArray(items)?items:[];
+ const result=summary||categoryProfitabilitySummary(rows);
+ const percentage=Number.isFinite(Number(percentageOverride))?Number(percentageOverride):result.percentage;
+ if(percentage===null||percentage===undefined)return 'Dados insuficientes para calcular a rentabilidade da classe.';
+ const coverage=`Ativos avaliados: ${result.evaluated} de ${result.total}.`;
+ const description=detail||'Inclui variação e proventos recebidos.';
+ return `Quanto uma rentabilidade de ${pct(percentage)} representa?\n${brl(result.amount)}\n${description}\n${coverage}`;
 }
 
 window.hideVariationMoneyTooltip=function hideVariationMoneyTooltip(){
@@ -7104,9 +7145,9 @@ const summaryPatrimonyWithDiscounts=calculatePatrimonyWithDiscountedFixedIncome(
 const summaryPatrimonyWithDiscountsReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied);
 const totalProfit=calculateTotalProfit(summaryCapitalGain,r.proventos||0);
 document.getElementById('stats').innerHTML=`
- <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total<span class="info-tip" tabindex="0" aria-label="Sobre o patrimônio total" data-tip="Valor atual de todos os seus ativos na carteira, considerando a cotação atual de cada posição.">i</span></div><div class="statvalue statvalue-inline">${brl(summaryPatrimony)} <small class="${summaryCapitalGain>=0?'green':'red'}" title="Ganho de capital de ${brl(summaryCapitalGain)} sobre ${brl(summaryApplied)} investidos">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio total com descontos</span><b class="statdetail-value-inline">${summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)}${summaryPatrimonyWithDiscountsReturn===null?'':` <small class="${summaryPatrimonyWithDiscountsReturn>=0?'green':'red'}">${pct(summaryPatrimonyWithDiscountsReturn)} ${summaryPatrimonyWithDiscountsReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
+ <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total<span class="info-tip" tabindex="0" aria-label="Sobre o patrimônio total" data-tip="Valor atual de todos os seus ativos na carteira, considerando a cotação atual de cada posição.">i</span></div><div class="statvalue statvalue-inline">${brl(summaryPatrimony)} <small class="${summaryCapitalGain>=0?'green':'red'}">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio real</span><b class="statdetail-value-inline">${summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)}${summaryPatrimonyWithDiscountsReturn===null?'':` <small class="${summaryPatrimonyWithDiscountsReturn>=0?'green':'red'}">${pct(summaryPatrimonyWithDiscountsReturn)} ${summaryPatrimonyWithDiscountsReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Lucro total<span class="info-tip" tabindex="0" aria-label="Sobre o lucro total" data-tip="Seu resultado acumulado na carteira: ganho de capital (valorização dos ativos) somado aos dividendos e proventos recebidos.">i</span></div><div class="statvalue ${totalProfit>=0?'green':'red'}">${brl(totalProfit)}</div><div class="statdetail"><span>Ganho de capital</span><b>${brl(summaryCapitalGain)}</b></div><div class="statdetail"><span>Dividendos recebidos</span><b>${brl(r.proventos||0)}</b></div></div>
- <div class="card stat"><div class="statlabel-row">Proventos recebidos (12M)<span class="info-tip" tabindex="0" aria-label="Sobre os proventos recebidos e confirmados" data-tip="O valor principal considera os pagamentos recebidos nos últimos 12 meses. O Total confirmado soma esses recebimentos aos proventos já anunciados, com pagamento previsto para os próximos 12 meses.">i</span></div><div class="statvalue">${brl(provDash.total_12m||0)}</div><div class="statdetail"><span>Total confirmado</span><b>${brl(provDash.total_confirmado_12m??provDash.total_12m??0)}</b></div></div>
+ <div class="card stat"><div class="statlabel-row">Proventos recebidos (12M)<span class="info-tip" tabindex="0" aria-label="Sobre os proventos recebidos e confirmados" data-tip="O valor principal considera os pagamentos recebidos nos últimos 12 meses. A média mensal corresponde aos recebimentos do período divididos por 12. O Total confirmado soma os recebimentos aos proventos já anunciados, com pagamento previsto para os próximos 12 meses.">i</span></div><div class="statvalue">${brl(provDash.total_12m||0)}</div><div class="statdetail"><span>Média mensal</span><b>${brl(provDash.media_mensal??(Number(provDash.total_12m||0)/12))}</b></div><div class="statdetail"><span>Total confirmado</span><b>${brl(provDash.total_confirmado_12m??provDash.total_12m??0)}</b></div></div>
  <div class="card stat top-dividend-payers-card"><div class="statlabel-row">Ranking de proventos<span class="info-tip" tabindex="0" aria-label="Sobre o ranking de proventos" data-tip="Os ativos com maior total acumulado de dividendos, JCP e rendimentos efetivamente recebidos. Considera somente pagamentos confirmados até a data atual.">i</span></div><div class="insight-recent-list">${topDividendPayers.length?topDividendPayers.map(item=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<b>${escapeHTML(item.ticker)}</b></span><span>${escapeHTML(labels[item.tipo]||item.tipo||'Ativo')}</span></div><strong class="top-dividend-payer-total">${brl(item.total)}</strong></div>`).join(''):'<div class="insight-recent-empty">Nenhum provento recebido.</div>'}</div></div>`;
 
 

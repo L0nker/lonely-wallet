@@ -15,7 +15,9 @@ class PatrimonyDiscountCardTests(unittest.TestCase):
         start = HTML.index(marker)
         end = HTML.index('</div>\n <div class="card stat">', start)
         card = HTML[start:end]
-        self.assertLess(card.index('Patrimônio total com descontos'), card.index('Valor investido'))
+        self.assertLess(card.index('Patrimônio real'), card.index('Valor investido'))
+        self.assertNotIn('Ganho de capital de ${brl(summaryCapitalGain)} sobre ${brl(summaryApplied)} investidos', card)
+        self.assertNotIn('title=', card)
         self.assertIn("summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)", card)
         self.assertIn('${brl(summaryApplied)}', card)
         self.assertIn('summaryPatrimonyWithDiscountsReturn', HTML)

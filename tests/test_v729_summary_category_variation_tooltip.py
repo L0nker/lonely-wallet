@@ -8,7 +8,6 @@ def test_summary_category_variation_uses_same_green_red_pills_as_profitability()
     assert "const categoryVariationMarkup=categoryVariationAvailable" in HTML
     assert 'class="variation-pill ${categoryVariation>=0?\'positive\':\'negative\'} variation-money-trigger"' in HTML
     assert "categoryVariation>=0?'▲':'▼'" in HTML
-    assert "class=\"variation-pill ${profitability>=0?'positive':'negative'}\"" in HTML
 
 
 def test_summary_category_variation_exposes_project_tooltip_for_mouse_and_keyboard():
@@ -28,15 +27,22 @@ def test_summary_category_variation_exposes_project_tooltip_for_mouse_and_keyboa
         assert part in markup
 
 
-def test_category_variation_cash_hint_sums_each_evaluated_asset_in_reais():
-    start = HTML.index("function categoryVariationMoneyHint(items){")
-    end = HTML.index("\n}\n", start) + 3
-    helper = HTML[start:end]
-    assert "item.investido" in helper
-    assert "item.variacao_pct" in helper
-    assert "Number(item.investido)*Number(item.variacao_pct)/100" in helper
-    assert "Ativos avaliados:" in helper
-    assert "brl(amount)" in helper
+def test_category_variation_cash_hint_matches_individual_asset_tooltips():
+    assert "function categoryVariationSummary(items){" in HTML
+    assert "Number(item.investido)*Number(item.variacao_pct)/100" in HTML
+    assert "Quanto uma variação de ${pct(percentage)} representa?" in HTML
+    assert "categoryVariationMoneyHint(allCategoryItems,categoryVariationSummaryData,categoryVariation)" in HTML
+    assert "Ativos avaliados:" in HTML
+
+
+def test_category_profitability_tooltip_includes_variation_and_received_dividends():
+    assert "function categoryProfitabilitySummary(items){" in HTML
+    assert "Number(item.investido)*Number(item.lucro_pct)/100" in HTML
+    assert "Quanto uma rentabilidade de ${pct(percentage)} representa?" in HTML
+    assert "Inclui variação e proventos recebidos." in HTML
+    assert "class=\"variation-pill ${profitability>=0?'positive':'negative'} profitability-money-trigger\"" in HTML
+    assert 'categoryProfitabilityMoneyHint(' in HTML
+    assert 'onmouseenter="showVariationMoneyTooltip(event,this)"' in HTML
 
 
 def test_mobile_category_variation_pill_keeps_the_green_red_badge_size():
