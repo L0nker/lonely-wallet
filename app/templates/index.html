@@ -4311,7 +4311,7 @@ function persistSummaryExpandedAssetGroups(){
  try{localStorage.setItem(SUMMARY_EXPANSION_STORAGE_KEY,JSON.stringify(summaryExpandedAssetGroups));}catch(e){}
 }
 let summaryDraggedCategory="";
-let distributionItems=[];const distributionColors=['#4b91f5','#7df0b2','#ffdc65','#ff7181','#54d5ef','#bd9af4','#e8a56b','#6fc4a8','#b9c3d3'];
+let distributionItems=[],distributionDirty=false;const distributionColors=['#4b91f5','#7df0b2','#ffdc65','#ff7181','#54d5ef','#bd9af4','#e8a56b','#6fc4a8','#b9c3d3'];
 let refreshInFlight=null,mutationRefreshTimer=null,refreshAgain=false;
 function scheduleMutationRefresh(){
  if(mutationRefreshTimer)clearTimeout(mutationRefreshTimer);
@@ -4482,6 +4482,7 @@ async function refreshDashboardInBackground(showWait=true){
   if(!dashboardPayloadReady(complete))throw new Error('O servidor concluiu a consulta sem retornar os campos necessários da carteira.');
   if(revisionAtStart===dashboardDataRevision){
    state=complete;
+   hydrateDashboardDistributionTargets(state);
    render();
    applyPositionColumnPrefs();
    if(complete.performance_history_pending&&complete.performance_history_signature){
@@ -4538,6 +4539,7 @@ async function refresh(){
    if(dashboardError)throw dashboardError;
    if(dashboardCacheWaitTimer){clearTimeout(dashboardCacheWaitTimer);dashboardCacheWaitTimer=null;}
    if(!dashboardPayloadReady(state))throw new Error('O servidor respondeu, mas os dados da carteira estão incompletos.');
+   hydrateDashboardDistributionTargets(state);
    if(dashboardInitialRetryTimer){clearTimeout(dashboardInitialRetryTimer);dashboardInitialRetryTimer=null;}
    dashboardInitialRetryAttempt=0;
    const hasCompleteCache=Boolean(state&&state.cache_info&&state.cache_info.cached&&dashboardPayloadReady(state));
@@ -4637,6 +4639,17 @@ function assetScore(item){
  const score=Number(item?.avaliacao?.score);
  return Number.isFinite(score)&&score>0?Math.min(10,Math.max(0,score)):0;
 }
+function hydrateDashboardDistributionTargets(payload){
+ if(!payload||!Array.isArray(payload.summary_distribution_targets))return false;
+ const page=document.getElementById('page-distribuicao');
+ if(page&&!page.classList.contains('hidden')&&distributionDirty)return false;
+ distributionItems=payload.summary_distribution_targets
+  .filter(item=>item&&typeof item.nome==='string')
+  .map(item=>({nome:item.nome,percentual:Number(item.percentual)||0}));
+ distributionDirty=false;
+ return true;
+}
+
 function idealPercentForAsset(item){
  // O snapshot SQLite é a fonte autoritativa. Não recalcular com notas
  // fundamentalistas recém-consultadas a cada F5.
@@ -5118,7 +5131,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const fixedIncomeDiscountSubmetric=cat.key==='renda_fixa'
    ? `<small class="fixed-income-discount-submetric">Com descontos: ${fixedIncomeDiscountSummary.complete?brl(fixedIncomeDiscountSummary.total):'—'}</small>`
    : '';
-  const target=distributionItems.find(x=>categoryKeyFromName(x.nome)===cat.key),ideal=Number(target?.percentual||0),portfolioPct=totalPortfolio?total/totalPortfolio*100:0;
+  const target=distributionItems.find(x=>categoryKeyFromName(x.nome)===cat.key),hasTarget=Boolean(target&&Number.isFinite(Number(target.percentual))),ideal=hasTarget?Number(target.percentual):0,portfolioPct=totalPortfolio?total/totalPortfolio*100:0;
   const expanded=summaryMode
    ? summaryExpandedAssetGroups[cat.key]!==false
    : (expandedAssetGroups[cat.key]!==undefined?expandedAssetGroups[cat.key]:items.length>0);
@@ -5137,7 +5150,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryUnvaluedCount=allCategoryItems.length-categoryValuedCount;
   const categoryTitleMarkup=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span>`;
   const totalValueLabel=!allCategoryItems.length||categoryValuedCount?brl(total):'Dados incompletos';
-  const categoryMetrics=`${categoryTitleMarkup}<span class="asset-category-metric metric-assets">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric metric-total">Valor total<b>${totalValueLabel}</b>${fixedIncomeDiscountSubmetric}</span><span class="asset-category-metric metric-variation">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric metric-profitability">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric metric-allocation">% na carteira<b>${Math.round(portfolioPct)}% / ${target?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron">⌄</span>`;
+  const categoryMetrics=`${categoryTitleMarkup}<span class="asset-category-metric metric-assets">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric metric-total">Valor total<b>${totalValueLabel}</b>${fixedIncomeDiscountSubmetric}</span><span class="asset-category-metric metric-variation">Variação<b class="${categoryVariationAvailable?'metric-change '+(categoryVariation>=0?'green':'red'):'category-empty-value'}">${categoryVariationAvailable?`${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}`:'-'}</b></span><span class="asset-category-metric metric-profitability">Rentabilidade<b>${profitability===null?'<span class="category-empty-pill">-</span>':`<span class="variation-pill ${profitability>=0?'positive':'negative'}">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`}</b></span><span class="asset-category-metric metric-allocation">% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >↑</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >↓</button>`:''}</div>`;
   const header=summaryMode
    ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
@@ -8332,8 +8345,13 @@ function toast(msg){let el=document.getElementById('toast');if(!el){el=document.
 // Distribuição-alvo da carteira: configuração persistida no SQLite.
 async function loadDistribution(){
  try{
-  const data=await api('/api/distribuicao');
-  distributionItems=(data.itens||[]).map(x=>({nome:x.nome,percentual:Number(x.percentual)}));
+  // A meta já vem no snapshot SQLite do dashboard. Só consulta o endpoint
+  // legado como fallback para snapshots de instalações antigas.
+  const snapshotItems=Array.isArray(state?.summary_distribution_targets)?state.summary_distribution_targets:null;
+  const data=snapshotItems?{itens:snapshotItems}:await api('/api/distribuicao');
+  distributionItems=(data.itens||[]).map(x=>({nome:x.nome,percentual:Number(x.percentual)||0}));
+  distributionDirty=false;
+  state.summary_distribution_targets=distributionItems.map(item=>({...item}));
   renderDistribution();syncAssetTypeOptions();renderPositionGroups(state.itens||[],'summaryGroups',true);
  }catch(e){toast(e.message);}
 }
@@ -8357,7 +8375,8 @@ function renderDistribution(){
   datasets:[{data:distributionItems.map(x=>x.percentual),backgroundColor:colors,borderWidth:0,hoverOffset:5}]
  },{cutout:'66%',plugins:{legend:{position:'bottom',labels:{color:'#b8c1ce',boxWidth:10,padding:14,font:{size:11}}}}});
  updateDistributionOptions();syncAssetTypeOptions();renderDistributionComparison();
- document.getElementById('distributionStatus').textContent='Alterações ainda não salvas';
+ const status=document.getElementById('distributionStatus');
+ if(status)status.textContent=distributionDirty?'Alterações ainda não salvas':'Distribuição salva';
 }
 function renderDistributionComparison(){
  const host=document.getElementById('distributionComparisonRows');if(!host)return;
@@ -8375,7 +8394,7 @@ function adjustDistribution(index,delta){
  const current=Number(distributionItems[index].percentual)||0;
  if(delta>0 && distributionSum()+delta>100){toast('A distribuição não pode ultrapassar 100%.');return;}
  const next=Math.max(0,Math.min(100,current+delta));
- distributionItems[index].percentual=next;renderDistribution();
+ distributionItems[index].percentual=next;distributionDirty=true;renderDistribution();
 }
 function updateDistributionOptions(){
  const select=document.getElementById('newAssetClass');
@@ -8388,11 +8407,11 @@ function addDistributionClass(){
  const select=document.getElementById('newAssetClass'),name=select.value.trim();
  if(!name)return;
  if(distributionItems.some(x=>categoryKeyFromName(x.nome)===categoryKeyFromName(name))){toast('Essa classe já está na distribuição.');return;}
- distributionItems.push({nome:name,percentual:0});select.value='';renderDistribution();
+ distributionItems.push({nome:name,percentual:0});distributionDirty=true;select.value='';renderDistribution();
 }
 function removeDistributionClass(index){
  if(distributionItems.length<=1){toast('Mantenha pelo menos uma classe de ativo.');return;}
- distributionItems.splice(index,1);renderDistribution();
+ distributionItems.splice(index,1);distributionDirty=true;renderDistribution();
 }
 async function saveDistribution(){
  const total=distributionSum();
@@ -8400,7 +8419,9 @@ async function saveDistribution(){
  if(!await appConfirm('Salvar distribuição da carteira','A distribuição-alvo das classes de ativos será atualizada.','Salvar distribuição'))return;
  try{
   const data=await api('/api/distribuicao',{method:'PUT',body:JSON.stringify({itens:distributionItems})});
-  distributionItems=(data.itens||[]).map(x=>({nome:x.nome,percentual:Number(x.percentual)}));
+  distributionItems=(data.itens||[]).map(x=>({nome:x.nome,percentual:Number(x.percentual)||0}));
+  distributionDirty=false;
+  state.summary_distribution_targets=distributionItems.map(item=>({...item}));
   renderDistribution();syncAssetTypeOptions();renderPositionGroups(state.itens||[],'summaryGroups',true);document.getElementById('distributionStatus').textContent='Salvo com sucesso';
   toast('Distribuição salva com sucesso.');
  }catch(e){toast(e.message);}

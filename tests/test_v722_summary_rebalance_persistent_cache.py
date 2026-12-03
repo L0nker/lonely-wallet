@@ -221,3 +221,54 @@ def test_rebalance_cache_rolls_over_once_per_local_calendar_day():
     assert signature(items, targets) == today_signature
     _FakeDateTime.day = '2026-12-04'
     assert signature(items, targets) != today_signature
+
+
+def test_dashboard_rebalance_payload_includes_distribution_targets_for_immediate_summary_render():
+    path, scope = _scope()
+    targets = [('Renda Fixa', 40), ('Ações', 20), ('FIIs', 20), ('ETFs', 10), ('ETFs Internacionais', 10)]
+    scope['db'] = lambda: _FakeWalletDB(targets)
+    apply_cache = _load('_apply_summary_rebalance_cache', scope)
+
+    payload = apply_cache({'itens': _sample_items()})
+
+    assert payload['summary_distribution_targets'] == [
+        {'nome': name, 'percentual': percent} for name, percent in targets
+    ]
+    assert payload['summary_distribution_targets'][0]['percentual'] == 40
+    assert payload['summary_distribution_targets'][4]['percentual'] == 10
+    Path(path).unlink(missing_ok=True)
+
+
+def test_dashboard_distribution_targets_are_hydrated_before_summary_render_and_cached_on_navigation():
+    helper_start = HTML.index('function hydrateDashboardDistributionTargets(payload){')
+    helper_end = HTML.index('\nfunction idealPercentForAsset', helper_start)
+    helper = HTML[helper_start:helper_end]
+    assert 'payload.summary_distribution_targets' in helper
+    assert 'distributionItems=payload.summary_distribution_targets' in helper
+
+    refresh_start = HTML.index('async function refresh(){')
+    refresh_end = HTML.index('\n\n\nfunction categoryKeyFromName', refresh_start)
+    refresh = HTML[refresh_start:refresh_end]
+    assert refresh.index('hydrateDashboardDistributionTargets(state)') < refresh.index('render();')
+
+    background_start = HTML.index('async function refreshDashboardInBackground(showWait=true){')
+    background_end = HTML.index('\nfunction showChartEmptyState', background_start)
+    background = HTML[background_start:background_end]
+    assert background.index('hydrateDashboardDistributionTargets(state)') < background.index('render();')
+
+    load_start = HTML.index('async function loadDistribution(){')
+    load_end = HTML.index('\nfunction distributionSum()', load_start)
+    load = HTML[load_start:load_end]
+    assert 'state?.summary_distribution_targets' in load
+    assert "await api('/api/distribuicao')" in load  # legacy snapshot fallback only
+    assert 'state.summary_distribution_targets=distributionItems.map' in load
+
+
+def test_summary_category_header_reads_the_configured_distribution_percentage():
+    marker = 'const target=distributionItems.find(x=>categoryKeyFromName(x.nome)===cat.key)'
+    start = HTML.index(marker)
+    end = HTML.index('const categoryMetrics=', start)
+    block = HTML[start:end]
+    assert 'hasTarget=Boolean(target&&Number.isFinite(Number(target.percentual)))' in block
+    metrics = HTML[end:HTML.index('const moveControls=', end)]
+    assert "hasTarget?Math.round(ideal)+'%'" in metrics

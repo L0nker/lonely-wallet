@@ -61,9 +61,9 @@ def test_release_v702_metadata_is_consistent():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     chart = json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))
-    assert version == "7.0.22"
-    assert 'version: "7.0.22"' in compose
-    assert compose.count("v=7.0.22") == 2
+    assert version == "7.0.23"
+    assert 'version: "7.0.23"' in compose
+    assert compose.count("v=7.0.23") == 2
     assert chart["application_version"] == version
 
 

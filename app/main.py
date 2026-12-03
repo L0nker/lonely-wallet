@@ -557,12 +557,16 @@ def _apply_summary_rebalance_cache(portfolio):
         return portfolio
     items = [dict(item) for item in portfolio.get('itens') or [] if isinstance(item, dict)]
     targets = {}
+    distribution_targets = []
     try:
         rows = db().execute('SELECT nome,percentual FROM distribuicao_alvo ORDER BY ordem,id').fetchall()
         for row in rows:
-            key = _rebalance_category_key(row['nome'])
+            name = str(row['nome'] or '').strip()
+            percent = float(row['percentual'] or 0)
+            distribution_targets.append({'nome': name, 'percentual': percent})
+            key = _rebalance_category_key(name)
             if key is not None:
-                targets[key] = float(row['percentual'] or 0)
+                targets[key] = percent
     except (sqlite3.Error, TypeError, ValueError, RuntimeError) as exc:
         app.logger.warning('Não foi possível ler as metas de distribuição para o cache de rebalanceamento: %s', exc)
         return portfolio
@@ -605,6 +609,10 @@ def _apply_summary_rebalance_cache(portfolio):
         item['summary_rebalance_cache_at'] = snapshot.get('generated_at') or ''
     result = dict(portfolio)
     result['itens'] = items
+    # Metas da página Distribuição seguem no mesmo payload/snapshot do dashboard.
+    # Assim o Resumo já conhece os percentuais antes de renderizar Meus ativos,
+    # sem uma segunda chamada assíncrona a /api/distribuicao no F5.
+    result['summary_distribution_targets'] = distribution_targets
     result['summary_rebalance_cache'] = {
         'persisted': bool(cached and cache_payload and cache_payload.get('signature') == signature),
         'generated_at': snapshot.get('generated_at') or '',
