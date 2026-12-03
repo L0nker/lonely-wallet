@@ -10886,7 +10886,15 @@ def _persist_performance_history_snapshot(signature, result):
     if not isinstance(result, dict):
         return False
     cache_key = 'performance-history:' + str(signature)
-    if not _wallet_snapshot_store(cache_key, result, source='Histórico patrimonial'):
+    try:
+        if not _wallet_snapshot_store(cache_key, result, source='Histórico patrimonial'):
+            return False
+    except (FileNotFoundError, NotADirectoryError, WalletDeletionInProgress):
+        # A conta/carteira pode estar sendo removida enquanto o worker termina.
+        # Não recrie cache nem emita warning para um destino que deixou de existir.
+        return False
+    except (OSError, ValueError, TypeError, sqlite3.Error, RuntimeError) as exc:
+        app.logger.warning('Não foi possível persistir o histórico patrimonial no SQLite: %s', exc)
         return False
     try:
         cached = _wallet_snapshot_get('dashboard')

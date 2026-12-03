@@ -4286,9 +4286,30 @@ if(window.visualViewport){
 syncMobileModalViewport();
 const brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}), pct=v=>`${Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%`;
 const labels={acao:'Ações',fii:'FIIs',etf:'ETFs',bdr:'BDRs',internacional:'ETFs Internacionais',renda_fixa:'Renda Fixa',cripto:'Criptomoedas',stocks:'Stocks',reit:'REITs',tesouro:'Tesouro Direto',fundo:'Fundos de Investimentos',outros:'Outros'};let state={itens:[],resumo:{},alocacao:{},operacoes:[],proventos:[]};let charts={};let operationGroupPages={};let operationGroupsData=[];const OPERATION_GROUP_PAGE_SIZE=15;let provGroupPages={};let provGroupedRows={};let provDistributionData={ativo:[],tipo:[]};let provDistributionMode="ativo";let provDistributionStatus="Pago";let provTotalPeriod="12m";let provChartRange="todos";let editingOperationId=null;let irpfData={posicoes:[],rendimentos:[],operacoes:[],resumo:{}};let darfItems=[];let activeIRPFTab='bens';
-let expandedAssetGroups={};
+// Preferência de expansão das classes na página Posições, independente do Resumo.
+const POSITION_EXPANSION_STORAGE_KEY='lonelyWalletPositionExpandedAssetGroupsV1';
+let expandedAssetGroups=(()=>{
+ try{
+  const saved=JSON.parse(localStorage.getItem(POSITION_EXPANSION_STORAGE_KEY)||'{}');
+  return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{};
+ }catch(e){return {};}
+})();
+function persistPositionAssetGroups(){
+ try{localStorage.setItem(POSITION_EXPANSION_STORAGE_KEY,JSON.stringify(expandedAssetGroups));}catch(e){}
+}
 // Estado independente dos grupos exibidos na página Resumo.
-let summaryExpandedAssetGroups={};
+// A preferência fica no navegador para manter o mesmo estado após F5 e
+// também durante as atualizações automáticas do dashboard.
+const SUMMARY_EXPANSION_STORAGE_KEY='lonelyWalletSummaryExpandedAssetGroupsV1';
+let summaryExpandedAssetGroups=(()=>{
+ try{
+  const saved=JSON.parse(localStorage.getItem(SUMMARY_EXPANSION_STORAGE_KEY)||'{}');
+  return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{};
+ }catch(e){return {};}
+})();
+function persistSummaryExpandedAssetGroups(){
+ try{localStorage.setItem(SUMMARY_EXPANSION_STORAGE_KEY,JSON.stringify(summaryExpandedAssetGroups));}catch(e){}
+}
 let summaryDraggedCategory="";
 let distributionItems=[];const distributionColors=['#4b91f5','#7df0b2','#ffdc65','#ff7181','#54d5ef','#bd9af4','#e8a56b','#6fc4a8','#b9c3d3'];
 let refreshInFlight=null,mutationRefreshTimer=null,refreshAgain=false;
@@ -4660,41 +4681,53 @@ function syncAssetTypeOptions(){
 }
 
 function renderPositionInsights(rows){
- const enabled=enabledCategoryKeys();const variableTypes=new Set(['acao','fii','stocks','bdr','reit','etf','internacional','cripto']);rows=rows.filter(item=>enabled.has(item.tipo)&&variableTypes.has(item.tipo));
- const invested=rows.reduce((sum,item)=>sum+Number(item.investido||0),0),actual=rows.reduce((sum,item)=>sum+Number(item.valor_atual||0),0);
- const change=invested?((actual/invested)-1)*100:0;
- const returnPct=x=>x&&x.pluggy_retorno_pct!==null&&x.pluggy_retorno_pct!==undefined?Number(x.pluggy_retorno_pct):Number(x?.lucro_pct||0);
- const returnValue=x=>x&&x.pluggy_retorno_valor!==null&&x.pluggy_retorno_valor!==undefined?Number(x.pluggy_retorno_valor):Number(x?.lucro||0);
- const variationPct=x=>{
-  const raw=x?.pluggy_variacao_pct!==null&&x?.pluggy_variacao_pct!==undefined?x.pluggy_variacao_pct:x?.variacao_pct;
-  return raw===null||raw===undefined||raw===''?null:Number(raw);
+ const allRows=Array.isArray(rows)?rows:[];
+ const investedValue=item=>Number(item?.investido||0);
+ const actualValue=item=>Number(item?.valor_atual||0);
+ const hasVerifiedValuation=item=>Boolean(item?.cotacao_referencia_disponivel||item?.cotacao_disponivel||item?.pluggy_snapshot);
+ const appreciationPct=item=>{
+  const pluggy=item?.pluggy_variacao_pct;
+  if(pluggy!==null&&pluggy!==undefined&&pluggy!==''&&Number.isFinite(Number(pluggy)))return Number(pluggy);
+  if(item?.rentabilidade_parcial===true||!hasVerifiedValuation(item))return null;
+  const raw=item?.variacao_pct;
+  if(raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw)))return Number(raw);
+  const cost=investedValue(item),actual=actualValue(item);
+  return cost>0&&actual>=0?(actual-cost)/cost*100:null;
  };
- const variationValue=x=>{
-  const raw=x?.pluggy_variacao_valor!==null&&x?.pluggy_variacao_valor!==undefined?x.pluggy_variacao_valor:x?.variacao_valor;
-  return raw===null||raw===undefined||raw===''?0:Number(raw);
- };
- const sorted=rows.filter(x=>Number(x.preco_atual)>0&&Number(x.valor_atual)>0&&Number.isFinite(variationPct(x))).slice().sort((a,b)=>variationPct(b)-variationPct(a));
- // Distribui até duas posições em cada extremo sem repetir um ativo entre os grupos.
+ const totalReturnPct=item=>positionReturnPercentage(item);
+ const incomplete=[];
+ allRows.forEach(item=>{
+  const missing=[];
+  if(!(Number(item.preco_medio||0)>0)&&!(investedValue(item)>0))missing.push('preço médio/preço de compra');
+  if(!(actualValue(item)>0))missing.push('saldo/valor atual');
+  if(!hasVerifiedValuation(item))missing.push(positionCategoryKey(item)==='renda_fixa'?'indexador/taxa ou saldo atualizado da instituição':'cotação atual ou saldo atualizado da instituição');
+  if(totalReturnPct(item)===null)missing.push('rentabilidade verificável (custo + valuation ou histórico Pluggy)');
+  if(missing.length)incomplete.push({ticker:String(item.ticker||item.nome||'Ativo'),fields:[...new Set(missing)]});
+ });
+ const countableRows=allRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&totalReturnPct(item)!==null);
+ const winners=countableRows.filter(item=>totalReturnPct(item)>0).length;
+ const losers=countableRows.filter(item=>totalReturnPct(item)<0).length;
+ const unchanged=countableRows.length-winners-losers;
+ const positivePct=countableRows.length?(winners/countableRows.length)*100:0;
+ const sorted=allRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&appreciationPct(item)!==null)
+  .slice().sort((a,b)=>appreciationPct(b)-appreciationPct(a));
  const bestCount=sorted.length>=3?2:Math.min(1,sorted.length);
  const bestPositions=sorted.slice(0,bestCount);
  const selectedBest=new Set(bestPositions);
  const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);
  const renderPositionHighlight=item=>{
-  const value=variationPct(item),positive=value>=0;
+  const value=appreciationPct(item),positive=value>=0;
   const signClass=positive?'positive':'negative';
   const arrow=positive?'↗':'↘';
-  const title=`Variação desde a primeira compra (${item.pluggy_primeira_compra||'histórico disponível'}): ${brl(variationValue(item))}`;
+  const title=`Variação do capital investido: ${brl(actualValue(item)-investedValue(item))}`;
   const safeTitle=escapeHTML(title);
   return `<div class="insight-ranking-item"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<b>${escapeHTML(item.ticker)}</b></span><span class="insight-highlight-pill ${signClass}" data-hint="${safeTitle}" aria-label="${safeTitle}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()">${pct(value)} <span aria-hidden="true">${arrow}</span></span></div>`;
  };
- // Os destaques classificam a variação do capital, sem incorporar proventos.
- // Ativos sem cotação atual ou sem variação confiável ficam fora do ranking.
- const countableRows=rows.filter(x=>Number(x.preco_atual)>0&&Number(x.valor_atual)>0);
- const winners=countableRows.filter(x=>returnPct(x)>0).length;
- const losers=countableRows.filter(x=>returnPct(x)<0).length;
- const total=countableRows.length,positivePct=total?(winners/total)*100:0;
  const opportunities=getOpportunityRows();
- const recentAssets=[];
+ const opportunityIncomplete=allRows.filter(item=>
+  (!(item.cotacao_referencia_disponivel||item.cotacao_disponivel)&&!item.pluggy_snapshot) ||
+  !(Number(item.preco_atual)>0) || !(Number(item.preco_medio)>0)
+ );
  const recentByAsset=new Map();
  (state.operacoes||[]).forEach(op=>{
   const ticker=String(op.ticker||'').trim().toUpperCase();
@@ -4705,45 +4738,53 @@ function renderPositionInsights(rows){
   const previous=recentByAsset.get(key);
   if(!previous||date>previous.date)recentByAsset.set(key,{ticker,tipo:op.tipo||'',date});
  });
- recentAssets.push(...Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker)).slice(0,2));
+ const recentAssets=Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker)).slice(0,2);
  const recentDateLabel=date=>{const [year,month,day]=date.split('-');return `${day}/${month}/${year}`;};
+ const diagnosticMarkup=incomplete.length
+  ? `<div class="insight-data-diagnostics"><strong>${incomplete.length} ativo(s) sem dados suficientes para todos os cálculos:</strong><span>${incomplete.slice(0,12).map(item=>`${escapeHTML(item.ticker)}: preencher ${escapeHTML(item.fields.join(' e '))}`).join(' · ')}${incomplete.length>12?' · e outros':''}</span></div>`
+  : '';
+ const distributionConfigured=(distributionItems||[]).some(item=>Number(item.percentual)>0);
  document.getElementById('positionInsights').innerHTML=`
   <article class="insight-card insight-recent-card">
-   <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com lançamentos mais recentes na carteira, considerando a data da última operação registrada.">i</span></div>
+   <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com lançamentos mais recentes na carteira.">i</span></div>
    <div class="insight-recent-list">
     ${recentAssets.length?recentAssets.map(asset=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><time>${recentDateLabel(asset.date)}</time></div>`).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Exibe as duas maiores e as duas menores variações do capital investido entre as posições elegíveis de renda variável, sem incluir proventos.">i</span></div>
+   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Compara a variação do capital investido nas posições com custo e valor atual disponíveis, sem presumir dados ausentes.">i</span></div>
    <div class="insight-split insight-ranking-split">
-    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Melhores posições</span><div class="insight-ranking-items">${bestPositions.length?bestPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
-    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Piores posições</span><div class="insight-ranking-items">${worstPositions.length?worstPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Sem histórico suficiente</span>'}</div></div>
+    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Melhores posições</span><div class="insight-ranking-items">${bestPositions.length?bestPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Aguardando dados de custo e valuation confiáveis</span>'}</div></div>
+    <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Piores posições</span><div class="insight-ranking-items">${worstPositions.length?worstPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Aguardando dados de custo e valuation confiáveis</span>'}</div></div>
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Posições no lucro<span class="info-tip" tabindex="0" aria-label="Sobre posições no lucro" data-tip="A classificação considera a rentabilidade total, incluindo proventos. Renda fixa e ativos sem cotação atual não entram na contagem.">i</span></div>
-   <div class="insight-profit-summary"><div class="insight-main">${winners} de ${total}</div><small style="font-size:13px;color:var(--muted);font-weight:650">${total?Math.round(positivePct)+'%':'—'}</small></div>
-   <div class="insight-bar"><span class="positive" style="width:${positivePct}%"></span><span class="negative" style="width:${total?losers/total*100:0}%"></span></div>
-   <div class="insight-profit-counts insight-profit-links"><button type="button" class="green" onclick="openProfitPositionsModal('lucro')">${winners} no lucro ▲</button><button type="button" class="red" onclick="openProfitPositionsModal('prejuizo')">${losers} no prejuízo ▼</button></div>
+   <div class="insight-title">Posições no lucro<span class="info-tip" tabindex="0" aria-label="Sobre posições no lucro" data-tip="Considera custo de aquisição e valor atual disponíveis. Ativos incompletos são informados separadamente.">i</span></div>
+   <div class="insight-profit-summary"><div class="insight-main">${winners} de ${allRows.length}</div><small style="font-size:13px;color:var(--muted);font-weight:650">${countableRows.length?Math.round(positivePct)+'% avaliado':'Aguardando dados'}</small></div>
+   <div class="insight-bar"><span class="positive" style="width:${positivePct}%"></span><span class="negative" style="width:${countableRows.length?losers/countableRows.length*100:0}%"></span></div>
+   <div class="insight-profit-counts insight-profit-links"><button type="button" class="green" onclick="openProfitPositionsModal('lucro')">${winners} no lucro ▲</button><button type="button" class="red" onclick="openProfitPositionsModal('prejuizo')">${losers} no prejuízo ▼</button><span class="mini">${unchanged} sem variação · ${Math.max(0,allRows.length-countableRows.length)} incompletos</span></div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Oportunidades de compra<span class="info-tip" tabindex="0" aria-label="Sobre oportunidades de compra" data-tip="Ativos com preço atual abaixo do preço médio e participação na carteira abaixo da meta ideal.">i</span></div>
+   <div class="insight-title">Oportunidades de compra<span class="info-tip" tabindex="0" aria-label="Sobre oportunidades de compra" data-tip="Ativos com cotação abaixo do preço médio. Sem meta de Distribuição, o critério de participação não é aplicado.">i</span></div>
    <div class="insight-main">${opportunities.length} ativos</div>
-   <div class="insight-sub">Preço abaixo do médio e participação abaixo da meta ideal</div>
+   <div class="insight-sub">${distributionConfigured?'Preço abaixo do preço médio; metas configuradas também são consideradas':'Preço abaixo do preço médio; a meta de Distribuição é opcional'}${opportunityIncomplete.length?` · ${opportunityIncomplete.length} ativo(s) sem preço atual ou preço médio válido`:''}${opportunities.length===0&&opportunityIncomplete.length===0?' · Nenhum ativo elegível neste momento':''}</div>
    <button class="insight-action insight-action-animated" type="button" onclick="openOpportunityModal()">Ver ativos →</button>
-  </article>`;
+  </article>
+  ${diagnosticMarkup}`;
 }
+
 function toggleAssetGroup(type){
  const isExpanded=expandedAssetGroups[type]!==undefined
   ? expandedAssetGroups[type]
   : (state.itens||[]).some(item=>item.tipo===type);
  expandedAssetGroups[type]=!isExpanded;
+ persistPositionAssetGroups();
  renderPositionGroups(state.itens||[],'summaryGroups',true);
 }
 function toggleSummaryAssetGroup(type){
  const currentlyExpanded=summaryExpandedAssetGroups[type]!==false;
  summaryExpandedAssetGroups[type]=!currentlyExpanded;
+ persistSummaryExpandedAssetGroups();
  renderPositionGroups(state.itens||[],'summaryGroups',true);
 }
 function getPositionCategoryOrder(){
@@ -5968,13 +6009,15 @@ function setProvDistributionMode(mode){
 
 const chartPalette=['#78b7f5','#f3d978','#42d49b','#b59af3','#ed8e9c','#74d7d2','#d7a36a','#e8a56b','#a8b7cb','#d98ad0','#f28f5b','#88c1a8','#c49aeb','#d9c46a','#78a8d8','#e57da9','#9cc36b','#b6a0d8'];
 function sumAssetCapitalGain(items){
- // Usa a mesma base dos cards da carteira: valor atual menos custo investido.
- // variacao_valor pode ser nulo quando a instituição informa saldo, mas não preço.
+ // Só reconhece ganho/perda quando a posição possui cotação, saldo institucional
+ // ou snapshot de custódia confirmado. Custo médio usado como fallback pelo
+ // backend não pode ser apresentado como valorização atual.
  return (Array.isArray(items)?items:[]).reduce((sum,item)=>{
-  const current=Number(item?.valor_atual||0);
-  const invested=Number(item?.investido||0);
-  const value=current-invested;
-  return sum+(Number.isFinite(value)?value:0);
+  if(!isPositionValuationVerified(item))return sum;
+  const current=Number(item?.valor_atual);
+  const invested=Number(item?.investido);
+  if(!Number.isFinite(current)||!Number.isFinite(invested))return sum;
+  return sum+(current-invested);
  },0);
 }
 function getAllTypesPortfolioHistory(){
@@ -12128,6 +12171,103 @@ body.light-theme .patrimony-class-name .patrimony-class-icon,
 body.light-theme .patrimony-category-title .patrimony-class-icon {
   background: #e9edf3 !important;
   color: #8b681e !important;
+}
+</style>
+
+
+<style id="v7-0-20-fixed-income-shared-grid">
+/* O wrapper da Renda Fixa contém nome/ícone e total líquido na primeira faixa.
+   Ele não cria uma coluna adicional: as cinco métricas e a seta começam nos
+   mesmos eixos das demais classes. */
+.fixed-income-leading-group{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:clamp(8px,1vw,16px)!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+}
+.fixed-income-leading-group>.asset-category-title{
+  flex:0 1 auto!important;
+  min-width:0!important;
+  white-space:nowrap!important;
+}
+.fixed-income-leading-group>.fixed-income-discount-total{
+  display:flex!important;
+  flex:0 1 auto!important;
+  flex-direction:column!important;
+  align-items:flex-end!important;
+  min-width:0!important;
+  max-width:48%!important;
+  margin-left:auto!important;
+  text-align:right!important;
+  white-space:nowrap!important;
+}
+.fixed-income-leading-group>.fixed-income-discount-total b{
+  white-space:nowrap!important;
+  font-variant-numeric:tabular-nums!important;
+}
+
+/* Cabeçalho da página Posições: mesmos tracks do cabeçalho comum. */
+@media(min-width:1200px){
+  .asset-category-head.fixed-income-category-head{
+    grid-template-columns:minmax(210px,1.35fr) repeat(5,minmax(100px,.7fr)) 34px!important;
+    gap:14px!important;
+    padding:16px 20px!important;
+  }
+}
+@media(min-width:1101px) and (max-width:1199px){
+  .asset-category-head.fixed-income-category-head{
+    grid-template-columns:minmax(220px,1.75fr) repeat(5,minmax(105px,.85fr)) 26px!important;
+    column-gap:clamp(12px,1.15vw,22px)!important;
+    padding-left:clamp(16px,1.5vw,28px)!important;
+    padding-right:clamp(16px,1.5vw,28px)!important;
+  }
+}
+@media(min-width:761px) and (max-width:1100px){
+  .asset-category-head.fixed-income-category-head{
+    grid-template-columns:minmax(105px,1.2fr) repeat(3,minmax(0,.65fr)) 22px!important;
+    gap:7px!important;
+  }
+  .asset-category-head.fixed-income-category-head>.asset-category-metric:nth-of-type(5),
+  .asset-category-head.fixed-income-category-head>.asset-category-metric:nth-of-type(6){display:none!important}
+}
+
+/* Cabeçalho do Resumo: replica as faixas das categorias Ações, FIIs etc. */
+@media(min-width:1001px){
+  .summary-position-groups .summary-category-toggle.fixed-income-category-head{
+    grid-template-columns:minmax(150px,1.25fr) repeat(5,minmax(76px,.7fr)) 26px!important;
+    gap:12px!important;
+    padding:15px 4px!important;
+  }
+}
+@media(min-width:761px) and (max-width:1000px){
+  .summary-position-groups .summary-category-toggle.fixed-income-category-head{
+    grid-template-columns:minmax(110px,1.1fr) repeat(3,minmax(0,.7fr)) 22px!important;
+    gap:7px!important;
+    padding:15px 4px!important;
+  }
+  .summary-position-groups .summary-category-toggle.fixed-income-category-head>.asset-category-metric:nth-of-type(5){display:none!important}
+}
+@media(min-width:761px){
+  .summary-position-groups .summary-category-head:has(.fixed-income-category-head),
+  .summary-position-groups .summary-category-toggle.fixed-income-category-head,
+  .asset-category-head.fixed-income-category-head{
+    box-sizing:border-box!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    align-items:center!important;
+  }
+  .summary-position-groups .summary-category-toggle.fixed-income-category-head{
+    overflow:visible!important;
+  }
+  .fixed-income-category-head .asset-category-metric,
+  .fixed-income-category-head .asset-category-metric b{
+    min-width:0!important;
+    line-height:1.2!important;
+  }
 }
 </style>
 

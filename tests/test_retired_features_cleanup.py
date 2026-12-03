@@ -54,7 +54,9 @@ def test_dashboard_cache_is_wallet_scoped_in_sqlite_and_migrates_legacy_json():
     snapshot_reader = MAIN[MAIN.index('def _read_dashboard_snapshot()'):MAIN.index('def _write_dashboard_snapshot(')]
     assert "_wallet_snapshot_get('dashboard')" in snapshot_reader
     assert "_wallet_snapshot_store('dashboard', payload, source='Migração do cache JSON')" in snapshot_reader
-    writer = MAIN[MAIN.index('def _write_dashboard_snapshot('):MAIN.index('def _checkpoint_dashboard_cache_sources(')] if 'def _checkpoint_dashboard_cache_sources(' in MAIN else MAIN[MAIN.index('def _write_dashboard_snapshot('):MAIN.index('def _dashboard_cache_signature(')]
+    writer_start = MAIN.index('def _write_dashboard_snapshot(')
+    writer_end = MAIN.find('\ndef ', writer_start + 5)
+    writer = MAIN[writer_start:writer_end if writer_end >= 0 else len(MAIN)]
     assert "_wallet_snapshot_store('dashboard', payload, source='Dashboard')" in writer
     history = MAIN[MAIN.index('def _persist_performance_history_snapshot'):MAIN.index('def _performance_history_worker')]
     assert "_wallet_snapshot_store(cache_key, result, source='Histórico patrimonial')" in history

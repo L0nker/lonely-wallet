@@ -34,6 +34,12 @@ def load_function(name, **globals_):
     ast.fix_missing_locations(module)
     scope = {"WalletDeletionInProgress": WalletDeletionInProgress}
     scope.update(globals_)
+    if name == "_persist_performance_history_snapshot":
+        def wallet_snapshot_store(cache_key, payload, source=''):
+            scope['active_dashboard_cache_path']()
+            return True
+        scope.setdefault('_wallet_snapshot_store', wallet_snapshot_store)
+        scope.setdefault('_wallet_snapshot_get', lambda _key: None)
     exec(compile(module, str(MAIN_PATH), "exec"), scope)
     return scope[name]
 

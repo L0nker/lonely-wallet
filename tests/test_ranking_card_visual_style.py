@@ -18,7 +18,8 @@ class RankingCardVisualStyleTests(unittest.TestCase):
         self.assertIn('Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados"', HTML)
         self.assertIn('Mostra os dois ativos com lançamentos mais recentes na carteira', HTML)
         self.assertIn('.insight-recent-card .insight-title{font-size:12px;font-weight:400;color:var(--muted);}', HTML)
-        self.assertIn('.slice(0,2));\n const recentDateLabel', HTML)
+        self.assertIn('const recentAssets=Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker)).slice(0,2);', HTML)
+        self.assertIn('const recentDateLabel=date=>', HTML)
 
     def test_ranking_card_shows_only_two_items(self):
         self.assertIn('Os ativos com maior total acumulado', HTML)
