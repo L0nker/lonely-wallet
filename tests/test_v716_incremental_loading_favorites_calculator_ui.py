@@ -50,10 +50,10 @@ class V716IncrementalLoadingAndLayoutTests(unittest.TestCase):
         self.assertIn("return jsonify(boot_id=BOOT_ID, version=APP_VERSION)", MAIN)
 
     def test_version_metadata_is_716(self):
-        self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), "7.0.20")
+        self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), "7.0.21")
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-        self.assertIn("7.0.20", compose)
-        self.assertEqual(json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))["application_version"], "7.0.20")
+        self.assertIn("7.0.21", compose)
+        self.assertEqual(json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))["application_version"], "7.0.21")
 
 
 if __name__ == "__main__":

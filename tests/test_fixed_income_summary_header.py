@@ -8,26 +8,17 @@ class FixedIncomeSummaryHeaderTests(unittest.TestCase):
         self.assertIn("getFixedIncomeDiscountSummary(allCategoryItems)", HTML)
         self.assertIn("rows.reduce((sum,item)=>sum+Number(item.saldo_com_descontos),0)", HTML)
 
-    def test_discount_total_is_before_asset_count_like_reference(self):
-        marker = 'const categoryLeadingMarkup=cat.key===\'renda_fixa\''
-        self.assertIn(marker, HTML)
-        self.assertIn('<span class="fixed-income-leading-group">${categoryTitleMarkup}${fixedIncomeDiscountMetric}</span>', HTML)
-        self.assertIn('repeat(5,minmax(105px,.85fr)) 26px!important', HTML)
+    def test_discount_total_is_embedded_in_shared_total_column(self):
+        self.assertIn('const fixedIncomeDiscountSubmetric=cat.key===\'renda_fixa\'', HTML)
+        self.assertIn('<small class="fixed-income-discount-submetric">Com descontos:', HTML)
+        self.assertIn('${fixedIncomeDiscountSubmetric}', HTML)
+        self.assertNotIn('fixed-income-leading-group', HTML[HTML.index("function renderPositionGroups("):HTML.index("// Os controles ficam em uma coluna própria")])
 
-    def test_fixed_income_header_class_is_applied(self):
-        self.assertIn("' fixed-income-category-head'", HTML)
-        self.assertIn(".asset-category-head.fixed-income-category-head", HTML)
-
-    def test_fixed_income_uses_shared_metric_columns(self):
-        self.assertIn('.summary-position-groups .summary-category-toggle.fixed-income-category-head{', HTML)
-        self.assertIn('repeat(5,minmax(105px,.85fr)) 26px!important', HTML)
-        self.assertIn('.asset-category-head.fixed-income-category-head{', HTML)
-        self.assertIn('repeat(5,minmax(105px,.85fr)) 26px!important', HTML)
-        self.assertIn('justify-content:space-between!important', HTML)
-
-    def test_fixed_income_header_does_not_force_extra_height(self):
-        self.assertIn('min-height:0!important;', HTML)
-        self.assertNotIn('min-height:86px', HTML)
+    def test_fixed_income_header_does_not_create_a_separate_grid(self):
+        block = HTML.split('<style id="v7-0-21-summary-category-alignment">', 1)[1].split("</style>", 1)[0]
+        self.assertIn('.summary-position-groups .summary-category-toggle,', block)
+        self.assertIn('repeat(5,minmax(76px,.7fr)) 26px', block)
+        self.assertNotIn('fixed-income-category-head', block)
 
     def test_category_move_tooltips_use_project_style_instead_of_native_title(self):
         self.assertIn('data-tip="Mover ${cat.name} para cima"', HTML)

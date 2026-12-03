@@ -305,10 +305,13 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertNotIn('Lucro líquido: ${brl(net-invested)}', HTML)
         self.assertNotIn('IOF estimado:', HTML)
 
-    def test_fixed_income_discount_summary_shares_leading_cell_before_asset_count(self):
-        self.assertIn('`<span class="fixed-income-leading-group">${categoryTitleMarkup}${fixedIncomeDiscountMetric}</span>`', HTML)
-        self.assertIn('const categoryMetrics=`${categoryLeadingMarkup}<span class="asset-category-metric metric-assets">Ativos', HTML)
-        self.assertIn('justify-content:space-between!important', HTML)
+    def test_fixed_income_discount_summary_stays_inside_shared_total_column(self):
+        self.assertIn("const fixedIncomeDiscountSubmetric=cat.key==='renda_fixa'", HTML)
+        self.assertIn('<small class="fixed-income-discount-submetric">Com descontos:', HTML)
+        self.assertIn('${fixedIncomeDiscountSubmetric}', HTML)
+        group = HTML[HTML.index("function renderPositionGroups("):HTML.index("// Os controles ficam em uma coluna própria")]
+        self.assertNotIn('fixed-income-leading-group', group)
+        self.assertIn('const categoryMetrics=`${categoryTitleMarkup}', group)
 
     def test_fixed_income_header_matches_standard_64px_card_height(self):
         self.assertIn('min-height:64px!important', HTML)

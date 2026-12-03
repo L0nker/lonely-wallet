@@ -103,7 +103,9 @@ def test_summary_groups_list_wallet_positions_without_distribution_dependency():
     groups = HTML[start:end]
     assert 'actualRows=Array.isArray(rows)?rows:[]' in groups
     assert 'actualRows.filter(item=>positionCategoryKey(item)===cat.key)' in groups
-    assert 'const visibleCategories=categories.filter(cat=>actualRows.some' in groups
+    assert 'const configuredCategoryKeys=summaryMode' in groups
+    assert 'configuredCategoryKeys.has(cat.key)' in groups
+    assert 'actualRows.some(item=>positionCategoryKey(item)===cat.key) || configuredCategoryKeys.has(cat.key)' in groups
     assert 'const categoryRows=actualRows.filter(item=>positionCategoryKey(item)===cat.key)' in groups
     assert 'meta não configurada' in groups
     assert 'summaryExpandedAssetGroups[cat.key]!==false' in groups
@@ -115,10 +117,12 @@ def test_profit_and_highlight_insights_consider_all_classes_but_only_verified_re
     end = HTML.index('\nfunction toggleAssetGroup(', start)
     insights = HTML[start:end]
     assert 'const allRows=Array.isArray(rows)?rows:[]' in insights
-    assert 'const countableRows=allRows.filter' in insights
-    assert 'const sorted=allRows.filter' in insights
-    assert '${winners} de ${allRows.length}' in insights
-    assert '${Math.max(0,allRows.length-countableRows.length)} incompletos' in insights
+    assert 'const eligibleRows=allRows.filter(isVariableAssetForInsights)' in insights
+    assert 'const countableRows=eligibleRows.filter' in insights
+    assert 'const sorted=eligibleRows.filter' in insights
+    assert '${winners} de ${eligibleRows.length}' in insights
+    assert 'Renda Fixa não participa deste indicador.' in insights
+    assert 'sem variação ·' not in insights
     assert "const distributionConfigured=(distributionItems||[]).some" in insights
     assert 'valuation confiáveis' in insights
 
