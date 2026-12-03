@@ -100,12 +100,13 @@ def test_favorite_indicator_results_prioritize_investidor10_metrics():
     assert "_favorite_number(investidor10_metrics.get('liquidez_diaria'))" in block
 
 
-def test_calculator_is_after_currencies_and_has_two_separate_methods():
+def test_calculator_is_a_top_shortcut_after_currencies_and_has_two_separate_methods():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
-    tokens = ['data-page="indices"', 'data-page="moedas"',
-              'data-page="commodities"', 'data-page="calculadora"']
+    tokens = ['data-page="indices"', 'data-page="moedas"', 'data-page="commodities"']
     positions = [nav.index(item) for item in tokens]
     assert positions == sorted(positions)
+    assert 'data-page="calculadora"' not in nav
+    assert 'id="calculatorShortcut"' in HTML
     page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-favoritos"')
     assert 'Método Bazin' in page
     assert 'Fórmula de Benjamin Graham' in page
@@ -173,9 +174,9 @@ def test_all_saved_favorite_cards_share_fixed_dimensions_and_long_names_are_abbr
 def test_release_metadata_for_v710_is_consistent():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.16'
-    assert 'version: "7.0.16"' in compose
-    assert compose.count('v=7.0.16') == 2
+    assert VERSION == '7.0.17'
+    assert 'version: "7.0.17"' in compose
+    assert compose.count('v=7.0.17') == 2
     assert status['application_version'] == VERSION
 
 

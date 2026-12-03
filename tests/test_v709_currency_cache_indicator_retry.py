@@ -119,8 +119,10 @@ def test_moedas_seed_contains_only_public_currency_card_data():
 def test_commodities_icons_have_theme_aware_contrast_in_dark_and_light_modes():
     html = (ROOT / 'app/templates/index.html').read_text(encoding='utf-8')
     assert '.market-overview-card--commodity .market-overview-icon-tile' in html
-    assert 'filter:brightness(0) invert(1) drop-shadow(0 1px 2px rgba(0,0,0,.45))!important' in html
-    assert 'body.light-theme .market-overview-card--commodity .market-overview-icon-tile img{filter:none!important;opacity:1!important}' in html
+    assert "this.src='/static/market/commodities/commodity-default.svg'" in html
+    assert (ROOT / 'app/static/market/commodities/commodity-default.svg').is_file()
+    assert '.market-overview-card--commodity .market-overview-icon-tile img' in html
+    assert 'object-fit:contain!important' in html
 
 
 def test_favorites_quotes_endpoint_supports_small_server_side_batches():

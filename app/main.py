@@ -12117,6 +12117,70 @@ def _safe_investidor10_overview_href(value, kind, slug):
     return 'https://investidor10.com.br' + path
 
 
+def _currency_yahoo_12m_variations(tickers):
+    """Fetch missing FX 12M returns from Yahoo Finance in batches of up to 20 symbols.
+
+    Investidor10 remains the primary source. Yahoo's Spark endpoint is used only
+    for currency cards whose current Investidor10 HTML omitted the 12M field.
+    No result is synthesized when the market endpoint has insufficient history.
+    """
+    tickers = [str(value or '').strip().upper() for value in (tickers or [])]
+    symbol_to_tickers = {}
+    for ticker in tickers:
+        if not re.fullmatch(r'[A-Z]{3}', ticker):
+            continue
+        symbol = 'BRL=X' if ticker in ('USD', 'BRL') else f'{ticker}BRL=X'
+        symbol_to_tickers.setdefault(symbol, []).append(ticker)
+    if not symbol_to_tickers:
+        return {}
+
+    output = {}
+    symbols = list(symbol_to_tickers)
+    for offset in range(0, len(symbols), 20):
+        batch = symbols[offset:offset + 20]
+        payload, stale, error = _variable_market_response(
+            'yahoo', 'https://query1.finance.yahoo.com/v7/finance/spark',
+            params={'symbols': ','.join(batch), 'range': '1y', 'interval': '1d', 'indicators': 'close'},
+            headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'},
+            timeout=12, cache_ttl=6 * 3600, stale_ttl=30 * 86400)
+        spark = payload.get('spark') if isinstance(payload, dict) else {}
+        nodes = spark.get('result') if isinstance(spark, dict) else None
+        if not isinstance(nodes, list):
+            nodes = payload.get('results') if isinstance(payload, dict) else []
+        by_symbol = {str(node.get('symbol') or '').upper(): node for node in nodes if isinstance(node, dict)}
+        for symbol in batch:
+            node = by_symbol.get(symbol.upper()) or {}
+            responses = node.get('response') if isinstance(node, dict) else None
+            response = responses[0] if isinstance(responses, list) and responses and isinstance(responses[0], dict) else {}
+            timestamps = response.get('timestamp') if isinstance(response.get('timestamp'), list) else []
+            indicators = response.get('indicators') if isinstance(response.get('indicators'), dict) else {}
+            quotes = indicators.get('quote') if isinstance(indicators.get('quote'), list) else []
+            quote = quotes[0] if quotes and isinstance(quotes[0], dict) else {}
+            closes = quote.get('close') if isinstance(quote.get('close'), list) else []
+            history = []
+            for stamp, close in zip(timestamps, closes):
+                price = finite_number(close)
+                if price is None or price <= 0:
+                    continue
+                history.append({'timestamp': stamp, 'close': price})
+            variation = _favorite_history_variation(history, 365, tolerance_days=60)
+            for ticker in symbol_to_tickers.get(symbol, []):
+                result = variation
+                if ticker == 'BRL' and result is not None:
+                    result = round(((1 / (1 + result / 100)) - 1) * 100, 4) if result > -100 else None
+                output[ticker] = (result, bool(stale), error if result is None else '')
+    for ticker in tickers:
+        if ticker not in output:
+            output[ticker] = (None, False, 'Yahoo Finance não retornou histórico suficiente para 12 meses.')
+    return output
+
+
+def _currency_yahoo_12m_variation(ticker):
+    """Compatibility wrapper for a single FX ticker."""
+    return _currency_yahoo_12m_variations([ticker]).get(
+        str(ticker or '').strip().upper(), (None, False, 'Símbolo cambial inválido.'))
+
+
 def _market_overview_snapshot(kind, force_refresh=False, cache_only=False):
     kind = str(kind or '').strip().lower()
     if kind not in MARKET_OVERVIEW_CONFIG: raise ValueError('Página de mercado inválida.')
@@ -12161,9 +12225,26 @@ def _market_overview_snapshot(kind, force_refresh=False, cache_only=False):
     for key in ordered:
         live, fallback = live_map.get(key) or {}, seed_map.get(key) or {}
         item = {**fallback, **{k:v for k,v in live.items() if v not in (None,'',[],{})}}
+        # Merge nested metrics field-by-field. A fresh HTML response can omit a
+        # metric that was present in the previous reference snapshot; replacing
+        # the whole nested dictionary would erase that last known value before
+        # the alternate provider has a chance to complete it.
+        fallback_metrics = fallback.get('metrica') if isinstance(fallback.get('metrica'), dict) else {}
+        live_metrics_payload = live.get('metrica') if isinstance(live.get('metrica'), dict) else {}
+        if fallback_metrics or live_metrics_payload:
+            item['metrica'] = {**fallback_metrics, **{k: v for k, v in live_metrics_payload.items() if v not in (None, '', [], {})}}
         if kind == 'commodities':
-            icon_file = Path(str(fallback.get('icone') or '').split('/')[-1]).name
-            if icon_file: item['icone'] = '/static/market/commodities/' + icon_file
+            # Prefer the parser's local packaged icon. Never retain an image URL
+            # that depends on a relative page path or a temporary external asset.
+            from app.market_overview import commodity_icon_path
+            local_icon = str(live.get('icone') or '')
+            if not local_icon.startswith('/static/market/commodities/'):
+                local_icon = commodity_icon_path(item.get('id'))
+            icon_name = Path(local_icon).name
+            icon_path = Path(app.root_path) / 'static' / 'market' / 'commodities' / icon_name
+            if not icon_path.is_file():
+                icon_name = 'commodity-default.svg'
+            item['icone'] = '/static/market/commodities/' + icon_name
             live_metrics = live.get('metrica') if isinstance(live.get('metrica'), dict) else {}
             missing_live_metrics = not bool(live_metrics.get('cotacao_texto')) or not bool(live_metrics.get('variacao_12m'))
         elif kind == 'moedas':
@@ -12179,6 +12260,42 @@ def _market_overview_snapshot(kind, force_refresh=False, cache_only=False):
         item['fallback'] = fallback_used
         item['desatualizada'] = bool(is_stale or fallback_used)
         merged.append(item)
+    if kind == 'moedas' and merged:
+        # A cópia embutida é contingência visual, não substitui a verificação da
+        # fonte atual. Consulte Yahoo apenas quando o HTML atual não publicou o 12M.
+        current_currency_map = {
+            str(row.get('id') or '').lower(): row for row in live_items
+            if isinstance(row, dict) and row.get('id')
+        }
+        missing_currency_rows = []
+        for item in merged:
+            live = current_currency_map.get(str(item.get('id') or '').lower()) or {}
+            live_metrics = live.get('metrica') if isinstance(live.get('metrica'), dict) else {}
+            if _favorite_number(live_metrics.get('variacao_12m')) is None:
+                missing_currency_rows.append(item)
+        if missing_currency_rows:
+            fallback_values = _currency_yahoo_12m_variations([item.get('ticker') for item in missing_currency_rows])
+            for item in missing_currency_rows:
+                variation, yahoo_stale, yahoo_error = fallback_values.get(
+                    str(item.get('ticker') or '').upper(),
+                    (None, False, 'Yahoo Finance não retornou histórico suficiente para 12 meses.'))
+                if variation is not None:
+                    item.setdefault('metrica', {})['variacao_12m'] = variation
+                    item['variacao_fonte'] = 'Yahoo Finance'
+                    item['variacao_desatualizada'] = bool(yahoo_stale)
+                    item['fallback'] = bool(yahoo_stale)
+                    item['desatualizada'] = bool(is_stale or yahoo_stale)
+                else:
+                    # Do not overwrite the last published value with an estimate.
+                    item['variacao_erro'] = yahoo_error or 'Yahoo Finance não retornou histórico suficiente; mantido apenas o último valor Investidor10, quando disponível.'
+                    if (item.get('metrica') or {}).get('variacao_12m'):
+                        item['variacao_fonte'] = 'Investidor10'
+                        item['variacao_desatualizada'] = True
+                        item['fallback'] = True
+                        item['desatualizada'] = True
+        for item in merged:
+            if _favorite_number((item.get('metrica') or {}).get('variacao_12m')) is not None and not item.get('variacao_fonte'):
+                item['variacao_fonte'] = 'Investidor10'
     timestamp = None
     if fetched_at:
         try: timestamp = datetime.fromtimestamp(float(fetched_at), TZ).isoformat(timespec='seconds')

@@ -19,9 +19,11 @@ def block_after(text, start, end):
 def test_indices_moedas_and_commodities_navigation_order_and_pages():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
     order = ['data-page="distribuicao"', 'data-page="indices"', 'data-page="moedas"',
-             'data-page="commodities"', 'data-page="favoritos"', 'data-page="apis"']
+             'data-page="commodities"', 'data-page="apis"']
     positions = [nav.index(token) for token in order]
     assert positions == sorted(positions)
+    assert 'data-page="favoritos"' not in nav and 'data-page="calculadora"' not in nav
+    assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' in HTML
     assert '<section id="page-indices"' in HTML
     assert '<section id="page-moedas"' in HTML
     assert '<section id="page-commodities"' in HTML
@@ -184,7 +186,7 @@ def test_crypto_value_in_reais_requires_brl_or_a_validated_usd_brl_quote():
 def test_release_metadata_is_v709_and_compose_and_chart_match():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.16'
-    assert 'version: "7.0.16"' in compose
-    assert compose.count('v=7.0.16') == 2
+    assert VERSION == '7.0.17'
+    assert 'version: "7.0.17"' in compose
+    assert compose.count('v=7.0.17') == 2
     assert chart['application_version'] == VERSION

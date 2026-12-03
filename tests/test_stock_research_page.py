@@ -43,12 +43,14 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
 
     def test_other_pages_remain_in_navigation(self):
         nav = HTML[HTML.index('<nav class="nav"'):HTML.index('</nav>', HTML.index('<nav class="nav"')) + 6]
-        for page in ('resumo', 'proventos', 'patrimonio', 'lancamentos', 'distribuicao', 'indices', 'moedas', 'calculadora', 'commodities', 'favoritos', 'apis', 'seguranca'):
+        for page in ('resumo', 'proventos', 'patrimonio', 'lancamentos', 'distribuicao', 'indices', 'moedas', 'commodities', 'apis', 'seguranca'):
             self.assertIn(f'data-page="{page}"', nav)
-        self.assertLess(nav.index('data-page="moedas"'), nav.index('data-page="calculadora"'))
-        self.assertLess(nav.index('data-page="commodities"'), nav.index('data-page="calculadora"'))
-        self.assertLess(nav.index('data-page="favoritos"'), nav.index('data-page="apis"'))
-        self.assertEqual(nav.count('<a '), 13)
+        self.assertNotIn('data-page="calculadora"', nav)
+        self.assertNotIn('data-page="favoritos"', nav)
+        self.assertIn('id="favoritesShortcut"', HTML)
+        self.assertIn('id="calculatorShortcut"', HTML)
+        self.assertLess(nav.index('data-page="moedas"'), nav.index('data-page="commodities"'))
+        self.assertEqual(nav.count('<a '), 11)
 
     def test_old_asset_query_does_not_break_page_fallback(self):
         self.assertIn("if(!document.getElementById('page-'+name))name='resumo';", HTML)

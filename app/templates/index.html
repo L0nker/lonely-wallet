@@ -3861,6 +3861,78 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile{
 }
 </style>
 
+
+<style id="v7-0-17-favorites-menu-market-loading">
+/* Top shortcuts share the eye/theme controls and clearly indicate the active page. */
+.topright .page-shortcut-btn{display:inline-grid;place-items:center}
+.topright .page-shortcut-btn.active{color:var(--blue)!important;border-color:var(--blue)!important;background:color-mix(in srgb,var(--blue) 12%,var(--panel))!important}
+/* Favorites: one shared subgrid aligns metric columns across all cards in an asset class. */
+.favorites-asset-list{display:grid!important;grid-template-columns:minmax(145px,1fr) repeat(4,max-content) minmax(112px,max-content) max-content!important;align-items:stretch!important;gap:8px!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-column:1/-1!important;display:grid!important;grid-template-columns:subgrid!important;grid-template-rows:auto!important;grid-template-areas:none!important;align-items:center!important;gap:8px!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;box-sizing:border-box!important;padding:8px!important;overflow:visible!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-column:1!important;grid-row:1!important;min-width:0!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{display:grid!important;grid-column:2/6!important;grid-row:1!important;grid-template-columns:subgrid!important;grid-auto-rows:min-content!important;gap:6px!important;align-items:center!important;align-content:center!important;justify-self:stretch!important;min-width:0!important;width:auto!important;height:auto!important;min-height:0!important;max-height:none!important;padding:0!important;overflow:visible!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{display:grid!important;grid-template-rows:auto auto!important;align-content:center!important;align-self:center!important;gap:4px!important;box-sizing:border-box!important;width:auto!important;min-width:0!important;min-height:0!important;max-width:none!important;height:auto!important;max-height:none!important;padding:8px!important;overflow:visible!important;white-space:normal!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric span{font-size:9px!important;line-height:1.25!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric strong{font-size:11px!important;line-height:1.3!important;white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere!important;word-break:normal!important}
+.favorite-metric strong.positive{color:var(--positive,var(--green))!important}
+.favorite-metric strong.negative{color:var(--danger,var(--red))!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-column:6!important;grid-row:1!important;justify-self:end!important;align-self:center!important;min-width:0!important;max-width:none!important;text-align:right!important;padding:0!important}
+.favorite-asset-price{cursor:default!important;border:0!important;text-decoration:none!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-column:7!important;grid-row:1!important;justify-self:end!important;align-self:center!important;padding:0!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-remove-button{width:auto!important;min-width:66px!important}
+@media(max-width:1400px){.favorites-asset-groups{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:1100px){
+ .favorites-asset-list{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(110px,max-content)!important;gap:8px!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-column:1/-1!important;grid-template-columns:minmax(0,1fr) max-content!important;grid-template-rows:auto auto auto!important;gap:8px!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-column:1!important;grid-row:1!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-column:2!important;grid-row:1!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-column:1/-1!important;grid-row:2!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-column:1/-1!important;grid-row:3!important}
+}
+@media(max-width:620px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-template-columns:minmax(0,1fr) minmax(95px,max-content)!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{justify-self:end!important}
+}
+/* Currency symbols of varying lengths stay completely visible. */
+.market-overview-card--currency .market-overview-currency-tile>span{font-size:clamp(13px,1.3vw,22px)!important;line-height:1!important;white-space:nowrap!important;overflow:visible!important;letter-spacing:-.5px!important}
+.market-overview-card--currency .market-overview-currency-tile[data-symbol-length="3"]>span{font-size:16px!important}
+.market-overview-card--currency .market-overview-currency-tile[data-symbol-length="4"]>span{font-size:14px!important}
+/* Market cards never show a broken-image glyph; local SVGs are the only commodity source. */
+.market-overview-card--commodity .market-overview-icon-tile img{display:block!important;object-fit:contain!important}
+.market-overview-card--commodity .market-overview-icon-tile{flex:0 0 42px!important;min-width:42px!important;min-height:42px!important}
+.chart-empty-state{display:flex;align-items:center;justify-content:center;min-height:170px;padding:22px;text-align:center;color:var(--muted);font-size:12px;line-height:1.55;border:1px dashed var(--line);border-radius:10px;background:var(--panel)}
+</style>
+
+
+<style id="v7-0-17-requested-market-layout-fixes">
+/* Currency symbols use the same branded tile treatment as local commodity icons. */
+.market-overview-card--currency .market-overview-currency-tile{
+ display:grid!important;place-items:center!important;box-sizing:border-box!important;
+ width:48px!important;min-width:48px!important;height:42px!important;min-height:42px!important;flex:0 0 48px!important;
+ padding:2px!important;border-radius:10px!important;
+ background:var(--panel2,var(--panel))!important;border:1px solid var(--line)!important;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.07)!important;color:var(--text)!important;
+ overflow:visible!important;
+}
+.market-overview-card--currency .market-overview-currency-tile>span{
+ display:block!important;max-width:100%!important;font-size:clamp(12px,1.1vw,18px)!important;
+ font-weight:800!important;line-height:1!important;letter-spacing:-.35px!important;
+ white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;
+}
+.market-overview-card--currency .market-overview-currency-tile[data-symbol-length="3"]>span{font-size:14px!important;letter-spacing:-.45px!important}
+.market-overview-card--currency .market-overview-currency-tile[data-symbol-length="4"]>span{font-size:12px!important;letter-spacing:-.5px!important}
+.market-overview-card--currency .market-overview-currency-tile[data-symbol-length="5"]>span{font-size:11px!important;letter-spacing:-.55px!important}
+/* Keep the asset card icon stable even if a source asset is unavailable. */
+.market-overview-card--commodity .market-overview-icon-tile{box-sizing:border-box!important;width:42px!important;height:42px!important;min-width:42px!important;min-height:42px!important;flex:0 0 42px!important}
+.market-overview-card--commodity .market-overview-icon-tile img{display:block!important;width:30px!important;height:30px!important;max-width:30px!important;max-height:30px!important;object-fit:contain!important;object-position:center!important}
+/* Do not allow metric values to be truncated by legacy component rules. */
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric,
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric span,
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric strong{overflow:visible!important;text-overflow:clip!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric strong{white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important}
+</style>
+
 </head><body class="dashboard-wait-lock">
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -3869,14 +3941,16 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile{
 <div id="loadingScreen"><img class="loading-logo" src="/static/lonely-wallet-logo.png" alt="Lonely Wallet"><div class="loading-spinner"></div><div class="loading-label">Carregando sua carteira…</div></div>
 <header class="top"><div class="brand"><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright"><span id="updated" class="mini">Dados da carteira</span>
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
-<button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg></button>
+<button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
+<button class="utility-btn page-shortcut-btn" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.75 5.58 6.16.9-4.46 4.35 1.05 6.14L12 17.07l-5.5 2.9 1.05-6.14L3.1 9.48l6.16-.9L12 3Z"/></svg></button>
+<button class="utility-btn page-shortcut-btn" id="calculatorShortcut" type="button" aria-label="Abrir Calculadora" onclick="showPage('calculadora')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11h1m5 0h1M8.5 15h1m5 0h1M8.5 18h1m5 0h1"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=calculadora" data-page="calculadora">▦ Calculadora</a><a href="/?page=favoritos" data-page="favoritos">★ Favoritos</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
-  <strong id="dashboardDataWaitTitle">Atualizando os valores da carteira…</strong>
-  <span id="dashboardDataWaitMessage">Estamos confirmando cotações e saldos. Os valores serão exibidos quando a atualização terminar.</span>
+  <strong id="dashboardDataWaitTitle">Carregando os dados da carteira…</strong>
+  <span id="dashboardDataWaitMessage">Estamos carregando posições, lançamentos e indicadores. A página será exibida quando os dados estiverem prontos.</span>
   <button id="dashboardDataWaitRetry" type="button" onclick="refreshDashboardInBackground()" style="display:none">Tentar novamente</button>
  </div>
 </div>
@@ -4216,21 +4290,20 @@ let dashboardBootDetectionPromise=null;
 const DASHBOARD_BOOT_STORAGE_KEY='lonelyWalletDashboardBootId';
 async function detectDashboardBoot(){
  if(dashboardBootDetectionPromise)return dashboardBootDetectionPromise;
+ // A fresh document has empty DOM panels even when the server has a snapshot.
+ // Keep the boot overlay until the first complete dashboard payload is rendered;
+ // a cached response makes this brief, while an incomplete response stays covered.
+ dashboardBootLoaderVisible=true;
+ dashboardBootReady=false;
+ setDashboardDataWait('Carregando dados salvos da carteira…',true);
  dashboardBootDetectionPromise=(async()=>{
   try{
    const runtime=await api('/api/runtime',{skipAutoRefresh:true,timeoutMs:5000,cache:'no-store'});
    dashboardRuntimeBootId=String(runtime.boot_id||'');
-   let previous='';
-   try{previous=localStorage.getItem(DASHBOARD_BOOT_STORAGE_KEY)||'';}catch(storageError){}
-   dashboardBootLoaderVisible=Boolean(dashboardRuntimeBootId&&previous!==dashboardRuntimeBootId);
-   dashboardBootReady=!dashboardBootLoaderVisible;
-   if(!dashboardBootLoaderVisible)hideDashboardDataWait();
    return dashboardRuntimeBootId;
   }catch(error){
-   // If runtime status is unavailable, prefer an incremental non-blocking load.
-   dashboardBootLoaderVisible=false;
-   dashboardBootReady=true;
-   hideDashboardDataWait();
+   // The dashboard request itself decides whether the data are ready; runtime
+   // metadata is useful for diagnostics but is not required to release the UI.
    return '';
   }
  })();
@@ -4240,8 +4313,8 @@ function dashboardRetryDelay(attempt){
  // Retentativas progressivas: 1,5s, 3s, 6s, 12s, 24s e depois no máximo 30s.
  return Math.min(30000,Math.round(1500*Math.pow(2,Math.max(0,attempt-1))));
 }
-function setDashboardDataWait(message){
- if(dashboardBootReady||!dashboardBootLoaderVisible)return;
+function setDashboardDataWait(message,force=false){
+ if((dashboardBootReady||!dashboardBootLoaderVisible)&&!force)return;
  const overlay=document.getElementById('dashboardDataWait');
  if(!overlay)return;
  document.documentElement.classList.add('dashboard-wait-lock');
@@ -4269,7 +4342,8 @@ function hideDashboardDataWait(){
 function scheduleDashboardInitialRetry(){
  if(dashboardInitialRetryTimer)return;
  dashboardInitialRetryAttempt++;
- setDashboardDataWait('A conexão está demorando para responder. A carteira tentará carregar novamente automaticamente.');
+ if(dashboardInitialRetryAttempt>3){showDashboardDataError('A consulta inicial falhou após três tentativas. Verifique a conexão com o ZimaOS e tente novamente.');return;}
+ setDashboardDataWait('A conexão está demorando para responder. A carteira tentará carregar novamente automaticamente.',true);
  const delay=dashboardRetryDelay(dashboardInitialRetryAttempt);
  dashboardInitialRetryTimer=setTimeout(()=>{
   dashboardInitialRetryTimer=null;
@@ -4279,7 +4353,8 @@ function scheduleDashboardInitialRetry(){
 function scheduleDashboardFullRetry(showWait=true){
  if(dashboardFullRetryTimer)return;
  dashboardFullRetryAttempt++;
- if(showWait)setDashboardDataWait('Estamos concluindo a atualização. Uma nova tentativa será feita automaticamente.');
+ if(dashboardFullRetryAttempt>3){if(showWait)showDashboardDataError('O servidor não conseguiu montar o snapshot completo após três tentativas. Nenhum dado foi descartado; tente novamente.');else{const updated=document.getElementById('updated');if(updated)updated.textContent='Falha ao atualizar a carteira · dados anteriores preservados';}return;}
+ if(showWait)setDashboardDataWait('Estamos concluindo a atualização. Uma nova tentativa será feita automaticamente.',true);
  else{
   const updated=document.getElementById('updated');
   if(updated)updated.textContent='Atualização pendente · nova tentativa automática';
@@ -4326,7 +4401,7 @@ function startPerformanceHistoryPolling(signature){
 async function refreshDashboardInBackground(showWait=true){
  if(dashboardFullRefreshInFlight){dashboardFullRefreshQueued=true;return;}
  dashboardFullRefreshInFlight=true;
- if(showWait)setDashboardDataWait('Estamos preparando cotações, indexadores, proventos e histórico. Os valores serão exibidos após a atualização completa.');
+ if(showWait)setDashboardDataWait('Estamos preparando cotações, indexadores, proventos e histórico. Os valores serão exibidos após a atualização completa.',true);
  else{
   const updated=document.getElementById('updated');
   if(updated)updated.textContent='Atualizando dados em segundo plano…';
@@ -4336,6 +4411,7 @@ async function refreshDashboardInBackground(showWait=true){
   // Em instalação nova gera o primeiro snapshot completo. Nas próximas visitas,
   // os dados confirmados do cache são exibidos imediatamente enquanto ele é renovado.
   const complete=await api('/api/dashboard?full=1',{timeoutMs:600000});
+  if(!dashboardPayloadReady(complete))throw new Error('O servidor concluiu a consulta sem retornar os campos necessários da carteira.');
   if(revisionAtStart===dashboardDataRevision){
    state=complete;
    render();
@@ -4360,7 +4436,11 @@ async function refreshDashboardInBackground(showWait=true){
   }
  }
 }
-function chart(id,type,data,options={}){if(!document.getElementById(id))return;if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),{type,data,options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#b8c1ce',boxWidth:9,font:{size:11}}}},scales:type==='bar'?{x:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}},y:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}}}:{},...options}});applyChartTheme(charts[id]);}
+function showChartEmptyState(id,message){const canvas=document.getElementById(id);if(!canvas)return;if(charts[id]){try{charts[id].destroy()}catch(e){}delete charts[id];}canvas.style.display='none';const host=canvas.parentElement;if(!host)return;let empty=host.querySelector('.chart-empty-state');if(!empty){empty=document.createElement('div');empty.className='chart-empty-state';host.appendChild(empty);}empty.textContent=message||'Nenhum dado disponível para exibir.';}
+function clearChartEmptyState(id){const canvas=document.getElementById(id);if(!canvas)return;canvas.style.display='';const empty=canvas.parentElement?.querySelector('.chart-empty-state');if(empty)empty.remove();}
+function dashboardPayloadReady(payload){return Boolean(payload&&Array.isArray(payload.itens)&&Array.isArray(payload.operacoes)&&payload.resumo&&typeof payload.resumo==='object'&&payload.alocacao&&typeof payload.alocacao==='object');}
+function showDashboardDataError(message){const overlay=document.getElementById('dashboardDataWait');if(!overlay)return;document.documentElement.classList.add('dashboard-wait-lock');document.body.classList.add('dashboard-wait-lock');const title=document.getElementById('dashboardDataWaitTitle');if(title)title.textContent='Não foi possível carregar os dados da carteira.';const body=document.getElementById('dashboardDataWaitMessage');if(body)body.textContent=message||'A consulta falhou. Verifique a conexão e tente novamente.';const retry=document.getElementById('dashboardDataWaitRetry');if(retry){retry.style.display='inline-flex';retry.textContent='Tentar novamente';retry.onclick=()=>{dashboardInitialRetryAttempt=0;dashboardFullRetryAttempt=0;refresh();};}overlay.classList.add('active');}
+function chart(id,type,data,options={}){if(!document.getElementById(id))return;clearChartEmptyState(id);if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),{type,data,options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#b8c1ce',boxWidth:9,font:{size:11}}}},scales:type==='bar'?{x:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}},y:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}}}:{},...options}});applyChartTheme(charts[id]);}
 function stat(label,value,sub='',color=''){return `<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div><div class="mini">${sub}</div></div>`}
 function rowEmpty(cols,msg='Nenhum registro encontrado.'){return `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`}
 async function refresh(){
@@ -4375,9 +4455,10 @@ async function refresh(){
     catch(error){dashboardError=error;if(attempt<dashboardAttempts-1){await new Promise(resolve=>setTimeout(resolve,650*Math.pow(2,attempt)));}}
    }
    if(dashboardError)throw dashboardError;
+   if(!dashboardPayloadReady(state))throw new Error('O servidor respondeu, mas os dados da carteira estão incompletos.');
    if(dashboardInitialRetryTimer){clearTimeout(dashboardInitialRetryTimer);dashboardInitialRetryTimer=null;}
    dashboardInitialRetryAttempt=0;
-   const hasCompleteCache=Boolean(state&&state.cache_info&&state.cache_info.cached);
+   const hasCompleteCache=Boolean(state&&state.cache_info&&state.cache_info.cached&&dashboardPayloadReady(state));
    if(hasCompleteCache){
     render();
     applyPositionColumnPrefs();
@@ -4387,8 +4468,8 @@ async function refresh(){
     if(updated)updated.textContent=cacheDate?'Dados confirmados em '+cacheDate:'Dados confirmados · cache local';
     refreshDashboardInBackground(false);
    }else{
-    // Sem snapshot completo, a resposta rápida fica por trás do bloqueio.
-    // A primeira exibição aguarda a geração completa do cache no servidor.
+    // Sem snapshot completo, aguarda o payload de carteira pronto antes de liberar a página.
+    setDashboardDataWait('Aguardando a conclusão dos dados da carteira…',true);
     refreshDashboardInBackground(true);
    }
    const irpfPage=document.getElementById('page-irpf');
@@ -4820,6 +4901,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
  const host=document.getElementById(hostId);
  if(!host)return;
  if(!visibleCategories.length){host.innerHTML='<div class="empty">Configure e salve as classes na tela Distribuição para exibir suas categorias aqui.</div>';return;}
+ if(!Array.isArray(rows)||!rows.length){host.innerHTML='<div class="empty">Nenhum ativo cadastrado nesta carteira. Adicione um lançamento para começar a acompanhar seu patrimônio.</div>';return;}
  const totalPortfolio=rows.reduce((sum,item)=>sum+Number(item.valor_atual||0),0),prefs=getPositionColumnPrefs();
  const defs=[
   ['ticker','Ativo',i=>{
@@ -5887,6 +5969,10 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
   if(cumulative[targetIndex]<=0)cumulative[targetIndex]=Number(snapshotApplied.toFixed(2));
  }
  const isSummary=canvasId==='aporteChart';
+ const hasAnyPortfolioData=(state.itens||[]).length>0||ops.length>0||Number(state.resumo?.investido||0)>0||Number(state.resumo?.patrimonio||0)>0;
+ if(!hasAnyPortfolioData){showChartEmptyState(canvasId,'Nenhum lançamento cadastrado. Adicione um lançamento para visualizar a evolução.');return;}
+ const hasFilteredOps=eligibleOps.length>0||snapshotApplied>0;
+ if(!hasFilteredOps){showChartEmptyState(canvasId,'Nenhum lançamento encontrado para os filtros selecionados.');return;}
  const performance=selectedType==='todos'
   ?(state.rentabilidade_historica||{})
   :((state.rentabilidade_por_tipo||{})[selectedType]||{});
@@ -5993,7 +6079,11 @@ function renderAllocationChart(){
  const denominator=values.reduce((sum,value)=>sum+value,0);
  const colors=getDistinctChartColors(entries.length);
  entries.forEach((item,index)=>item.color=colors[index]);
- chart('allocationChart','doughnut',{labels:names,datasets:[{data:values,backgroundColor:colors,borderWidth:0,hoverOffset:5}]},{cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${pct(denominator?Number(ctx.raw||0)/denominator*100:0)} · ${brl(ctx.raw||0)}`}}}});
+ if(entries.length){
+  chart('allocationChart','doughnut',{labels:names,datasets:[{data:values,backgroundColor:colors,borderWidth:0,hoverOffset:5}]},{cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${pct(denominator?Number(ctx.raw||0)/denominator*100:0)} · ${brl(ctx.raw||0)}`}}}});
+ }else{
+  showChartEmptyState('allocationChart',selectedType==='todos'?'Nenhum ativo cadastrado na carteira.':'Nenhum ativo cadastrado nesta categoria.');
+ }
  const legend=document.getElementById('allocationLegend');
  if(legend){
   legend.innerHTML=entries.length?entries.map((item,index)=>{
@@ -6148,7 +6238,8 @@ function renderLaunchConsolidation(){
  const keys=Object.keys(buckets).sort();
  const fmt=k=>granularity==='anual'?k:granularity==='trimestral'?`${k.slice(0,4)} · ${k.slice(5)}`:`${k.slice(5,7)}/${k.slice(0,4)}`;
  const labels=keys.map(fmt),buys=keys.map(k=>Number(buckets[k].compras.toFixed(2))),sells=keys.map(k=>Number(buckets[k].vendas.toFixed(2)));
- chart('launchConsolidationChart','bar',{labels,datasets:[
+ if(!keys.length){showChartEmptyState('launchConsolidationChart','Nenhum lançamento cadastrado no período selecionado.');}
+ else chart('launchConsolidationChart','bar',{labels,datasets:[
   {label:'Compras',data:buys,backgroundColor:'#31b77e',borderRadius:4,grouped:false,barPercentage:.72,categoryPercentage:.72},
   {label:'Vendas',data:sells.map(value=>-value),backgroundColor:'#ef6680',borderRadius:4,grouped:false,barPercentage:.72,categoryPercentage:.72}
  ]},{
@@ -6190,11 +6281,13 @@ function renderPatrimonyDashboard(){
  const total=classValues.reduce((a,b)=>a+b,0);
  const names=classes.map(k=>labels[k]||k);
  const classColors=getDistinctChartColors(classes.length);
- chart('patrimonyChart','doughnut',{labels:names,datasets:[{data:classValues,backgroundColor:classColors,borderWidth:0,hoverOffset:4}]},{cutout:'66%',plugins:{legend:{display:false}}});
+ if(!classes.length){showChartEmptyState('patrimonyChart','Nenhum ativo cadastrado para consolidar o patrimônio.');}
+ else chart('patrimonyChart','doughnut',{labels:names,datasets:[{data:classValues,backgroundColor:classColors,borderWidth:0,hoverOffset:4}]},{cutout:'66%',plugins:{legend:{display:false}}});
  const list=document.getElementById('allocationList');
  if(list)list.innerHTML=classes.length?classes.map((key,i)=>{const share=total?classValues[i]/total*100:0;return `<div class="patrimony-class-row"><b class="patrimony-class-name">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></b><strong>${brl(classValues[i])} · ${pct(share)}</strong><div class="bar"><span style="width:${share}%;background:${classColors[i]}"></span></div></div>`}).join(''):'<div class="empty">Sem posições cadastradas.</div>';
  const host=document.getElementById('patrimonyCategoryBreakdown');
  if(!host)return;
+ if(!classes.length){host.innerHTML='<div class="empty">Nenhum ativo cadastrado para consolidar o patrimônio.</div>';return;}
  host.innerHTML=classes.map((key,index)=>{
   const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
   const groupTotal=group.reduce((s,item)=>s+Number(item.valor_atual||item.investido||0),0);
@@ -7043,8 +7136,9 @@ function favoritePriceMarkup(item,quote=null,searchResult=false){
  const updated=searchResult?'':favoriteQuoteDate(quote?.atualizado_em);
  const stale=!searchResult&&Boolean(quote?.desatualizada);
  const status=searchResult?(Number(price)>0?'Preço retornado pela busca':'Preço será carregado ao adicionar'):(Number(price)>0?(stale?'Última cotação conhecida':'Cotação atual'):'Aguardando primeira cotação');
- const meta=[status,provider,updated].filter(Boolean).join(' · ');
- return `<div class="favorite-asset-quote"><strong class="favorite-asset-price">${Number(price)>0?favoriteCurrency(price,currency,item.tipo):'Aguardando dado'}</strong><span class="favorite-asset-meta${stale?' favorite-asset-stale':''}">${escapeHTML(meta)}</span></div>`;
+ const tooltip=[`Tipo de cotação: ${status}`,`Fonte: ${provider||'Não identificada'}`,`Data e hora: ${updated||'Não informadas'}`].join('\n');
+ const displayed=Number(price)>0?favoriteCurrency(price,currency,item.tipo):'Aguardando dado';
+ return `<div class="favorite-asset-quote"><strong class="favorite-asset-price" data-hint="${escapeHTML(tooltip)}" aria-label="${escapeHTML(tooltip.replace(/\n/g,' · '))}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()">${displayed}</strong></div>`;
 }
 function favoriteMetricValue(value,kind='number',currency='BRL'){
  const number=Number(value);if(value===null||value===undefined||value===''||!Number.isFinite(number))return '—';
@@ -7060,7 +7154,7 @@ function favoriteMetricsMarkup(item,quote){
  else if(['etf','internacional'].includes(tipo))fields=[['Capitalização',m.capitalizacao,'currency'],['Variação (12M)',m.variacao_12m,'percent'],['Variação (60M)',m.variacao_60m,'percent'],['DY',m.dy,'percent']];
  else if(tipo==='cripto')fields=[['Valor em Reais',m.valor_reais,'currency'],['Capitalização',m.capitalizacao_moeda==='BRL'?m.capitalizacao:null,'currency'],['Variação (24H)',m.variacao_24h,'percent'],['Variação (12M)',m.variacao_12m,'percent']];
  if(!fields.length)return '';
- return `<div class="favorite-metrics-grid">${fields.map(([label,value,format])=>`<div class="favorite-metric"><span>${escapeHTML(label)}</span><strong>${favoriteMetricValue(value,format,format==='currency'?(tipo==='cripto'?'BRL':(m.capitalizacao_moeda||quote?.moeda||'BRL')):'BRL')}</strong></div>`).join('')}</div>`;
+ return `<div class="favorite-metrics-grid">${fields.map(([label,value,format])=>{const numeric=Number(value);let tone='';if(value!==null&&value!==undefined&&value!==''&&Number.isFinite(numeric)){if(/^Variação/i.test(label))tone=numeric>0?'positive':numeric<0?'negative':'';else if(label==='P/VP'&&numeric<=1.5)tone='positive';}return `<div class="favorite-metric"><span>${escapeHTML(label)}</span><strong class="${tone}">${favoriteMetricValue(value,format,format==='currency'?(tipo==='cripto'?'BRL':(m.capitalizacao_moeda||quote?.moeda||'BRL')):'BRL')}</strong></div>`}).join('')}</div>`;
 }
 function openFavoriteSearchSuggestions(){
  const host=document.getElementById('favoriteSearchResults');
@@ -7243,9 +7337,14 @@ function renderMarketOverviewPage(kind){
  let rows=[...(state.items||[])];const sort=document.getElementById(kind+'Sort')?.value||'source';
  if(sort==='name')rows.sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR'));
  if(sort==='variation')rows.sort((a,b)=>marketOverviewSortValue(b,kind)-marketOverviewSortValue(a,kind));
- if(!rows.length){host.innerHTML='<div class="panel mini">Aguardando dados da fonte. O último snapshot ainda não está disponível nesta instalação.</div>';return;}
+ if(!rows.length){
+  const message=state.error?`Falha ao carregar dados: ${state.error}`:state.loading?'Consultando a fonte e preparando os dados…':'Nenhum dado foi retornado pela fonte. Tente atualizar novamente.';
+  host.innerHTML=`<div class="panel mini market-overview-empty-state">${escapeHTML(message)}</div>`;
+  const status=document.getElementById(kind+'Status');if(status&&state.error)status.textContent=`Erro na consulta: ${state.error}`;
+  return;
+ }
  host.innerHTML=rows.map(item=>{
-  const metrics=item.metrica||{};const variation=kind==='commodities'?metrics.variacao_12m:(metrics.variacoes?.[0]??'');
+  const metrics=item.metrica||{};const variation=(kind==='commodities'||kind==='moedas')?metrics.variacao_12m:(metrics.variacoes?.[0]??'');
   const direction=marketOverviewNumber(variation);const signClass=direction===null?'':direction<0?'negative':'positive';
   const link=String(item.href||'https://investidor10.com.br/'+kind+'/');
   const icon=item.icone||'/static/market/indices.svg';
@@ -7261,8 +7360,11 @@ function renderMarketOverviewPage(kind){
   }
   const cardKind=kind==='commodities'?' market-overview-card--commodity':kind==='moedas'?' market-overview-card--currency':'';
   const iconKind=kind==='indices'?' market-overview-icon-tile--index':' market-overview-icon-tile--commodity';
-  const cardIcon=kind==='moedas'?`<span class="market-overview-icon-tile market-overview-icon-tile--commodity market-overview-currency-tile" aria-hidden="true"><span>${escapeHTML(item.simbolo||item.ticker||'¤')}</span></span>`:`<span class="market-overview-icon-tile${iconKind}" aria-hidden="true"><img src="${escapeHTML(icon)}" alt="" loading="lazy"></span>`;
-  return `<a class="market-overview-card${cardKind}" href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer"><div class="market-overview-card-head">${cardIcon}<div><strong>${escapeHTML(item.nome||item.ticker||'Ativo')}</strong><span>${escapeHTML(item.ticker||'')}</span></div></div>${metricHtml}<div class="market-overview-card-foot">${item.desatualizada||item.fallback?'<span class="market-stale-label">Último dado salvo</span>':'<span class="market-live-label">Fonte consultada</span>'}<span>Investidor10 ↗</span></div></a>`;
+  const currencySymbol=String(item.simbolo||item.ticker||'¤');
+  const cardIcon=kind==='moedas'?`<span class="market-overview-icon-tile market-overview-icon-tile--commodity market-overview-currency-tile" data-symbol-length="${currencySymbol.length}" aria-hidden="true"><span>${escapeHTML(currencySymbol)}</span></span>`:`<span class="market-overview-icon-tile${iconKind}" aria-hidden="true"><img src="${escapeHTML(icon)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='/static/market/commodities/commodity-default.svg'"></span>`;
+  const currencyVariationAvailable=kind==='moedas'&&marketOverviewNumber(metrics.variacao_12m)!==null;
+  const footerSource=kind==='moedas'&&item.variacao_fonte==='Yahoo Finance'?'12M: Yahoo Finance':kind==='moedas'&&currencyVariationAvailable&&(item.variacao_desatualizada||item.fallback)?'12M salvo · '+(item.variacao_fonte||'Investidor10'):kind==='moedas'&&!currencyVariationAvailable?'12M indisponível':kind==='moedas'&&item.fallback?'12M salvo · Investidor10':'Investidor10 ↗';
+  return `<a class="market-overview-card${cardKind}" href="${escapeHTML(link)}" target="_blank" rel="noopener noreferrer"><div class="market-overview-card-head">${cardIcon}<div><strong>${escapeHTML(item.nome||item.ticker||'Ativo')}</strong><span>${escapeHTML(item.ticker||'')}</span></div></div>${metricHtml}<div class="market-overview-card-foot">${item.desatualizada||item.fallback?'<span class="market-stale-label">Último dado salvo</span>':'<span class="market-live-label">Fonte consultada</span>'}<span>${footerSource}</span></div></a>`;
  }).join('');
  const status=document.getElementById(kind+'Status');if(status){const stamp=state.updatedAt?favoriteQuoteDate(state.updatedAt):'';status.textContent=[state.source||'Fonte de mercado',stamp?`Referência: ${stamp}`:'',state.stale?'Dados em cache/contingência':'Atualizado pela consulta'].filter(Boolean).join(' · ')+(state.error?` · ${state.error}`:'');}
 }
@@ -7277,8 +7379,8 @@ async function loadMarketOverviewPage(kind,force=false){
   }
   const result=await api(`/api/mercado/${kind}${force?'?atualizar=1':''}`,{skipAutoRefresh:true,timeoutMs:30000});
   if(Array.isArray(result.itens)&&result.itens.length){state.items=result.itens;state.updatedAt=result.atualizado_em||'';state.source=result.fonte||'';state.stale=Boolean(result.desatualizada);state.error=result.mensagem||'';renderMarketOverviewPage(kind);}
-  else if(!state.items.length&&status)status.textContent=result.mensagem||'Sem dados retornados pela fonte.';
- }catch(error){state.error=error.message||'Falha ao atualizar a fonte.';if(state.items.length)renderMarketOverviewPage(kind);else if(status)status.textContent=state.error;}
+  else if(!state.items.length){state.error=result.mensagem||'Sem dados retornados pela fonte.';renderMarketOverviewPage(kind);}
+ }catch(error){state.error=error.message||'Falha ao atualizar a fonte.';renderMarketOverviewPage(kind);}
  finally{
   state.loading=false;if(button){button.disabled=false;button.textContent=kind==='indices'?'↻ Atualizar índices':kind==='moedas'?'↻ Atualizar moedas':'↻ Atualizar commodities';}
   if(!state.refreshTimer)state.refreshTimer=setInterval(()=>{if(!document.getElementById('page-'+kind)?.classList.contains('hidden'))loadMarketOverviewPage(kind,false);},60*1000);
@@ -7502,6 +7604,7 @@ function showPage(name,historyMode='push'){
  document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById('page-'+name).classList.remove('hidden');
  resetPageFilterDefaults(name);
  document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
+ [['favoritesShortcut','favoritos'],['calculatorShortcut','calculadora']].forEach(([id,page])=>{const button=document.getElementById(id);if(!button)return;const active=name===page;button.classList.toggle('active',active);if(active){button.setAttribute('aria-current','page');button.setAttribute('aria-label',page==='favoritos'?'Favoritos (página atual)':'Calculadora (página atual)');}else{button.removeAttribute('aria-current');button.setAttribute('aria-label',page==='favoritos'?'Abrir Favoritos':'Abrir Calculadora');}});
  if(historyMode==='push'){const url='/?page='+encodeURIComponent(name);if(window.location.pathname+'?'+window.location.search.replace(/^\?/,'')!==url)window.history.pushState({page:name},'',url);}
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();if(name==='distribuicao')loadDistribution();if(name==='rankings')loadAssetRankingsPage(false);if(name==='indices'||name==='moedas'||name==='commodities')loadMarketOverviewPage(name);if(name==='favoritos')loadFavoritesPage();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);

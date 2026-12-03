@@ -46,7 +46,7 @@ def test_automatic_calculators_have_independent_typeaheads_and_explicit_sources(
         assert f'id="{method}AutoPanel"' in HTML
         assert f'id="{method}AutoSearch"' in HTML
         assert f'id="{method}AutoSuggestions"' in HTML
-        assert f"selectCalculatorAsset('{method}'" in HTML
+        assert 'selectCalculatorAsset(${jsArg(method)}' in HTML and 'function selectCalculatorAsset(method,tipo,ticker,nome)' in HTML
     assert "'/api/ativos/busca?q='" in HTML
     assert "'/api/calculadora/automatico?'" in HTML
     assert "Investidor10 e verificando APIs" in HTML
@@ -94,7 +94,8 @@ def test_commodities_precedes_calculator_in_nav_and_page_markup():
     nav_start = HTML.index('<nav class="nav" id="nav"')
     nav_end = HTML.index('</nav>', nav_start)
     nav = HTML[nav_start:nav_end]
-    assert nav.index('data-page="commodities"') < nav.index('data-page="calculadora"')
+    assert 'data-page="calculadora"' not in nav
+    assert 'id="calculatorShortcut"' in HTML
     assert HTML.index('id="page-commodities"') < HTML.index('id="page-calculadora"')
 
 

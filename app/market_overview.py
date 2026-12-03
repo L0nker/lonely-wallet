@@ -6,6 +6,31 @@ import re
 
 BASE = 'https://investidor10.com.br/'
 
+# Todos os ícones de commodities são servidos do próprio pacote, sem depender
+# de URLs relativas ou assets temporários do HTML público do Investidor10.
+COMMODITY_ICON_BY_SLUG = {
+    'aluminio': '684067907e619.svg',
+    'ouro': '684065ed5646b.svg',
+    'minerio-de-ferro': '68406602e8a83.svg',
+    'milho': '6840666c853fd.svg',
+    'cafe': '684066bc40cc5.svg',
+    'cobre': '684066e88608b.svg',
+    'petroleo-wti': '684067409dd6e.svg',
+    'petroleo-brent': '6840675c6428d.svg',
+    'prata': '684067907e619.svg',
+    'soja': '684067b02c22c.svg',
+    'acucar': '6840666c853fd.svg',
+    'trigo': '6840666c853fd.svg',
+    'boi-gordo': '68ae47361d004.svg',
+    'aco': '683f44243849a.svg',
+    'algodao': '68ae0dc76b758.svg',
+}
+DEFAULT_COMMODITY_ICON = 'commodity-default.svg'
+
+def commodity_icon_path(slug):
+    normalized = re.sub(r'[^a-z0-9-]+', '-', str(slug or '').lower()).strip('-')
+    return '/static/market/commodities/' + COMMODITY_ICON_BY_SLUG.get(normalized, DEFAULT_COMMODITY_ICON)
+
 
 class _OverviewParser(HTMLParser):
     def __init__(self):
@@ -114,6 +139,7 @@ def parse_overview_cards(html, kind):
             variation = variations[0] if variations else ''
             quote = next((p.split(':', 1)[1].strip() for p in paragraphs if p.lower().startswith('cotação:')), '')
             card['metrica'] = {'variacao_12m': variation, 'cotacao_texto': quote}
+            card['icone'] = commodity_icon_path(card.get('id'))
             card['moeda'] = 'BRL'
         else:
             card['metrica'] = {
