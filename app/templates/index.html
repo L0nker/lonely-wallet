@@ -12398,6 +12398,65 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
 }
 </style>
 
+
+
+<style id="v7-0-25-mobile-favorites-gutters-and-fixed-income-discount">
+/* Mobile Favoritos: use uma única faixa real para os cards. A segunda coluna
+   max-content do subgrid anterior podia alargar a lista e eliminar a margem direita. */
+@media (max-width: 760px) {
+  .favorites-asset-groups,
+  .favorites-class-group {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .favorites-asset-list {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .favorites-asset-list > .favorite-asset-card:not(.favorite-result-card) {
+    grid-column: 1 !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-inline: 0 !important;
+  }
+
+  /* O resumo móvel escondia a submétrica que já é calculada no cabeçalho.
+     Reserve altura somente para Renda Fixa e mantenha o valor dentro de Valor total. */
+  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) {
+    grid-template-rows: 30px minmax(56px, auto) 43px !important;
+  }
+  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) > .metric-total {
+    min-height: 56px !important;
+    height: auto !important;
+    justify-content: flex-start !important;
+  }
+  #summaryGroups .summary-category-toggle .fixed-income-discount-submetric {
+    display: block !important;
+    margin-top: 2px !important;
+    color: var(--muted) !important;
+    font-size: 9px !important;
+    font-weight: 500 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: visible !important;
+  }
+}
+
+@media (max-width: 340px) {
+  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) {
+    grid-template-rows: 30px minmax(56px, auto) 43px 43px !important;
+  }
+}
+</style>
+
 </body></html>
 
 
