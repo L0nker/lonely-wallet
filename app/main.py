@@ -12,6 +12,7 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
+from app.irpf import build_irpf_declaration, valid_cnpj
 from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_investidor10_asset_rankings
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
@@ -1993,6 +1994,7 @@ def init_db():
       fonte_pagadora TEXT NOT NULL,
       documento TEXT DEFAULT '',
       valor REAL NOT NULL CHECK(valor >= 0),
+      irrf REAL,
       data TEXT NOT NULL,
       observacoes TEXT DEFAULT ''
     );
@@ -2005,6 +2007,33 @@ def init_db():
       pago_em TEXT DEFAULT '',
       status TEXT NOT NULL DEFAULT 'pendente' CHECK(status IN ('pendente','pago')),
       observacoes TEXT DEFAULT ''
+    );
+    -- IRPF assistente: metadados fiscais informados pelo usuário, eventos societários
+    -- e conferências mensais. Mantém os lançamentos financeiros originais intactos.
+    CREATE TABLE IF NOT EXISTS irpf_ativos_meta (
+      ticker TEXT PRIMARY KEY, nome TEXT NOT NULL DEFAULT '', cnpj TEXT NOT NULL DEFAULT '',
+      classificacao TEXT NOT NULL DEFAULT '', grupo TEXT NOT NULL DEFAULT '', codigo TEXT NOT NULL DEFAULT '',
+      fii_isencao TEXT NOT NULL DEFAULT 'nao_verificada', eventos_conferidos INTEGER NOT NULL DEFAULT 0,
+      observacoes TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS irpf_eventos_corporativos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, data TEXT NOT NULL,
+      tipo_evento TEXT NOT NULL, fator REAL NOT NULL DEFAULT 1,
+      quantidade_adicional REAL NOT NULL DEFAULT 0, custo_adicional REAL NOT NULL DEFAULT 0,
+      custo_confirmado INTEGER NOT NULL DEFAULT 0, fonte TEXT NOT NULL,
+      observacoes TEXT NOT NULL DEFAULT '', criado_em TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_irpf_eventos_ticker_data ON irpf_eventos_corporativos(ticker,data);
+    CREATE TABLE IF NOT EXISTS irpf_rv_ajustes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT, ano INTEGER NOT NULL, mes INTEGER NOT NULL,
+      grupo TEXT NOT NULL CHECK(grupo IN ('comuns','daytrade','fiis')),
+      resultado_manual REAL, resultado_confirmado INTEGER NOT NULL DEFAULT 0,
+      prejuizo_anterior REAL NOT NULL DEFAULT 0, prejuizo_confirmado INTEGER NOT NULL DEFAULT 0,
+      irrf REAL NOT NULL DEFAULT 0, irrf_confirmado INTEGER NOT NULL DEFAULT 0,
+      imposto_pago REAL NOT NULL DEFAULT 0, imposto_pago_confirmado INTEGER NOT NULL DEFAULT 0,
+      isencao_20000_confirmada INTEGER NOT NULL DEFAULT 0,
+      observacoes TEXT NOT NULL DEFAULT '', atualizado_em TEXT NOT NULL,
+      UNIQUE(ano,mes,grupo)
     );
     CREATE TABLE IF NOT EXISTS saldos_importados (
       ticker TEXT NOT NULL,
@@ -2189,6 +2218,9 @@ def init_db():
     _drop_retired_feature_tables(con)
 
     # Preserve all Pluggy history and account cache across restarts and upgrades.
+    irpf_income_columns = [row[1] for row in con.execute('PRAGMA table_info(irpf_lancamentos)').fetchall()]
+    if 'irrf' not in irpf_income_columns:
+        con.execute('ALTER TABLE irpf_lancamentos ADD COLUMN irrf REAL')
     columns = [row[1] for row in con.execute('PRAGMA table_info(operacoes)').fetchall()]
     if 'custos' not in columns:
         con.execute('ALTER TABLE operacoes ADD COLUMN custos REAL NOT NULL DEFAULT 0')
@@ -15084,18 +15116,20 @@ def irpf_lancamentos():
         fonte = str(payload.get('fonte_pagadora', '')).strip()
         documento = str(payload.get('documento', '')).strip()
         valor = float(payload.get('valor', 0))
+        irrf_raw = payload.get('irrf')
+        irrf = None if irrf_raw in (None, '') else float(irrf_raw)
         data_registro = str(payload.get('data', ''))
         observacoes = str(payload.get('observacoes', '')).strip()
         date.fromisoformat(data_registro)
-        if not math.isfinite(valor) or grupo not in ('isento', 'exclusiva') or not natureza or not fonte or valor <= 0:
+        if not math.isfinite(valor) or (irrf is not None and (not math.isfinite(irrf) or irrf < 0)) or grupo not in ('isento', 'exclusiva') or not natureza or not fonte or valor <= 0:
             raise ValueError()
         if len(natureza) > 100 or len(fonte) > 160 or len(documento) > 40 or len(observacoes) > 1000:
             raise ValueError()
     except (TypeError, ValueError):
         return json_error('Confira o grupo, natureza, fonte pagadora, valor e data.')
     cur = db().execute(
-        'INSERT INTO irpf_lancamentos(grupo,natureza,fonte_pagadora,documento,valor,data,observacoes) VALUES(?,?,?,?,?,?,?)',
-        (grupo, natureza, fonte, documento, valor, data_registro, observacoes)
+        'INSERT INTO irpf_lancamentos(grupo,natureza,fonte_pagadora,documento,valor,irrf,data,observacoes) VALUES(?,?,?,?,?,?,?,?)',
+        (grupo, natureza, fonte, documento, valor, irrf, data_registro, observacoes)
     )
     db().commit()
     return jsonify(ok=True, id=cur.lastrowid)
@@ -15117,22 +15151,246 @@ def irpf_lancamento_item(item_id):
         fonte = str(payload.get('fonte_pagadora', current['fonte_pagadora'])).strip()
         documento = str(payload.get('documento', current['documento'] or '')).strip()
         valor = float(payload.get('valor', current['valor']))
+        irrf_raw = payload.get('irrf', current['irrf'] if 'irrf' in current.keys() else None)
+        irrf = None if irrf_raw in (None, '') else float(irrf_raw)
         data_registro = str(payload.get('data', current['data']))
         observacoes = str(payload.get('observacoes', current['observacoes'] or '')).strip()
         date.fromisoformat(data_registro)
-        if not math.isfinite(valor) or grupo not in ('isento', 'exclusiva') or not natureza or not fonte or valor <= 0:
+        if not math.isfinite(valor) or (irrf is not None and (not math.isfinite(irrf) or irrf < 0)) or grupo not in ('isento', 'exclusiva') or not natureza or not fonte or valor <= 0:
             raise ValueError()
         if len(natureza) > 100 or len(fonte) > 160 or len(documento) > 40 or len(observacoes) > 1000:
             raise ValueError()
     except (TypeError, ValueError):
         return json_error('Confira os dados do rendimento.')
     db().execute(
-        'UPDATE irpf_lancamentos SET grupo=?,natureza=?,fonte_pagadora=?,documento=?,valor=?,data=?,observacoes=? WHERE id=?',
-        (grupo, natureza, fonte, documento, valor, data_registro, observacoes, item_id)
+        'UPDATE irpf_lancamentos SET grupo=?,natureza=?,fonte_pagadora=?,documento=?,valor=?,irrf=?,data=?,observacoes=? WHERE id=?',
+        (grupo, natureza, fonte, documento, valor, irrf, data_registro, observacoes, item_id)
     )
     db().commit()
     return jsonify(ok=True)
 
+
+@app.route('/api/irpf/declaracao')
+def irpf_declaracao():
+    try:
+        raw_year = str(request.args.get('ano', datetime.now(TZ).year)).strip()
+        if not raw_year.isdigit() or not 2000 <= int(raw_year) <= 2100:
+            raise ValueError('Informe um ano-base válido.')
+        year = int(raw_year)
+        payload = build_irpf_declaration(db(), year, datetime.now(TZ).date())
+        payload['metadados'] = [dict(row) for row in db().execute(
+            'SELECT * FROM irpf_ativos_meta ORDER BY ticker').fetchall()]
+        payload['eventos_corporativos'] = [dict(row) for row in db().execute(
+            'SELECT * FROM irpf_eventos_corporativos WHERE substr(data,1,4)<=? ORDER BY data,ticker,id',
+            (str(year),)).fetchall()]
+        payload['ajustes_mensais'] = [dict(row) for row in db().execute(
+            'SELECT * FROM irpf_rv_ajustes WHERE ano=? ORDER BY mes,grupo', (year,)).fetchall()]
+        return jsonify(payload)
+    except ValueError as exc:
+        return json_error(str(exc))
+    except sqlite3.Error as exc:
+        app.logger.exception('Falha ao montar declaração IRPF')
+        return json_error('Não foi possível ler os dados fiscais da carteira.')
+
+
+@app.route('/api/irpf/ativos/<ticker>', methods=['PUT'])
+def irpf_ativo_meta(ticker):
+    payload = request.get_json(silent=True) or {}
+    ticker = str(ticker or '').strip().upper()
+    try:
+        nome = str(payload.get('nome') or '').strip()[:180]
+        cnpj = str(payload.get('cnpj') or '').strip().upper()
+        cnpj_clean = re.sub(r'[^0-9A-Z]', '', cnpj.upper())
+        classificacao = str(payload.get('classificacao') or '').strip().lower()
+        grupo = str(payload.get('grupo') or '').strip()
+        codigo = str(payload.get('codigo') or '').strip()
+        fii_isencao = str(payload.get('fii_isencao') or 'nao_verificada').strip().lower()
+        eventos_conferidos = 1 if payload.get('eventos_conferidos') else 0
+        observacoes = str(payload.get('observacoes') or '').strip()[:1000]
+        allowed_class = {'', 'acao', 'fii', 'fiagro', 'etf', 'etf_exterior', 'bdr', 'stocks', 'reit', 'cripto', 'renda_fixa', 'tesouro', 'fundo', 'outros'}
+        if not ticker or len(ticker) > 32 or (cnpj_clean and not valid_cnpj(cnpj_clean)):
+            raise ValueError()
+        if classificacao not in allowed_class or fii_isencao not in {'nao_verificada', 'isenta_confirmada', 'tributavel_confirmada'}:
+            raise ValueError()
+        if (grupo and (not grupo.isdigit() or len(grupo) > 2)) or (codigo and (not codigo.isdigit() or len(codigo) > 2)):
+            raise ValueError()
+        grupo = grupo.zfill(2) if grupo else ''
+        codigo = codigo.zfill(2) if codigo else ''
+    except (TypeError, ValueError):
+        return json_error('Confira ticker, CNPJ, classificação, grupo e código. O CNPJ deve conter 14 posições e dígitos verificadores válidos.')
+    db().execute('''
+        INSERT INTO irpf_ativos_meta(ticker,nome,cnpj,classificacao,grupo,codigo,fii_isencao,eventos_conferidos,observacoes,updated_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(ticker) DO UPDATE SET nome=excluded.nome,cnpj=excluded.cnpj,
+          classificacao=excluded.classificacao,grupo=excluded.grupo,codigo=excluded.codigo,
+          fii_isencao=excluded.fii_isencao,eventos_conferidos=excluded.eventos_conferidos,
+          observacoes=excluded.observacoes,updated_at=excluded.updated_at
+    ''', (ticker, nome, cnpj_clean, classificacao, grupo, codigo, fii_isencao,
+          eventos_conferidos, observacoes, datetime.now(TZ).isoformat()))
+    db().commit()
+    return jsonify(ok=True)
+
+
+@app.route('/api/irpf/eventos-corporativos', methods=['POST'])
+def irpf_evento_corporativo_create():
+    payload = request.get_json(silent=True) or {}
+    try:
+        ticker = str(payload.get('ticker') or '').strip().upper()
+        data_evento = str(payload.get('data') or '').strip()
+        date.fromisoformat(data_evento)
+        tipo_evento = str(payload.get('tipo_evento') or '').strip().lower()
+        fator = float(payload.get('fator', 1) or 1)
+        quantidade = float(payload.get('quantidade_adicional', 0) or 0)
+        custo = float(payload.get('custo_adicional', 0) or 0)
+        custo_confirmado = bool(payload.get('custo_confirmado'))
+        fonte = str(payload.get('fonte') or '').strip()[:180]
+        observacoes = str(payload.get('observacoes') or '').strip()[:1000]
+        if not ticker or len(ticker) > 32 or tipo_evento not in {'desdobramento','grupamento','bonificacao'}:
+            raise ValueError()
+        if not all(math.isfinite(v) for v in (fator, quantidade, custo)) or custo < 0 or quantidade < 0:
+            raise ValueError()
+        if tipo_evento in {'desdobramento','grupamento'} and fator <= 0:
+            raise ValueError()
+        if tipo_evento == 'bonificacao' and (quantidade <= 0 or not custo_confirmado):
+            raise ValueError()
+        if not fonte:
+            raise ValueError()
+    except (TypeError, ValueError):
+        return json_error('Informe ativo, data, tipo, fator/quantidade, fonte e confirme o custo da bonificação conforme o documento.')
+    cur = db().execute('''INSERT INTO irpf_eventos_corporativos
+        (ticker,data,tipo_evento,fator,quantidade_adicional,custo_adicional,custo_confirmado,fonte,observacoes,criado_em)
+        VALUES(?,?,?,?,?,?,?,?,?,?)''', (ticker,data_evento,tipo_evento,fator,quantidade,custo,1 if custo_confirmado else 0,fonte,observacoes,datetime.now(TZ).isoformat()))
+    db().commit()
+    return jsonify(ok=True,id=cur.lastrowid)
+
+
+@app.route('/api/irpf/eventos-corporativos/<int:event_id>', methods=['DELETE'])
+def irpf_evento_corporativo_delete(event_id):
+    cur = db().execute('DELETE FROM irpf_eventos_corporativos WHERE id=?', (event_id,))
+    db().commit()
+    if not cur.rowcount:
+        return json_error('Evento corporativo não encontrado.', 404)
+    return jsonify(ok=True)
+
+
+@app.route('/api/irpf/ajustes-mensais', methods=['POST'])
+def irpf_ajuste_mensal_save():
+    payload = request.get_json(silent=True) or {}
+    try:
+        ano = int(payload.get('ano'))
+        mes = int(payload.get('mes'))
+        grupo = str(payload.get('grupo') or '').strip().lower()
+        if not 2000 <= ano <= 2100 or not 1 <= mes <= 12 or grupo not in {'comuns','daytrade','fiis'}:
+            raise ValueError()
+        result_raw = payload.get('resultado_manual')
+        resultado = None if result_raw in (None, '') else float(result_raw)
+        prejuizo = float(payload.get('prejuizo_anterior', 0) or 0)
+        irrf = float(payload.get('irrf', 0) or 0)
+        pago = float(payload.get('imposto_pago', 0) or 0)
+        if not all(math.isfinite(v) for v in (prejuizo, irrf, pago)) or min(prejuizo, irrf, pago) < 0:
+            raise ValueError()
+        if resultado is not None and not math.isfinite(resultado):
+            raise ValueError()
+        result_confirmed = bool(payload.get('resultado_confirmado'))
+        prejudice_confirmed = bool(payload.get('prejuizo_confirmado'))
+        irrf_confirmed = bool(payload.get('irrf_confirmado'))
+        paid_confirmed = bool(payload.get('imposto_pago_confirmado'))
+        exemption_confirmed = bool(payload.get('isencao_20000_confirmada'))
+        if result_confirmed and resultado is None:
+            raise ValueError()
+        if len(str(payload.get('observacoes') or '')) > 1000:
+            raise ValueError()
+        observations = str(payload.get('observacoes') or '').strip()
+    except (TypeError, ValueError):
+        return json_error('Confira ano, mês, grupo e valores dos ajustes mensais.')
+    db().execute('''INSERT INTO irpf_rv_ajustes
+        (ano,mes,grupo,resultado_manual,resultado_confirmado,prejuizo_anterior,prejuizo_confirmado,irrf,irrf_confirmado,imposto_pago,imposto_pago_confirmado,isencao_20000_confirmada,observacoes,atualizado_em)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(ano,mes,grupo) DO UPDATE SET resultado_manual=excluded.resultado_manual,
+        resultado_confirmado=excluded.resultado_confirmado,prejuizo_anterior=excluded.prejuizo_anterior,
+        prejuizo_confirmado=excluded.prejuizo_confirmado,irrf=excluded.irrf,
+        irrf_confirmado=excluded.irrf_confirmado,imposto_pago=excluded.imposto_pago,
+        imposto_pago_confirmado=excluded.imposto_pago_confirmado,isencao_20000_confirmada=excluded.isencao_20000_confirmada,observacoes=excluded.observacoes,
+        atualizado_em=excluded.atualizado_em''',
+        (ano,mes,grupo,resultado,1 if result_confirmed else 0,prejuizo,1 if prejudice_confirmed else 0,
+         irrf,1 if irrf_confirmed else 0,pago,1 if paid_confirmed else 0,1 if exemption_confirmed else 0,observations,datetime.now(TZ).isoformat()))
+    db().commit()
+    return jsonify(ok=True)
+
+
+@app.route('/api/irpf/exportar.xlsx')
+def irpf_exportar_excel():
+    try:
+        raw_year = str(request.args.get('ano', datetime.now(TZ).year)).strip()
+        if not raw_year.isdigit() or not 2000 <= int(raw_year) <= datetime.now(TZ).year:
+            raise ValueError('Informe um ano-base válido até o ano atual.')
+        year = int(raw_year)
+        payload = build_irpf_declaration(db(), year, datetime.now(TZ).date())
+        book = Workbook()
+        summary = book.active
+        summary.title = 'Resumo'
+        summary.append(['Lonely Wallet - IRPF', f'Ano-base {year}', f'Exercício {year+1}', 'PARCIAL' if payload['parcial'] else 'Ano encerrado'])
+        summary.append(['Data de corte', payload['data_corte']])
+        summary.append(['Seção', 'Status', 'Pendências'])
+        for section in payload['secoes'].values():
+            summary.append([section['titulo'], section['status'], ' | '.join(section['faltas'])])
+
+        assets = book.create_sheet('Bens e Direitos')
+        assets.append(['Ticker','Ativo','CNPJ','Quantidade em 31/12 anterior','Custo anterior (R$)','Quantidade ano-base','Preço médio aquisição (R$)','Custo aquisição ano-base (R$)','Grupo','Código','Discriminação','Status','Pendências'])
+        for item in payload['posicoes']:
+            assets.append([item['ticker'],item['nome'],item['cnpj'],item['quantidade_anterior'],item['custo_anterior'],item['quantidade_atual'],item['preco_medio'],item['custo_atual'],item['grupo'],item['codigo'],item['discriminacao'],item['status'],' | '.join(item['faltas'])])
+
+        for sheet_name, group in [('Isentos','isento'),('Tributação Exclusiva','exclusiva')]:
+            sheet = book.create_sheet(sheet_name)
+            sheet.append(['Natureza','Fonte pagadora','CNPJ','Valor registrado/recebido (R$)','IRRF (R$)','Data','Origem','Pendências'])
+            for item in payload['rendimentos']:
+                if item['grupo'] == group:
+                    sheet.append([item['natureza'],item['fonte_pagadora'],item['cnpj'],item['valor'],item['irrf'],item['data'],item['origem'],' | '.join(item['faltas'])])
+        unknown = book.create_sheet('Rendimentos sem classificação')
+        unknown.append(['Natureza','Fonte pagadora','CNPJ','Valor registrado/recebido (R$)','Data','Ticker','Pendências'])
+        for item in payload['proventos_sem_classificacao']:
+            unknown.append([item['natureza'],item['fonte_pagadora'],item['cnpj'],item['valor'],item['data'],item.get('ticker',''),' | '.join(item['faltas'])])
+
+        for sheet_name, group in [('Operações Comuns','comuns'),('Day Trade','daytrade'),('FII Fiagro','fiis')]:
+            sheet = book.create_sheet(sheet_name)
+            sheet.append(['Mês','Vendas brutas (R$)','Receita líquida após taxas (R$)','Custo de aquisição (R$)','Resultado (R$)','Prejuízo anterior confirmado (R$)','Saldo de prejuízo a compensar (R$)','IRRF (R$)','Imposto calculado (R$)','Imposto devido (R$)','DARF pago (R$)','Pendências'])
+            for item in payload['operacoes'].get(group, []):
+                sheet.append([item.get('mes'),item.get('vendas'),item.get('receita_liquida'),item.get('custo'),item.get('resultado'),item.get('prejuizo_anterior'),item.get('prejuizo_compensar'),item.get('irrf'),item.get('imposto_calculado'),item.get('imposto_devido'),item.get('imposto_pago'),' | '.join(item.get('faltas') or [])])
+
+        pending = book.create_sheet('Pendências')
+        pending.append(['Seção','Pendência'])
+        for section in payload['secoes'].values():
+            for reason in section['faltas']:
+                pending.append([section['titulo'], reason])
+        sources = book.create_sheet('Fontes oficiais')
+        sources.append(['Fonte','URL','Observação'])
+        for source in payload['fontes']:
+            sources.append([source['titulo'],source['url'],source['nota']])
+
+        from openpyxl.styles import Font, PatternFill, Alignment
+        from openpyxl.utils import get_column_letter
+        for sheet in book.worksheets:
+            sheet.freeze_panes = 'A2'
+            sheet.auto_filter.ref = sheet.dimensions
+            for cell in sheet[1]:
+                cell.font = Font(bold=True, color='FFFFFF')
+                cell.fill = PatternFill('solid', fgColor='253449')
+                cell.alignment = Alignment(vertical='center', wrap_text=True)
+            for column in sheet.columns:
+                letter = get_column_letter(column[0].column)
+                max_len = min(60, max(12, max((len(str(cell.value or '')) for cell in column[:150]), default=12) + 2))
+                sheet.column_dimensions[letter].width = max_len
+            sheet.row_dimensions[1].height = 32
+        output = io.BytesIO()
+        book.save(output)
+        output.seek(0)
+        return send_file(output, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                         as_attachment=True, download_name=f'lonely-wallet-irpf-{year}.xlsx')
+    except ValueError as exc:
+        return json_error(str(exc))
+    except Exception:
+        app.logger.exception('Falha ao exportar planilha IRPF')
+        return json_error('Não foi possível gerar a planilha IRPF.')
 
 @app.route('/api/darfs', methods=['GET', 'POST'])
 def darfs():
