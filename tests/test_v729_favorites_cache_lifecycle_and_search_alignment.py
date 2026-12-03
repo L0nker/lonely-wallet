@@ -47,18 +47,21 @@ def test_other_api_cache_cleanup_does_not_purge_favorites_snapshots():
     assert "DELETE FROM favorite_market_cache" not in cleanup
 
 
-def test_favorite_search_suggestion_price_and_add_button_share_right_aligned_action_area():
-    styles = block_after(HTML, '<style id="v7-0-7-favorites-autocomplete">', "</style>")
-    assert "grid-template-columns:minmax(0,1fr) minmax(260px,38%)" in styles
-    assert ".favorite-result-actions" in styles
-    assert "width:100%" in styles
-    assert "justify-content:flex-end" in styles
-    assert "justify-items:end;text-align:right" in styles
-    assert ".favorite-result-actions .favorite-add-button" in styles
-    mobile = styles[styles.index("@media(max-width:620px)"):styles.index("body.light-theme")]
-    assert "grid-template-columns:minmax(0,1fr)" in mobile
-    assert "justify-content:flex-end" in mobile
-    assert "padding-left:0" in mobile
+def test_favorite_search_suggestion_price_and_add_button_are_right_aligned():
+    styles = block_after(HTML, '<style id="v7-0-29-favorite-search-actions-right-alignment">', "</style>")
+    assert "#favoriteSearchResults .favorite-result-card" in styles
+    assert "grid-template-columns:minmax(0,1fr) max-content!important" in styles
+    assert "#favoriteSearchResults .favorite-result-actions" in styles
+    assert "justify-self:end!important" in styles
+    assert "width:max-content!important" in styles
+    assert "justify-content:flex-end!important" in styles
+    assert "min-width:105px!important" in styles
+    assert "min-width:104px!important" in styles
+    mobile = styles[styles.index("@media(max-width:620px)"):]
+    assert "grid-template-columns:minmax(0,1fr)!important" in mobile
+    assert "grid-row:2!important" in mobile
+    assert "justify-self:end!important" in mobile
+    assert "width:max-content!important" in mobile
 
     render = block_after(HTML, "function renderFavoriteSearchResults(){", "function scheduleFavoriteAssetSearch(")
     assert '<div class="favorite-result-actions">${favoritePriceMarkup(item,null,true)}<button' in render

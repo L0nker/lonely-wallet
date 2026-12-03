@@ -4030,6 +4030,59 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
  .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-actions{grid-area:actions!important;grid-column:1/-1!important;grid-row:3!important}
 }
 </style>
+
+<style id="v7-0-29-favorite-search-actions-right-alignment">
+/* Sugestões da busca: cotação + Adicionar formam um bloco no limite direito.
+   O seletor por ID vence as regras genéricas de .favorite-asset-card usadas
+   pela lista de favoritos e evita que a coluna de ações fique no meio do card. */
+#favoriteSearchResults .favorite-result-card{
+  grid-template-columns:minmax(0,1fr) max-content!important;
+  align-items:center!important;
+}
+#favoriteSearchResults .favorite-result-actions{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+  justify-self:end!important;
+  width:max-content!important;
+  max-width:100%!important;
+  min-width:0!important;
+  gap:12px!important;
+  box-sizing:border-box!important;
+}
+#favoriteSearchResults .favorite-result-actions .favorite-asset-quote{
+  flex:0 0 auto!important;
+  width:max-content!important;
+  min-width:105px!important;
+  max-width:100%!important;
+  justify-items:end!important;
+  text-align:right!important;
+}
+#favoriteSearchResults .favorite-result-actions .favorite-add-button,
+#favoriteSearchResults .favorite-result-actions .favorite-remove-button{
+  flex:0 0 auto!important;
+  width:auto!important;
+  min-width:104px!important;
+  margin:0!important;
+}
+@media(max-width:620px){
+  #favoriteSearchResults .favorite-result-card{
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto auto!important;
+  }
+  #favoriteSearchResults .favorite-result-actions{
+    grid-column:1!important;
+    grid-row:2!important;
+    justify-self:end!important;
+    width:max-content!important;
+    max-width:100%!important;
+    padding:0!important;
+  }
+  #favoriteSearchResults .favorite-result-actions .favorite-asset-quote{
+    min-width:84px!important;
+  }
+}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
