@@ -12000,18 +12000,30 @@ def manage_asset_favorites():
             return jsonify(ok=False, erro='Não foi possível salvar este favorito. Tente novamente.'), 500
 
     try:
-        connection.execute('DELETE FROM favorite_market_cache WHERE ticker=? AND tipo=?', (ticker, tipo))
+        # Cache de Favoritos tem ciclo de vida vinculado ao ativo acompanhado:
+        # nunca é apagado por idade. Somente a ação explícita de remover o
+        # favorito elimina, em conjunto, o registro persistente e o cache em memória.
+        connection.execute('SAVEPOINT remove_favorite_with_cache')
         cursor = connection.execute('DELETE FROM watchlist_assets WHERE ticker=? AND tipo=?', (ticker, tipo))
+        connection.execute('DELETE FROM favorite_market_cache WHERE ticker=? AND tipo=?', (ticker, tipo))
+        connection.execute('RELEASE SAVEPOINT remove_favorite_with_cache')
         connection.commit()
         with FAVORITES_QUOTE_CACHE_LOCK:
             FAVORITES_QUOTE_CACHE.pop(_favorite_memory_cache_key(tipo, ticker), None)
         return jsonify(ok=True, removido=bool(cursor.rowcount), ticker=ticker, tipo=tipo)
     except sqlite3.Error:
+        try:
+            connection.rollback()
+        except sqlite3.Error:
+            pass
         app.logger.exception('Falha ao remover ativo favorito.')
         return jsonify(ok=False, erro='Não foi possível remover este favorito. Tente novamente.'), 500
 
 
 def _favorite_market_cache_get(tipo, ticker):
+    # Não há expiração destrutiva por idade nesta tabela. O TTL do snapshot
+    # controla apenas quando consultar novamente a fonte; o último valor salvo
+    # permanece disponível enquanto o ativo continuar em watchlist_assets.
     try:
         row = db().execute(
             'SELECT payload_json,updated_at FROM favorite_market_cache WHERE tipo=? AND ticker=?',
@@ -12044,10 +12056,17 @@ def _favorite_market_cache_store(tipo, ticker, payload):
         merged['desatualizada'] = True
     now = time.time()
     try:
+        # INSERT ... SELECT makes the favorite-membership check atomic with
+        # the write. A quote worker that finishes after the user removed an
+        # asset cannot recreate its deleted cache row.
         db().execute(
-            """INSERT INTO favorite_market_cache(ticker,tipo,payload_json,updated_at) VALUES(?,?,?,?)
+            """INSERT INTO favorite_market_cache(ticker,tipo,payload_json,updated_at)
+               SELECT ?,?,?,? WHERE EXISTS (
+                   SELECT 1 FROM watchlist_assets WHERE ticker=? AND tipo=?
+               )
                ON CONFLICT(tipo,ticker) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at""",
-            (str(ticker).upper(), str(tipo).lower(), json.dumps(merged, ensure_ascii=False, separators=(',', ':'), allow_nan=False), now)
+            (str(ticker).upper(), str(tipo).lower(), json.dumps(merged, ensure_ascii=False, separators=(',', ':'), allow_nan=False), now,
+             str(ticker).upper(), str(tipo).lower())
         )
         db().commit()
     except (sqlite3.Error, TypeError, ValueError):
