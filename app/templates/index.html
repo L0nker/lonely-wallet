@@ -3981,6 +3981,32 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 .calculator-auto-asset-link:hover{text-decoration:underline;text-decoration-color:var(--accent,#d7ae52)}
 .calculator-auto-asset-link:focus-visible{outline:1px solid var(--accent,#d7ae52);outline-offset:2px;border-radius:3px}
 </style>
+
+<style id="v7-0-24-favorites-automatic-calculator-shortcut">
+/* Favoritos: atalho da calculadora ocupa uma coluna fixa imediatamente antes da primeira métrica. */
+.favorites-asset-list{grid-template-columns:minmax(145px,1fr) 36px repeat(4,max-content) minmax(112px,max-content) max-content!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-column:1!important;grid-row:1!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-calculator-button{grid-column:2!important;grid-row:1!important;justify-self:center!important;align-self:center!important;box-sizing:border-box!important;display:grid!important;place-items:center!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;padding:6px!important;border:1px solid var(--line)!important;border-radius:8px!important;background:var(--panel)!important;color:var(--muted)!important;cursor:pointer!important;flex:none!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-calculator-button:hover{color:var(--blue)!important;border-color:var(--blue)!important;background:color-mix(in srgb,var(--blue) 10%,var(--panel))!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-calculator-button:focus-visible{outline:2px solid var(--focus-ring,var(--blue))!important;outline-offset:2px!important}
+.favorite-calculator-button svg{display:block!important;width:19px!important;height:19px!important;fill:none!important;stroke:currentColor!important;stroke-width:1.8!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-column:3/7!important;grid-row:1!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-column:7!important;grid-row:1!important}
+.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-column:8!important;grid-row:1!important}
+@media(max-width:1100px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-template-columns:minmax(0,1fr) max-content!important;grid-template-rows:auto auto auto auto!important;height:auto!important;min-height:0!important;max-height:none!important;row-gap:8px!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-column:1!important;grid-row:1!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-column:2!important;grid-row:1!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-calculator-button{grid-column:1/-1!important;grid-row:2!important;justify-self:start!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-column:1/-1!important;grid-row:3!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-column:1/-1!important;grid-row:4!important;justify-content:flex-end!important}
+}
+@media(max-width:620px){
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-template-columns:minmax(0,1fr) minmax(95px,max-content)!important;grid-template-rows:auto auto auto auto!important;height:auto!important;min-height:0!important;max-height:none!important}
+ .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+@media(max-width:420px){.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -7368,7 +7394,8 @@ function renderFavoriteGroups(){
   const rows=grouped[key]||[];
   return `<section class="panel favorites-class-group"><div class="favorites-class-heading"><h3><span class="asset-class-icon" aria-hidden="true">▤</span>${escapeHTML(FAVORITE_ASSET_TYPES[key])}</h3><span class="favorites-class-count">${rows.length} ${rows.length===1?'ativo':'ativos'}</span></div><div class="favorites-asset-list">${rows.map(item=>{
    const quote=favoritePageState.quotes[`${key}:${String(item.ticker).toUpperCase()}`]||item;
-   return `<article class="favorite-asset-card"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${favoriteMetricsMarkup(item,quote)}${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
+   const calculatorLabel=`Abrir calculadoras automáticas para ${item.ticker}`;
+   return `<article class="favorite-asset-card"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div><button class="utility-btn favorite-calculator-button" type="button" aria-label="${escapeHTML(calculatorLabel)}" title="${escapeHTML(calculatorLabel)}" onclick='openFavoriteAssetInCalculator(${jsArg(key)},${jsArg(item.ticker)},${jsArg(item.nome||item.ticker)})'><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11h1m5 0h1M8.5 15h1m5 0h1M8.5 18h1m5 0h1"/></svg></button>${favoriteMetricsMarkup(item,quote)}${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
   }).join('')}</div></section>`;
  }).join('');
  host.innerHTML=sections||'<div class="panel favorite-empty">Nenhum favorito encontrado.</div>';
@@ -7779,6 +7806,30 @@ function updateCalculatorAutomaticResult(method){
   const fairValue=lpa!==null&&vpa!==null&&lpa>0&&vpa>0?Math.sqrt(22.5*lpa*vpa):null;setValuationText('grahamAutoValue',fairValue!==null?calculatorAutoMoney(fairValue,currency):'Indisponível');
   const missing=[lpa===null?'LPA':'',vpa===null?'VPA':''].filter(Boolean);calculatorAutoStatus(method,[fairValue!==null?'Número de Graham calculado com LPA e VPA positivos.':`Cálculo indisponível: ${missing.length?`faltam ${missing.join(' e ')} ou os valores não são positivos.`:'os fundamentos retornados não são positivos.'}`,sourceText,data.desatualizado?'Há dados em cache/contingência.':'',warningText].filter(Boolean).join(' '));
  }
+}
+
+function prefillUnsupportedCalculatorAsset(method,tipo,ticker,nome){
+ const state=calculatorAutoState[method];if(!state)return;
+ if(state.controller){state.controller.abort();state.controller=null;}
+ if(state.timer){clearTimeout(state.timer);state.timer=null;}
+ state.request++;state.items=[];state.selected=null;state.detail=null;
+ const symbol=String(ticker||'').trim().toUpperCase();const label=String(nome||symbol).trim()||symbol;
+ const input=document.getElementById(method+'AutoSearch');if(input)input.value=`${label} · ${symbol}`;
+ closeCalculatorAssetSuggestions(method);resetCalculatorAutomaticDisplay(method);
+ const typeLabel=calculatorAssetTypeNames[String(tipo||'').toLowerCase()]||String(tipo||'').toUpperCase();
+ const reason=method==='graham'?'A fórmula de Graham está disponível somente para Ações.':'O método Bazin está disponível somente para Ações e FIIs.';
+ calculatorAutoStatus(method,`${label} (${symbol}) · ${typeLabel}: ${reason} O ativo foi preenchido para consulta, mas não será calculado por este método.`);
+}
+function openFavoriteAssetInCalculator(tipo,ticker,nome){
+ const assetType=String(tipo||'').trim().toLowerCase();const symbol=String(ticker||'').trim().toUpperCase();
+ if(!symbol)return;
+ const label=String(nome||symbol).trim()||symbol;
+ showPage('calculadora','push');
+ ['bazin','graham'].forEach(method=>{
+  const allowed=calculatorAllowedAssetTypes[method]||[];
+  if(allowed.includes(assetType))selectCalculatorAsset(method,assetType,symbol,label);
+  else prefillUnsupportedCalculatorAsset(method,assetType,symbol,label);
+ });
 }
 
 function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',indices:'Índices',moedas:'Moedas',calculadora:'Calculadora',commodities:'Commodities',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
