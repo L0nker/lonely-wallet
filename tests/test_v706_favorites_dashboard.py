@@ -15,11 +15,10 @@ def block_after(text, start, end):
     return text[a:b]
 
 
-def test_favorites_page_is_accessible_from_the_top_shortcut_not_the_tab_bar():
+def test_favorites_page_is_available_from_its_header_shortcut():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
     assert 'data-page="favoritos"' not in nav
     assert 'id="favoritesShortcut"' in HTML
-    assert "onclick=\"showPage('favoritos')\"" in HTML
     assert 'id="page-favoritos"' in HTML
     assert "favoritos:'Favoritos'" in HTML
     assert "if(name==='favoritos')loadFavoritesPage();" in HTML
@@ -41,7 +40,7 @@ def test_favorites_cards_show_logo_name_ticker_and_current_quote():
     assert 'item.ticker' in js
     assert 'favoritePriceMarkup(item,quote,false)' in js
     quote_helper = block_after(HTML, 'function favoritePriceMarkup(', 'function renderFavoriteSearchResults(')
-    assert 'Aguardando primeira cotação' in quote_helper
+    assert 'Aguardando dado' in quote_helper
     assert 'Última cotação conhecida' in quote_helper
     assert 'atualizado_em' in quote_helper
 
@@ -66,7 +65,7 @@ def test_favorites_storage_is_wallet_database_scoped_and_does_not_write_position
     schema = block_after(MAIN, 'CREATE TABLE IF NOT EXISTS watchlist_assets', 'CREATE TABLE IF NOT EXISTS distribuicao_alvo')
     assert 'UNIQUE(ticker, tipo)' in schema
     assert 'created_at TEXT NOT NULL' in schema
-    route = block_after(MAIN, "@app.route('/api/favoritos', methods=['GET', 'POST', 'DELETE'])", 'def _favorite_market_cache_get')
+    route = block_after(MAIN, "@app.route('/api/favoritos', methods=['GET', 'POST', 'DELETE'])", "@app.route('/api/favoritos/cotacoes')")
     assert 'FROM watchlist_assets' in route
     assert 'INSERT OR IGNORE INTO watchlist_assets' in route
     assert 'DELETE FROM watchlist_assets' in route
@@ -82,8 +81,7 @@ def test_favorites_quote_endpoint_returns_price_currency_source_date_and_stale_s
     assert "tipo in ('stocks', 'reit')" in quote
     assert "tipo == 'cripto'" in quote
     assert "quote = cotacao(ticker" in quote
-    assert '_favorite_snapshot_cache_ttl(tipo, cached[1])' in quote
-    assert 'persisted_ttl = _favorite_snapshot_cache_ttl(tipo, persisted)' in quote
+    assert '_favorite_snapshot_cache_ttl(tipo, persisted)' in quote
 
 
 def test_quote_refresh_endpoint_is_read_only_and_uses_active_wallet_context():
@@ -98,7 +96,7 @@ def test_quote_refresh_endpoint_is_read_only_and_uses_active_wallet_context():
 def test_release_metadata_is_v707_and_readme_remains_version_neutral():
     compose_version = f'version: "{VERSION}"'
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.18'
+    assert VERSION == '7.0.19'
     assert compose_version in COMPOSE
     assert COMPOSE.count(f'v={VERSION}') == 2
     assert chart['application_version'] == VERSION

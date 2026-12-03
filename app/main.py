@@ -5884,7 +5884,9 @@ def _persist_sgs_cache():
             except (TypeError, ValueError, IndexError):
                 continue
         snapshot_payload = {'version': 1, 'series': entries}
-        _wallet_snapshot_store('macro:sgs', snapshot_payload, source='Banco Central do Brasil · SGS')
+        snapshot_store = globals().get('_wallet_snapshot_store')
+        if callable(snapshot_store):
+            snapshot_store('macro:sgs', snapshot_payload, source='Banco Central do Brasil · SGS')
         payload = json.dumps(snapshot_payload, ensure_ascii=False, separators=(',', ':'))
         directory = os.path.dirname(SGS_CACHE_PATH) or '.'
         os.makedirs(directory, exist_ok=True)

@@ -127,7 +127,7 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
     def test_selected_asset_cards_have_fixed_height_and_five_equal_cells(self):
         self.assertIn('.valuation-auto-result{grid-template-columns:repeat(5,minmax(0,1fr))}', HTML)
         self.assertIn('.valuation-auto-summary{box-sizing:border-box;min-width:0;min-height:76px;height:76px', HTML)
-        self.assertIn('favoriteAbbreviatedAssetName(state.selected.nome)', HTML)
+        self.assertIn('setCalculatorSelectedAssetName(method);', HTML)
 
     def test_ranking_rows_have_stable_geometry_and_page_icon_is_not_emoji(self):
         self.assertIn('function safeAssetRankingLogo(value)', HTML)
@@ -148,11 +148,11 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
         self.assertIn('.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:auto!important;min-height:48px!important;max-height:52px!important', HTML)
 
     def test_version_metadata_is_7_0_15(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.18')
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.19')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "7.0.18"', compose)
+        self.assertIn('version: "7.0.19"', compose)
         status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-        self.assertEqual(status['application_version'], '7.0.18')
+        self.assertEqual(status['application_version'], '7.0.19')
 
 
 if __name__ == '__main__':
