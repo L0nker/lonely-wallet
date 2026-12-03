@@ -1,0 +1,46 @@
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
+STYLE_ID = 'v7-0-29-mobile-patrimony-overview-legend'
+
+
+def responsive_style() -> str:
+    start = HTML.index(f'<style id="{STYLE_ID}">')
+    end = HTML.index("</style>", start)
+    return HTML[start:end]
+
+
+def test_mobile_patrimony_legend_uses_two_columns_then_full_width_bar():
+    css = responsive_style()
+    assert "@media (max-width: 760px)" in css
+    assert "#allocationList .patrimony-class-row" in css
+    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 145px) !important" in css
+    assert "grid-template-rows: auto auto !important" in css
+    assert "grid-column: 1 / -1 !important" in css
+    assert "grid-row: 2 !important" in css
+
+
+def test_patrimony_legend_value_cannot_overlap_name_or_bar():
+    css = responsive_style()
+    assert "grid-column: 2 !important" in css
+    assert "grid-row: 1 !important" in css
+    assert "white-space: normal !important" in css
+    assert "overflow-wrap: anywhere !important" in css
+    assert "max-width: 145px !important" in css
+    assert "width: 100% !important" in css
+
+
+def test_very_narrow_mobile_has_a_compact_value_column():
+    css = responsive_style()
+    narrow = css[css.index("@media (max-width: 360px)"):]
+    assert "minmax(0, 132px)" in narrow
+    assert "max-width: 132px !important" in narrow
+    assert "font-size: 10px !important" in narrow
+
+
+def test_desktop_patrimony_legend_base_grid_is_unchanged():
+    base_start = HTML.index(".patrimony-class-row{")
+    base_end = HTML.index(".patrimony-class-row:last-child", base_start)
+    base = HTML[base_start:base_end]
+    assert "grid-template-columns:minmax(130px,1fr) auto minmax(90px,150px)" in base
