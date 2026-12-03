@@ -38,11 +38,14 @@ def test_recent_assets_card_shows_current_position_quantity_and_value():
     assert 'class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}' in block
 
 
-def test_recent_asset_position_meta_uses_separate_rows_and_allows_card_rows_to_grow():
+def test_recent_asset_position_meta_is_displayed_to_the_right_of_asset_identity():
     assert 'id="v7-0-29-recent-assets-meta-layout-fix"' in HTML
-    assert ".insight-recent-card .insight-recent-meta{\n  display:grid!important;" in HTML
-    assert ".insight-recent-meta>span{\n  display:block!important;" in HTML
-    assert "flex:0 0 auto!important;" in HTML
+    assert ".insight-asset-copy{\n  display:grid!important;\n  grid-template-columns:minmax(0,1fr) auto!important;" in HTML
+    assert ".insight-asset-copy>.asset-inline-label{\n  grid-column:1!important;" in HTML
+    assert ".insight-recent-meta{\n  grid-column:2!important;\n  grid-row:1 / span 2!important;\n  display:grid!important;" in HTML
+    assert "justify-items:end!important;" in HTML
+    assert "text-align:right!important;" in HTML
+    assert "white-space:nowrap!important;" in HTML
     assert "height:auto!important;" in HTML
     assert "grid-template-columns:minmax(0,1fr) auto!important;" in HTML
 
