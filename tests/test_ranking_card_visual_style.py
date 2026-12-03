@@ -16,9 +16,9 @@ class RankingCardVisualStyleTests(unittest.TestCase):
 
     def test_latest_assets_card_has_matching_stat_label_and_info_tooltip(self):
         self.assertIn('Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados"', HTML)
-        self.assertIn('Mostra os dois ativos com lançamentos mais recentes na carteira', HTML)
+        self.assertIn('Mostra os dois ativos com compras mais recentes', HTML)
         self.assertIn('.insight-recent-card .insight-title{font-size:12px;font-weight:400;color:var(--muted);}', HTML)
-        self.assertIn('const recentAssets=Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker)).slice(0,2);', HTML)
+        self.assertIn('const recentAssets=buildRecentPurchasedAssets(state.operacoes||[]).slice(0,2);', HTML)
         self.assertIn('const recentDateLabel=date=>', HTML)
 
     def test_ranking_card_shows_only_two_items(self):

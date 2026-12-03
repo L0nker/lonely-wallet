@@ -4894,6 +4894,28 @@ function syncDashboardCategoryFilters(){
 function enabledCategoryKeys(){
  return new Set((distributionItems||[]).map(x=>categoryKeyFromName(x.nome)).filter(Boolean));
 }
+function buildRecentPurchasedAssets(operations){
+ const recentByAsset=new Map();
+ (Array.isArray(operations)?operations:[]).forEach(op=>{
+  const side=String(op?.lado||'compra').trim().toLowerCase();
+  const status=String(op?.status||'executada').trim().toLowerCase();
+  if(side!=='compra'||status==='agendada')return;
+  const ticker=String(op?.ticker||'').trim().toUpperCase();
+  const rawDate=String(op?.data_execucao||op?.data||'').trim();
+  const date=rawDate.slice(0,10);
+  const quantity=Number(op?.quantidade);
+  if(!ticker||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(quantity)||quantity<=0)return;
+  const tipo=String(op?.tipo||'');
+  const key=`${ticker}|${tipo}`;
+  const previous=recentByAsset.get(key);
+  if(!previous||date>previous.date){
+   recentByAsset.set(key,{ticker,tipo,date,purchasedQuantity:quantity});
+  }else if(date===previous.date){
+   previous.purchasedQuantity+=quantity;
+  }
+ });
+ return Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker));
+}
 function syncAssetTypeOptions(){
  const select=document.querySelector('#opForm select[name="tipo"]');
  if(!select)return;
@@ -4954,17 +4976,7 @@ function renderPositionInsights(rows){
   (!(item.cotacao_referencia_disponivel||item.cotacao_disponivel)&&!item.pluggy_snapshot) ||
   !(Number(item.preco_atual)>0) || !(Number(item.preco_medio)>0)
  );
- const recentByAsset=new Map();
- (state.operacoes||[]).forEach(op=>{
-  const ticker=String(op.ticker||'').trim().toUpperCase();
-  const rawDate=String(op.data_execucao||op.data||'').trim();
-  const date=rawDate.slice(0,10);
-  if(!ticker||!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
-  const key=`${ticker}|${String(op.tipo||'')}`;
-  const previous=recentByAsset.get(key);
-  if(!previous||date>previous.date)recentByAsset.set(key,{ticker,tipo:op.tipo||'',date});
- });
- const recentAssets=Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker)).slice(0,2);
+ const recentAssets=buildRecentPurchasedAssets(state.operacoes||[]).slice(0,2);
  const recentHoldingFor=asset=>{
   const ticker=String(asset?.ticker||'').trim().toUpperCase();
   const category=categoryKeyFromName(asset?.tipo);
@@ -4973,8 +4985,8 @@ function renderPositionInsights(rows){
    || holdings.find(item=>String(item?.ticker||'').trim().toUpperCase()===ticker)
    || null;
  };
- const recentQuantityLabel=item=>{
-  const raw=item?.quantidade;
+ const recentQuantityLabel=asset=>{
+  const raw=asset?.purchasedQuantity;
   if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
   return Number(raw).toLocaleString('pt-BR',{maximumFractionDigits:8});
  };
@@ -4990,9 +5002,9 @@ function renderPositionInsights(rows){
  const distributionConfigured=(distributionItems||[]).some(item=>Number(item.percentual)>0);
  document.getElementById('positionInsights').innerHTML=`
   <article class="insight-card insight-recent-card">
-   <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com lançamentos mais recentes na carteira.">i</span></div>
+   <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com compras mais recentes, a quantidade comprada na data da última compra e o valor atual da posição.">i</span></div>
    <div class="insight-recent-list">
-    ${recentAssets.length?recentAssets.map(asset=>{const holding=recentHoldingFor(asset);return `<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><span class="insight-recent-quantity">Qtd. ${recentQuantityLabel(holding)}</span><span class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}</span><time>${recentDateLabel(asset.date)}</time></div>`;}).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
+    ${recentAssets.length?recentAssets.map(asset=>{const holding=recentHoldingFor(asset);return `<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><span class="insight-recent-quantity">Qtd. comprada ${recentQuantityLabel(asset)}</span><span class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}</span><time>${recentDateLabel(asset.date)}</time></div>`;}).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
    </div>
   </article>
   <article class="insight-card">
