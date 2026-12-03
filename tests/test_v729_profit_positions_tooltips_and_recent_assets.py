@@ -34,12 +34,17 @@ def test_recent_assets_card_shows_current_position_quantity_and_value():
     assert "const recentQuantityLabel=item=>" in block
     assert "const recentCurrentValueLabel=item=>" in block
     assert 'class="insight-recent-meta"' in block
-    assert "Qtd. ${recentQuantityLabel(holding)} · Valor ${recentCurrentValueLabel(holding)}" in block
+    assert 'class="insight-recent-quantity">Qtd. ${recentQuantityLabel(holding)}' in block
+    assert 'class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}' in block
 
 
-def test_recent_asset_position_meta_keeps_compact_responsive_typography():
-    assert ".insight-recent-row .insight-recent-meta{" in HTML
-    assert ".insight-recent-row .insight-recent-meta { font-size: 9px; line-height: 1.3; }" in HTML
+def test_recent_asset_position_meta_uses_separate_rows_and_allows_card_rows_to_grow():
+    assert 'id="v7-0-29-recent-assets-meta-layout-fix"' in HTML
+    assert ".insight-recent-card .insight-recent-meta{\n  display:grid!important;" in HTML
+    assert ".insight-recent-meta>span{\n  display:block!important;" in HTML
+    assert "flex:0 0 auto!important;" in HTML
+    assert "height:auto!important;" in HTML
+    assert "grid-template-columns:minmax(0,1fr) auto!important;" in HTML
 
 
 def test_release_version_remains_729():
