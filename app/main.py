@@ -402,6 +402,217 @@ def _write_dashboard_snapshot(payload):
     return saved_at
 
 
+SUMMARY_REBALANCE_CACHE_KEY = 'summary-rebalance-insights:v1'
+
+
+def _rebalance_category_key(value):
+    """Normalize the distribution label to the portfolio's canonical asset type."""
+    raw = unicodedata.normalize('NFKD', str(value or '').strip().lower())
+    name = ''.join(char for char in raw if not unicodedata.combining(char))
+    name = re.sub(r'[_-]+', ' ', name)
+    name = re.sub(r'\s+', ' ', name).strip()
+    if name in ('acoes', 'acao') or name.startswith(('acao ', 'acoes ')):
+        return 'acao'
+    if name in ('fiis', 'fii') or name.startswith('fii '):
+        return 'fii'
+    if 'renda fixa' in name or 'fixed income' in name:
+        return 'renda_fixa'
+    if 'tesouro direto' in name or 'treasury direct' in name or name == 'government bond':
+        return 'tesouro'
+    if name in ('fundos', 'fundo', 'fundos de investimento', 'fundos de investimentos', 'fund', 'mutual fund', 'investment fund'):
+        return 'fundo'
+    if 'etfs internacionais' in name or name in ('etf internacional', 'etfs internacional', 'internacional') or 'international etf' in name:
+        return 'internacional'
+    if name in ('etfs', 'etf') or name.startswith('etf '):
+        return 'etf'
+    if name in ('stocks', 'stock', 'equities', 'us stock') or name.startswith('us stocks'):
+        return 'stocks'
+    if name in ('reits', 'reit') or 'real estate investment trust' in name:
+        return 'reit'
+    if name in ('bdrs', 'bdr') or name.startswith('bdr '):
+        return 'bdr'
+    if 'cripto' in name or 'crypto' in name:
+        return 'cripto'
+    if name in ('outros', 'outro', 'other'):
+        return 'outros'
+    return None
+
+
+def _summary_rebalance_signature(items, targets):
+    """Fingerprint only wallet structure and target weights, not volatile quotes.
+
+    A market-price refresh must not invalidate the allocation decision on every F5.
+    Position membership, category, quantity/cost basis and saved target weights do
+    invalidate it because those are user-controlled portfolio inputs.
+    """
+    normalized_targets = sorted(
+        (str(key), round(float(percent), 6))
+        for key, percent in targets.items()
+    )
+    holdings = []
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
+            continue
+        ticker = str(item.get('ticker') or '').strip().upper()
+        raw_type = str(item.get('tipo') or item.get('classe') or 'outros').strip().lower()
+        asset_type = _rebalance_category_key(raw_type) or raw_type
+        if not ticker:
+            continue
+        try:
+            quantity = float(item.get('quantidade') or 0)
+            invested = float(item.get('investido') or 0)
+            average = float(item.get('preco_medio') or 0)
+        except (TypeError, ValueError, OverflowError):
+            quantity = invested = average = 0.0
+        holdings.append((ticker, asset_type, round(quantity, 8), round(invested, 2), round(average, 8)))
+    holdings.sort()
+    raw = json.dumps(
+        {
+            'schema': 1,
+            'local_day': datetime.now(TZ).date().isoformat(),
+            'targets': normalized_targets,
+            'holdings': holdings
+        },
+        ensure_ascii=True, separators=(',', ':'), allow_nan=False
+    )
+    return hashlib.sha256(raw.encode('utf-8')).hexdigest()
+
+
+def _build_summary_rebalance_snapshot(items, targets, generated_at=None):
+    """Calculate per-asset ideal weight and buy decision once for the active wallet."""
+    rows = [item for item in (items or []) if isinstance(item, dict)]
+    grouped = {}
+    for item in rows:
+        raw_type = str(item.get('tipo') or item.get('classe') or 'outros').strip().lower()
+        key = _rebalance_category_key(raw_type) or raw_type
+        grouped.setdefault(key, []).append(item)
+
+    ideal_by_asset = {}
+    for asset_type, assets in grouped.items():
+        target = targets.get(asset_type)
+        if target is None:
+            continue
+        category_target = float(target)
+        scores = []
+        for item in assets:
+            evaluation = item.get('avaliacao') if isinstance(item.get('avaliacao'), dict) else {}
+            try:
+                score = float(evaluation.get('score'))
+                if not math.isfinite(score) or score <= 0:
+                    score = 0.0
+            except (TypeError, ValueError, OverflowError):
+                score = 0.0
+            scores.append(min(10.0, max(0.0, score)))
+        total_score = sum(scores)
+        for item, score in zip(assets, scores):
+            ticker = str(item.get('ticker') or '').strip().upper()
+            cache_id = f'{asset_type}:{ticker}'
+            ideal_by_asset[cache_id] = (
+                category_target * score / total_score if total_score > 0
+                else category_target / len(assets) if assets else category_target
+            )
+
+    def verified_value(item):
+        verified = bool(item.get('cotacao_referencia_disponivel') or item.get('cotacao_disponivel') or item.get('pluggy_snapshot'))
+        if not verified:
+            return None
+        try:
+            value = float(item.get('valor_atual'))
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return value if math.isfinite(value) and value >= 0 else None
+
+    total_portfolio = sum(value or 0.0 for value in (verified_value(item) for item in rows))
+    cached_items = {}
+    for item in rows:
+        ticker = str(item.get('ticker') or '').strip().upper()
+        raw_type = str(item.get('tipo') or item.get('classe') or 'outros').strip().lower()
+        asset_type = _rebalance_category_key(raw_type) or raw_type
+        cache_id = f'{asset_type}:{ticker}'
+        ideal = ideal_by_asset.get(cache_id)
+        current = verified_value(item)
+        decision = None
+        if ideal is not None and current is not None and total_portfolio > 0:
+            share = current / total_portfolio * 100
+            decision = bool(share < ideal - 0.005)
+        cached_items[cache_id] = {
+            'ideal_pct': round(ideal, 6) if ideal is not None else None,
+            'buy': decision
+        }
+    return {
+        'schema_version': 1,
+        'generated_at': generated_at or datetime.now(TZ).isoformat(timespec='seconds'),
+        'items': cached_items
+    }
+
+
+def _apply_summary_rebalance_cache(portfolio):
+    """Attach wallet-persisted allocation decisions to dashboard items.
+
+    The snapshot is kept in the active wallet's SQLite cache and deliberately
+    survives quote/fundamental refreshes and browser reloads. Saving a different
+    distribution or changing the holdings/cost basis produces a new signature.
+    """
+    if not isinstance(portfolio, dict) or not isinstance(portfolio.get('itens'), list):
+        return portfolio
+    items = [dict(item) for item in portfolio.get('itens') or [] if isinstance(item, dict)]
+    targets = {}
+    try:
+        rows = db().execute('SELECT nome,percentual FROM distribuicao_alvo ORDER BY ordem,id').fetchall()
+        for row in rows:
+            key = _rebalance_category_key(row['nome'])
+            if key is not None:
+                targets[key] = float(row['percentual'] or 0)
+    except (sqlite3.Error, TypeError, ValueError, RuntimeError) as exc:
+        app.logger.warning('Não foi possível ler as metas de distribuição para o cache de rebalanceamento: %s', exc)
+        return portfolio
+
+    signature = _summary_rebalance_signature(items, targets)
+    cached = _wallet_snapshot_get(SUMMARY_REBALANCE_CACHE_KEY)
+    cache_payload = cached.get('payload') if cached and isinstance(cached.get('payload'), dict) else None
+    if (cache_payload and cache_payload.get('schema_version') == 1
+            and cache_payload.get('signature') == signature
+            and isinstance(cache_payload.get('items'), dict)):
+        snapshot = cache_payload
+    else:
+        snapshot = _build_summary_rebalance_snapshot(items, targets)
+        snapshot['signature'] = signature
+        try:
+            # Explicit null values are meaningful here. Clear the previous
+            # version before writing because generic snapshots preserve nulls.
+            connection = _api_cache_connection()
+            try:
+                connection.execute('DELETE FROM wallet_snapshot_cache WHERE cache_key=?', (SUMMARY_REBALANCE_CACHE_KEY,))
+                connection.commit()
+            finally:
+                connection.close()
+            _wallet_snapshot_store(SUMMARY_REBALANCE_CACHE_KEY, snapshot, source='Resumo · % Ideal e Comprar')
+        except (sqlite3.Error, OSError, TypeError, ValueError, RuntimeError) as exc:
+            app.logger.warning('Não foi possível persistir o cache de rebalanceamento do Resumo: %s', exc)
+
+    decisions = snapshot.get('items') or {}
+    for item in items:
+        ticker = str(item.get('ticker') or '').strip().upper()
+        raw_type = str(item.get('tipo') or item.get('classe') or 'outros').strip().lower()
+        asset_type = _rebalance_category_key(raw_type) or raw_type
+        cached_item = decisions.get(f'{asset_type}:{ticker}')
+        if cached_item is None:
+            item['summary_ideal_pct_cache'] = None
+            item['summary_buy_decision_cache'] = None
+        else:
+            item['summary_ideal_pct_cache'] = cached_item.get('ideal_pct')
+            item['summary_buy_decision_cache'] = cached_item.get('buy')
+        item['summary_rebalance_cache_at'] = snapshot.get('generated_at') or ''
+    result = dict(portfolio)
+    result['itens'] = items
+    result['summary_rebalance_cache'] = {
+        'persisted': bool(cached and cache_payload and cache_payload.get('signature') == signature),
+        'generated_at': snapshot.get('generated_at') or '',
+        'signature': signature
+    }
+    return result
+
+
 PROVENTOS_SYNC_CACHE = {'time': 0, 'result': None, 'signature': None}
 PROVENTOS_SYNC_TTL = 3600
 PROVENTOS_SYNC_LOCK = threading.RLock()
@@ -746,9 +957,13 @@ def _snapshot_merge_valid(old, new):
     if isinstance(old, dict) and isinstance(new, dict):
         merged = dict(old)
         for key, value in new.items():
-            if value is None or value == '' or value == [] or value == {}:
+            if key in ('summary_ideal_pct_cache', 'summary_buy_decision_cache'):
+                # Null is meaningful for an unconfigured target or missing
+                # valuation. Do not resurrect a decision from an older snapshot.
+                merged[key] = value
+            elif value is None or value == '' or value == [] or value == {}:
                 continue
-            if key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
+            elif key in merged and isinstance(merged[key], dict) and isinstance(value, dict):
                 merged[key] = _snapshot_merge_valid(merged[key], value)
             else:
                 merged[key] = value
@@ -11022,6 +11237,10 @@ def dashboard():
         cached_snapshot = _read_dashboard_snapshot()
         if cached_snapshot:
             cached_payload = dict(cached_snapshot['payload'])
+            cached_payload = _apply_summary_rebalance_cache(cached_payload)
+            # Enriquecer também snapshots antigos que ainda não carregavam as
+            # decisões persistidas evita que o F5 mostre um cálculo transitório.
+            _wallet_snapshot_store('dashboard', cached_payload, source='Dashboard + cache de rebalanceamento')
             cached_items = cached_payload.get('itens', [])
             try:
                 _queue_proventos_sync(
@@ -11061,6 +11280,7 @@ def dashboard():
             force=False, quote_items=portfolio.get('itens', []),
             active_items=portfolio.get('itens', [])
         )
+    portfolio = _apply_summary_rebalance_cache(portfolio)
     ops = [dict(r) for r in db().execute("SELECT * FROM operacoes WHERE status='executada' ORDER BY data,id").fetchall()]
     scheduled = [dict(r) for r in db().execute("SELECT * FROM operacoes WHERE status='agendada' ORDER BY data_execucao,id").fetchall()]
     active_tickers = {str(item.get('ticker') or '').upper() for item in portfolio.get('itens', []) if item.get('ticker')}

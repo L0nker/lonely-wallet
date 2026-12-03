@@ -45,4 +45,4 @@ assert.strictEqual(sandbox.isVariableAssetForInsights({ tipo: 'acao' }), true);
 assert.strictEqual(sandbox.isVariableAssetForInsights({ tipo: 'etf' }), true);
 assert.strictEqual(sandbox.isVariableAssetForInsights({ tipo: 'internacional' }), true);
 
-console.log('v7.0.21 runtime: 12 distribution classes map correctly; fixed income is excluded from profit insights.');
+console.log('v7.0.22 runtime: 12 distribution classes map correctly; fixed income is excluded from profit insights.');

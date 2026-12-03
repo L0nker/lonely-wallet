@@ -98,7 +98,7 @@ def test_quote_refresh_endpoint_is_read_only_and_uses_active_wallet_context():
 def test_release_metadata_is_v707_and_readme_remains_version_neutral():
     compose_version = f'version: "{VERSION}"'
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.21'
+    assert VERSION == '7.0.22'
     assert compose_version in COMPOSE
     assert COMPOSE.count(f'v={VERSION}') == 2
     assert chart['application_version'] == VERSION

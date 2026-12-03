@@ -4638,6 +4638,14 @@ function assetScore(item){
  return Number.isFinite(score)&&score>0?Math.min(10,Math.max(0,score)):0;
 }
 function idealPercentForAsset(item){
+ // O snapshot SQLite é a fonte autoritativa. Não recalcular com notas
+ // fundamentalistas recém-consultadas a cada F5.
+ if(item&&Object.prototype.hasOwnProperty.call(item,'summary_ideal_pct_cache')){
+  const cached=item.summary_ideal_pct_cache;
+  return cached===null||cached===undefined||cached===''?null:Number(cached);
+ }
+ // Compatibilidade transitória com payloads antigos, antes da primeira
+ // gravação do novo snapshot persistente pelo servidor.
  const key=categoryKeyFromName(item?.tipo||item?.classe);
  if(!key)return 0;
  const target=(distributionItems||[]).find(x=>categoryKeyFromName(x.nome)===key);
@@ -4648,6 +4656,14 @@ function idealPercentForAsset(item){
  const totalScore=assets.reduce((sum,asset)=>sum+assetScore(asset),0);
  if(totalScore<=0)return categoryTarget/assets.length;
  return categoryTarget*assetScore(item)/totalScore;
+}
+function buyDecisionForAsset(item,totalPortfolio=0){
+ if(item&&Object.prototype.hasOwnProperty.call(item,'summary_buy_decision_cache')){
+  return typeof item.summary_buy_decision_cache==='boolean'?item.summary_buy_decision_cache:null;
+ }
+ const ideal=idealPercentForAsset(item),current=verifiedPositionCurrentValue(item);
+ if(ideal===null||current===null||totalPortfolio<=0)return null;
+ return current/totalPortfolio*100<ideal-0.005;
 }
 
 function syncDashboardCategoryFilters(){
@@ -4925,10 +4941,8 @@ function positionSortValue(item,key,totalPortfolio){
  if(key==='portfolioPct'){const value=verifiedPositionCurrentValue(item);return value!==null&&totalPortfolio>0?value/totalPortfolio*100:-Infinity;}
  if(key==='idealPct')return idealPercentForAsset(item);
  if(key==='comprar'){
-  const value=verifiedPositionCurrentValue(item);
-  if(value===null||totalPortfolio<=0)return -Infinity;
-  const share=value/totalPortfolio*100;
-  return share<idealPercentForAsset(item)-0.005?1:0;
+  const decision=buyDecisionForAsset(item,totalPortfolio);
+  return decision===null?-Infinity:(decision?1:0);
  }
  if(Object.prototype.hasOwnProperty.call(numeric,key)){
   const field=numeric[key]||key;
@@ -5078,8 +5092,8 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   ['roe','ROE',i=>`<td data-col="roe">—</td>`],['margem_liquida','Margem Líquida',i=>`<td data-col="margem_liquida">—</td>`],
   ['margem_bruta','Margem Bruta',i=>`<td data-col="margem_bruta">—</td>`],['cagr_receitas','CAGR Receitas (5 anos)',i=>`<td data-col="cagr_receitas">—</td>`],['cagr_lucros','CAGR Lucros (5 anos)',i=>`<td data-col="cagr_lucros">—</td>`],
   ['portfolioPct','% Carteira',i=>{const confirmedValue=verifiedPositionCurrentValue(i),share=totalPortfolio&&confirmedValue!==null?confirmedValue/totalPortfolio*100:null;return `<td data-col="portfolioPct">${share===null?'<span class="muted">Dados incompletos</span>':share.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%'}</td>`;}],
-  ['idealPct','% Ideal',i=>{const ideal=idealPercentForAsset(i),current=verifiedPositionCurrentValue(i);if(ideal===null)return `<td data-col="idealPct"><span class="muted">Não configurada</span></td>`;if(current===null||!totalPortfolio)return `<td data-col="idealPct"><span class="muted">Dados incompletos</span></td>`;const share=current/totalPortfolio*100;const hint=idealBalanceHint(current,share,ideal,totalPortfolio);const action=share>ideal+0.005?'sell':share<ideal-0.005?'buy':'neutral';return `<td data-col="idealPct"><span class="ideal-balance-hint" data-action="${action}" tabindex="0" role="note" aria-label="${escapeHTML(hint)}" data-hint="${escapeHTML(hint)}" onmouseenter="showIdealBalanceTooltip(event,this)" onmousemove="moveIdealBalanceTooltip(event,this)" onmouseleave="hideIdealBalanceTooltip()" onfocus="showIdealBalanceTooltip(event,this)" onblur="hideIdealBalanceTooltip()">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</span></td>`;}],
-  ['comprar','Comprar?',i=>{const ideal=idealPercentForAsset(i),current=verifiedPositionCurrentValue(i);if(ideal===null)return `<td data-col="comprar"><span class="muted">Meta não configurada</span></td>`;if(current===null||!totalPortfolio)return `<td data-col="comprar"><span class="muted">Dados incompletos</span></td>`;const share=current/totalPortfolio*100;const needsContribution=share<ideal-0.005;return `<td data-col="comprar">${needsContribution?'<span class="buy-yes">✓ Sim</span>':'<span class="buy-no">⊗ Não</span>'}</td>`;}]
+  ['idealPct','% Ideal',i=>{const ideal=idealPercentForAsset(i),current=verifiedPositionCurrentValue(i);if(ideal===null)return `<td data-col="idealPct"><span class="muted">Não configurada</span></td>`;if(current===null||!totalPortfolio){if(Object.prototype.hasOwnProperty.call(i,'summary_ideal_pct_cache'))return `<td data-col="idealPct">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</td>`;return `<td data-col="idealPct"><span class="muted">Dados incompletos</span></td>`;}const share=current/totalPortfolio*100;const hint=idealBalanceHint(current,share,ideal,totalPortfolio);const action=share>ideal+0.005?'sell':share<ideal-0.005?'buy':'neutral';return `<td data-col="idealPct"><span class="ideal-balance-hint" data-action="${action}" tabindex="0" role="note" aria-label="${escapeHTML(hint)}" data-hint="${escapeHTML(hint)}" onmouseenter="showIdealBalanceTooltip(event,this)" onmousemove="moveIdealBalanceTooltip(event,this)" onmouseleave="hideIdealBalanceTooltip()" onfocus="showIdealBalanceTooltip(event,this)" onblur="hideIdealBalanceTooltip()">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</span></td>`;}],
+  ['comprar','Comprar?',i=>{const ideal=idealPercentForAsset(i);if(ideal===null)return `<td data-col="comprar"><span class="muted">Meta não configurada</span></td>`;const decision=buyDecisionForAsset(i,totalPortfolio);if(decision===null)return `<td data-col="comprar"><span class="muted">Dados incompletos</span></td>`;return `<td data-col="comprar">${decision?'<span class="buy-yes">✓ Sim</span>':'<span class="buy-no">⊗ Não</span>'}</td>`;}]
  ];
  host.innerHTML=visibleCategories.map((cat,categoryIndex)=>{
   const categoryRows=actualRows.filter(item=>positionCategoryKey(item)===cat.key),total=categoryRows.reduce((sum,item)=>sum+(verifiedPositionCurrentValue(item)||0),0),allCategoryItems=sortCategoryItems(categoryRows,cat.key,totalPortfolio),categoryPages=Math.max(1,Math.ceil(allCategoryItems.length/SUMMARY_ASSETS_PAGE_SIZE)),categoryPage=summaryMode?Math.min(Math.max(1,Number(summaryCategoryPages[cat.key]||1)),categoryPages):1,items=summaryMode?allCategoryItems.slice((categoryPage-1)*SUMMARY_ASSETS_PAGE_SIZE,categoryPage*SUMMARY_ASSETS_PAGE_SIZE):allCategoryItems,invested=allCategoryItems.reduce((sum,item)=>sum+Number(item.investido||0),0);

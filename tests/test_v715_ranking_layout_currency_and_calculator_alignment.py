@@ -36,10 +36,10 @@ class V715VisualRegressionTests(unittest.TestCase):
         self.assertIn("padding:4px 6px!important;gap:3px!important", HTML)
 
     def test_release_metadata_is_715(self):
-        self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), "7.0.21")
+        self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), "7.0.22")
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-        self.assertIn('version: "7.0.21"', compose)
-        self.assertEqual(json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))["application_version"], "7.0.21")
+        self.assertIn('version: "7.0.22"', compose)
+        self.assertEqual(json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))["application_version"], "7.0.22")
 
 
 if __name__ == "__main__":
