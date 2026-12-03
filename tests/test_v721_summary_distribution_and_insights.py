@@ -44,18 +44,20 @@ def test_profit_card_hides_evaluated_percentage_and_diagnostic_counter_line():
     assert "incompletos" not in card
 
 
-def test_all_category_headers_use_the_same_columns_and_fixed_income_discount_is_inside_total_column():
+def test_all_category_headers_use_same_columns_and_fixed_income_total_tooltip():
     start = HTML.index("const categoryTitleMarkup=`<span class=\"asset-category-title\"")
     end = HTML.index("const moveControls=", start)
     header = HTML[start:end]
     assert "const categoryMetrics=`${categoryTitleMarkup}" in header
-    assert "fixedIncomeDiscountSubmetric" in header
+    assert "totalValueMarkup" in header
+    assert "fixed-income-total-value-tooltip" in header
     assert "fixed-income-leading-group" not in header
     assert "fixedIncomeHeadClass" not in header
     style = HTML.split('<style id="v7-0-21-summary-category-alignment">', 1)[1].split("</style>", 1)[0]
     assert ".summary-position-groups .summary-category-toggle," in style
     assert "repeat(5,minmax(76px,.7fr)) 26px" in style
-    assert "Com descontos:" not in header  # submetric stays in the shared Valor total cell
+    assert "fixedIncomeRealTooltip" in HTML
+    assert "Com descontos:" not in HTML
 
 
 def test_empty_configured_category_shows_zero_total_not_unverified_balance():

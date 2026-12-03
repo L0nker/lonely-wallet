@@ -49,9 +49,11 @@ def test_patrimony_total_uses_project_themed_tooltip_and_no_native_title():
     start = HTML.index('class="card stat patrimony-stat-card"')
     end = HTML.index('</div></div>', start) + len('</div></div>')
     card = HTML[start:end]
-    assert 'class="value-hint patrimony-total-value-hint"' in card
-    assert 'data-hint="${escapeHTML(patrimonyRealTooltip)}"' in card
+    assert 'class="patrimony-total-value-hint"' in card
+    assert 'data-app-tooltip="${escapeHTML(patrimonyRealTooltip)}"' in card
     assert 'tabindex="0"' in card
+    assert 'class="value-hint patrimony-total-value-hint"' not in card
+    assert 'border-bottom:0!important' in HTML
     assert 'title="Ganho de capital' not in card
     assert 'cursor:default!important' in HTML
     assert '<span>Patrimônio total com descontos</span>' not in card

@@ -28,19 +28,18 @@ def test_mobile_favorites_outer_and_inner_cards_are_box_sized_and_bounded():
     assert "min-width: 0 !important" in css
 
 
-def test_mobile_summary_displays_fixed_income_discount_inside_total_metric():
-    css = _mobile_fix_css()
-    assert ".fixed-income-discount-submetric" in css
-    assert "display: block !important" in css
-    assert ".summary-category-toggle:has(.fixed-income-discount-submetric) > .metric-total" in css
-    assert "grid-template-rows: 30px minmax(56px, auto) 43px !important" in css
-    assert '<small class="fixed-income-discount-submetric">Com descontos:' in HTML
+def test_mobile_fixed_income_discount_is_available_from_total_value_tooltip():
+    assert 'class="fixed-income-total-value-tooltip" data-app-tooltip=' in HTML
+    assert 'Valor total real' in HTML
+    assert 'fixed-income-discount-submetric' not in HTML
+    assert 'fixedIncomeDiscountSubmetric' not in HTML
 
 
-def test_mobile_fixed_income_discount_keeps_room_on_very_narrow_screens():
-    css = _mobile_fix_css()
-    assert "@media (max-width: 340px)" in css
-    assert "grid-template-rows: 30px minmax(56px, auto) 43px 43px !important" in css
+def test_mobile_fixed_income_total_tooltip_uses_global_clamped_layer():
+    assert 'max-height: calc(100vh - 24px);' in HTML
+    assert 'overflow-y: auto;' in HTML
+    assert 'fixed-income-total-value-tooltip' in HTML
+    assert 'cursor: default !important' in HTML
 
 
 def test_release_metadata_is_7_0_25_and_compose_assets_are_synchronized():

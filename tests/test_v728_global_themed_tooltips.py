@@ -14,9 +14,11 @@ class GlobalThemedTooltipTests(unittest.TestCase):
         for selector in (
             ".value-hint", ".info-tip", ".ideal-balance-hint",
             ".variation-money-trigger", ".price-update-tooltip-trigger",
+            ".patrimony-total-value-hint", ".fixed-income-total-value-tooltip",
         ):
             self.assertIn(selector, HTML)
         self.assertIn("[data-hint]:not(button):not(a)", HTML)
+        self.assertIn("[data-app-tooltip]:not(button):not(a)", HTML)
         self.assertIn("cursor: default !important", HTML)
 
     def test_native_title_tooltips_are_migrated_to_theme_tooltip(self):
@@ -33,6 +35,13 @@ class GlobalThemedTooltipTests(unittest.TestCase):
         self.assertIn("border: 1px solid var(--line", HTML)
         self.assertIn("document.addEventListener('focusin'", HTML)
         self.assertIn("document.addEventListener('focusout'", HTML)
+
+    def test_global_tooltip_is_clamped_to_viewport_and_can_scroll_when_tall(self):
+        self.assertIn("max-height: calc(100vh - 24px);", HTML)
+        self.assertIn("overflow-y: auto;", HTML)
+        self.assertIn("const availableAbove = Math.max(0, rect.top - margin - gap);", HTML)
+        self.assertIn("const availableBelow = Math.max(0, viewportHeight - rect.bottom - margin - gap);", HTML)
+        self.assertIn("top = Math.max(margin, Math.min(top, viewportHeight - box.height - margin));", HTML)
 
 
 if __name__ == "__main__":

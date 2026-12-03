@@ -8,10 +8,12 @@ class FixedIncomeSummaryHeaderTests(unittest.TestCase):
         self.assertIn("getFixedIncomeDiscountSummary(allCategoryItems)", HTML)
         self.assertIn("rows.reduce((sum,item)=>sum+Number(item.saldo_com_descontos),0)", HTML)
 
-    def test_discount_total_is_embedded_in_shared_total_column(self):
-        self.assertIn('const fixedIncomeDiscountSubmetric=cat.key===\'renda_fixa\'', HTML)
-        self.assertIn('<small class="fixed-income-discount-submetric">Com descontos:', HTML)
-        self.assertIn('${fixedIncomeDiscountSubmetric}', HTML)
+    def test_discounted_total_is_a_tooltip_on_shared_total_value(self):
+        self.assertIn('const fixedIncomeRealTooltip=fixedIncomeDiscountSummary.complete', HTML)
+        self.assertIn('class="fixed-income-total-value-tooltip" data-app-tooltip=', HTML)
+        self.assertIn('Valor total real', HTML)
+        self.assertNotIn('fixedIncomeDiscountSubmetric', HTML)
+        self.assertNotIn('fixed-income-discount-submetric', HTML)
         self.assertNotIn('fixed-income-leading-group', HTML[HTML.index("function renderPositionGroups("):HTML.index("// Os controles ficam em uma coluna própria")])
 
     def test_fixed_income_header_does_not_create_a_separate_grid(self):
@@ -32,7 +34,7 @@ class FixedIncomeSummaryHeaderTests(unittest.TestCase):
 
     def test_unknown_line_displays_placeholder_instead_of_partial_sum(self):
         self.assertIn("value!==null&&value!==undefined&&value!==''&&Number.isFinite(Number(value))", HTML)
-        self.assertIn("fixedIncomeDiscountSummary.complete?brl(fixedIncomeDiscountSummary.total):'—'", HTML)
+        self.assertIn("'Valor total real\\nIndisponível: faltam dados suficientes para calcular o saldo após descontos.'", HTML)
 
 if __name__ == "__main__":
     unittest.main()

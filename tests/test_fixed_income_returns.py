@@ -305,10 +305,12 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertNotIn('Lucro líquido: ${brl(net-invested)}', HTML)
         self.assertNotIn('IOF estimado:', HTML)
 
-    def test_fixed_income_discount_summary_stays_inside_shared_total_column(self):
-        self.assertIn("const fixedIncomeDiscountSubmetric=cat.key==='renda_fixa'", HTML)
-        self.assertIn('<small class="fixed-income-discount-submetric">Com descontos:', HTML)
-        self.assertIn('${fixedIncomeDiscountSubmetric}', HTML)
+    def test_fixed_income_discount_summary_uses_a_tooltip_on_total_value(self):
+        self.assertIn("const fixedIncomeRealTooltip=fixedIncomeDiscountSummary.complete", HTML)
+        self.assertIn('`Valor total real\\n${brl(fixedIncomeDiscountSummary.total)}`', HTML)
+        self.assertIn('class="fixed-income-total-value-tooltip" data-app-tooltip=', HTML)
+        self.assertNotIn('fixedIncomeDiscountSubmetric', HTML)
+        self.assertNotIn('fixed-income-discount-submetric', HTML)
         group = HTML[HTML.index("function renderPositionGroups("):HTML.index("// Os controles ficam em uma coluna própria")]
         self.assertNotIn('fixed-income-leading-group', group)
         self.assertIn('const categoryMetrics=`${categoryTitleMarkup}', group)

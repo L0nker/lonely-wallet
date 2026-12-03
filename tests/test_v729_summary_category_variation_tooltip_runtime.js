@@ -34,7 +34,7 @@ assert.strictEqual(variation.amount, 85);
 assert.strictEqual(variation.invested, 1750);
 assert.match(sandbox.categoryVariationMoneyHint(items, variation), /Quanto uma variação de 4,86% representa\?/);
 assert.match(sandbox.categoryVariationMoneyHint(items, variation), /R\$ 85,00/);
-assert.match(sandbox.categoryVariationMoneyHint(items, variation), /3 de 4/);
+assert.strictEqual(sandbox.categoryVariationMoneyHint(items, variation), 'Quanto uma variação de 4,86% representa?\nR$ 85,00');
 assert.match(sandbox.variationMoneyHint(items[0], items[0].variacao_pct), /R\$ 100,00/);
 
 const profitability = sandbox.categoryProfitabilitySummary(items);
@@ -43,11 +43,10 @@ assert.strictEqual(profitability.invested, 1750);
 const profitabilityHint = sandbox.categoryProfitabilityMoneyHint(items, profitability, profitability.percentage);
 assert.match(profitabilityHint, /Quanto uma rentabilidade de 6,86% representa\?/);
 assert.match(profitabilityHint, /R\$ 120,00/);
-assert.match(profitabilityHint, /Inclui variação e proventos recebidos/);
-assert.match(profitabilityHint, /3 de 4/);
+assert.strictEqual(profitabilityHint, 'Quanto uma rentabilidade de 6,86% representa?\nR$ 120,00');
 assert.match(sandbox.profitabilityMoneyHint(items[0], items[0].lucro_pct), /R\$ 120,00/);
 
 const noData = sandbox.categoryVariationSummary([{ investido: 0, variacao_pct: null }]);
 assert.strictEqual(noData.percentage, null);
 assert.match(sandbox.categoryVariationMoneyHint([], noData), /Dados insuficientes/);
-console.log('v7.0.29 runtime: class variation and profitability tooltips match the sum of individual asset values.');
+console.log('v7.0.29 runtime: class variation and profitability tooltips show only the percentage question and monetary amount.');

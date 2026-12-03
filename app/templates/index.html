@@ -5305,9 +5305,6 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const profitability=cat.key==='renda_fixa'
    ? (fixedIncomeNetComplete?(fixedIncomeDiscountSummary.total-fixedIncomeInvested)/fixedIncomeInvested*100:null)
    : categoryProfitabilitySummaryData.percentage;
-  const fixedIncomeDiscountSubmetric=cat.key==='renda_fixa'
-   ? `<small class="fixed-income-discount-submetric">Com descontos: ${fixedIncomeDiscountSummary.complete?brl(fixedIncomeDiscountSummary.total):'—'}</small>`
-   : '';
   const target=distributionItems.find(x=>categoryKeyFromName(x.nome)===cat.key),hasTarget=Boolean(target&&Number.isFinite(Number(target.percentual))),ideal=hasTarget?Number(target.percentual):0,portfolioPct=totalPortfolio?total/totalPortfolio*100:0;
   const expanded=summaryMode
    ? summaryExpandedAssetGroups[cat.key]!==false
@@ -5327,12 +5324,17 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryUnvaluedCount=allCategoryItems.length-categoryValuedCount;
   const categoryTitleMarkup=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span>`;
   const totalValueLabel=!allCategoryItems.length||categoryValuedCount?brl(total):'Dados incompletos';
+  const fixedIncomeRealTooltip=fixedIncomeDiscountSummary.complete
+   ? `Valor total real\n${brl(fixedIncomeDiscountSummary.total)}`
+   : 'Valor total real\nIndisponível: faltam dados suficientes para calcular o saldo após descontos.';
+  const totalValueMarkup=cat.key==='renda_fixa'
+   ? `<b class="fixed-income-total-value-tooltip" data-app-tooltip="${escapeHTML(fixedIncomeRealTooltip)}" aria-label="${escapeHTML(fixedIncomeRealTooltip.replace(/\n/g,' · '))}" tabindex="0">${totalValueLabel}</b>`
+   : `<b>${totalValueLabel}</b>`;
   const categoryVariationHint=categoryVariationAvailable?categoryVariationMoneyHint(allCategoryItems,categoryVariationSummaryData,categoryVariation):'';
   const categoryProfitabilityHint=profitability!==null?categoryProfitabilityMoneyHint(
    allCategoryItems,
    categoryProfitabilitySummaryData,
-   profitability,
-   cat.key==='renda_fixa'?'Rentabilidade líquida após descontos estimados.':'Inclui variação e proventos recebidos.'
+   profitability
   ):'';
   const categoryVariationMarkup=categoryVariationAvailable
    ? `<span class="variation-pill ${categoryVariation>=0?'positive':'negative'} variation-money-trigger" data-hint="${escapeHTML(categoryVariationHint)}" aria-label="${escapeHTML(categoryVariationHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" onclick="event.stopPropagation()" tabindex="0">${categoryVariation>=0?'▲':'▼'} ${pct(categoryVariation)}</span>`
@@ -5340,7 +5342,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryProfitabilityMarkup=profitability===null
    ? '<span class="category-empty-pill">-</span>'
    : `<span class="variation-pill ${profitability>=0?'positive':'negative'} profitability-money-trigger" data-hint="${escapeHTML(categoryProfitabilityHint)}" aria-label="${escapeHTML(categoryProfitabilityHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" onclick="event.stopPropagation()" tabindex="0">${profitability>=0?'↗':'↘'} ${pct(profitability)}</span>`;
-  const categoryMetrics=`${categoryTitleMarkup}<span class="asset-category-metric metric-assets">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric metric-total">Valor total<b>${totalValueLabel}</b>${fixedIncomeDiscountSubmetric}</span><span class="asset-category-metric metric-variation">Variação<b>${categoryVariationMarkup}</b></span><span class="asset-category-metric metric-profitability">Rentabilidade<b>${categoryProfitabilityMarkup}</b></span><span class="asset-category-metric metric-allocation">% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron">⌄</span>`;
+  const categoryMetrics=`${categoryTitleMarkup}<span class="asset-category-metric metric-assets">Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric metric-total">Valor total${totalValueMarkup}</span><span class="asset-category-metric metric-variation">Variação<b>${categoryVariationMarkup}</b></span><span class="asset-category-metric metric-profitability">Rentabilidade<b>${categoryProfitabilityMarkup}</b></span><span class="asset-category-metric metric-allocation">% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >↑</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >↓</button>`:''}</div>`;
   const header=summaryMode
    ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
@@ -5448,8 +5450,7 @@ function categoryVariationMoneyHint(items,summary,percentageOverride){
  const result=summary||categoryVariationSummary(items);
  const percentage=Number.isFinite(Number(percentageOverride))?Number(percentageOverride):result.percentage;
  if(percentage===null||percentage===undefined)return 'Dados insuficientes para calcular a variação da classe.';
- const coverage=`Ativos avaliados: ${result.evaluated} de ${result.total}.`;
- return `Quanto uma variação de ${pct(percentage)} representa?\n${brl(result.amount)}\n${coverage}`;
+ return `Quanto uma variação de ${pct(percentage)} representa?\n${brl(result.amount)}`;
 }
 
 function profitabilityMoneyHint(item,profitability){
@@ -5471,14 +5472,12 @@ function categoryProfitabilitySummary(items){
  return {amount,invested,percentage:invested>0?amount/invested*100:null,evaluated:evaluated.length,total:rows.length};
 }
 
-function categoryProfitabilityMoneyHint(items,summary,percentageOverride,detail){
+function categoryProfitabilityMoneyHint(items,summary,percentageOverride){
  const rows=Array.isArray(items)?items:[];
  const result=summary||categoryProfitabilitySummary(rows);
  const percentage=Number.isFinite(Number(percentageOverride))?Number(percentageOverride):result.percentage;
  if(percentage===null||percentage===undefined)return 'Dados insuficientes para calcular a rentabilidade da classe.';
- const coverage=`Ativos avaliados: ${result.evaluated} de ${result.total}.`;
- const description=detail||'Inclui variação e proventos recebidos.';
- return `Quanto uma rentabilidade de ${pct(percentage)} representa?\n${brl(result.amount)}\n${description}\n${coverage}`;
+ return `Quanto uma rentabilidade de ${pct(percentage)} representa?\n${brl(result.amount)}`;
 }
 
 window.hideVariationMoneyTooltip=function hideVariationMoneyTooltip(){
@@ -7169,7 +7168,7 @@ const patrimonyRealTooltip=summaryRealWithProventos===null
 const proventosMonthlyAverage=receivedProventosMonthlyAverage(provDash);
 const totalProfit=calculateTotalProfit(summaryCapitalGain,summaryReceivedProventos);
 document.getElementById('stats').innerHTML=`
- <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total</div><div class="statvalue statvalue-inline"><span class="value-hint patrimony-total-value-hint" tabindex="0" role="note" data-hint="${escapeHTML(patrimonyRealTooltip)}" aria-label="${escapeHTML(patrimonyRealTooltip.replace(/\n/g,' · '))}">${brl(summaryPatrimony)}</span> <small class="${summaryCapitalGain>=0?'green':'red'}">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio com proventos</span><b class="statdetail-value-inline">${brl(summaryPatrimonyWithProventos)}${summaryPatrimonyWithProventosReturn===null?'':` <small class="${summaryPatrimonyWithProventosReturn>=0?'green':'red'}">${pct(summaryPatrimonyWithProventosReturn)} ${summaryPatrimonyWithProventosReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
+ <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total</div><div class="statvalue statvalue-inline"><span class="patrimony-total-value-hint" tabindex="0" role="note" data-app-tooltip="${escapeHTML(patrimonyRealTooltip)}" aria-label="${escapeHTML(patrimonyRealTooltip.replace(/\n/g,' · '))}">${brl(summaryPatrimony)}</span> <small class="${summaryCapitalGain>=0?'green':'red'}">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio com proventos</span><b class="statdetail-value-inline">${brl(summaryPatrimonyWithProventos)}${summaryPatrimonyWithProventosReturn===null?'':` <small class="${summaryPatrimonyWithProventosReturn>=0?'green':'red'}">${pct(summaryPatrimonyWithProventosReturn)} ${summaryPatrimonyWithProventosReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Lucro total<span class="info-tip" tabindex="0" aria-label="Sobre o lucro total" data-tip="Seu resultado acumulado na carteira: ganho de capital (valorização dos ativos) somado aos dividendos e proventos recebidos.">i</span></div><div class="statvalue ${totalProfit>=0?'green':'red'}">${brl(totalProfit)}</div><div class="statdetail"><span>Ganho de capital</span><b>${brl(summaryCapitalGain)}</b></div><div class="statdetail"><span>Dividendos recebidos</span><b>${brl(summaryReceivedProventos)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Proventos recebidos (12M)<span class="info-tip" tabindex="0" aria-label="Sobre os proventos recebidos e confirmados" data-tip="O valor principal considera pagamentos recebidos nos últimos 12 meses. A média mensal divide esse total pela quantidade de meses, dentro do período de 12 meses, em que houve recebimentos. O Total confirmado soma os recebimentos aos proventos já anunciados, com pagamento previsto para os próximos 12 meses.">i</span></div><div class="statvalue">${brl(provDash.total_12m||0)}</div><div class="statdetail proventos-summary-pair"><div class="proventos-summary-item"><span>Média mensal</span><b>${brl(proventosMonthlyAverage.value)}</b></div><div class="proventos-summary-item"><span>Total confirmado</span><b>${brl(provDash.total_confirmado_12m??provDash.total_12m??0)}</b></div></div></div>
  <div class="card stat top-dividend-payers-card"><div class="statlabel-row">Ranking de proventos<span class="info-tip" tabindex="0" aria-label="Sobre o ranking de proventos" data-tip="Os ativos com maior total acumulado de dividendos, JCP e rendimentos efetivamente recebidos. Considera somente pagamentos confirmados até a data atual.">i</span></div><div class="insight-recent-list">${topDividendPayers.length?topDividendPayers.map(item=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<b>${escapeHTML(item.ticker)}</b></span><span>${escapeHTML(labels[item.tipo]||item.tipo||'Ativo')}</span></div><strong class="top-dividend-payer-total">${brl(item.total)}</strong></div>`).join(''):'<div class="insight-recent-empty">Nenhum provento recebido.</div>'}</div></div>`;
@@ -12596,22 +12595,12 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
 
 
 <style id="v7-0-21-summary-category-alignment">
-/* Todas as classes compartilham a mesma grade; o desconto da Renda Fixa
-   fica dentro da coluna Valor total e não desloca o nome nem as métricas. */
+/* Todas as classes compartilham a mesma grade. */
 .summary-position-groups .summary-category-toggle,
 .position-category-head > .asset-category-head {
   grid-template-columns:minmax(150px,1.25fr) repeat(5,minmax(76px,.7fr)) 26px !important;
   gap:12px !important;
   align-items:center !important;
-}
-.fixed-income-discount-submetric {
-  display:block;
-  margin-top:3px;
-  color:var(--muted);
-  font-size:10px;
-  font-weight:500;
-  line-height:1.2;
-  white-space:nowrap;
 }
 #positionInsights .insight-profit-summary {
   grid-template-columns:minmax(0,1fr) !important;
@@ -12628,9 +12617,6 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
     gap:7px !important;
   }
   .summary-position-groups .summary-category-toggle > .asset-category-metric:nth-of-type(5) { display:none !important; }
-}
-@media (max-width:760px) {
-  .fixed-income-discount-submetric { display:none; }
 }
 </style>
 
@@ -12664,32 +12650,6 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
     margin-inline: 0 !important;
   }
 
-  /* O resumo móvel escondia a submétrica que já é calculada no cabeçalho.
-     Reserve altura somente para Renda Fixa e mantenha o valor dentro de Valor total. */
-  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) {
-    grid-template-rows: 30px minmax(56px, auto) 43px !important;
-  }
-  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) > .metric-total {
-    min-height: 56px !important;
-    height: auto !important;
-    justify-content: flex-start !important;
-  }
-  #summaryGroups .summary-category-toggle .fixed-income-discount-submetric {
-    display: block !important;
-    margin-top: 2px !important;
-    color: var(--muted) !important;
-    font-size: 9px !important;
-    font-weight: 500 !important;
-    line-height: 1.2 !important;
-    white-space: nowrap !important;
-    overflow: visible !important;
-  }
-}
-
-@media (max-width: 340px) {
-  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) {
-    grid-template-rows: 30px minmax(56px, auto) 43px 43px !important;
-  }
 }
 </style>
 
@@ -12785,52 +12745,6 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
     min-width: 96px !important;
   }
 
-  /* O valor com descontos fica dentro de Valor total, sem clipping na métrica. */
-  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) {
-    grid-template-rows: 30px minmax(68px, auto) 43px !important;
-    align-content: start !important;
-  }
-  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) > .metric-total {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    justify-content: flex-start !important;
-    gap: 3px !important;
-    height: auto !important;
-    min-height: 68px !important;
-    max-height: none !important;
-    overflow: visible !important;
-    align-self: stretch !important;
-  }
-  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) > .metric-total > b {
-    display: block !important;
-    max-width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
-  }
-  #summaryGroups .summary-category-toggle .fixed-income-discount-submetric {
-    display: block !important;
-    flex: 0 0 auto !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    height: auto !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    margin: 2px 0 0 !important;
-    color: var(--muted) !important;
-    font-size: 9px !important;
-    font-weight: 500 !important;
-    line-height: 1.25 !important;
-    text-align: left !important;
-    white-space: normal !important;
-    overflow: visible !important;
-    overflow-wrap: anywhere !important;
-  }
 }
 
 @media (max-width: 420px) {
@@ -12843,11 +12757,6 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
   }
 }
 
-@media (max-width: 340px) {
-  #summaryGroups .summary-category-toggle:has(.fixed-income-discount-submetric) {
-    grid-template-rows: 30px minmax(68px, auto) 43px 43px !important;
-  }
-}
 </style>
 
 
@@ -12886,7 +12795,8 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
   font-variant-numeric:tabular-nums;
 }
 .summary-investor10 .proventos-summary-item span{max-width:100%;overflow-wrap:anywhere}
-.patrimony-total-value-hint{cursor:default!important;text-decoration:none}
+.patrimony-total-value-hint{display:inline-block!important;cursor:default!important;text-decoration:none!important;border-bottom:0!important;outline:0!important}
+.fixed-income-total-value-tooltip{display:inline-block!important;cursor:default!important;text-decoration:none!important;border:0!important;outline:0!important;white-space:nowrap!important}
 .insight-card .insight-action{
   border-radius:5px;
   min-height:30px;
@@ -12910,7 +12820,10 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
 .price-update-tooltip-trigger,
 .position-category-arrow[data-tip],
 [data-hint]:not(button):not(a),
-[data-tip]:not(button):not(a) {
+[data-tip]:not(button):not(a),
+[data-app-tooltip]:not(button):not(a),
+.patrimony-total-value-hint,
+.fixed-income-total-value-tooltip {
   cursor: default !important;
 }
 .app-native-theme-tooltip {
@@ -12924,6 +12837,11 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
   border-radius: 9px;
   background: var(--panel2, var(--panel, #1d222d));
   color: var(--text, #f3f5f8);
+  box-sizing: border-box;
+  max-height: calc(100vh - 24px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: 0 10px 28px #0005;
   font-size: 12px;
   font-weight: 500;
@@ -12982,14 +12900,23 @@ body.light-theme .app-native-theme-tooltip {
   function positionTooltip(element) {
     if (!element || tooltip.hidden) return;
     const rect = element.getBoundingClientRect();
-    const box = tooltip.getBoundingClientRect();
     const margin = 8;
+    const gap = 8;
+    const viewportWidth = Math.max(document.documentElement.clientWidth || window.innerWidth, 1);
+    const viewportHeight = Math.max(document.documentElement.clientHeight || window.innerHeight, 1);
+    const availableAbove = Math.max(0, rect.top - margin - gap);
+    const availableBelow = Math.max(0, viewportHeight - rect.bottom - margin - gap);
+    const measure = tooltip.getBoundingClientRect();
+    const preferAbove = measure.height <= availableAbove || availableAbove >= availableBelow;
+    const availableHeight = preferAbove ? availableAbove : availableBelow;
+    tooltip.style.maxHeight = `${Math.max(60, Math.min(viewportHeight - margin * 2, availableHeight || viewportHeight - margin * 2))}px`;
+    const box = tooltip.getBoundingClientRect();
     let left = rect.left + (rect.width - box.width) / 2;
-    left = Math.max(margin, Math.min(left, window.innerWidth - box.width - margin));
-    let top = rect.top - box.height - 8;
-    if (top < margin) top = Math.min(window.innerHeight - box.height - margin, rect.bottom + 8);
+    left = Math.max(margin, Math.min(left, viewportWidth - box.width - margin));
+    let top = preferAbove ? rect.top - box.height - gap : rect.bottom + gap;
+    top = Math.max(margin, Math.min(top, viewportHeight - box.height - margin));
     tooltip.style.left = `${Math.round(left)}px`;
-    tooltip.style.top = `${Math.round(Math.max(margin, top))}px`;
+    tooltip.style.top = `${Math.round(top)}px`;
   }
 
   function showTooltip(element) {

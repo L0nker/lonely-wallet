@@ -32,14 +32,18 @@ def test_category_variation_cash_hint_matches_individual_asset_tooltips():
     assert "Number(item.investido)*Number(item.variacao_pct)/100" in HTML
     assert "Quanto uma variação de ${pct(percentage)} representa?" in HTML
     assert "categoryVariationMoneyHint(allCategoryItems,categoryVariationSummaryData,categoryVariation)" in HTML
-    assert "Ativos avaliados:" in HTML
+    assert "Ativos avaliados:" not in HTML[HTML.index('function categoryVariationMoneyHint('):HTML.index('function profitabilityMoneyHint(')]
+    assert "return `Quanto uma variação de ${pct(percentage)} representa?\\n${brl(result.amount)}`;" in HTML
 
 
-def test_category_profitability_tooltip_includes_variation_and_received_dividends():
+def test_category_profitability_tooltip_shows_only_prompt_and_amount():
     assert "function categoryProfitabilitySummary(items){" in HTML
     assert "Number(item.investido)*Number(item.lucro_pct)/100" in HTML
     assert "Quanto uma rentabilidade de ${pct(percentage)} representa?" in HTML
-    assert "Inclui variação e proventos recebidos." in HTML
+    profitability_helper = HTML[HTML.index('function categoryProfitabilityMoneyHint('):HTML.index('window.hideVariationMoneyTooltip')]
+    assert "return `Quanto uma rentabilidade de ${pct(percentage)} representa?\\n${brl(result.amount)}`;" in profitability_helper
+    assert "Inclui variação e proventos recebidos." not in profitability_helper
+    assert "Ativos avaliados:" not in profitability_helper
     assert "class=\"variation-pill ${profitability>=0?'positive':'negative'} profitability-money-trigger\"" in HTML
     assert 'categoryProfitabilityMoneyHint(' in HTML
     assert 'onmouseenter="showVariationMoneyTooltip(event,this)"' in HTML

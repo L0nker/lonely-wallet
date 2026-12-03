@@ -32,21 +32,18 @@ def test_mobile_favorites_card_keeps_responsive_three_column_header():
     assert "max-width: 100% !important" in css
 
 
-def test_fixed_income_discount_has_room_and_is_not_clipped_on_mobile():
-    css = _mobile_fix_css()
-    assert "grid-template-rows: 30px minmax(68px, auto) 43px !important" in css
-    assert "min-height: 68px !important" in css
-    assert "max-height: none !important" in css
-    assert "overflow: visible !important" in css
-    assert "white-space: normal !important" in css
-    assert "overflow-wrap: anywhere !important" in css
-    assert '<small class="fixed-income-discount-submetric">Com descontos:' in HTML
+def test_fixed_income_real_total_is_shown_in_global_tooltip_not_as_submetric():
+    assert 'class="fixed-income-total-value-tooltip" data-app-tooltip=' in HTML
+    assert 'Valor total real\\n${brl(fixedIncomeDiscountSummary.total)}' in HTML
+    assert 'fixedIncomeDiscountSubmetric' not in HTML
+    assert 'fixed-income-discount-submetric' not in HTML
+    assert 'Com descontos:' not in HTML
 
 
-def test_very_narrow_fixed_income_discount_has_expanded_second_row():
-    css = _mobile_fix_css()
-    assert "@media (max-width: 340px)" in css
-    assert "grid-template-rows: 30px minmax(68px, auto) 43px 43px !important" in css
+def test_fixed_income_tooltip_uses_default_cursor_and_theme_layer():
+    assert '.fixed-income-total-value-tooltip' in HTML
+    assert '[data-app-tooltip]:not(button):not(a)' in HTML
+    assert 'cursor: default !important' in HTML
 
 
 def test_release_metadata_is_7_0_26_and_synchronized():
