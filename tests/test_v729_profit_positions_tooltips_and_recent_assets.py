@@ -44,15 +44,19 @@ def test_recent_assets_card_shows_latest_purchase_quantity_and_transaction_value
 def test_recent_asset_quantity_value_and_date_share_one_horizontal_row():
     assert 'id="v7-0-29-recent-assets-meta-layout-fix"' in HTML
     style = HTML[HTML.index('<style id="v7-0-29-recent-assets-meta-layout-fix">'):HTML.index('</style>', HTML.index('<style id="v7-0-29-recent-assets-meta-layout-fix">'))]
-    assert 'grid-template-columns:minmax(74px,1fr) auto auto auto!important;' in style
-    assert 'grid-template-columns:minmax(68px,1fr) auto auto auto!important;' in style
+    assert 'grid-template-columns:minmax(88px,1fr) 72px 126px 62px!important;' in style
+    assert 'grid-template-columns:minmax(72px,1fr) 66px 116px 58px!important;' in style
     assert '.insight-recent-row>.insight-recent-quantity' in style
     assert '.insight-recent-row>.insight-recent-value' in style
     assert '.insight-recent-row>time' in style
     assert 'align-items:start!important;' in style
+    assert 'grid-template-columns:minmax(58px,1fr) 58px 98px 50px!important;' in style
+    assert style.count('grid-template-columns:minmax(') >= 3
     assert 'align-self:start!important;' in style
     assert 'padding-top:6px!important;' in style
-    assert 'column-gap:clamp(6px,1vw,12px)!important;' in style
+    assert 'column-gap:6px!important;' in style
+    assert 'column-gap:5px!important;' in style
+    assert 'column-gap:3px!important}' in style
     assert 'white-space:nowrap!important;' in style
     assert '@media(max-width:700px)' in style
     assert '@media(max-width:380px)' in style
