@@ -61,4 +61,4 @@ assert.strictEqual(calls.inputs.grahamAutoSearch.value, 'iShares Ibovespa · BOV
 assert.match(calls.statuses.bazin, /Ações e FIIs/);
 assert.match(calls.statuses.graham, /somente para Ações/);
 
-console.log('v7.0.27 runtime: favorite calculator shortcut navigation, dual prefill and method-scope handling passed.');
+console.log('v7.0.28 runtime: favorite calculator shortcut navigation, dual prefill and method-scope handling passed.');

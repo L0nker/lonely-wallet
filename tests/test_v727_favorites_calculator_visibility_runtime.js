@@ -16,7 +16,7 @@ for (const type of ['etf', 'internacional', 'bdr', 'stocks', 'reit', 'cripto', '
   assert.strictEqual(sandbox.supports(type), false, `${type} should hide the shortcut`);
 }
 assert.strictEqual(sandbox.supports(' AÇÃO '), false, 'unsupported aliases must not be guessed');
-console.log('v7.0.27 runtime: calculator shortcut visibility follows Bazin/Graham automatic calculator scope.');
+console.log('v7.0.28 runtime: calculator shortcut visibility follows Bazin/Graham automatic calculator scope.');
 
 // Verify the real Favorites renderer only emits the button for eligible classes.
 const host = { innerHTML: '' };
@@ -59,4 +59,4 @@ for (const ticker of ['BOVA11', 'IVVB11', 'AAPL34', 'AAPL', 'O', 'BTC']) {
   const card = cardFor(ticker);
   assert(card && !card.includes('favorite-calculator-button') && card.includes('favorite-no-calculator'), `${ticker} should not render a calculator button`);
 }
-console.log('v7.0.27 runtime: actual Favorites render shows calculator only for Ações and FIIs.');
+console.log('v7.0.28 runtime: actual Favorites render shows calculator only for Ações and FIIs.');

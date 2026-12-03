@@ -336,7 +336,7 @@ body.privacy-mode .utility-btn#privacyToggle{color:var(--blue);border-color:var(
 
 
 /* v15 — asset actions and explanatory financial hover cards */
-.value-hint{position:relative;display:inline-block;cursor:help;border-bottom:1px dotted currentColor}
+.value-hint{position:relative;display:inline-block;cursor:default;border-bottom:1px dotted currentColor}
 .value-hint::after{content:attr(data-hint);white-space:pre-line;position:absolute;left:50%;bottom:calc(100% + 11px);transform:translate(-50%,5px);width:max-content;max-width:min(300px,80vw);padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font-size:12px;line-height:1.5;font-weight:550;box-shadow:0 10px 30px #0005;opacity:0;visibility:hidden;pointer-events:none;z-index:30;transition:opacity .12s,transform .12s}
 .value-hint:hover::after,.value-hint:focus::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
 .value-hint.positive{color:var(--green)}.value-hint.positive::after{color:var(--green);border-color:var(--green)}
@@ -418,7 +418,7 @@ body.light-theme .value-hint::after{box-shadow:0 10px 30px #26344a20}
 .fixed-sale-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px}
 .fixed-sale-actions .primary:disabled{opacity:.45;cursor:not-allowed}
 
-.info-tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:auto;flex:none;border:1px solid var(--muted);border-radius:50%;color:var(--muted);font-size:10px;font-weight:700;line-height:1;cursor:help;outline:none}
+.info-tip{position:relative;display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;margin-left:auto;flex:none;border:1px solid var(--muted);border-radius:50%;color:var(--muted);font-size:10px;font-weight:700;line-height:1;cursor:default;outline:none}
 .info-tip::after{content:attr(data-tip);position:absolute;z-index:60;top:calc(100% + 10px);right:-8px;width:max-content;max-width:min(340px,78vw);white-space:normal;text-align:left;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:11px;padding:12px 14px;font-size:12px;font-weight:450;line-height:1.5;box-shadow:0 12px 30px #0006;opacity:0;visibility:hidden;transform:translateY(-4px);transition:opacity .15s ease,transform .15s ease,visibility .15s}
 .info-tip:hover::after,.info-tip:focus::after{opacity:1;visibility:visible;transform:translateY(0)}
 .insight-title .info-tip{margin-left:auto}
@@ -1344,7 +1344,7 @@ body.light-theme .tax-tabs button.active{background:#fff}
  display:inline-flex;
  align-items:center;
  justify-content:center;
- cursor:help;
+ cursor:default;
  text-decoration:none;
  border-bottom:1px dotted currentColor;
 }
@@ -1369,7 +1369,7 @@ body.light-theme .tax-tabs button.active{background:#fff}
 .asset-category .data.proportional-assets-table td[data-col="portfolioPct"] .value-hint{
  position:relative!important;
  z-index:2;
- cursor:help!important;
+ cursor:default!important;
 }
 .asset-category .data.proportional-assets-table td[data-col="idealPct"] .value-hint::after,
 .asset-category .data.proportional-assets-table td[data-col="portfolioPct"] .value-hint::after{
@@ -10621,7 +10621,7 @@ body.light-theme .toast{background:#fff!important;color:#172033!important;border
 body.light-theme .launch-distribution-row,body.light-theme .launch-distribution-name,body.light-theme .launch-distribution-legend{color:#172033!important;}
 /* Remover o tooltip nativo da legenda de distribuição de aportes. */
 .launch-distribution-row .launch-distribution-name span{cursor:default;}
-.launch-distribution-row .launch-distribution-name span[title]{pointer-events:none;}
+.launch-distribution-row .launch-distribution-name span[data-app-tooltip]{pointer-events:none;}
 
 /* v4.2.24 — valor do Ranking de proventos alinhado ao padrão do card Últimos ativos lançados. */
 .top-dividend-payer-total{font-size:12px;line-height:1.2;color:var(--text);white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
@@ -12639,6 +12639,166 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
   }
 }
 </style>
+
+<style id="v7-0-28-global-themed-tooltips">
+/* Tooltips seguem as cores do tema e nunca solicitam o cursor de ajuda (?). */
+.value-hint,
+.info-tip,
+.ideal-balance-hint,
+.variation-money-trigger,
+.profitability-money-trigger,
+.price-update-tooltip-trigger,
+.position-category-arrow[data-tip],
+[data-hint]:not(button):not(a),
+[data-tip]:not(button):not(a) {
+  cursor: default !important;
+}
+.app-native-theme-tooltip {
+  position: fixed;
+  z-index: 10050;
+  display: block;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 9px 12px;
+  border: 1px solid var(--line, #465164);
+  border-radius: 9px;
+  background: var(--panel2, var(--panel, #1d222d));
+  color: var(--text, #f3f5f8);
+  box-shadow: 0 10px 28px #0005;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(3px);
+  transition: opacity .12s ease, transform .12s ease, visibility .12s ease;
+}
+.app-native-theme-tooltip.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+body.light-theme .app-native-theme-tooltip {
+  background: var(--panel2, #f4f6fa);
+  color: var(--text, #202633);
+  border-color: var(--line, #dfe5ed);
+  box-shadow: 0 10px 28px #26344a26;
+}
+</style>
+<script id="v7-0-28-global-themed-tooltip-runtime">
+(function installGlobalThemedTooltips(){
+  if (window.__lonelyWalletThemedTooltipsInstalled) return;
+  window.__lonelyWalletThemedTooltipsInstalled = true;
+  const tooltip = document.createElement('div');
+  tooltip.className = 'app-native-theme-tooltip';
+  tooltip.id = 'appNativeThemeTooltip';
+  tooltip.setAttribute('role', 'tooltip');
+  tooltip.hidden = true;
+  document.body.appendChild(tooltip);
+  let activeElement = null;
+  let describedElement = null;
+  let previousDescribedBy = null;
+
+  function migrateTitle(element) {
+    if (!(element instanceof Element)) return;
+    const nativeTitle = element.getAttribute('title');
+    if (nativeTitle && nativeTitle.trim()) {
+      element.setAttribute('data-app-tooltip', nativeTitle.trim());
+      element.removeAttribute('title');
+    }
+  }
+
+  function getTooltipTarget(node) {
+    if (!(node instanceof Element)) node = node && node.parentElement;
+    if (!node) return null;
+    const target = node.closest('[data-app-tooltip], [title]');
+    if (target) migrateTitle(target);
+    return target && target.hasAttribute('data-app-tooltip') ? target : null;
+  }
+
+  function positionTooltip(element) {
+    if (!element || tooltip.hidden) return;
+    const rect = element.getBoundingClientRect();
+    const box = tooltip.getBoundingClientRect();
+    const margin = 8;
+    let left = rect.left + (rect.width - box.width) / 2;
+    left = Math.max(margin, Math.min(left, window.innerWidth - box.width - margin));
+    let top = rect.top - box.height - 8;
+    if (top < margin) top = Math.min(window.innerHeight - box.height - margin, rect.bottom + 8);
+    tooltip.style.left = `${Math.round(left)}px`;
+    tooltip.style.top = `${Math.round(Math.max(margin, top))}px`;
+  }
+
+  function showTooltip(element) {
+    if (!element) return;
+    if (activeElement && activeElement !== element) hideTooltip();
+    migrateTitle(element);
+    const text = element.getAttribute('data-app-tooltip');
+    if (!text) return;
+    activeElement = element;
+    tooltip.textContent = text;
+    tooltip.hidden = false;
+    tooltip.classList.add('is-visible');
+    describedElement = element;
+    previousDescribedBy = element.getAttribute('aria-describedby');
+    const ids = new Set((previousDescribedBy || '').split(/\s+/).filter(Boolean));
+    ids.add(tooltip.id);
+    element.setAttribute('aria-describedby', Array.from(ids).join(' '));
+    requestAnimationFrame(() => positionTooltip(element));
+  }
+
+  function hideTooltip(element) {
+    if (element && activeElement && element !== activeElement) return;
+    if (describedElement) {
+      const ids = (describedElement.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== tooltip.id);
+      if (ids.length) describedElement.setAttribute('aria-describedby', ids.join(' '));
+      else describedElement.removeAttribute('aria-describedby');
+    }
+    describedElement = null;
+    previousDescribedBy = null;
+    activeElement = null;
+    tooltip.classList.remove('is-visible');
+    tooltip.hidden = true;
+  }
+
+  document.addEventListener('pointerover', event => {
+    const target = getTooltipTarget(event.target);
+    if (target && target !== activeElement) showTooltip(target);
+  }, true);
+  document.addEventListener('pointerout', event => {
+    if (!activeElement) return;
+    if (activeElement.contains(event.target) && (!event.relatedTarget || !activeElement.contains(event.relatedTarget)) && !(document.activeElement && activeElement.contains(document.activeElement))) hideTooltip(activeElement);
+  }, true);
+  document.addEventListener('pointermove', () => { if (activeElement) positionTooltip(activeElement); }, { passive: true });
+  document.addEventListener('focusin', event => {
+    const target = getTooltipTarget(event.target);
+    if (target) showTooltip(target);
+  }, true);
+  document.addEventListener('focusout', event => {
+    if (activeElement && (event.target === activeElement || activeElement.contains(event.target))) hideTooltip(activeElement);
+  }, true);
+  window.addEventListener('scroll', () => hideTooltip(), true);
+  window.addEventListener('resize', () => hideTooltip(), { passive: true });
+
+  document.querySelectorAll('[title]').forEach(migrateTitle);
+  const observer = new MutationObserver(records => {
+    for (const record of records) {
+      if (record.type === 'attributes' && record.attributeName === 'title') migrateTitle(record.target);
+      if (record.type === 'childList') {
+        record.addedNodes.forEach(node => {
+          if (!(node instanceof Element)) return;
+          migrateTitle(node);
+          node.querySelectorAll('[title]').forEach(migrateTitle);
+        });
+      }
+    }
+  });
+  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+})();
+</script>
 
 </body></html>
 
