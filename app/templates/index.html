@@ -3079,6 +3079,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
   .insight-recent-row > div { min-width: 0; }
   .insight-recent-row b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .insight-recent-row time { flex: 0 0 auto; font-size: 9px; }
+  .insight-recent-row .insight-recent-meta { font-size: 9px; line-height: 1.3; }
   .insight-ranking-split { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; align-items: start !important; gap: 12px !important; min-height: 0 !important; }
   .insight-ranking-column { min-width: 0 !important; width: 100%; }
   .insight-ranking-items { gap: 8px !important; }
@@ -3466,6 +3467,12 @@ body.light-theme .favorite-result-card{background:#fff;border-color:#e0e6ee}
 @media(max-width:900px){.market-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.favorite-asset-card{grid-template-columns:minmax(0,1fr) auto;gap:9px}.favorite-metrics-grid{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr))}.favorite-asset-actions{grid-column:2;grid-row:1/3}.favorite-asset-quote{justify-items:start;text-align:left;min-width:0}}
 @media(max-width:620px){.market-overview-grid{grid-template-columns:minmax(0,1fr);gap:9px}.market-overview-card{min-height:120px;padding:12px}.market-overview-toolbar{align-items:stretch}.market-overview-toolbar>span{width:100%;margin-right:0}.market-overview-toolbar label{margin-top:5px}.market-overview-toolbar select{flex:1;min-width:0;max-width:none}.favorite-asset-card{grid-template-columns:minmax(0,1fr);gap:9px}.favorite-asset-actions{grid-column:auto;grid-row:auto;padding-left:40px}.favorite-asset-quote{padding-left:40px}.favorite-metrics-grid{grid-column:auto;grid-template-columns:repeat(2,minmax(0,1fr));padding-left:40px}.favorite-remove-button{width:100%}}
 body.light-theme .market-overview-card{background:#fff;border-color:#dfe5ed;box-shadow:0 2px 8px rgba(24,36,54,.06)}body.light-theme .market-overview-card--commodity .market-overview-icon-tile{background:#f1f4f8;border-color:#dce3ec;box-shadow:none}body.light-theme .market-overview-card--commodity .market-overview-icon-tile img{filter:none!important;opacity:1!important}body.light-theme .market-overview-card:hover{box-shadow:0 8px 20px rgba(24,36,54,.12)}body.light-theme .favorite-metric{background:#f7f9fc;border-color:#e2e7ee}
+</style>
+<style id="v7-0-29-calculator-merged-into-favorites">
+.favorites-calculator-section{margin-top:34px;scroll-margin-top:22px}
+.favorites-calculator-head{margin:0 0 16px}
+.favorites-calculator-head h2{font-size:19px;line-height:1.25;margin:0}
+@media(max-width:760px){.favorites-calculator-section{margin-top:26px}.favorites-calculator-head h2{font-size:18px}}
 </style>
 <style id="v7-0-11-calculators-favorites-and-market-icon-standard">
 /* Os três painéis de mercado compartilham a mesma moldura de ícone das Commodities. */
@@ -4180,7 +4187,7 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.75 5.58 6.16.9-4.46 4.35 1.05 6.14L12 17.07l-5.5 2.9 1.05-6.14L3.1 9.48l6.16-.9L12 3Z"/></svg></button>
-<button class="utility-btn page-shortcut-btn" id="calculatorShortcut" type="button" aria-label="Abrir Calculadora" onclick="showPage('calculadora')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11h1m5 0h1M8.5 15h1m5 0h1M8.5 18h1m5 0h1"/></svg></button>
+<button class="utility-btn page-shortcut-btn" id="calculatorShortcut" type="button" aria-label="Abrir Calculadora em Favoritos" onclick="openCalculatorInFavorites()"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11h1m5 0h1M8.5 15h1m5 0h1M8.5 18h1m5 0h1"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
 <nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait" role="status" aria-live="polite">
@@ -4299,8 +4306,23 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 <div class="market-overview-grid" id="commoditiesCards"><div class="panel mini">Carregando commodities…</div></div>
 <div class="panel market-overview-note"><h2>Mercado de Commodities</h2><p>Commodities são produtos básicos padronizados, negociados em mercados globais. Entre os principais grupos estão produtos agrícolas, energéticos e metais.</p><p class="mini">Preços e variações são informativos e podem sofrer atrasos. A atualização automática consulta a fonte a cada 60 segundos, sem garantir transmissão tick a tick. O último dado conhecido permanece visível quando uma atualização não estiver disponível.</p></div>
 </section>
-<section id="page-calculadora" class="page hidden">
-<div class="pagehead"><div><h1>Calculadora</h1><div class="sub">Ferramentas de avaliação por dividendos e fundamentos. Informe os dados do ativo para simular os métodos.</div></div></div>
+<section id="page-favoritos" class="page hidden">
+<div class="pagehead"><div><h1>Favoritos</h1><div class="sub">Acompanhe ativos de renda variável que você deseja observar, sem adicioná-los à sua carteira.</div></div><button class="ghost" id="favoriteRefreshQuotes" type="button" onclick="loadFavoritesPage(true)">↻ Atualizar cotações</button></div>
+<div class="panel favorites-search-panel">
+ <div class="panelhead"><div><h2>Buscar ativos</h2><div class="mini">Pesquise por ticker ou nome e adicione à sua lista de acompanhamento.</div></div></div>
+ <div class="favorites-search-grid">
+  <div class="field"><label for="favoriteAssetType">Classe de ativo</label><select id="favoriteAssetType" onchange="scheduleFavoriteAssetSearch(0)"><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option></select></div>
+  <div class="field favorites-query-field" id="favoriteSearchField"><label for="favoriteSearchQuery">Ticker ou nome do ativo</label><input id="favoriteSearchQuery" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: PETR4, Petrobras, Bitcoin" oninput="scheduleFavoriteAssetSearch()" onfocus="if(this.value.trim().length>=2&&favoritePageState.searchResults.length)openFavoriteSearchSuggestions()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchFavoriteAssets()}else if(event.key==='Escape){closeFavoriteSearchSuggestions()}"><div id="favoriteSearchResults" class="favorites-search-results" role="list" aria-label="Sugestões de ativos" hidden></div></div>
+  <button class="primary favorites-search-button" type="button" onclick="searchFavoriteAssets()">⌕ Buscar</button>
+ </div>
+ <div id="favoriteSearchMessage" class="mini favorites-message" role="status" aria-live="polite">Digite pelo menos dois caracteres para ver sugestões de ativos.</div>
+</div>
+<div class="sectionhead favorites-list-head"><h2>Minha lista <span class="mini" id="favoriteAssetCount">(0)</span></h2><span class="mini">Organizada por classe de ativo</span></div>
+<div id="favoriteQuotesProgress" class="mini favorite-quotes-progress" role="status" aria-live="polite"></div>
+<div id="favoriteAssetGroups" class="favorites-asset-groups"><div class="panel mini">Carregando favoritos…</div></div>
+
+<div id="favoritesCalculatorSection" class="favorites-calculator-section">
+<div class="pagehead favorites-calculator-head"><div><h2>Calculadora</h2><div class="sub">Ferramentas de avaliação por dividendos e fundamentos. Use os métodos manuais ou consulte os dados automáticos dos ativos.</div></div></div>
 <div class="valuation-calculators-grid">
  <section class="panel valuation-calculator" aria-labelledby="bazinTitle">
   <div class="panelhead"><div><h2 id="bazinTitle">Método Bazin</h2><div class="mini">Preço-teto baseado nos dividendos/proventos por ação ou cota. </div></div><span class="valuation-method-tag">Dividendos</span></div>
@@ -4349,21 +4371,7 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
  </section>
 </div>
 <div class="panel market-overview-note valuation-method-note"><h2>Como interpretar os resultados</h2><p>O preço-teto de Bazin relaciona dividendos/proventos por ação ou cota a uma taxa mínima de retorno escolhida. O Número de Graham combina lucro por ação e valor patrimonial por ação usando o fator clássico 22,5.</p><p class="mini">As duas ferramentas são estimativas matemáticas com premissas simplificadas, não recomendações de compra ou venda. Confira a origem, o período e a qualidade dos dados utilizados.</p></div>
-</section>
-<section id="page-favoritos" class="page hidden">
-<div class="pagehead"><div><h1>Favoritos</h1><div class="sub">Acompanhe ativos de renda variável que você deseja observar, sem adicioná-los à sua carteira.</div></div><button class="ghost" id="favoriteRefreshQuotes" type="button" onclick="loadFavoritesPage(true)">↻ Atualizar cotações</button></div>
-<div class="panel favorites-search-panel">
- <div class="panelhead"><div><h2>Buscar ativos</h2><div class="mini">Pesquise por ticker ou nome e adicione à sua lista de acompanhamento.</div></div></div>
- <div class="favorites-search-grid">
-  <div class="field"><label for="favoriteAssetType">Classe de ativo</label><select id="favoriteAssetType" onchange="scheduleFavoriteAssetSearch(0)"><option value="acao">Ações</option><option value="fii">FIIs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="bdr">BDRs</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option></select></div>
-  <div class="field favorites-query-field" id="favoriteSearchField"><label for="favoriteSearchQuery">Ticker ou nome do ativo</label><input id="favoriteSearchQuery" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: PETR4, Petrobras, Bitcoin" oninput="scheduleFavoriteAssetSearch()" onfocus="if(this.value.trim().length>=2&&favoritePageState.searchResults.length)openFavoriteSearchSuggestions()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchFavoriteAssets()}else if(event.key==='Escape){closeFavoriteSearchSuggestions()}"><div id="favoriteSearchResults" class="favorites-search-results" role="list" aria-label="Sugestões de ativos" hidden></div></div>
-  <button class="primary favorites-search-button" type="button" onclick="searchFavoriteAssets()">⌕ Buscar</button>
- </div>
- <div id="favoriteSearchMessage" class="mini favorites-message" role="status" aria-live="polite">Digite pelo menos dois caracteres para ver sugestões de ativos.</div>
 </div>
-<div class="sectionhead favorites-list-head"><h2>Minha lista <span class="mini" id="favoriteAssetCount">(0)</span></h2><span class="mini">Organizada por classe de ativo</span></div>
-<div id="favoriteQuotesProgress" class="mini favorite-quotes-progress" role="status" aria-live="polite"></div>
-<div id="favoriteAssetGroups" class="favorites-asset-groups"><div class="panel mini">Carregando favoritos…</div></div>
 </section>
 <section id="page-apis" class="page hidden"><div class="pagehead"><div><h1>Integrações e APIs</h1><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></section>
 <section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
@@ -4958,6 +4966,24 @@ function renderPositionInsights(rows){
   if(!previous||date>previous.date)recentByAsset.set(key,{ticker,tipo:op.tipo||'',date});
  });
  const recentAssets=Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker)).slice(0,2);
+ const recentHoldingFor=asset=>{
+  const ticker=String(asset?.ticker||'').trim().toUpperCase();
+  const category=categoryKeyFromName(asset?.tipo);
+  const holdings=state.itens||[];
+  return holdings.find(item=>String(item?.ticker||'').trim().toUpperCase()===ticker&&category&&categoryKeyFromName(item?.tipo||item?.classe)===category)
+   || holdings.find(item=>String(item?.ticker||'').trim().toUpperCase()===ticker)
+   || null;
+ };
+ const recentQuantityLabel=item=>{
+  const raw=item?.quantidade;
+  if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
+  return Number(raw).toLocaleString('pt-BR',{maximumFractionDigits:8});
+ };
+ const recentCurrentValueLabel=item=>{
+  const raw=item?.valor_atual;
+  if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
+  return brl(Number(raw));
+ };
  const recentDateLabel=date=>{const [year,month,day]=date.split('-');return `${day}/${month}/${year}`;};
  const diagnosticMarkup=incomplete.length
   ? `<div class="insight-data-diagnostics"><strong>${incomplete.length} ativo(s) sem dados suficientes para todos os cálculos:</strong><span>${incomplete.slice(0,12).map(item=>`${escapeHTML(item.ticker)}: preencher ${escapeHTML(item.fields.join(' e '))}`).join(' · ')}${incomplete.length>12?' · e outros':''}</span></div>`
@@ -4967,7 +4993,7 @@ function renderPositionInsights(rows){
   <article class="insight-card insight-recent-card">
    <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com lançamentos mais recentes na carteira.">i</span></div>
    <div class="insight-recent-list">
-    ${recentAssets.length?recentAssets.map(asset=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><time>${recentDateLabel(asset.date)}</time></div>`).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
+    ${recentAssets.length?recentAssets.map(asset=>{const holding=recentHoldingFor(asset);return `<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span><span class="insight-recent-meta">Qtd. ${recentQuantityLabel(holding)} · Valor ${recentCurrentValueLabel(holding)}</span></div><time>${recentDateLabel(asset.date)}</time></div>`;}).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
    </div>
   </article>
   <article class="insight-card">
@@ -5293,7 +5319,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   ['pvp','P/VP',i=>`<td data-col="pvp">${i.pvp==null?'—':Number(i.pvp).toLocaleString('pt-BR',{maximumFractionDigits:2})}</td>`],
   ['roe','ROE',i=>`<td data-col="roe">—</td>`],['margem_liquida','Margem Líquida',i=>`<td data-col="margem_liquida">—</td>`],
   ['margem_bruta','Margem Bruta',i=>`<td data-col="margem_bruta">—</td>`],['cagr_receitas','CAGR Receitas (5 anos)',i=>`<td data-col="cagr_receitas">—</td>`],['cagr_lucros','CAGR Lucros (5 anos)',i=>`<td data-col="cagr_lucros">—</td>`],
-  ['portfolioPct','% Carteira',i=>{const confirmedValue=verifiedPositionCurrentValue(i),share=totalPortfolio&&confirmedValue!==null?confirmedValue/totalPortfolio*100:null;return `<td data-col="portfolioPct">${share===null?'<span class="muted">Dados incompletos</span>':share.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%'}</td>`;}],
+  ['portfolioPct','% Carteira',i=>{const confirmedValue=verifiedPositionCurrentValue(i),share=totalPortfolio&&confirmedValue!==null?confirmedValue/totalPortfolio*100:null;return `<td data-col="portfolioPct">${share===null?'<span class="muted">Dados incompletos</span>':portfolioShareTooltipMarkup(i,share,totalPortfolio)}</td>`;}],
   ['idealPct','% Ideal',i=>{const ideal=idealPercentForAsset(i),current=verifiedPositionCurrentValue(i);if(ideal===null)return `<td data-col="idealPct"><span class="muted">Não configurada</span></td>`;if(current===null||!totalPortfolio){if(Object.prototype.hasOwnProperty.call(i,'summary_ideal_pct_cache'))return `<td data-col="idealPct">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</td>`;return `<td data-col="idealPct"><span class="muted">Dados incompletos</span></td>`;}const share=current/totalPortfolio*100;const hint=idealBalanceHint(current,share,ideal,totalPortfolio);const action=share>ideal+0.005?'sell':share<ideal-0.005?'buy':'neutral';return `<td data-col="idealPct"><span class="ideal-balance-hint" data-action="${action}" tabindex="0" role="note" aria-label="${escapeHTML(hint)}" data-hint="${escapeHTML(hint)}" onmouseenter="showIdealBalanceTooltip(event,this)" onmousemove="moveIdealBalanceTooltip(event,this)" onmouseleave="hideIdealBalanceTooltip()" onfocus="showIdealBalanceTooltip(event,this)" onblur="hideIdealBalanceTooltip()">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</span></td>`;}],
   ['comprar','Comprar?',i=>{const ideal=idealPercentForAsset(i);if(ideal===null)return `<td data-col="comprar"><span class="muted">Meta não configurada</span></td>`;const decision=buyDecisionForAsset(i,totalPortfolio);if(decision===null)return `<td data-col="comprar"><span class="muted">Dados incompletos</span></td>`;return `<td data-col="comprar">${decision?'<span class="buy-yes">✓ Sim</span>':'<span class="buy-no">⊗ Não</span>'}</td>`;}]
  ];
@@ -5469,6 +5495,20 @@ function profitabilityMoneyHint(item,profitability){
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(profitability||0)/100:0;
  return `Quanto uma rentabilidade de ${pct(profitability)} representa?\n${brl(amount)}`;
+}
+
+function portfolioShareMoneyHint(item,share,totalPortfolio){
+ const value=verifiedPositionCurrentValue(item);
+ const total=Number(totalPortfolio||0);
+ if(value===null||!(total>0)||!Number.isFinite(Number(share)))return 'Participação na carteira indisponível.';
+ return `Quanto ${pct(share)} representa na carteira?\n${brl(value)} de ${brl(total)}`;
+}
+function portfolioShareTooltipMarkup(item,share,totalPortfolio){
+ const value=verifiedPositionCurrentValue(item);
+ if(value===null||!(totalPortfolio>0)||!Number.isFinite(Number(share)))return '<span class="muted">Dados incompletos</span>';
+ const hint=portfolioShareMoneyHint(item,share,totalPortfolio);
+ const label=Number(share).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+ return `<span class="portfolio-share-money-trigger variation-money-trigger" data-hint="${escapeHTML(hint)}" aria-label="${escapeHTML(hint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${label}</span>`;
 }
 
 function categoryProfitabilitySummary(items){
@@ -5724,15 +5764,16 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAssetMenu()});
 
 function getOpportunityRows(){
  const all=state.itens||[];
- const totalPortfolio=all.reduce((sum,item)=>sum+Number(item.valor_atual||0),0);
+ const totalPortfolio=all.reduce((sum,item)=>sum+(verifiedPositionCurrentValue(item)||0),0);
  return all.filter(item=>Boolean(item.cotacao_referencia_disponivel||item.cotacao_disponivel||item.pluggy_snapshot)
    &&Number(item.preco_atual)>0&&Number(item.preco_medio)>0
    &&Number(item.preco_atual)<Number(item.preco_medio))
   .map(item=>{
-   const portfolioPct=totalPortfolio>0?Number(item.valor_atual||0)/totalPortfolio*100:0;
+   const currentValue=verifiedPositionCurrentValue(item);
+   const portfolioPct=totalPortfolio>0&&currentValue!==null?currentValue/totalPortfolio*100:0;
    const idealPct=idealPercentForAsset(item);
    const allocationNotConfigured=idealPct===null;
-   return {...item,portfolioPct,idealPct,allocationNotConfigured};
+   return {...item,portfolioPct,portfolioTotal:totalPortfolio,idealPct,allocationNotConfigured};
   })
   // A falta de meta para uma classe não elimina uma oportunidade confirmada.
   .filter(item=>item.allocationNotConfigured||item.portfolioPct<item.idealPct-0.005)
@@ -5752,7 +5793,7 @@ function renderOpportunityModal(){
    <td class="ticker"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></td>
    <td>${brl(item.preco_medio)}</td>
    <td class="red">${brl(item.preco_atual)}</td>
-   <td>${pct(item.portfolioPct)}</td>
+   <td>${portfolioShareTooltipMarkup(item,item.portfolioPct,item.portfolioTotal)}</td>
    <td>${item.allocationNotConfigured?'Não configurada':pct(item.idealPct)}</td>
   </tr>`).join(''):rowEmpty(5,'Nenhuma oportunidade encontrada.');
  document.getElementById('opportunityPagination').innerHTML=totalPages>1
@@ -5787,7 +5828,14 @@ function renderProfitPositionsModal(){
   const logo=assetLogoMarkup(item.ticker,item.tipo,'compact',item.logo||'');
   const tickerLabel=`<span class="asset-inline-label">${logo}<span>${name}</span></span>`;
   const variation=Number(item.preco_medio)>0&&Number(item.preco_atual)>0?(Number(item.preco_atual)/Number(item.preco_medio)-1)*100:null;
-  return `<tr><td class="ticker">${tickerLabel}</td><td>${brl(item.valor_atual)}</td><td><span class="value-pill ${Number(variation||0)>=0?'positive':'negative'}">${variation==null?'—':pct(variation)} ${variation==null?'':variation>=0?'▲':'▼'}</span></td><td><span class="value-pill ${profitPositionReturnPct(item)>=0?'positive':'negative'}">${pct(profitPositionReturnPct(item))} ${profitPositionReturnPct(item)>=0?'↗':'↘'}</span></td></tr>`;
+  const profitability=profitPositionReturnPct(item);
+  const variationHint=variation===null?'':variationMoneyHint(item,variation);
+  const profitabilityHint=profitabilityMoneyHint(item,profitability);
+  const variationMarkup=variation===null
+   ? '<span class="muted">—</span>'
+   : `<span class="value-pill ${variation>=0?'positive':'negative'} variation-money-trigger" data-hint="${escapeHTML(variationHint)}" aria-label="${escapeHTML(variationHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${pct(variation)} ${variation>=0?'▲':'▼'}</span>`;
+  const profitabilityMarkup=`<span class="value-pill ${profitability>=0?'positive':'negative'} profitability-money-trigger" data-hint="${escapeHTML(profitabilityHint)}" aria-label="${escapeHTML(profitabilityHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${pct(profitability)} ${profitability>=0?'↗':'↘'}</span>`;
+  return `<tr><td class="ticker">${tickerLabel}</td><td>${brl(item.valor_atual)}</td><td>${variationMarkup}</td><td>${profitabilityMarkup}</td></tr>`;
  }).join(''):rowEmpty(4,profitPositionsFilter==='lucro'?'Nenhuma posição no lucro.':'Nenhuma posição no prejuízo.');
  document.getElementById('profitWinnersTab').classList.toggle('active',profitPositionsFilter==='lucro');
  document.getElementById('profitLosersTab').classList.toggle('active',profitPositionsFilter==='prejuizo');
@@ -8069,11 +8117,17 @@ function prefillUnsupportedCalculatorAsset(method,tipo,ticker,nome){
  const reason=method==='graham'?'A fórmula de Graham está disponível somente para Ações.':'O método Bazin está disponível somente para Ações e FIIs.';
  calculatorAutoStatus(method,`${label} (${symbol}) · ${typeLabel}: ${reason} O ativo foi preenchido para consulta, mas não será calculado por este método.`);
 }
+function openCalculatorInFavorites(historyMode='push'){
+ const page=document.getElementById('page-favoritos');
+ if(page&&page.classList.contains('hidden'))showPage('favoritos',historyMode);
+ else if(historyMode==='push'&&new URLSearchParams(window.location.search).get('page')!=='favoritos')window.history.pushState({page:'favoritos'},'','/?page=favoritos');
+ window.setTimeout(()=>document.getElementById('favoritesCalculatorSection')?.scrollIntoView({behavior:'smooth',block:'start'}),120);
+}
 function openFavoriteAssetInCalculator(tipo,ticker,nome){
  const assetType=String(tipo||'').trim().toLowerCase();const symbol=String(ticker||'').trim().toUpperCase();
  if(!symbol)return;
  const label=String(nome||symbol).trim()||symbol;
- showPage('calculadora','push');
+ openCalculatorInFavorites('push');
  ['bazin','graham'].forEach(method=>{
   const allowed=calculatorAllowedAssetTypes[method]||[];
   if(allowed.includes(assetType))selectCalculatorAsset(method,assetType,symbol,label);
@@ -8081,19 +8135,20 @@ function openFavoriteAssetInCalculator(tipo,ticker,nome){
  });
 }
 
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',indices:'Índices',moedas:'Moedas',calculadora:'Calculadora',commodities:'Commodities',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',indices:'Índices',moedas:'Moedas',commodities:'Commodities',favoritos:'Favoritos',apis:'APIs',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
 function showPage(name,historyMode='push'){
+ const legacyCalculatorRoute=name==='calculadora';if(legacyCalculatorRoute)name='favoritos';
  closePluggyManager();if(!document.getElementById('page-'+name))name='resumo';
  document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById('page-'+name).classList.remove('hidden');
  resetPageFilterDefaults(name);
  document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
- [['favoritesShortcut','favoritos'],['calculatorShortcut','calculadora']].forEach(([id,page])=>{const button=document.getElementById(id);if(!button)return;const active=name===page;button.classList.toggle('active',active);if(active){button.setAttribute('aria-current','page');button.setAttribute('aria-label',page==='favoritos'?'Favoritos (página atual)':'Calculadora (página atual)');}else{button.removeAttribute('aria-current');button.setAttribute('aria-label',page==='favoritos'?'Abrir Favoritos':'Abrir Calculadora');}});
- if(historyMode==='push'){const url='/?page='+encodeURIComponent(name);if(window.location.pathname+'?'+window.location.search.replace(/^\?/,'')!==url)window.history.pushState({page:name},'',url);}
+ [['favoritesShortcut','favoritos']].forEach(([id,page])=>{const button=document.getElementById(id);if(!button)return;const active=name===page;button.classList.toggle('active',active);if(active){button.setAttribute('aria-current','page');button.setAttribute('aria-label',page==='favoritos'?'Favoritos (página atual)':'Calculadora (página atual)');}else{button.removeAttribute('aria-current');button.setAttribute('aria-label',page==='favoritos'?'Abrir Favoritos':'Abrir Calculadora');}});
+ if(historyMode==='push'){const url='/?page='+encodeURIComponent(name);if(window.location.pathname+'?'+window.location.search.replace(/^\?/,'')!==url)window.history.pushState({page:name},'',url);}else if(legacyCalculatorRoute){window.history.replaceState({page:'favoritos'},'','/?page=favoritos');}
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();if(name==='distribuicao')loadDistribution();if(name==='rankings')loadAssetRankingsPage(false);if(name==='indices'||name==='moedas'||name==='commodities')loadMarketOverviewPage(name);if(name==='favoritos')loadFavoritesPage();if(name==='apis')loadAPIProviders();if(name==='seguranca')loadSecuritySettings();
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);
- window.scrollTo({top:0,behavior:'smooth'});
+ window.scrollTo({top:0,behavior:'smooth'});if(legacyCalculatorRoute)window.setTimeout(()=>document.getElementById('favoritesCalculatorSection')?.scrollIntoView({behavior:'smooth',block:'start'}),150);
 }
 document.getElementById('nav').addEventListener('click',event=>{
  const link=event.target.closest('a[data-page]');if(!link)return;
@@ -9588,7 +9643,7 @@ function investidor10AssetUrl(ticker,type){
  return '';
 }
 const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional','bdr','stocks','reit','cripto']);
-(function(){const initialPage=new URLSearchParams(window.location.search).get('page');if(initialPage&&document.getElementById('page-'+initialPage))showPage(initialPage,'none');})();
+(function(){const initialPage=new URLSearchParams(window.location.search).get('page');if(initialPage==='calculadora')showPage('calculadora','none');else if(initialPage&&document.getElementById('page-'+initialPage))showPage(initialPage,'none');})();
 </script>
 
 <style>
@@ -10126,6 +10181,7 @@ body.light-theme .prov-chart-period-menu .period-section{color:#202633!important
 .insight-recent-row>div{display:grid;gap:2px;min-width:0}
 .insight-recent-row b{font-size:13px;line-height:1.25}
 .insight-recent-row span,.insight-recent-row time{font-size:10px;color:var(--muted)}
+.insight-recent-row .insight-recent-meta{display:block;font-size:10px;line-height:1.25;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .insight-recent-row time{white-space:nowrap;font-variant-numeric:tabular-nums}
 .insight-recent-empty{font-size:11px;color:var(--muted);padding:12px 0}
 

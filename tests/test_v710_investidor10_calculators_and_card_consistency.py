@@ -100,25 +100,27 @@ def test_favorite_indicator_results_prioritize_investidor10_metrics():
     assert "_favorite_number(investidor10_metrics.get('liquidez_diaria'))" in block
 
 
-def test_calculator_is_a_top_shortcut_after_currencies_and_has_two_separate_methods():
+def test_calculator_is_embedded_in_favorites_and_keeps_two_separate_methods():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
     tokens = ['data-page="indices"', 'data-page="moedas"', 'data-page="commodities"']
     positions = [nav.index(item) for item in tokens]
     assert positions == sorted(positions)
     assert 'data-page="calculadora"' not in nav
     assert 'id="calculatorShortcut"' in HTML
-    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-favoritos"')
+    assert 'id="page-calculadora"' not in HTML
+    assert 'onclick="openCalculatorInFavorites()"' in HTML
+    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-apis"')
     assert 'Método Bazin' in page
     assert 'Fórmula de Benjamin Graham' in page
     assert 'bazinDividends' in page and 'bazinYield' in page
     assert 'grahamLpa' in page and 'grahamVpa' in page
     assert 'id="bazinAutoPanel"' in page and 'id="grahamAutoPanel"' in page
     assert 'scheduleCalculatorAssetSearch' in page
-    assert "calculadora:'Calculadora'" in HTML
+    assert "calculadora:'Calculadora'" not in HTML and "favoritos:'Favoritos'" in HTML
 
 
 def test_bazin_uses_annual_average_dividends_and_editable_minimum_yield():
-    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-favoritos"')
+    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-apis"')
     bazin = block_after(HTML, 'function calculateBazin(){', 'function calculateGraham(){')
     assert 'Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos' in page
     assert 'DY mínimo exigido (%)' in page
@@ -129,7 +131,7 @@ def test_bazin_uses_annual_average_dividends_and_editable_minimum_yield():
 
 def test_graham_uses_classical_number_formula_and_rejects_nonpositive_inputs():
     graham = block_after(HTML, 'function calculateGraham(){', '\n\nfunction updateDocumentIdentity(')
-    page = block_after(HTML, '<section id="page-calculadora"', '<section id="page-favoritos"')
+    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-apis"')
     assert 'Math.sqrt(22.5*lpa*vpa)' in graham
     assert 'lpa<=0||vpa<=0' in graham
     assert '√(22,5 × LPA × VPA)' in page

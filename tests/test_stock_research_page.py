@@ -51,8 +51,8 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertIn('id="calculatorShortcut"', HTML)
 
     def test_old_asset_query_does_not_break_page_fallback(self):
-        self.assertIn("if(!document.getElementById('page-'+name))name='resumo';", HTML)
-        self.assertIn("const initialPage=new URLSearchParams(window.location.search).get('page');if(initialPage&&document.getElementById('page-'+initialPage))showPage(initialPage,'none');", HTML)
+        self.assertIn("const legacyCalculatorRoute=name==='calculadora';if(legacyCalculatorRoute)name='favoritos';", HTML)
+        self.assertIn("const initialPage=new URLSearchParams(window.location.search).get('page');if(initialPage==='calculadora')showPage('calculadora','none');else if(initialPage&&document.getElementById('page-'+initialPage))showPage(initialPage,'none');", HTML)
 
     def test_readme_and_version_metadata_describe_the_shortcut(self):
         version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()

@@ -20,7 +20,9 @@ const sandbox = {
   calculatorAutoState,
   calculatorAllowedAssetTypes: { bazin: ['acao', 'fii'], graham: ['acao'] },
   calculatorAssetTypeNames: { acao: 'Ações', fii: 'FIIs', etf: 'ETFs' },
-  document: { getElementById(id) { return calls.inputs[id] || null; } },
+  document: { getElementById(id) { if (id === 'page-favoritos') return { classList: { contains() { return true; } } }; if (id === 'favoritesCalculatorSection') return { scrollIntoView() { calls.scrolled = true; } }; return calls.inputs[id] || null; } },
+  window: { location: { search: '?page=resumo' }, history: { pushState() { calls.historyPushed = true; } }, setTimeout(callback) { callback(); } },
+  URLSearchParams,
   showPage(...args) { calls.pages.push(args); },
   selectCalculatorAsset(...args) { calls.selected.push(args); },
   closeCalculatorAssetSuggestions() {},
@@ -31,14 +33,16 @@ const sandbox = {
 for (const method of methods) calls.inputs[`${method}AutoSearch`] = { value: '' };
 vm.createContext(sandbox);
 vm.runInContext([
-  extract('prefillUnsupportedCalculatorAsset', 'openFavoriteAssetInCalculator'),
+  extract('prefillUnsupportedCalculatorAsset', 'openCalculatorInFavorites'),
+  extract('openCalculatorInFavorites', 'openFavoriteAssetInCalculator'),
   extract('openFavoriteAssetInCalculator', 'updateDocumentIdentity'),
   'this.openFavoriteAssetInCalculator=openFavoriteAssetInCalculator;'
 ].join('\n'), sandbox);
 
 // Equities load both automatic calculators.
 sandbox.openFavoriteAssetInCalculator('acao', 'PETR4', 'Petrobras');
-assert.deepStrictEqual(calls.pages[0], ['calculadora', 'push']);
+assert.deepStrictEqual(calls.pages[0], ['favoritos', 'push']);
+assert.strictEqual(calls.scrolled, true);
 assert.deepStrictEqual(calls.selected, [
   ['bazin', 'acao', 'PETR4', 'Petrobras'],
   ['graham', 'acao', 'PETR4', 'Petrobras']
@@ -61,4 +65,4 @@ assert.strictEqual(calls.inputs.grahamAutoSearch.value, 'iShares Ibovespa · BOV
 assert.match(calls.statuses.bazin, /Ações e FIIs/);
 assert.match(calls.statuses.graham, /somente para Ações/);
 
-console.log('v7.0.28 runtime: favorite calculator shortcut navigation, dual prefill and method-scope handling passed.');
+console.log('v7.0.29 runtime: calculator embedded in Favorites, section navigation, dual prefill and method-scope handling passed.');

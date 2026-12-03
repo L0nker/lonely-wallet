@@ -19,7 +19,7 @@ def test_saved_favorites_include_calculator_button_before_variation_metrics():
 
 def test_calculator_navigation_prefills_both_automatic_methods_and_respects_method_scope():
     prefill = _block('function prefillUnsupportedCalculatorAsset(', 'function updateDocumentIdentity(')
-    assert "showPage('calculadora','push')" in prefill
+    assert "openCalculatorInFavorites('push')" in prefill
     assert "['bazin','graham'].forEach(method=>" in prefill
     assert 'calculatorAllowedAssetTypes[method]' in prefill
     assert 'selectCalculatorAsset(method,assetType,symbol,label)' in prefill
@@ -46,6 +46,9 @@ def test_calculator_prefill_runtime_for_equities_fiis_and_etfs():
     assert 'id="grahamAutoSearch"' in HTML
     assert "const calculatorAllowedAssetTypes={bazin:['acao','fii'],graham:['acao']}" in HTML
     assert 'function openFavoriteAssetInCalculator(tipo,ticker,nome)' in HTML
+    calculator_nav = _block('function openCalculatorInFavorites(', 'function openFavoriteAssetInCalculator(')
+    assert "showPage('favoritos',historyMode)" in calculator_nav
+    assert "favoritesCalculatorSection" in calculator_nav and "scrollIntoView" in calculator_nav
 
 
 def test_release_metadata_is_v724():

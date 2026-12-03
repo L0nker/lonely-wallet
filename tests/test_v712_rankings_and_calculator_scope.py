@@ -115,7 +115,7 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
         self.assertIn('asset-rankings-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))', HTML)
 
     def test_graham_is_locked_to_stocks_and_bazin_is_limited_to_actions_and_fiis(self):
-        page = HTML[HTML.index('<section id="page-calculadora"'):HTML.index('<section id="page-favoritos"')]
+        page = HTML[HTML.index('<div id="favoritesCalculatorSection"'):HTML.index('<section id="page-apis"')]
         self.assertIn('class="valuation-fixed-type"', page)
         self.assertIn('aria-label="Classe fixa: Ações">Ações</div>', page)
         self.assertNotIn('id="grahamAutoType"', page)

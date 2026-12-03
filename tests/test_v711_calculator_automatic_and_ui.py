@@ -90,13 +90,14 @@ def test_favorites_tooltip_text_cursor_and_index_icon_filter_are_corrected():
     assert "brightness(0) invert(1)" not in icon_style
 
 
-def test_commodities_precedes_calculator_in_nav_and_page_markup():
+def test_calculator_section_is_inside_favorites_after_the_market_pages():
     nav_start = HTML.index('<nav class="nav" id="nav"')
     nav_end = HTML.index('</nav>', nav_start)
     nav = HTML[nav_start:nav_end]
     assert 'data-page="calculadora"' not in nav
     assert 'id="calculatorShortcut"' in HTML
-    assert HTML.index('id="page-commodities"') < HTML.index('id="page-calculadora"')
+    assert HTML.index('id="page-commodities"') < HTML.index('id="page-favoritos"') < HTML.index('id="favoritesCalculatorSection"')
+    assert 'id="page-calculadora"' not in HTML
 
 
 def test_calculator_history_merge_deduplicates_payment_even_when_record_date_differs():
