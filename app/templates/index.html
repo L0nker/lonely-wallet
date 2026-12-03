@@ -4007,6 +4007,29 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 }
 @media(max-width:420px){.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 </style>
+
+<style id="v7-0-27-favorites-calculator-only-supported-classes">
+/* Cards sem método automático não reservam a coluna/linha do atalho. */
+.favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card){grid-template-columns:minmax(145px,1fr) repeat(4,max-content) minmax(112px,max-content) max-content!important}
+.favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-main{grid-column:1!important;grid-row:1!important}
+.favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-metrics-grid{grid-column:2/6!important;grid-row:1!important}
+.favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-quote{grid-column:6!important;grid-row:1!important}
+.favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-actions{grid-column:7!important;grid-row:1!important}
+@media(max-width:1100px){
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card){grid-template-columns:minmax(0,1fr) max-content!important;grid-template-rows:auto auto auto!important;grid-template-areas:"identity quote" "metrics metrics" "actions actions"!important}
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-main{grid-area:identity!important;grid-column:1!important;grid-row:1!important}
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-quote{grid-area:quote!important;grid-column:2!important;grid-row:1!important}
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-metrics-grid{grid-area:metrics!important;grid-column:1/-1!important;grid-row:2!important}
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-actions{grid-area:actions!important;grid-column:1/-1!important;grid-row:3!important}
+}
+@media(max-width:760px){
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card){grid-template-columns:minmax(0,1fr) minmax(78px,max-content)!important;grid-template-rows:minmax(46px,auto) auto auto!important;grid-template-areas:"identity quote" "metrics metrics" "actions actions"!important}
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-main{grid-area:identity!important;grid-column:1!important;grid-row:1!important}
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-quote{grid-area:quote!important;grid-column:2!important;grid-row:1!important}
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-metrics-grid{grid-area:metrics!important;grid-column:1/-1!important;grid-row:2!important}
+ .favorites-asset-list>.favorite-asset-card.favorite-no-calculator:not(.favorite-result-card) .favorite-asset-actions{grid-area:actions!important;grid-column:1/-1!important;grid-row:3!important}
+}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -7394,8 +7417,10 @@ function renderFavoriteGroups(){
   const rows=grouped[key]||[];
   return `<section class="panel favorites-class-group"><div class="favorites-class-heading"><h3><span class="asset-class-icon" aria-hidden="true">▤</span>${escapeHTML(FAVORITE_ASSET_TYPES[key])}</h3><span class="favorites-class-count">${rows.length} ${rows.length===1?'ativo':'ativos'}</span></div><div class="favorites-asset-list">${rows.map(item=>{
    const quote=favoritePageState.quotes[`${key}:${String(item.ticker).toUpperCase()}`]||item;
+   const supportsCalculator=favoriteAssetSupportsAutomaticCalculator(key);
    const calculatorLabel=`Abrir calculadoras automáticas para ${item.ticker}`;
-   return `<article class="favorite-asset-card"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div><button class="utility-btn favorite-calculator-button" type="button" aria-label="${escapeHTML(calculatorLabel)}" title="${escapeHTML(calculatorLabel)}" onclick='openFavoriteAssetInCalculator(${jsArg(key)},${jsArg(item.ticker)},${jsArg(item.nome||item.ticker)})'><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11h1m5 0h1M8.5 15h1m5 0h1M8.5 18h1m5 0h1"/></svg></button>${favoriteMetricsMarkup(item,quote)}${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
+   const calculatorButton=supportsCalculator?`<button class="utility-btn favorite-calculator-button" type="button" aria-label="${escapeHTML(calculatorLabel)}" title="${escapeHTML(calculatorLabel)}" onclick='openFavoriteAssetInCalculator(${jsArg(key)},${jsArg(item.ticker)},${jsArg(item.nome||item.ticker)})'><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11h1m5 0h1M8.5 15h1m5 0h1M8.5 18h1m5 0h1"/></svg></button>`:'';
+   return `<article class="favorite-asset-card${supportsCalculator?'':' favorite-no-calculator'}"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${calculatorButton}${favoriteMetricsMarkup(item,quote)}${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
   }).join('')}</div></section>`;
  }).join('');
  host.innerHTML=sections||'<div class="panel favorite-empty">Nenhum favorito encontrado.</div>';
@@ -7731,6 +7756,7 @@ const calculatorAutoState={
 };
 const calculatorAssetTypeNames={acao:'Ações',fii:'FIIs'};
 const calculatorAllowedAssetTypes={bazin:['acao','fii'],graham:['acao']};
+function favoriteAssetSupportsAutomaticCalculator(tipo){const assetType=String(tipo||'').trim().toLowerCase();return Object.values(calculatorAllowedAssetTypes).some(allowed=>allowed.includes(assetType));}
 function calculatorAutoMoney(value,currency='BRL'){
  const number=Number(value);if(value===null||value===undefined||value===''||!Number.isFinite(number))return 'Indisponível';
  const code=String(currency||'BRL').toUpperCase()==='USD'?'USD':'BRL';

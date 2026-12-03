@@ -14,7 +14,7 @@ def test_saved_favorites_include_calculator_button_before_variation_metrics():
     assert 'favorite-calculator-button' in render
     assert 'openFavoriteAssetInCalculator(${jsArg(key)},${jsArg(item.ticker)},${jsArg(item.nome||item.ticker)})' in render
     assert 'aria-label="${escapeHTML(calculatorLabel)}"' in render
-    assert render.index('favorite-asset-main') < render.index('favorite-calculator-button') < render.index('favoriteMetricsMarkup(item,quote)')
+    assert 'favorite-asset-main' in render and '${calculatorButton}${favoriteMetricsMarkup(item,quote)}' in render
 
 
 def test_calculator_navigation_prefills_both_automatic_methods_and_respects_method_scope():
@@ -50,9 +50,9 @@ def test_calculator_prefill_runtime_for_equities_fiis_and_etfs():
 
 def test_release_metadata_is_v724():
     import json
-    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.26'
+    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.27'
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-    assert 'version: "7.0.26"' in compose
-    assert compose.count('v=7.0.26') == 2
+    assert 'version: "7.0.27"' in compose
+    assert compose.count('v=7.0.27') == 2
     status = json.loads((ROOT / 'app' / 'static' / 'vendor' / 'chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert status['application_version'] == '7.0.26'
+    assert status['application_version'] == '7.0.27'
