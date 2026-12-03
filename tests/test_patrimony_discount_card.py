@@ -15,13 +15,13 @@ class PatrimonyDiscountCardTests(unittest.TestCase):
         start = HTML.index(marker)
         end = HTML.index('</div>\n <div class="card stat">', start)
         card = HTML[start:end]
-        self.assertLess(card.index('Patrimônio real'), card.index('Valor investido'))
-        self.assertNotIn('Ganho de capital de ${brl(summaryCapitalGain)} sobre ${brl(summaryApplied)} investidos', card)
-        self.assertNotIn('title=', card)
-        self.assertIn("summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)", card)
+        self.assertLess(card.index('Patrimônio com proventos'), card.index('Valor investido'))
+        self.assertIn('brl(summaryPatrimonyWithProventos)', card)
+        self.assertIn('summaryPatrimonyWithDiscounts+summaryReceivedProventos', HTML)
         self.assertIn('${brl(summaryApplied)}', card)
-        self.assertIn('summaryPatrimonyWithDiscountsReturn', HTML)
-        self.assertIn('calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied)', HTML)
+        self.assertIn('summaryPatrimonyWithProventosReturn', HTML)
+        self.assertIn('calculatePatrimonyDiscountReturn(summaryPatrimonyWithProventos,summaryApplied)', HTML)
+        self.assertIn('Patrimônio real mais proventos', HTML)
         self.assertIn('statdetail-value-inline', card)
 
     def test_card_uses_same_two_column_detail_pattern_as_total_profit(self):

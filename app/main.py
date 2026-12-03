@@ -9612,6 +9612,25 @@ def _confirmed_received_proventos_by_month(records, month_keys, as_of=None):
     return {month: round(value, 2) for month, value in totals.items()}
 
 
+def _received_proventos_monthly_average(received_by_month, month_keys):
+    """Average 12-month receipts over months that actually had paid income."""
+    available_months = []
+    for month in month_keys or []:
+        try:
+            amount = float((received_by_month or {}).get(str(month), 0.0) or 0.0)
+        except (TypeError, ValueError):
+            amount = 0.0
+        if math.isfinite(amount) and amount > 0:
+            available_months.append(amount)
+    total = round(sum(available_months), 2)
+    count = len(available_months)
+    return {
+        'total': total,
+        'months': count,
+        'average': round(total / count, 2) if count else 0.0,
+    }
+
+
 def _filter_current_future_proventos(upcoming, as_of=None):
     """Keep only valid unpaid events whose payment date is today or later.
 
@@ -11443,7 +11462,8 @@ def dashboard():
     monthly_values = _build_proventos_monthly_values(
         month_keys, received_by_month, upcoming=upcoming, as_of=today
     )
-    total_12m = round(sum(received_by_month.get(month, 0.0) for month in month_keys), 2)
+    received_monthly_average = _received_proventos_monthly_average(received_by_month, month_keys)
+    total_12m = received_monthly_average['total']
     total_confirmed_12m = _confirmed_proventos_total_12m(total_12m, upcoming, as_of=today)
     portfolio_total = round(sum(float(x.get('valor_atual') or 0) for x in portfolio.get('itens', [])), 2)
     # O card Maiores pagadores considera o histórico integral de recebimentos,
@@ -11538,7 +11558,7 @@ def dashboard():
             'proventos': {'fonte_canonica': 'Transações de investimento confirmadas pela Pluggy', 'escopo_recebidos': 'histórico integral, incluindo ativos vendidos', 'escopo_a_receber': 'ativos com posição atual', 'deduplicacao': 'ID externo Pluggy + categoria/data/valor estritos para conciliar previsões', 'sincronizacao': sync_status}
         },
         proventos_dashboard={
-            'mensal':monthly_values,'total_12m':total_12m,'total_confirmado_12m':total_confirmed_12m,'media_mensal':round(total_12m/12,2),
+            'mensal':monthly_values,'total_12m':total_12m,'total_confirmado_12m':total_confirmed_12m,'media_mensal':received_monthly_average['average'],'media_mensal_meses':received_monthly_average['months'],
             'total_carteira':portfolio_total,'recebidos':sorted(detailed,key=lambda x:x['data_pagamento'],reverse=True),
             'a_receber':sorted(upcoming,key=lambda x:x['data_pagamento']),
             'maiores_pagadores':top_paid_payers,
