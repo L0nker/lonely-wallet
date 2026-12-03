@@ -4905,13 +4905,17 @@ function buildRecentPurchasedAssets(operations){
   const date=rawDate.slice(0,10);
   const quantity=Number(op?.quantidade);
   if(!ticker||!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(quantity)||quantity<=0)return;
+  // Segue o mesmo total mostrado em Lançamentos: quantidade * preço unitário + custos.
+  const purchaseValue=quantity*Number(op?.preco||0)+Number(op?.custos||0);
+  if(!Number.isFinite(purchaseValue))return;
   const tipo=String(op?.tipo||'');
   const key=`${ticker}|${tipo}`;
   const previous=recentByAsset.get(key);
   if(!previous||date>previous.date){
-   recentByAsset.set(key,{ticker,tipo,date,purchasedQuantity:quantity});
+   recentByAsset.set(key,{ticker,tipo,date,purchasedQuantity:quantity,purchasedValue:purchaseValue});
   }else if(date===previous.date){
    previous.purchasedQuantity+=quantity;
+   previous.purchasedValue+=purchaseValue;
   }
  });
  return Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker));
@@ -4977,21 +4981,13 @@ function renderPositionInsights(rows){
   !(Number(item.preco_atual)>0) || !(Number(item.preco_medio)>0)
  );
  const recentAssets=buildRecentPurchasedAssets(state.operacoes||[]).slice(0,2);
- const recentHoldingFor=asset=>{
-  const ticker=String(asset?.ticker||'').trim().toUpperCase();
-  const category=categoryKeyFromName(asset?.tipo);
-  const holdings=state.itens||[];
-  return holdings.find(item=>String(item?.ticker||'').trim().toUpperCase()===ticker&&category&&categoryKeyFromName(item?.tipo||item?.classe)===category)
-   || holdings.find(item=>String(item?.ticker||'').trim().toUpperCase()===ticker)
-   || null;
- };
  const recentQuantityLabel=asset=>{
   const raw=asset?.purchasedQuantity;
   if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
   return Number(raw).toLocaleString('pt-BR',{maximumFractionDigits:8});
  };
- const recentCurrentValueLabel=item=>{
-  const raw=item?.valor_atual;
+ const recentPurchaseValueLabel=asset=>{
+  const raw=asset?.purchasedValue;
   if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
   return brl(Number(raw));
  };
@@ -5002,9 +4998,9 @@ function renderPositionInsights(rows){
  const distributionConfigured=(distributionItems||[]).some(item=>Number(item.percentual)>0);
  document.getElementById('positionInsights').innerHTML=`
   <article class="insight-card insight-recent-card">
-   <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com compras mais recentes, a quantidade comprada na data da última compra e o valor atual da posição.">i</span></div>
+   <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com compras mais recentes, a quantidade e o valor financeiro das compras realizadas na data da última compra.">i</span></div>
    <div class="insight-recent-list">
-    ${recentAssets.length?recentAssets.map(asset=>{const holding=recentHoldingFor(asset);return `<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><span class="insight-recent-quantity">Qtd. comprada ${recentQuantityLabel(asset)}</span><span class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}</span><time>${recentDateLabel(asset.date)}</time></div>`;}).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
+    ${recentAssets.length?recentAssets.map(asset=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><span class="insight-recent-quantity">Qtd. comprada ${recentQuantityLabel(asset)}</span><span class="insight-recent-value">Valor do lançamento ${recentPurchaseValueLabel(asset)}</span><time>${recentDateLabel(asset.date)}</time></div>`).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
    </div>
   </article>
   <article class="insight-card">

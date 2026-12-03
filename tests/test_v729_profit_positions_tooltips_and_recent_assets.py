@@ -24,19 +24,19 @@ def test_profit_positions_modal_uses_the_same_variation_and_profitability_toolti
         assert event in block
 
 
-def test_recent_assets_card_shows_current_position_quantity_and_value():
+def test_recent_assets_card_shows_latest_purchase_quantity_and_transaction_value():
     start = HTML.index("function renderPositionInsights(rows){")
     end = HTML.index("\nfunction toggleAssetGroup", start)
     block = HTML[start:end]
 
-    assert "const recentHoldingFor=asset=>" in block
-    assert "categoryKeyFromName(item?.tipo||item?.classe)===category" in block
     assert "const recentAssets=buildRecentPurchasedAssets(state.operacoes||[]).slice(0,2);" in block
     assert "const recentQuantityLabel=asset=>" in block
     assert "asset?.purchasedQuantity" in block
-    assert "const recentCurrentValueLabel=item=>" in block
+    assert "const recentPurchaseValueLabel=asset=>" in block
+    assert "asset?.purchasedValue" in block
     assert 'class="insight-recent-quantity">Qtd. comprada ${recentQuantityLabel(asset)}' in block
-    assert 'class="insight-recent-value">Valor ${recentCurrentValueLabel(holding)}' in block
+    assert 'class="insight-recent-value">Valor do lançamento ${recentPurchaseValueLabel(asset)}' in block
+    assert "recentHoldingFor" not in block
     assert block.index('class="insight-recent-quantity"') < block.index('class="insight-recent-value"') < block.index('<time>')
     assert '</div><span class="insight-recent-quantity">' in block
 
@@ -62,10 +62,12 @@ def test_recent_assets_quantity_is_aggregated_from_purchases_on_latest_purchase_
 
     assert "op?.lado||'compra'" in helper
     assert "side!=='compra'||status==='agendada'" in helper
-    assert "purchasedQuantity:quantity" in helper
+    assert "purchasedQuantity:quantity,purchasedValue:purchaseValue" in helper
     assert "previous.purchasedQuantity+=quantity" in helper
+    assert "previous.purchasedValue+=purchaseValue" in helper
+    assert "quantity*Number(op?.preco||0)+Number(op?.custos||0)" in helper
     assert "date>previous.date" in helper
-    assert 'data-tip="Mostra os dois ativos com compras mais recentes, a quantidade comprada na data da última compra e o valor atual da posição."' in HTML
+    assert 'data-tip="Mostra os dois ativos com compras mais recentes, a quantidade e o valor financeiro das compras realizadas na data da última compra."' in HTML
 
 
 def test_release_version_remains_729():
