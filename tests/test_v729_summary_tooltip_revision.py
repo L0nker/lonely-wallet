@@ -32,6 +32,13 @@ def test_patrimony_tooltips_show_discounted_total_and_discounted_total_plus_rece
     assert "const patrimonyDiscountTooltip=summaryPatrimonyWithDiscounts===null" in HTML
     assert '`Patrimônio total com descontos\\n${brl(summaryPatrimonyWithDiscounts)}`' in HTML
     assert "const patrimonyDiscountWithProventosTooltip=summaryRealWithProventos===null" in HTML
-    assert '`Patrimônio com proventos\\n${brl(summaryRealWithProventos)}`' in HTML
+    assert '`Patrimônio com descontos e proventos\\n${brl(summaryRealWithProventos)}`' in HTML
     assert 'data-app-tooltip="${escapeHTML(patrimonyDiscountTooltip)}"' in HTML
     assert 'data-app-tooltip="${escapeHTML(patrimonyDiscountWithProventosTooltip)}"' in HTML
+    assert '`Patrimônio com descontos e proventos\\n${brl(summaryRealWithProventos)}`' in HTML
+    card_start = HTML.index('class="card stat patrimony-stat-card"')
+    card_end = HTML.index('</div></div>', card_start) + len('</div></div>')
+    card = HTML[card_start:card_end]
+    assert '<span>Patrimônio com proventos</span><b class="statdetail-value-inline patrimony-proventos-tooltip"' in card
+    assert card.count('data-app-tooltip="${escapeHTML(patrimonyDiscountWithProventosTooltip)}"') == 1
+    assert 'patrimony-proventos-tooltip" tabindex="0"' in card

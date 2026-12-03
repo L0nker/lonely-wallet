@@ -43,10 +43,12 @@ def test_patrimony_with_proventos_uses_total_plus_confirmed_received_income():
     assert "summaryPatrimonyWithDiscounts+summaryReceivedProventos" in HTML
     assert "Patrimônio total com descontos" in HTML
     assert "Patrimônio com proventos" in HTML
+    assert "Patrimônio com descontos e proventos" in HTML
     assert "patrimonyDiscountTooltip" in HTML
     assert "patrimonyDiscountWithProventosTooltip" in HTML
     assert "summaryPatrimonyWithDiscounts+summaryReceivedProventos" in HTML
-    assert 'class="patrimony-proventos-tooltip"' in HTML
+    assert 'class="statdetail-value-inline patrimony-proventos-tooltip"' in HTML
+    assert '<span>Patrimônio com proventos</span><b class="statdetail-value-inline patrimony-proventos-tooltip"' in HTML
 
 
 def test_patrimony_total_uses_project_themed_tooltip_and_no_native_title():
