@@ -44,3 +44,13 @@ def test_desktop_patrimony_legend_base_grid_is_unchanged():
     base_end = HTML.index(".patrimony-class-row:last-child", base_start)
     base = HTML[base_start:base_end]
     assert "grid-template-columns:minmax(130px,1fr) auto minmax(90px,150px)" in base
+
+def test_mobile_patrimony_class_glyph_is_centered_inside_its_icon_box():
+    css = responsive_style()
+    assert "#allocationList .patrimony-class-name .patrimony-class-icon" in css
+    assert "display: flex !important" in css
+    assert "align-items: center !important" in css
+    assert "justify-content: center !important" in css
+    assert "text-align: center !important" in css
+    assert "line-height: 1 !important" in css
+

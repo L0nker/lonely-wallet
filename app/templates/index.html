@@ -4114,6 +4114,18 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
     min-width: 0 !important;
     max-width: 100% !important;
   }
+  /* O símbolo é texto dentro do quadrado: flex centraliza o glifo,
+     não apenas a caixa do grid, evitando que ele fique preso ao canto superior. */
+  #allocationList .patrimony-class-name .patrimony-class-icon {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    line-height: 1 !important;
+    padding: 0 !important;
+    box-sizing: border-box !important;
+    vertical-align: middle !important;
+  }
   #allocationList .patrimony-class-name > span {
     display: block !important;
     min-width: 0 !important;
