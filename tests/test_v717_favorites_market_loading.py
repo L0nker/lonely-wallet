@@ -117,10 +117,10 @@ def test_initial_loading_waits_for_dashboard_payload_and_empty_or_failed_pages_e
 
 
 def test_release_metadata_matches_v717():
-    assert VERSION == '7.0.25'
+    assert VERSION == '7.0.26'
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert 'version: "7.0.25"' in compose
+    assert 'version: "7.0.26"' in compose
     assert status['application_version'] == VERSION
 
 
