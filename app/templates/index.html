@@ -13092,8 +13092,8 @@ body.light-theme .app-native-theme-tooltip {
 .position-insights .insight-recent-card .insight-recent-row{
   display:grid!important;
   grid-template-columns:minmax(74px,1fr) auto auto auto!important;
-  align-items:center!important;
-  column-gap:8px!important;
+  align-items:start!important;
+  column-gap:clamp(6px,1vw,12px)!important;
   min-width:0!important;
   min-height:0!important;
   height:auto!important;
@@ -13126,7 +13126,8 @@ body.light-theme .app-native-theme-tooltip {
   min-width:0!important;
   max-width:100%!important;
   justify-self:end!important;
-  align-self:center!important;
+  align-self:start!important;
+  padding-top:6px!important;
   overflow:hidden!important;
   text-overflow:ellipsis!important;
   white-space:nowrap!important;
@@ -13137,7 +13138,8 @@ body.light-theme .app-native-theme-tooltip {
 }
 .position-insights .insight-recent-card .insight-recent-row>time{
   justify-self:end!important;
-  align-self:center!important;
+  align-self:start!important;
+  padding-top:6px!important;
   min-width:0!important;
   white-space:nowrap!important;
   margin:0!important;
@@ -13147,12 +13149,12 @@ body.light-theme .app-native-theme-tooltip {
   font-variant-numeric:tabular-nums;
 }
 @media(max-width:700px){
-  .position-insights .insight-recent-card .insight-recent-row{grid-template-columns:minmax(68px,1fr) auto auto auto!important;column-gap:6px!important;padding:9px 0!important}
+  .position-insights .insight-recent-card .insight-recent-row{grid-template-columns:minmax(68px,1fr) auto auto auto!important;column-gap:8px!important;padding:9px 0!important}
   .position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value,.position-insights .insight-recent-card .insight-recent-row>time{font-size:8.5px!important}
   .position-insights .insight-recent-card .insight-recent-row .asset-inline-label{gap:5px!important}
 }
 @media(max-width:380px){
-  .position-insights .insight-recent-card .insight-recent-row{grid-template-columns:minmax(60px,1fr) auto auto auto!important;column-gap:4px!important}
+  .position-insights .insight-recent-card .insight-recent-row{grid-template-columns:minmax(60px,1fr) auto auto auto!important;column-gap:5px!important}
   .position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value,.position-insights .insight-recent-card .insight-recent-row>time{font-size:7.5px!important}
   .position-insights .insight-recent-card .insight-recent-row .asset-inline-label{gap:4px!important}
   .position-insights .insight-recent-card .insight-recent-row .asset-inline-label img{width:20px!important;height:20px!important}

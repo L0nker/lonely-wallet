@@ -49,7 +49,10 @@ def test_recent_asset_quantity_value_and_date_share_one_horizontal_row():
     assert '.insight-recent-row>.insight-recent-quantity' in style
     assert '.insight-recent-row>.insight-recent-value' in style
     assert '.insight-recent-row>time' in style
-    assert 'align-items:center!important;' in style
+    assert 'align-items:start!important;' in style
+    assert 'align-self:start!important;' in style
+    assert 'padding-top:6px!important;' in style
+    assert 'column-gap:clamp(6px,1vw,12px)!important;' in style
     assert 'white-space:nowrap!important;' in style
     assert '@media(max-width:700px)' in style
     assert '@media(max-width:380px)' in style
