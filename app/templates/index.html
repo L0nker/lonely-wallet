@@ -5135,7 +5135,7 @@ function renderPositionInsights(rows){
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Posições<span class="info-tip" tabindex="0" aria-label="Sobre posições" data-tip="Mostra quantas posições de renda variável estão no lucro ou no prejuízo, considerando rentabilidade total e excluindo Renda Fixa.">i</span></div>
+   <div class="insight-title">Posições da carteira<span class="info-tip" tabindex="0" aria-label="Sobre as posições da carteira" data-tip="Mostra quantas posições de renda variável estão no lucro ou no prejuízo, considerando rentabilidade total e excluindo Renda Fixa.">i</span></div>
    <div class="insight-profit-summary"><div class="insight-main">${winners} de ${eligibleRows.length}</div></div>
    <div class="insight-bar"><span class="positive" style="width:${positivePct}%"></span><span class="negative" style="width:${countableRows.length?losers/countableRows.length*100:0}%"></span></div>
    <div class="insight-profit-counts insight-profit-links"><button type="button" class="green" onclick="openProfitPositionsModal('lucro')">${winners} no lucro ▲</button><button type="button" class="red" onclick="openProfitPositionsModal('prejuizo')">${losers} no prejuízo ▼</button></div>
@@ -13492,13 +13492,12 @@ body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .peri
 
 
 <style id="v7-0-29-profit-position-outline-buttons">
-/* Os botões de lucro/prejuízo usam o fundo neutro dos demais controles;
-   somente a borda comunica o estado financeiro. */
+/* Os botões seguem o mesmo fundo transparente do botão Ver ativos; somente a borda comunica o estado financeiro. */
 .position-insights .insight-profit-links button.green,
 .position-insights .insight-profit-links button.red,
 body.light-theme .position-insights .insight-profit-links button.green,
 body.light-theme .position-insights .insight-profit-links button.red{
-  background:var(--panel2)!important;
+  background:transparent!important;
   color:var(--text)!important;
   box-shadow:none!important;
 }

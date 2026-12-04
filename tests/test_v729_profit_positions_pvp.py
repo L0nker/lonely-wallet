@@ -50,8 +50,8 @@ def test_profit_position_asset_names_keep_investidor10_link_without_tooltip():
     assert 'moveVariationMoneyTooltip(event,this)' not in name_markup
 
 
-def test_summary_insight_card_is_named_posicoes():
-    assert '<div class="insight-title">Posições<span class="info-tip"' in HTML
+def test_summary_insight_card_is_named_posicoes_da_carteira():
+    assert '<div class="insight-title">Posições da carteira<span class="info-tip"' in HTML
     assert 'class="insight-title">Posições no lucro<span class="info-tip"' not in HTML
 
 
@@ -59,7 +59,7 @@ def test_profit_position_summary_buttons_use_neutral_fill_and_colored_outlines()
     style_start = HTML.index('<style id="v7-0-29-profit-position-outline-buttons">')
     style_end = HTML.index('</style>', style_start)
     style = HTML[style_start:style_end]
-    assert 'background:var(--panel2)!important;' in style
+    assert 'background:transparent!important;' in style
     assert 'color:var(--text)!important;' in style
     assert 'border-color:var(--green)!important' in style
     assert 'border-color:var(--red)!important' in style
@@ -77,3 +77,16 @@ def test_profit_position_asset_names_have_no_native_or_custom_tooltip():
     assert 'data-tip=' not in name_markup
     assert 'data-hint=' not in name_markup
     assert 'onmouseenter=' not in name_markup
+
+
+def test_profit_positions_buttons_match_opportunity_card_action_background():
+    # O botão Ver ativos do card Oportunidades usa background transparente
+    # sobre o mesmo painel; os dois estados de Posições repetem esse padrão.
+    base_action = '.insight-action{width:100%;margin-top:9px;border:1px solid var(--line);border-radius:99px;background:transparent;'
+    assert base_action in HTML
+    style_start = HTML.index('<style id="v7-0-29-profit-position-outline-buttons">')
+    style_end = HTML.index('</style>', style_start)
+    style = HTML[style_start:style_end]
+    assert 'background:transparent!important;' in style
+    assert 'border-color:var(--green)!important' in style
+    assert 'border-color:var(--red)!important' in style
