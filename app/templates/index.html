@@ -35,7 +35,7 @@
 {% if chart_assets.chartjs_available %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='vendor/chart-fallback.js') }}"></script>
 <style>
-:root{--bg:#14161d;--panel:#20232c;--panel2:#171a22;--line:#303541;--text:#f3f5f8;--muted:#929baa;--green:#20bd82;--red:#ef6680;--blue:#78b7f5;--gold:#d5a85e;--table-hover:#262b36}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.top{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 4.5%;position:sticky;top:0;background:#151820;z-index:5}.brand{font-size:18px;font-weight:750;letter-spacing:-.5px}.brand span{color:var(--gold)}.topright{display:flex;gap:10px;align-items:center;color:var(--muted)}.pillbtn,.primary,.ghost{border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:#222631;color:var(--text)}.primary{background:#2478d4;border-color:#2478d4}.nav{display:flex;gap:4px;padding:0 4.5%;border-bottom:1px solid var(--line);overflow:auto;background:#171a22}.nav a{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap;background:none;color:#aeb7c5;border:0;padding:15px 12px;border-bottom:2px solid transparent;cursor:pointer}.nav a.active{color:white;border-color:var(--blue)}
+:root{--bg:#14161d;--panel:#20232c;--panel2:#171a22;--line:#303541;--text:#f3f5f8;--muted:#929baa;--green:#20bd82;--red:#ef6680;--blue:#78b7f5;--gold:#d5a85e;--ranking-medal-silver:#e1e7ef;--ranking-medal-bronze:#d98b48;--table-hover:#262b36}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}.top{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 4.5%;position:sticky;top:0;background:#151820;z-index:5}.brand{font-size:18px;font-weight:750;letter-spacing:-.5px}.brand span{color:var(--gold)}.topright{display:flex;gap:10px;align-items:center;color:var(--muted)}.pillbtn,.primary,.ghost{border:1px solid var(--line);border-radius:8px;padding:9px 13px;background:#222631;color:var(--text)}.primary{background:#2478d4;border-color:#2478d4}.nav{display:flex;gap:4px;padding:0 4.5%;border-bottom:1px solid var(--line);overflow:auto;background:#171a22}.nav a{display:inline-flex;align-items:center;text-decoration:none;white-space:nowrap;background:none;color:#aeb7c5;border:0;padding:15px 12px;border-bottom:2px solid transparent;cursor:pointer}.nav a.active{color:white;border-color:var(--blue)}
 .dashboard-data-wait{position:fixed;inset:0;z-index:99999;background:var(--bg);display:none;align-items:center;justify-content:center;padding:24px;text-align:center;width:100vw;height:100vh;height:100dvh;overscroll-behavior:contain;touch-action:none}
 .dashboard-data-wait.active{display:flex}
 html.dashboard-wait-lock,body.dashboard-wait-lock{overflow:hidden!important;height:100%!important;overscroll-behavior:none!important}
@@ -300,7 +300,7 @@ main{width:100%;max-width:1500px;min-width:0}
 .utility-btn:hover{filter:brightness(1.12)}
 .utility-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 body.light-theme{
- --bg:#f3f5f8;--panel:#ffffff;--panel2:#eef1f5;--line:#d8dee8;--text:#202633;--muted:#657184;--green:#079b69;--red:#d94d68;--blue:#286fbd;--gold:#a8782f;--table-hover:#f1f4f8;
+ --bg:#f3f5f8;--panel:#ffffff;--panel2:#eef1f5;--line:#d8dee8;--text:#202633;--muted:#657184;--green:#079b69;--red:#d94d68;--blue:#286fbd;--gold:#a8782f;--ranking-medal-silver:#69798e;--ranking-medal-bronze:#9a5528;--table-hover:#f1f4f8;
  background:var(--bg);color:var(--text)
 }
 body.light-theme .top{background:#fff}
@@ -3669,11 +3669,9 @@ body.light-theme .market-overview-card--commodity .market-overview-icon-tile--co
   z-index:auto!important;
 }
 /* Medalhas para as três primeiras posições de todos os rankings. */
-.asset-ranking-position.rank-first{color:var(--gold)!important;font-weight:900!important}
-.asset-ranking-position.rank-second{color:#c3ccd7!important;font-weight:850!important}
-.asset-ranking-position.rank-third{color:#c58a5a!important;font-weight:850!important}
-body.light-theme .asset-ranking-position.rank-second{color:#758294!important}
-body.light-theme .asset-ranking-position.rank-third{color:#a76638!important}
+.asset-ranking-position.rank-first{color:var(--gold)!important;-webkit-text-fill-color:var(--gold)!important;font-weight:900!important}
+.asset-ranking-position.rank-second{color:var(--ranking-medal-silver)!important;-webkit-text-fill-color:var(--ranking-medal-silver)!important;font-weight:900!important}
+.asset-ranking-position.rank-third{color:var(--ranking-medal-bronze)!important;-webkit-text-fill-color:var(--ranking-medal-bronze)!important;font-weight:900!important}
 .asset-ranking-logo{
   display:grid!important;
   place-items:center!important;
@@ -8033,6 +8031,17 @@ function assetRankingLogoMarkup(ticker,type,explicitLogo=''){
  const html=assetLogoMarkup(symbol,type,'standard',explicitLogo);
  return html.replace(/<span class="asset-logo-fallback(?: asset-logo-compact)?" hidden>(?:[^<]*)<\/span>/,`<span class="asset-logo-fallback asset-ranking-logo-fallback" hidden>${assetRankingFallbackIcon(type)}</span>`);
 }
+function assetRankingPositionMeta(item,rowIndex){
+ const publishedPosition=String(item?.posicao??'').trim();
+ const parsedPosition=Number.parseInt(publishedPosition.replace(/\D/g,''),10);
+ const rankPos=Number.isFinite(parsedPosition)&&parsedPosition>0?parsedPosition:rowIndex+1;
+ const rankClass=rankPos===1?'rank-first':rankPos===2?'rank-second':rankPos===3?'rank-third':'';
+ const medalVariable=rankPos===1?'--gold':rankPos===2?'--ranking-medal-silver':rankPos===3?'--ranking-medal-bronze':'';
+ const rankStyle=medalVariable?` style="color:var(${medalVariable}) !important;-webkit-text-fill-color:var(${medalVariable}) !important;font-weight:900 !important;"`:'';
+ const label=publishedPosition||String(rankPos);
+ const markup=`<span class="asset-ranking-position ${rankClass}"${rankStyle}>#${escapeHTML(label)}</span>`;
+ return {rankPos,rankClass,markup};
+}
 function renderAssetRankingsPage(){
  const type=assetRankingsState.selected;const host=document.getElementById('assetRankingsGrid');if(!host)return;
  document.querySelectorAll('[data-ranking-type]').forEach(button=>{const active=button.dataset.rankingType===type;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
@@ -8047,9 +8056,9 @@ function renderAssetRankingsPage(){
    const logoUrl=safeAssetRankingLogo(item.logo);
    const logo=assetRankingLogoMarkup(ticker,type,logoUrl);
    const value=String(item.valor||'').trim()||'—';
-   const rankPos=Number.parseInt(String(item.posicao||'').replace(/\D/g,''),10)||rowIndex+1;
-   const rankClass=rankPos===1?'rank-first':rankPos===2?'rank-second':rankPos===3?'rank-third':'';
-   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${rankPos}. ${ticker} ${name} ${value}`)}"><span class="asset-ranking-position ${rankClass}">#${escapeHTML(item.posicao||rowIndex+1)}</span><span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(ticker||name)}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
+   const rankMeta=assetRankingPositionMeta(item,rowIndex);
+   const rankPos=rankMeta.rankPos;
+   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${rankPos}. ${ticker} ${name} ${value}`)}">${rankMeta.markup}<span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(ticker||name)}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
   }).join('');
   const viewHref=safeAssetRankingHref(ranking.href);
   return `<article class="asset-ranking-card"><header class="asset-ranking-card-head"><h2>${escapeHTML(ranking.titulo||`Ranking ${index+1}`)}</h2></header><div class="asset-ranking-list">${rows||'<div class="mini">Sem posições publicadas.</div>'}</div><footer class="asset-ranking-footer">${viewHref?`<a href="${escapeHTML(viewHref)}" target="_blank" rel="noopener noreferrer">Ver ranking completo ↗</a>`:'<span class="mini">Link de origem indisponível</span>'}</footer></article>`;

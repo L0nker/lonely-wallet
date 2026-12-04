@@ -9,12 +9,12 @@ MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
 class V715VisualRegressionTests(unittest.TestCase):
     def test_top_three_rank_positions_use_gold_silver_and_bronze_classes(self):
-        self.assertIn("rankPos===1?'rank-first':rankPos===2?'rank-second':rankPos===3?'rank-third':''", HTML)
+        self.assertIn("function assetRankingPositionMeta(item,rowIndex)", HTML)
         self.assertIn(".asset-ranking-position.rank-first{color:var(--gold)", HTML)
-        self.assertIn(".asset-ranking-position.rank-second{color:#c3ccd7", HTML)
-        self.assertIn(".asset-ranking-position.rank-third{color:#c58a5a", HTML)
-        self.assertIn("body.light-theme .asset-ranking-position.rank-second", HTML)
-        self.assertIn("body.light-theme .asset-ranking-position.rank-third", HTML)
+        self.assertIn(".asset-ranking-position.rank-second{color:var(--ranking-medal-silver)", HTML)
+        self.assertIn(".asset-ranking-position.rank-third{color:var(--ranking-medal-bronze)", HTML)
+        self.assertIn("--ranking-medal-silver:#69798e", HTML)
+        self.assertIn("--ranking-medal-bronze:#9a5528", HTML)
         self.assertNotIn("rowIndex===0?'top':''", HTML)
 
     def test_bundled_rank_logos_override_remote_placeholders(self):
