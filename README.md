@@ -64,7 +64,7 @@ Algumas tabelas possuem mais colunas do que cabem em um celular. Para manter os 
 
 ### Rankings e mercado
 
-A página Rankings reúne quatro abas, nesta ordem: Rankings, Commodities, Moedas e Índices. Use as abas internas para alternar entre rankings de ativos e consultas de mercado.
+A página Rankings reúne quatro abas, nesta ordem: Rankings, Commodities, Moedas e Índices. Use as abas internas para alternar entre rankings de ativos e consultas de mercado. As abas preservam a área superior de hover e foco, usam o mesmo ícone de troféu da navegação principal e não cortam o realce. Nas abas Commodities, Moedas e Índices, o rótulo e o seletor **Ordenar por** ficam alinhados à direita, inclusive em telas estreitas.
 
 ### Configurações e APIs
 

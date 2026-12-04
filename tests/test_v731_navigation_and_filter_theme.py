@@ -73,7 +73,7 @@ def test_release_metadata_matches_new_version():
     version = (ROOT/'VERSION').read_text(encoding='utf-8').strip()
     compose = (ROOT/'docker-compose.yml').read_text(encoding='utf-8')
     chart = json.loads((ROOT/'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert version == '7.0.31'
+    assert version == '7.0.32'
     assert f'version: "{version}"' in compose
     assert compose.count(f'v={version}') == 2
     assert chart['application_version'] == version
