@@ -13802,4 +13802,46 @@ body.light-theme .prov-total-menu button.active{
 .settings-shortcut-btn svg{display:block!important;flex:0 0 19px!important;width:19px!important;height:19px!important;margin:auto!important;fill:none!important;stroke:currentColor!important;stroke-width:1.55!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 @media(max-width:700px){.settings-shortcut-btn{padding:7px!important}.settings-shortcut-btn svg{width:19px!important;height:19px!important;flex-basis:19px!important}}
 </style>
+
+
+<style id="v7-0-34-mobile-landscape-actions-grid">
+/* Celular em paisagem: distribui os quatro atalhos utilitários em uma única linha. */
+@media (min-width:761px) and (max-width:900px) and (orientation:landscape) and (pointer:coarse){
+  .top.mobile-header-menu-open .topright{
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    align-items:stretch!important;
+    justify-content:stretch!important;
+    gap:8px!important;
+    width:100%!important;
+  }
+  .top.mobile-header-menu-open .topright #updated{
+    grid-column:1/-1!important;grid-row:1!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    text-align:right!important;line-height:1.3!important;
+  }
+  .top.mobile-header-menu-open .topright #privacyToggle{grid-column:1!important;grid-row:2!important}
+  .top.mobile-header-menu-open .topright #themeToggle{grid-column:2!important;grid-row:2!important}
+  .top.mobile-header-menu-open .topright #favoritesShortcut{grid-column:3!important;grid-row:2!important}
+  .top.mobile-header-menu-open .topright #settingsShortcut{grid-column:4!important;grid-row:2!important}
+  /* Sobrescreve a largura fixa de 36px do cabeçalho tablet: cada botão ocupa sua coluna. */
+  .top.mobile-header-menu-open .topright>button.utility-btn{
+    display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    justify-self:stretch!important;width:100%!important;min-width:0!important;max-width:100%!important;
+    height:46px!important;min-height:46px!important;padding:8px!important;
+  }
+  .top.mobile-header-menu-open .topright>.primary{
+    grid-column:1/-1!important;grid-row:3!important;
+    width:100%!important;min-width:0!important;min-height:44px!important;
+    justify-self:stretch!important;white-space:nowrap!important;
+  }
+  .top.mobile-header-menu-open .topright>.logout-top-btn{
+    grid-column:1/-1!important;grid-row:4!important;
+    width:100%!important;min-width:0!important;min-height:44px!important;
+    justify-self:stretch!important;
+  }
+}
+</style>
+
 </body></html>

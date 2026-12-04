@@ -30,6 +30,7 @@ assert.equal(context.isCompact(),true,'landscape touch phone should use compact 
 viewport.innerWidth=1200;
 assert.equal(context.isCompact(),false,'desktop width should not use compact header');
 assert.match(html, /id="mobileHeaderMenuToggle"[^>]*aria-controls="topActions"/);
-assert.match(html, /onclick="closeMobileHeaderMenu\(\);openB3Import\(\)"/);
+assert.doesNotMatch(html.slice(html.indexOf('<header class=\"top\">'), html.indexOf('</header>', html.indexOf('<header class=\"top\">'))), /openB3Import/);
+assert.match(html, /onclick="openB3Import\(\)"/);
 assert.match(html, /onclick="closeMobileHeaderMenu\(\);openModal\('op'\)"/);
 console.log('Mobile header menu runtime checks passed.');
