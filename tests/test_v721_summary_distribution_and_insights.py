@@ -37,10 +37,11 @@ def test_fixed_income_is_excluded_from_profit_positions_and_highlights():
 
 def test_profit_card_hides_evaluated_percentage_and_diagnostic_counter_line():
     insights = HTML[HTML.index("function renderPositionInsights(rows){"):HTML.index("\nfunction toggleAssetGroup(", HTML.index("function renderPositionInsights(rows){"))]
-    card = insights[insights.index('<div class="insight-title">Posições no lucro'):insights.index('<div class="insight-title">Oportunidades de compra')]
+    card = insights[insights.index('<div class="insight-title">Posições da carteira'):insights.index('<div class="insight-title">Oportunidades de compra')]
     assert "${winners} de ${eligibleRows.length}" in card
     assert "% avaliado" not in card
-    assert "sem variação" not in card
+    assert "sem variação" in card
+    assert 'class="blue" onclick="openProfitPositionsModal(\'neutro\')"' in card
     assert "incompletos" not in card
 
 

@@ -4855,6 +4855,161 @@ def _reconcile_existing_pluggy_b3_duplicates():
     return removed
 
 
+
+_PLUGGY_VARIABLE_ASSET_TYPES = frozenset({'acao', 'fii', 'etf', 'bdr', 'stocks', 'internacional', 'reit', 'cripto'})
+
+
+def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, asset_type,
+                                                side, trade_date, quantity, price, costs,
+                                                amount, movement, description, now_text):
+    """Replace only confirmed same-day manual variable-income quantities with Pluggy data.
+
+    The manual rows remain untouched until a real BUY/SELL movement arrives from
+    Pluggy. Equal quantities are converted to the broker's confirmed operation;
+    a larger broker quantity is split into the confirmed manual portion plus
+    only the missing Pluggy quantity. Any manual excess remains manual.
+    """
+    kind = str(asset_type or '').strip().lower()
+    symbol = str(ticker or '').strip().upper()
+    op_side = str(side or '').strip().lower()
+    day = str(trade_date or '')[:10]
+    quantity = abs(float(quantity or 0))
+    price = abs(float(price or 0))
+    costs = max(0.0, float(costs or 0))
+    if (kind not in _PLUGGY_VARIABLE_ASSET_TYPES or not symbol or not day
+            or op_side not in ('compra', 'venda') or quantity <= 0 or price <= 0):
+        return None
+
+    candidates = db().execute(
+        """SELECT * FROM operacoes
+           WHERE UPPER(ticker)=? AND lower(tipo)=? AND lower(lado)=?
+             AND date(data)=? AND lower(COALESCE(status,''))='executada'
+           ORDER BY id""",
+        (symbol, kind, op_side, day)
+    ).fetchall()
+    manual_rows = []
+    for row in candidates:
+        raw_details = str(row['detalhes'] or '')
+        try:
+            details = json.loads(raw_details or '{}')
+        except (TypeError, ValueError):
+            details = {}
+        if not isinstance(details, dict):
+            details = {}
+        origin = str(details.get('origem') or '').strip().lower()
+        # Never consume another integration's records or an already confirmed
+        # Pluggy row. B3 has its own reconciliation rules and remains separate.
+        if origin and origin not in ('manual', 'lançamento manual', 'lancamento manual'):
+            continue
+        if details.get('pluggy_transaction_id') or 'pluggy' in raw_details.lower():
+            continue
+        normalized_details = unicodedata.normalize('NFKD', raw_details).encode('ascii', 'ignore').decode('ascii').lower()
+        if 'importacao b3' in normalized_details or 'b3_import' in normalized_details:
+            continue
+        row_data = dict(row)
+        row_data['_details_obj'] = details
+        manual_rows.append(row_data)
+
+    if not manual_rows:
+        return None
+
+    manual_quantity = sum(max(0.0, float(row.get('quantidade') or 0)) for row in manual_rows)
+    tolerance = max(0.000001, quantity * 0.000001)
+    if manual_quantity <= tolerance:
+        return None
+
+    now_iso = str(now_text or datetime.now(TZ).isoformat(timespec='seconds'))
+    execution_text = day + 'T10:00:00-03:00'
+    base_details = {
+        'origem': 'Pluggy',
+        'pluggy_transaction_id': str(external_id),
+        'item_id': str(item_id),
+        'descricao': str(description or movement.get('type') or ''),
+        'valor_bruto': float(amount or (quantity * price)),
+        'valor_liquido': float(movement.get('netAmount') or amount or (quantity * price)),
+        'corretagem_despesas': costs,
+        'numero_nota': movement.get('brokerageNumber'),
+        'confirmacao_lancamento_manual': True,
+        'data_confirmacao': now_iso,
+    }
+
+    canonical = manual_rows[0]
+    canonical_id = int(canonical['id'])
+    matched_ratio = min(1.0, manual_quantity / quantity)
+    matched_costs = round(costs * matched_ratio, 2)
+
+    if manual_quantity + tolerance < quantity:
+        # The broker confirms more shares than the user entered. Convert the
+        # manual portion to Pluggy data and import only the missing quantity.
+        matched_details = dict(base_details)
+        matched_details['valor_bruto'] = round(float(base_details['valor_bruto']) * matched_ratio, 2)
+        matched_details['valor_liquido'] = round(float(base_details['valor_liquido']) * matched_ratio, 2)
+        matched_details['corretagem_despesas'] = matched_costs
+        db().execute(
+            """UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,data=?,custos=?,
+               status='executada',data_execucao=?,detalhes=? WHERE id=?""",
+            (symbol, kind, op_side, manual_quantity, price, day, matched_costs,
+             execution_text, json.dumps(matched_details, ensure_ascii=False), canonical_id)
+        )
+        for row in manual_rows[1:]:
+            db().execute('DELETE FROM operacoes WHERE id=?', (int(row['id']),))
+        missing_quantity = max(0.0, quantity - manual_quantity)
+        missing_costs = max(0.0, round(costs - matched_costs, 2))
+        if missing_quantity > tolerance:
+            missing_details = dict(base_details)
+            missing_details['valor_bruto'] = round(float(base_details['valor_bruto']) - float(matched_details['valor_bruto']), 2)
+            missing_details['valor_liquido'] = round(float(base_details['valor_liquido']) - float(matched_details['valor_liquido']), 2)
+            missing_details['corretagem_despesas'] = missing_costs
+            missing_details['pluggy_transaction_part'] = 'quantidade_faltante'
+            db().execute(
+                """INSERT INTO operacoes
+                   (ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (symbol, kind, op_side, missing_quantity, price, day, missing_costs,
+                 'executada', day, execution_text,
+                 json.dumps(missing_details, ensure_ascii=False))
+            )
+    else:
+        # The manual quantity is equal to or larger than the broker's confirmed
+        # movement. Convert the matched portion and preserve any excess as manual.
+        remaining_to_confirm = quantity
+        manual_remainders = []
+        for row in manual_rows:
+            row_quantity = max(0.0, float(row.get('quantidade') or 0))
+            row_costs = max(0.0, float(row.get('custos') or 0))
+            consumed = min(row_quantity, remaining_to_confirm)
+            leftover = max(0.0, row_quantity - consumed)
+            remaining_to_confirm = max(0.0, remaining_to_confirm - consumed)
+            if leftover > tolerance:
+                fraction = leftover / row_quantity if row_quantity else 0.0
+                manual_remainders.append({
+                    'ticker': row['ticker'], 'tipo': row['tipo'], 'lado': row['lado'],
+                    'quantidade': leftover, 'preco': row['preco'], 'data': row['data'],
+                    'custos': round(row_costs * fraction, 2), 'status': row['status'],
+                    'data_registro': row['data_registro'], 'data_execucao': row['data_execucao'],
+                    'detalhes': json.dumps(row['_details_obj'], ensure_ascii=False),
+                })
+
+        db().execute(
+            """UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,data=?,custos=?,
+               status='executada',data_execucao=?,detalhes=? WHERE id=?""",
+            (symbol, kind, op_side, quantity, price, day, costs, execution_text,
+             json.dumps(base_details, ensure_ascii=False), canonical_id)
+        )
+        for row in manual_rows[1:]:
+            db().execute('DELETE FROM operacoes WHERE id=?', (int(row['id']),))
+        for remainder in manual_remainders:
+            db().execute(
+                """INSERT INTO operacoes
+                   (ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (remainder['ticker'], remainder['tipo'], remainder['lado'], remainder['quantidade'],
+                 remainder['preco'], remainder['data'], remainder['custos'], remainder['status'],
+                 remainder['data_registro'], remainder['data_execucao'], remainder['detalhes'])
+            )
+
+    return canonical_id
+
 def _pluggy_import_investment_transaction(item_id, investment, movement, now_text):
     external_id = str(movement.get('id') or '').strip()
     if not external_id:
@@ -4874,27 +5029,33 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
         price = unit_value if unit_value > 0 else (amount / qty if qty else 0)
         asset_type = _refine_pluggy_asset_type(investment)
         costs = _pluggy_expenses_total(movement)
-        # Match manual/B3 entries before inserting. A small tolerance handles
-        # rounding differences between the broker and the spreadsheet export.
-        # A B3 e a Pluggy podem registrar a mesma execução com pequena diferença
-        # de data (negociação/liquidação) e arredondamento do preço unitário.
-        # Exigimos ticker, lado, quantidade e valor financeiro próximos para evitar
-        # associar operações diferentes do mesmo ativo.
         amount_for_match = amount if amount > 0 else qty * price
-        existing = db().execute(
-            """SELECT id FROM operacoes
+        manual_match_id = _pluggy_reconcile_variable_manual_operation(
+            item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
+            costs, amount_for_match, movement, description, now_text
+        )
+        existing = None
+        if manual_match_id is None:
+            # The new manual reconciliation is exact-day and variable-income
+            # only. Preserve the legacy tolerance for B3 imports and other asset
+            # classes, but never auto-match a variable-income manual row from a
+            # different day.
+            legacy_sql = """SELECT id FROM operacoes
                WHERE UPPER(ticker)=? AND lower(lado)=?
                  AND date(data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
                  AND ABS(quantidade-?)<=?
-                 AND (
-                   ABS(preco-?)<=0.03 OR
-                   ABS((quantidade*preco)-?)<=MAX(1.00,?*0.01)
-                 )
-               ORDER BY ABS(julianday(data)-julianday(?)), id LIMIT 1""",
-            (ticker, side, trade_date, trade_date, qty, max(0.00001, qty * 0.001),
-             price, amount_for_match, amount_for_match, trade_date)
-        ).fetchone()
-        if existing:
+                 AND (ABS(preco-?)<=0.03 OR ABS((quantidade*preco)-?)<=MAX(1.00,?*0.01))"""
+            legacy_params = [ticker, side, trade_date, trade_date, qty, max(0.00001, qty * 0.001),
+                             price, amount_for_match, amount_for_match]
+            if asset_type in _PLUGGY_VARIABLE_ASSET_TYPES:
+                legacy_sql += " AND detalhes LIKE '%Importação B3%'"
+            legacy_sql += ' ORDER BY ABS(julianday(data)-julianday(?)), id LIMIT 1'
+            legacy_params.append(trade_date)
+            existing = db().execute(legacy_sql, legacy_params).fetchone()
+        if manual_match_id is not None:
+            imported_operation_id = int(manual_match_id)
+            state = 'matched_existing'
+        elif existing:
             imported_operation_id = int(existing['id'])
             state = 'matched_existing'
         else:

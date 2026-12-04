@@ -49,7 +49,7 @@ def test_portfolio_highlights_rank_by_variation_without_dividends():
     assert "sort((a,b)=>appreciationPct(b)-appreciationPct(a))" in insights
     assert "Rentabilidade desde a primeira compra" not in insights
     assert "Variação do capital investido" in insights
-    assert "positionReturnPercentage(item)" in insights
+    assert "const totalReturnPct=item=>profitPositionReturnPct(item);" in insights
 
 
 def test_fixed_income_operations_asset_column_is_left_aligned_like_other_asset_groups():

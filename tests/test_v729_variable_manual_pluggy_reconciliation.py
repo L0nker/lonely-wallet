@@ -1,0 +1,164 @@
+"""Focused tests for manual -> Pluggy reconciliation on variable-income assets."""
+from __future__ import annotations
+
+import ast
+import json
+import sqlite3
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / 'app' / 'main.py').read_text(encoding='utf-8')
+HTML = (ROOT / 'app' / 'templates' / 'index.html').read_text(encoding='utf-8')
+
+
+def _load_helper(connection):
+    tree = ast.parse(SOURCE)
+    node = next(
+        n for n in tree.body
+        if isinstance(n, ast.FunctionDef) and n.name == '_pluggy_reconcile_variable_manual_operation'
+    )
+    namespace = {
+        'db': lambda: connection,
+        'json': json,
+        'datetime': datetime,
+        'TZ': None,
+        'unicodedata': unicodedata,
+        '_PLUGGY_VARIABLE_ASSET_TYPES': frozenset({'acao', 'fii', 'etf', 'bdr', 'stocks', 'internacional', 'reit', 'cripto'}),
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), '<pluggy-variable-reconcile>', 'exec'), namespace)
+    return namespace[node.name]
+
+
+class TestVariableManualPluggyReconciliationTests:
+    def setup_method(self):
+        self.con = sqlite3.connect(':memory:')
+        self.con.row_factory = sqlite3.Row
+        self.con.execute('''CREATE TABLE operacoes(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT, tipo TEXT, lado TEXT,
+            quantidade REAL, preco REAL, data TEXT, custos REAL, status TEXT,
+            data_registro TEXT, data_execucao TEXT, detalhes TEXT
+        )''')
+        self.reconcile = _load_helper(self.con)
+
+    def teardown_method(self):
+        self.con.close()
+
+    def add_manual(self, quantity, price=3.38, costs=0.0, ticker='KLBN4', asset_type='acao',
+                   side='compra', day='2026-11-29', status='executada', details='{}'):
+        cur = self.con.execute(
+            '''INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,
+               data_registro,data_execucao,detalhes) VALUES(?,?,?,?,?,?,?,?,?,?,?)''',
+            (ticker, asset_type, side, quantity, price, day, costs, status, day,
+             day + 'T10:00:00-03:00', details),
+        )
+        self.con.commit()
+        return cur.lastrowid
+
+    def reconcile_one(self, external_id, quantity, price=3.40, costs=0.62,
+                      asset_type='acao', ticker='KLBN4', side='compra', day='2026-11-29'):
+        movement = {'id': external_id, 'type': 'BUY' if side == 'compra' else 'SELL',
+                    'quantity': quantity, 'value': price, 'amount': quantity * price,
+                    'tradeDate': day, 'description': 'Buy'}
+        return self.reconcile('item-1', external_id, ticker, asset_type, side, day,
+                              quantity, price, costs, quantity * price, movement,
+                              'Buy', '2026-12-04T10:00:00-03:00')
+
+    def test_equal_quantity_converts_manual_row_to_confirmed_pluggy_record_and_corrects_price(self):
+        manual_id = self.add_manual(31, price=3.38, costs=0.31)
+        matched = self.reconcile_one('pluggy-equal', 31, price=3.40, costs=0.62)
+        assert matched == manual_id
+        rows = self.con.execute('SELECT * FROM operacoes ORDER BY id').fetchall()
+        assert len(rows) == 1
+        row = rows[0]
+        details = json.loads(row['detalhes'])
+        assert row['quantidade'] == 31
+        assert row['preco'] == 3.40
+        assert row['custos'] == 0.62
+        assert details['origem'] == 'Pluggy'
+        assert details['pluggy_transaction_id'] == 'pluggy-equal'
+        assert details['confirmacao_lancamento_manual'] is True
+
+    def test_pluggy_greater_quantity_imports_only_missing_units(self):
+        manual_id = self.add_manual(30, price=3.38, costs=0.30)
+        matched = self.reconcile_one('pluggy-more', 31, price=3.40, costs=0.62)
+        assert matched == manual_id
+        rows = self.con.execute('SELECT * FROM operacoes ORDER BY id').fetchall()
+        assert len(rows) == 2
+        assert sum(float(row['quantidade']) for row in rows) == 31
+        assert all(row['preco'] == 3.40 for row in rows)
+        assert sorted(round(float(row['quantidade']), 6) for row in rows) == [1.0, 30.0]
+        assert all(json.loads(row['detalhes'])['origem'] == 'Pluggy' for row in rows)
+        plugin_parts = sorted((float(row['quantidade']), json.loads(row['detalhes'])) for row in rows)
+        missing_part = next(details for quantity, details in plugin_parts if quantity == 1.0)
+        matched_part = next(details for quantity, details in plugin_parts if quantity == 30.0)
+        assert missing_part['valor_bruto'] == 3.4
+        assert matched_part['valor_bruto'] == 102.0
+
+    def test_pluggy_smaller_quantity_preserves_unmatched_manual_remainder(self):
+        manual_id = self.add_manual(31, price=3.38, costs=0.62)
+        matched = self.reconcile_one('pluggy-partial', 30, price=3.40, costs=0.60)
+        assert matched == manual_id
+        rows = self.con.execute('SELECT * FROM operacoes ORDER BY id').fetchall()
+        assert len(rows) == 2
+        plugin = next(row for row in rows if json.loads(row['detalhes']).get('origem') == 'Pluggy')
+        manual = next(row for row in rows if json.loads(row['detalhes']).get('origem') != 'Pluggy')
+        assert plugin['quantidade'] == 30
+        assert plugin['preco'] == 3.40
+        assert manual['quantidade'] == 1
+        assert manual['preco'] == 3.38
+
+    def test_split_same_day_pluggy_movements_reconcile_one_manual_aggregate(self):
+        self.add_manual(31)
+        first = self.reconcile_one('pluggy-split-30', 30, price=3.40, costs=0.60)
+        second = self.reconcile_one('pluggy-split-1', 1, price=3.40, costs=0.02)
+        assert first is not None and second is not None and first != second
+        rows = self.con.execute('SELECT * FROM operacoes ORDER BY id').fetchall()
+        assert len(rows) == 2
+        assert sum(float(row['quantidade']) for row in rows) == 31
+        assert all(json.loads(row['detalhes'])['origem'] == 'Pluggy' for row in rows)
+
+    def test_rule_is_not_applied_to_fixed_income_other_dates_other_sides_or_scheduled_rows(self):
+        fixed_id = self.add_manual(10, asset_type='renda_fixa')
+        date_id = self.add_manual(10, ticker='VALE3', day='2026-11-28')
+        side_id = self.add_manual(10, ticker='PETR4', side='venda')
+        scheduled_id = self.add_manual(10, ticker='ABEV3', status='agendada')
+        self.assert_no_match(fixed_id, 'renda_fixa')
+        self.assert_no_match(date_id, 'acao', ticker='VALE3')
+        self.assert_no_match(side_id, 'acao', ticker='PETR4')
+        self.assert_no_match(scheduled_id, 'acao', ticker='ABEV3')
+        assert self.con.execute('SELECT COUNT(*) FROM operacoes').fetchone()[0] == 4
+
+    def assert_no_match(self, _row_id, asset_type, ticker='KLBN4'):
+        result = self.reconcile_one('pluggy-nomatch-' + ticker + asset_type, 10,
+                                    asset_type=asset_type, ticker=ticker)
+        assert result is None
+
+
+def test_profit_positions_uses_exact_meus_ativos_percent_fields_and_blue_neutral_state():
+    assert 'function profitPositionReturnPct(item){' in HTML
+    helper = HTML[HTML.index('function profitPositionReturnPct(item){'):HTML.index('function isVariableQuotedPosition(item){')]
+    assert 'item.lucro_pct' in helper
+    assert 'function profitPositionVariationPct(item){' in helper
+    assert 'item.variacao_pct' in helper
+    assert "return rows.filter(item=>{\n  const value=profitPositionReturnPct(item);" in HTML
+    assert "return Math.abs(value)<=0.000001;" in HTML
+    assert "profitPositionTone(value){return value>0.000001?'positive':value< -0.000001?'negative':'neutral';}" in HTML
+    assert 'class="value-pill ${variationTone}' in HTML
+    assert 'class="value-pill ${profitabilityTone}' in HTML
+    assert '.value-pill.neutral{' in HTML
+    assert '<span class="neutral" style="width:${neutralPct}%"></span>' in HTML
+    assert "openProfitPositionsModal('neutro')" in HTML
+
+
+def test_pluggy_variable_manual_reconciliation_is_called_only_after_real_buy_or_sell_confirmation():
+    importer = SOURCE[SOURCE.index('def _pluggy_import_investment_transaction('):SOURCE.index('def _pluggy_sync_interval(')]
+    assert "if movement_type in ('BUY', 'SELL') and ticker and trade_date and qty > 0:" in importer
+    assert '_pluggy_reconcile_variable_manual_operation(' in importer
+    helper = SOURCE[SOURCE.index('def _pluggy_reconcile_variable_manual_operation('):SOURCE.index('def _pluggy_import_investment_transaction(')]
+    assert "'renda_fixa'" not in helper.split('_PLUGGY_VARIABLE_ASSET_TYPES', 1)[-1].split('def _pluggy_reconcile_variable_manual_operation', 1)[0]
+    assert "date(data)=?" in helper
+    assert "status='executada'" in helper
+    assert "details.get('pluggy_transaction_id')" in helper
+    assert "details['origem']" not in helper

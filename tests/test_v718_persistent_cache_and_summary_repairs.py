@@ -121,7 +121,7 @@ def test_profit_and_highlight_insights_consider_all_classes_but_only_verified_re
     assert 'const countableRows=eligibleRows.filter' in insights
     assert 'const sorted=eligibleRows.filter' in insights
     assert '${winners} de ${eligibleRows.length}' in insights
-    assert 'Renda Fixa não participa deste indicador.' in insights
+    assert 'excluindo Renda Fixa.' in insights
     assert 'sem variação ·' not in insights
     assert "const distributionConfigured=(distributionItems||[]).some" in insights
     assert 'valuation confiáveis' in insights
