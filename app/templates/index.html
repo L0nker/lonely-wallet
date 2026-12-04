@@ -4176,6 +4176,42 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 }
 </style>
 
+
+<style id="v7-0-29-patrimony-overview-match-category-panels">
+/* v7.0.29: a consolidação usa as mesmas proporções, tamanho de gráfico e eixo da legenda dos painéis por classe. */
+@media (min-width: 1360px) {
+  .patrimony-overview {
+    grid-template-columns: minmax(230px, .9fr) minmax(260px, 1.1fr) !important;
+    gap: 24px !important;
+    align-items: center !important;
+  }
+  .patrimony-overview-chart {
+    height: 245px !important;
+    max-width: 360px !important;
+    width: 100% !important;
+  }
+  .patrimony-overview-list {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  #allocationList .patrimony-class-row {
+    grid-template-columns: minmax(120px, 1fr) auto minmax(70px, 100px) !important;
+    gap: 12px !important;
+    padding: 8px 2px !important;
+  }
+}
+
+/* Três itens por coluna precisam de espaço real, sem comprimir os pills. */
+.position-insights .insight-ranking-split {
+  min-height: 142px !important;
+}
+@media (max-width: 560px) {
+  .position-insights .insight-ranking-split {
+    min-height: 142px !important;
+  }
+}
+</style>
+
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -4963,10 +4999,10 @@ function renderPositionInsights(rows){
  const positivePct=countableRows.length?(winners/countableRows.length)*100:0;
  const sorted=eligibleRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&appreciationPct(item)!==null)
   .slice().sort((a,b)=>appreciationPct(b)-appreciationPct(a));
- const bestCount=sorted.length>=3?2:Math.min(1,sorted.length);
+ const bestCount=Math.min(3,sorted.length);
  const bestPositions=sorted.slice(0,bestCount);
  const selectedBest=new Set(bestPositions);
- const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);
+ const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,3);
  const renderPositionHighlight=item=>{
   const value=appreciationPct(item),positive=value>=0;
   const signClass=positive?'positive':'negative';
