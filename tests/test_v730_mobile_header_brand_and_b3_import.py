@@ -9,7 +9,10 @@ def test_mobile_header_uses_compact_icon_and_menu_keeps_all_requested_actions():
     assert 'id="mobileHeaderMenuToggle"' in header
     assert header.index('id="mobileHeaderMenuToggle"') < header.index('class="brand-logo"')
     assert 'class="brand-icon"' in header
-    assert 'mobile-menu-only-b3-import' in header
+    assert 'Importar tabela da B3' not in header
+    assert 'id="settingsShortcut"' in header
+    assert 'data-tooltip="Configurações"' in header
+    assert 'cursor:help' not in header
     assert 'onclick="closeMobileHeaderMenu();openModal(\'op\')"' in header
     assert 'onclick="closeMobileHeaderMenu();securityLogout()"' in header
     assert 'id="themeToggle"' in header
@@ -27,7 +30,7 @@ def test_b3_import_button_is_on_launchings_page_before_b3_import_manager():
     page = HTML[HTML.index('id="page-lancamentos"'):HTML.index('id="page-', HTML.index('id="page-lancamentos"') + 10)]
     assert 'onclick="openB3Import()">⇧ Importar tabela da B3</button>' in page
     assert page.index('onclick="openB3Import()">⇧ Importar tabela da B3</button>') < page.index('onclick="openB3ImportsManager()">▤ Editar importações da B3</button>')
-    assert 'mobile-menu-only-b3-import' in HTML
+    assert 'mobile-menu-only-b3-import' not in HTML
 
 
 def test_positions_bar_is_a_two_color_gradient_with_no_third_segment():

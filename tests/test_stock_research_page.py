@@ -41,19 +41,28 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertIn('@media(max-width:380px)', css)
         self.assertIn(':focus-visible', css)
 
-    def test_other_pages_remain_in_navigation(self):
+    def test_pages_are_grouped_under_rankings_and_settings_navigation(self):
         nav = HTML[HTML.index('<nav class="nav"'):HTML.index('</nav>', HTML.index('<nav class="nav"')) + 6]
-        for page in ('resumo', 'proventos', 'patrimonio', 'lancamentos', 'distribuicao', 'rankings', 'indices', 'moedas', 'commodities', 'apis', 'seguranca'):
+        for page in ('resumo', 'proventos', 'patrimonio', 'lancamentos', 'distribuicao', 'rankings'):
             self.assertIn(f'data-page="{page}"', nav)
-        self.assertNotIn('data-page="favoritos"', nav)
-        self.assertNotIn('data-page="calculadora"', nav)
+        for retired in ('indices', 'moedas', 'commodities', 'apis', 'seguranca'):
+            self.assertNotIn(f'data-page="{retired}"', nav)
+        tabs = HTML[HTML.index('<div class="market-workspace-tabs"'):HTML.index('</div>', HTML.index('<div class="market-workspace-tabs"'))]
+        ordered = ['data-market-workspace-tab="rankings"', 'data-market-workspace-tab="commodities"',
+                   'data-market-workspace-tab="moedas"', 'data-market-workspace-tab="indices"']
+        self.assertEqual([tabs.index(item) for item in ordered], sorted(tabs.index(item) for item in ordered))
+        self.assertIn('id="settingsShortcut"', HTML)
         self.assertIn('id="favoritesShortcut"', HTML)
         self.assertNotIn('id="calculatorShortcut"', HTML)
         self.assertIn('favorites-calculator-shortcut', HTML)
+        self.assertIn('id="settingsApiSection"', HTML)
 
-    def test_old_asset_query_does_not_break_page_fallback(self):
+    def test_old_asset_and_page_queries_redirect_to_current_workspaces(self):
         self.assertIn("const legacyCalculatorRoute=name==='calculadora';if(legacyCalculatorRoute)name='favoritos';", HTML)
-        self.assertIn("const initialPage=new URLSearchParams(window.location.search).get('page');if(initialPage==='calculadora')showPage('calculadora','none');else if(initialPage&&document.getElementById('page-'+initialPage))showPage(initialPage,'none');", HTML)
+        self.assertIn("const legacySettingsRoute=['apis','configuracoes'].includes(name)", HTML)
+        self.assertIn("if(['commodities','moedas','indices'].includes(name))", HTML)
+        self.assertIn("const legacyPages=new Set(['calculadora','apis','configuracoes','commodities','moedas','indices'])", HTML)
+        self.assertIn("window.history.replaceState({page:name,market:legacyMarketRoute||''},'',canonicalTarget)", HTML)
 
     def test_readme_and_version_metadata_describe_the_shortcut(self):
         version = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()

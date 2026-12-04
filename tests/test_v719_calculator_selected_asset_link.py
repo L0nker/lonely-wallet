@@ -7,7 +7,7 @@ HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
 
 def test_automatic_calculator_selected_asset_name_links_to_investidor10_without_tooltip():
     helper = HTML[HTML.index("function setCalculatorSelectedAssetName(method)"):
-                  HTML.index("function calculateBazin()")]
+                  HTML.index("const calculatorAutoState=")]
     assert "investidor10AssetUrl(selected.ticker,selected.tipo)" in helper
     assert "target='_blank'" in helper
     assert "rel='noopener noreferrer'" in helper

@@ -4,14 +4,16 @@ ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
 
-def test_mobile_header_has_three_dot_list_menu_before_logo_and_six_actions():
+def test_mobile_header_has_three_dot_list_menu_before_logo_and_settings_instead_of_b3():
     header = HTML[HTML.index('<header class="top"'):HTML.index('</header>', HTML.index('<header class="top"'))]
     assert header.index('id="mobileHeaderMenuToggle"') < header.index('class="brand-logo"')
     assert 'aria-controls="topActions"' in header
     assert 'id="topActions"' in header
+    assert 'openB3Import()' not in header
+    assert 'data-tooltip="Configurações"' in header
     for action in (
         'togglePrivacy()', 'toggleTheme()', "showPage('favoritos')",
-        'openB3Import()', "openModal('op')", 'securityLogout()'
+        "showPage('seguranca')", "openModal('op')", 'securityLogout()'
     ):
         assert action in header
         assert 'closeMobileHeaderMenu();' + action in header

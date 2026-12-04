@@ -52,9 +52,10 @@ A interface web é responsiva e pode ser aberta pelo navegador do celular ou tab
 
 ### Navegação
 
-- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, APIs e Configurações. O atalho Investidor10 fica ao lado do seletor de carteira.
-- Em telas mobile, o cabeçalho mostra somente o ícone da carteira. O botão de menu agrupa privacidade, tema claro/escuro, Favoritos, importação da B3, novo lançamento e saída; a mesma interação funciona em retrato e em paisagem em celulares com tela sensível ao toque.
-- Na página Lançamentos, a ação **Importar tabela da B3** fica ao lado de **Editar importações da B3**, mantendo a importação acessível também pelo menu compacto mobile.
+- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição e Rankings. Dentro de **Rankings**, as abas de mercado aparecem nesta ordem: Rankings, Commodities, Moedas e Índices. O atalho Investidor10 fica ao lado do seletor de carteira.
+- Em telas mobile, o cabeçalho mostra somente o ícone da carteira. O botão de menu agrupa privacidade, tema claro/escuro, Favoritos, Configurações, novo lançamento e saída; a mesma interação funciona em retrato e em paisagem em celulares com tela sensível ao toque.
+- A engrenagem **Configurações** abre a página que reúne primeiro **Integrações e APIs** e, em seguida, as opções da conta, PIN e usuários. No desktop, o atalho fica imediatamente à esquerda de **Sair**.
+- Na página **Lançamentos**, a ação **Importar tabela da B3** fica ao lado de **Editar importações da B3**; a importação não ocupa mais uma posição no menu de ações do cabeçalho.
 - Os painéis e indicadores passam para uma ou duas colunas conforme a largura disponível.
 
 ### Tabelas
@@ -107,9 +108,10 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 | **Lançamentos** | Cadastro, edição, exclusão e exportação de compras e vendas. |
 | **Importação B3** | Prévia, importação e gerenciamento de lotes de planilhas `.xlsx` exportadas pela B3. |
 | **Distribuição** | Definição de percentuais-alvo e comparação com a composição atual. |
+| **Rankings** | Rankings públicos do Investidor10 e abas de mercado para Commodities, Moedas e Índices. |
+| **Favoritos e calculadoras automáticas** | Acompanhamento de ativos favoritos e consulta automática dos métodos Bazin e Graham, conforme cobertura das fontes. |
+| **Configurações** | Página unificada com Integrações e APIs primeiro, seguida de conta, PIN, permissões e usuários. |
 | **Atalho Investidor10** | Acesso direto ao site oficial do Investidor10 em nova aba, ao lado do seletor Minha Carteira. |
-| **Integrações e APIs** | Configuração de credenciais, provedores de mercado e conexões Pluggy. |
-| **Segurança** | Usuários com username + PIN, cadastro controlado de contas, alteração de usuário/PIN e bloqueio da sessão. |
 | **Carteiras personalizadas** | Até três carteiras por usuário, com dados financeiros e conexões bancárias Pluggy independentes; credenciais de API compartilhadas entre carteiras do mesmo usuário. |
 
 ### Classes de ativos
@@ -475,9 +477,9 @@ Na página **Distribuição**, defina o percentual ideal para cada classe. O apl
 - Salve as alterações para persistir a alocação planejada.
 - Alterar percentuais-alvo não compra, vende ou movimenta ativos.
 
-### 7. Integrações e APIs
+### 7. Configurações e Integrações e APIs
 
-A página **Integrações e APIs** contém a Pluggy e os provedores de mercado/indicadores.
+A página **Configurações** reúne as integrações e as opções da conta. A primeira seção é **Integrações e APIs**, com a Pluggy e os provedores de mercado/indicadores; abaixo dela ficam os controles de conta, PIN e gerenciamento de usuários. Não há mais uma página independente de APIs na navegação principal.
 
 O painel visual de **Consumo das APIs** permanece removido para simplificar a interface. O backend continua mantendo cache, intervalos, pausas e mecanismos de controle de requisições. A remoção do painel não desativa os provedores.
 
@@ -493,7 +495,7 @@ Não informe senha da corretora, senha bancária, código de autenticação ou c
 
 ### 8. Segurança
 
-Na página **Segurança** é possível:
+Na seção de configurações da conta, abaixo de **Integrações e APIs**, é possível:
 
 - consultar o username da conta atual;
 - Master pode criar Usuários comuns e Admins; Admin pode criar somente Usuários comuns;
@@ -503,7 +505,7 @@ Na página **Segurança** é possível:
 - excluir a própria conta, respeitando o fluxo especial de transferência do Master;
 - verificar que o PIN é obrigatório.
 
-O botão **Sair** fica no cabeçalho, ao lado de **Adicionar lançamento**, para permitir o bloqueio imediato sem navegar até Configurações.
+O botão **Configurações** usa uma engrenagem no cabeçalho e fica imediatamente à esquerda de **Sair** no desktop. No menu mobile, a mesma engrenagem aparece ao lado de Favoritos. O botão **Sair** permanece disponível nesse menu e no cabeçalho desktop.
 
 O bloqueio automático é aplicado após 30 minutos sem atividade. O PIN é sempre obrigatório.
 
@@ -515,7 +517,7 @@ A Pluggy é a integração Open Finance principal do Lonely Wallet. O fluxo atua
 
 1. Crie/acesse sua conta no [Dashboard da Pluggy](https://dashboard.pluggy.ai/).
 2. Obtenha o **Client ID** e o **Client Secret** da aplicação Pluggy.
-3. Na página **Integrações e APIs**, abra o cartão Pluggy.
+3. Em **Configurações**, abra a primeira seção, **Integrações e APIs**, e selecione o cartão Pluggy.
 4. Informe Client ID e Client Secret e clique em **Salvar credenciais**.
 5. Abra o [MeuPluggy](https://meu.pluggy.ai/) e conecte a instituição financeira seguindo o fluxo disponibilizado pela Pluggy.
 6. No Dashboard/área de conexões, copie o `itemId` correspondente à conexão criada.

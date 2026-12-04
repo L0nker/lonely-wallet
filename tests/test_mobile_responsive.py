@@ -20,7 +20,7 @@ def test_mobile_navigation_is_single_row_and_touch_scrollable():
     assert '.nav {' in MOBILE_CSS
     assert 'flex-wrap: nowrap !important' in MOBILE_CSS
     assert 'overflow-x: auto !important' in MOBILE_CSS
-    for page in ('resumo', 'proventos', 'patrimonio', 'lancamentos', 'distribuicao', 'apis', 'seguranca'):
+    for page in ('resumo', 'proventos', 'patrimonio', 'lancamentos', 'distribuicao', 'rankings'):
         assert f'data-page="{page}"' in HTML
 
 
@@ -40,8 +40,11 @@ def test_mobile_modal_and_form_controls_are_touch_friendly():
 
 
 def test_mobile_styles_preserve_all_application_pages_and_integrations():
-    for page in ('page-resumo', 'page-proventos', 'page-patrimonio', 'page-distribuicao', 'page-lancamentos', 'page-apis', 'page-seguranca'):
+    for page in ('page-resumo', 'page-proventos', 'page-patrimonio', 'page-distribuicao', 'page-lancamentos', 'page-rankings', 'page-seguranca'):
         assert f'id="{page}"' in HTML
+    settings = HTML[HTML.index('id="page-seguranca"'):]
+    assert 'id="settingsApiSection"' in settings
+    assert settings.index('id="settingsApiSection"') < settings.index('<h1>Configurações</h1>')
     assert 'id="apiPluggyGrid"' in HTML
     assert 'id="apiProvidersGrid"' in HTML
 

@@ -100,51 +100,55 @@ def test_favorite_indicator_results_prioritize_investidor10_metrics():
     assert "_favorite_number(investidor10_metrics.get('liquidez_diaria'))" in block
 
 
-def test_calculator_is_embedded_in_favorites_and_keeps_two_separate_methods():
+def test_favorites_calculator_contains_only_automatic_bazin_and_graham_methods():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
-    tokens = ['data-page="indices"', 'data-page="moedas"', 'data-page="commodities"']
-    positions = [nav.index(item) for item in tokens]
+    assert 'data-page="rankings"' in nav
+    assert 'data-page="indices"' not in nav and 'data-page="moedas"' not in nav and 'data-page="commodities"' not in nav
+    market_tabs = block_after(HTML, '<div class="market-workspace-tabs"', '</div>')
+    tokens = ['data-market-workspace-tab="rankings"', 'data-market-workspace-tab="commodities"',
+              'data-market-workspace-tab="moedas"', 'data-market-workspace-tab="indices"']
+    positions = [market_tabs.index(item) for item in tokens]
     assert positions == sorted(positions)
-    assert 'data-page="calculadora"' not in nav
-    assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' not in HTML and 'favorites-calculator-shortcut' in HTML
+    assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' not in HTML
     assert 'id="page-calculadora"' not in HTML
     assert 'function openCalculatorInFavorites(' in HTML and 'openFavoriteAssetInCalculator' in HTML
-    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-apis"')
-    assert 'Método Bazin' in page
-    assert 'Fórmula de Benjamin Graham' in page
-    assert 'bazinDividends' in page and 'bazinYield' in page
-    assert 'grahamLpa' in page and 'grahamVpa' in page
+    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-seguranca"')
+    assert 'Método Bazin' in page and 'Fórmula de Benjamin Graham' in page
     assert 'id="bazinAutoPanel"' in page and 'id="grahamAutoPanel"' in page
-    bazin_section = block_after(page, 'aria-labelledby="bazinTitle">', '</section>')
-    graham_section = block_after(page, 'aria-labelledby="grahamTitle">', '</section>')
-    assert bazin_section.index('id="bazinAutoPanel"') < bazin_section.index('class="valuation-formula"') < bazin_section.index('id="bazinDividends"')
-    assert graham_section.index('id="grahamAutoPanel"') < graham_section.index('class="valuation-formula"') < graham_section.index('id="grahamLpa"')
+    assert 'Calculadoras automáticas' in page
+    for retired in ('bazinDividends', 'bazinYield', 'bazinCurrentPrice', 'bazinResult', 'grahamLpa', 'grahamVpa', 'grahamCurrentPrice', 'grahamResult', 'valuation-formula', 'valuation-input-grid'):
+        assert retired not in page
     assert 'scheduleCalculatorAssetSearch' in page
     assert "calculadora:'Calculadora'" not in HTML and "favoritos:'Favoritos'" in HTML
 
 
-def test_bazin_uses_annual_average_dividends_and_editable_minimum_yield():
-    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-apis"')
-    bazin = block_after(HTML, 'function calculateBazin(){', 'function calculateGraham(){')
-    assert 'Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos' in page
-    assert 'DY mínimo exigido (%)' in page
-    assert 'minimumYield' in bazin
-    assert 'const ceiling=dividends/(minimumYield/100)' in bazin
-    assert 'período disponível' in page
+def test_automatic_bazin_uses_historical_annual_dividends_and_editable_six_percent_yield():
+    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-seguranca"')
+    calculation = block_after(HTML, 'function updateCalculatorAutomaticResult(method){', 'function prefillUnsupportedCalculatorAsset(')
+    assert 'id="bazinAutoYield"' in page and 'value="6" oninput="syncBazinAutoYield()"' in page
+    assert "const minimumYield=valuationInputNumber('bazinAutoYield')" in calculation
+    assert 'avg/(minimumYield/100)' in calculation
+    assert 'average_annual_dividend' in calculation
+    assert 'bazinDividends' not in page and 'bazinYield' not in page
+    assert 'dy_minimo' in HTML
+    assert 'Investidor10 é consultado primeiro' in page
 
 
-def test_graham_uses_classical_number_formula_and_rejects_nonpositive_inputs():
-    graham = block_after(HTML, 'function calculateGraham(){', '\n\nfunction updateDocumentIdentity(')
-    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-apis"')
-    assert 'Math.sqrt(22.5*lpa*vpa)' in graham
-    assert 'lpa<=0||vpa<=0' in graham
-    assert '√(22,5 × LPA × VPA)' in page
-    assert '22,5' in page
+def test_automatic_graham_uses_classical_number_formula_and_positive_source_fundamentals():
+    page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-seguranca"')
+    calculation = block_after(HTML, 'function updateCalculatorAutomaticResult(method){', 'function prefillUnsupportedCalculatorAsset(')
+    assert 'Math.sqrt(22.5*lpa*vpa)' in calculation
+    assert 'lpa>0&&vpa>0' in calculation
+    assert 'id="grahamAutoLpa"' in page and 'id="grahamAutoVpa"' in page
+    assert 'grahamLpa' not in page and 'grahamVpa' not in page
+    assert 'Preço justo automático' in page
+    assert 'Fórmula de Benjamin Graham' in page
 
 
-def test_calculator_inputs_accept_brazilian_decimal_comma():
-    helper = block_after(HTML, 'function valuationInputNumber(', 'function valuationMoney(')
+def test_automatic_calculator_threshold_accepts_brazilian_decimal_comma():
+    helper = block_after(HTML, 'function valuationInputNumber(', 'function syncBazinAutoYield(')
     assert "replace(',','.')" in helper
+    assert 'id="bazinAutoYield"' in HTML
     assert 'type="text" inputmode="decimal"' in HTML
 
 
@@ -180,9 +184,9 @@ def test_all_saved_favorite_cards_share_fixed_dimensions_and_long_names_are_abbr
 def test_release_metadata_for_v710_is_consistent():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.30'
-    assert 'version: "7.0.30"' in compose
-    assert compose.count('v=7.0.30') == 2
+    assert VERSION == '7.0.31'
+    assert 'version: "7.0.31"' in compose
+    assert compose.count('v=7.0.31') == 2
     assert status['application_version'] == VERSION
 
 

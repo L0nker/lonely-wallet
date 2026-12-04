@@ -25,7 +25,7 @@ def test_favorites_page_is_available_from_its_header_shortcut():
 
 
 def test_favorites_page_supports_search_by_equity_class_and_groups_saved_assets():
-    page = block_after(HTML, '<section id="page-favoritos"', '<section id="page-apis"')
+    page = block_after(HTML, '<section id="page-favoritos"', '<section id="page-seguranca"')
     for element_id in ('favoriteAssetType', 'favoriteSearchQuery', 'favoriteSearchResults', 'favoriteAssetGroups'):
         assert f'id="{element_id}"' in page
     for label in ('Ações', 'FIIs', 'ETFs', 'ETFs Internacionais', 'BDRs', 'Stocks', 'REITs', 'Criptomoedas'):
@@ -98,7 +98,7 @@ def test_quote_refresh_endpoint_is_read_only_and_uses_active_wallet_context():
 def test_release_metadata_is_v707_and_readme_remains_version_neutral():
     compose_version = f'version: "{VERSION}"'
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.30'
+    assert VERSION == '7.0.31'
     assert compose_version in COMPOSE
     assert COMPOSE.count(f'v={VERSION}') == 2
     assert chart['application_version'] == VERSION
@@ -131,7 +131,7 @@ def test_favorite_search_results_and_saved_cards_use_the_investidor10_name_link(
 
 
 def test_favorites_search_is_live_autocomplete_and_not_a_manual_only_search():
-    page = block_after(HTML, '<section id="page-favoritos"', '<section id="page-apis"')
+    page = block_after(HTML, '<section id="page-favoritos"', '<section id="page-seguranca"')
     assert 'oninput="scheduleFavoriteAssetSearch()"' in page
     assert 'onchange="scheduleFavoriteAssetSearch(0)"' in page
     assert 'id="favoriteSearchResults"' in page

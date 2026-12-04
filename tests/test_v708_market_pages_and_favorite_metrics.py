@@ -16,26 +16,32 @@ def block_after(text, start, end):
     return text[a:b]
 
 
-def test_indices_moedas_and_commodities_navigation_order_and_pages():
+def test_indices_moedas_and_commodities_live_as_ordered_tabs_inside_rankings():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
-    order = ['data-page="distribuicao"', 'data-page="indices"', 'data-page="moedas"',
-             'data-page="commodities"', 'data-page="apis"']
-    positions = [nav.index(token) for token in order]
+    assert 'data-page="rankings"' in nav
+    for retired in ('data-page="indices"', 'data-page="moedas"', 'data-page="commodities"', 'data-page="apis"'):
+        assert retired not in nav
+    tabs = block_after(HTML, '<div class="market-workspace-tabs"', '</div>')
+    order = ['data-market-workspace-tab="rankings"', 'data-market-workspace-tab="commodities"',
+             'data-market-workspace-tab="moedas"', 'data-market-workspace-tab="indices"']
+    positions = [tabs.index(token) for token in order]
     assert positions == sorted(positions)
-    assert 'data-page="favoritos"' not in nav and 'data-page="calculadora"' not in nav
+    assert 'id="marketWorkspace-commodities"' in HTML
+    assert 'id="marketWorkspace-moedas"' in HTML
+    assert 'id="marketWorkspace-indices"' in HTML
+    assert 'function setMarketWorkspaceTab(' in HTML
+    assert "if(['commodities','moedas','indices'].includes(name))" in HTML
     assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' not in HTML
-    assert '<section id="page-indices"' in HTML
-    assert '<section id="page-moedas"' in HTML
-    assert '<section id="page-commodities"' in HTML
-    assert "indices:'Índices'" in HTML
-    assert "moedas:'Moedas'" in HTML
-    assert "commodities:'Commodities'" in HTML
 
 
-def test_market_pages_have_refresh_status_sort_and_equal_width_grid():
-    next_page = {'indices': 'moedas', 'moedas': 'commodities', 'commodities': 'favoritos'}
-    for kind in ('indices', 'moedas', 'commodities'):
-        page = block_after(HTML, f'<section id="page-{kind}"', f'<section id="page-{next_page[kind]}"')
+def test_market_tabs_keep_refresh_status_sort_and_equal_width_grid():
+    ranges = {
+        'commodities': ('id="marketWorkspace-commodities"', 'id="marketWorkspace-moedas"'),
+        'moedas': ('id="marketWorkspace-moedas"', 'id="marketWorkspace-indices"'),
+        'indices': ('id="marketWorkspace-indices"', '</section>'),
+    }
+    for kind, (start, end) in ranges.items():
+        page = block_after(HTML, start, end)
         assert f'id="{kind}RefreshButton"' in page
         assert f'id="{kind}Status"' in page
         assert f'id="{kind}Sort"' in page
@@ -113,7 +119,7 @@ def test_market_pages_auto_refresh_without_claiming_tick_by_tick_streaming():
     assert 'function marketOverviewSortValue(item,kind)' in HTML
     assert "ticker==='IPCA'?(variations[1]??variations[0])" in HTML
     assert "raw.match(/[+-]?\\d[\\d.,]*/)" in HTML
-    assert 'setInterval(()=>{if(!document.getElementById(\'page-\'+kind)?.classList.contains(\'hidden\'))loadMarketOverviewPage(kind,false);},60*1000)' in HTML
+    assert "setInterval(()=>{const panel=document.getElementById('marketWorkspace-'+kind)||document.getElementById('page-'+kind);const workspace=document.getElementById('page-rankings');if(panel&& !panel.classList.contains('hidden')&&workspace&&!workspace.classList.contains('hidden'))loadMarketOverviewPage(kind,false);},60*1000)" in HTML
     assert 'não significa transmissão tick a tick' in HTML
     assert 'sem garantir transmissão tick a tick' in HTML
     assert 'Último dado salvo' in HTML
@@ -183,10 +189,10 @@ def test_crypto_value_in_reais_requires_brl_or_a_validated_usd_brl_quote():
     assert "m.capitalizacao_moeda==='BRL'?m.capitalizacao:null" in markup
 
 
-def test_release_metadata_is_v709_and_compose_and_chart_match():
+def test_release_metadata_matches_current_build_and_chart():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     chart = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.30'
-    assert 'version: "7.0.30"' in compose
-    assert compose.count('v=7.0.30') == 2
+    assert VERSION == '7.0.31'
+    assert 'version: "7.0.31"' in compose
+    assert compose.count('v=7.0.31') == 2
     assert chart['application_version'] == VERSION
