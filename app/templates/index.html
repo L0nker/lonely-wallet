@@ -13428,7 +13428,6 @@ body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .peri
  background:#9ecbff!important;
  color:#172033!important;
 }
-<<<<<<< HEAD
 </style>
 
 <style id="v7-0-29-opportunity-pvp-column">
@@ -13436,12 +13435,11 @@ body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .peri
 .opportunity-modal{width:min(960px,calc(100vw - 28px))!important;max-width:min(1180px,calc(100vw - 28px))!important}
 .opportunity-modal .tablewrap{width:100%!important;max-width:100%!important;overflow-x:auto!important;overflow-y:visible!important;-webkit-overflow-scrolling:touch}
 .opportunity-modal .opportunity-table{width:100%!important;min-width:820px!important;max-width:none!important;table-layout:fixed!important;white-space:nowrap!important}
-.opportunity-modal .opportunity-table th:nth-child(1){width:22%!important}
-.opportunity-modal .opportunity-table th:nth-child(2){width:10%!important}
-.opportunity-modal .opportunity-table th:nth-child(3),
-.opportunity-modal .opportunity-table th:nth-child(4){width:16%!important}
-.opportunity-modal .opportunity-table th:nth-child(5){width:18%!important}
-.opportunity-modal .opportunity-table th:nth-child(6){width:18%!important}
+/* Seis colunas com a mesma largura para manter intervalos regulares entre os indicadores. */
+.opportunity-modal .opportunity-table th,
+.opportunity-modal .opportunity-table td{width:16.666667%!important;text-align:center!important;padding-left:8px!important;padding-right:8px!important}
+.opportunity-modal .opportunity-table th:first-child,
+.opportunity-modal .opportunity-table td:first-child{text-align:left!important}
 .opportunity-modal .opportunity-table td.opportunity-pvp{font-variant-numeric:tabular-nums}
 .opportunity-modal .opportunity-asset-link,
 .opportunity-modal .opportunity-asset-link:visited,
@@ -13452,8 +13450,6 @@ body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .peri
  .opportunity-modal{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;padding:12px!important}
  .opportunity-modal .opportunity-table{min-width:820px!important}
 }
-=======
->>>>>>> 6458f09c9177289794b3cd388cf8ad2630074de7
 </style>
 
 </body></html>

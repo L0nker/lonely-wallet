@@ -42,6 +42,17 @@ def test_opportunities_modal_places_pvp_before_average_and_links_asset_names_wit
     assert 'text-decoration:none!important' in css
 
 
+def test_opportunities_modal_uses_equal_column_widths_and_consistent_alignment():
+    css_start = HTML.index('<style id="v7-0-29-opportunity-pvp-column">')
+    css_end = HTML.index('</style>', css_start)
+    css = HTML[css_start:css_end]
+    assert '.opportunity-modal .opportunity-table th,' in css
+    assert '.opportunity-modal .opportunity-table td{width:16.666667%!important;text-align:center!important;' in css
+    assert '.opportunity-modal .opportunity-table th:first-child,' in css
+    assert '.opportunity-modal .opportunity-table td:first-child{text-align:left!important}' in css
+    assert 'table-layout:fixed!important' in css
+
+
 def test_opportunities_pvp_loads_persistent_cache_before_refreshing_and_renders_it():
     render = HTML[HTML.index('function opportunityPvpMarkup('):HTML.index('\nfunction renderOpportunityModal()', HTML.index('function opportunityPvpMarkup('))]
     loader = HTML[HTML.index('async function loadOpportunityPvpForCurrentPage()'):HTML.index('\nfunction changeOpportunityPage', HTML.index('async function loadOpportunityPvpForCurrentPage()'))]
