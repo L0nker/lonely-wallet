@@ -115,6 +115,10 @@ def test_calculator_is_embedded_in_favorites_and_keeps_two_separate_methods():
     assert 'bazinDividends' in page and 'bazinYield' in page
     assert 'grahamLpa' in page and 'grahamVpa' in page
     assert 'id="bazinAutoPanel"' in page and 'id="grahamAutoPanel"' in page
+    bazin_section = block_after(page, 'aria-labelledby="bazinTitle">', '</section>')
+    graham_section = block_after(page, 'aria-labelledby="grahamTitle">', '</section>')
+    assert bazin_section.index('id="bazinAutoPanel"') < bazin_section.index('class="valuation-formula"') < bazin_section.index('id="bazinDividends"')
+    assert graham_section.index('id="grahamAutoPanel"') < graham_section.index('class="valuation-formula"') < graham_section.index('id="grahamLpa"')
     assert 'scheduleCalculatorAssetSearch' in page
     assert "calculadora:'Calculadora'" not in HTML and "favoritos:'Favoritos'" in HTML
 

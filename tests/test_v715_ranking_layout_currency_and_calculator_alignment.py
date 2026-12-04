@@ -29,7 +29,7 @@ class V715VisualRegressionTests(unittest.TestCase):
 
     def test_calculator_columns_and_auto_panels_align(self):
         self.assertIn(".valuation-calculators-grid{align-items:stretch!important;grid-auto-rows:1fr!important}", HTML)
-        self.assertIn(".valuation-calculator>.valuation-auto-calculator{box-sizing:border-box!important;min-height:264px!important;margin-top:auto!important", HTML)
+        self.assertIn(".valuation-calculator>.valuation-auto-calculator{box-sizing:border-box!important;min-height:264px!important;margin-top:10px!important;margin-bottom:16px!important", HTML)
 
     def test_currency_symbols_use_project_blue_and_gold_palette(self):
         self.assertIn("color-mix(in srgb,var(--blue) 20%,var(--panel))", HTML)

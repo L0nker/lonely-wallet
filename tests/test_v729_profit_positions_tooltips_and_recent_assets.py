@@ -30,36 +30,33 @@ def test_recent_assets_card_shows_latest_purchase_quantity_and_transaction_value
     block = HTML[start:end]
 
     assert "const recentAssets=buildRecentPurchasedAssets(state.operacoes||[]).slice(0,2);" in block
-    assert "const recentQuantityLabel=asset=>" in block
-    assert "asset?.purchasedQuantity" in block
-    assert "const recentPurchaseValueLabel=asset=>" in block
-    assert "asset?.purchasedValue" in block
-    assert 'class="insight-recent-quantity">Qtd. comprada ${recentQuantityLabel(asset)}' in block
-    assert 'class="insight-recent-value">Valor do lançamento ${recentPurchaseValueLabel(asset)}' in block
+    assert "const recentTooltipLabel=asset=>escapeHTML(recentPurchasedAssetTooltipText(asset)).replace(/\\n/g,'&#10;')" in block
+    assert 'data-app-tooltip="${recentTooltipLabel(asset)}"' in block
+    assert 'class="insight-recent-date-tooltip" tabindex="0"' in block
+    assert "recentPurchasedAssetTooltipText(asset).replace(/\\n/g, '; ')" in block
+    assert 'class="insight-recent-quantity"' not in block
+    assert 'class="insight-recent-value"' not in block
+    helper_start = HTML.index("function recentPurchasedAssetQuantityLabel(asset){")
+    helper_end = HTML.index("\nfunction syncAssetTypeOptions", helper_start)
+    helper = HTML[helper_start:helper_end]
+    assert "asset?.purchasedQuantity" in helper and "asset?.purchasedValue" in helper
+    assert "function recentPurchasedAssetTooltipText(asset)" in helper
+    assert "Qtd. comprada:" in helper and "Valor do lançamento:" in helper
     assert "recentHoldingFor" not in block
-    assert block.index('class="insight-recent-quantity"') < block.index('class="insight-recent-value"') < block.index('<time>')
-    assert '</div><span class="insight-recent-quantity">' in block
+    assert 'cursor:default!important;' in HTML[HTML.index('<style id="v7-0-29-recent-assets-date-tooltip">'):]
 
 
-def test_recent_asset_quantity_value_and_date_share_one_horizontal_row():
-    assert 'id="v7-0-29-recent-assets-meta-layout-fix"' in HTML
-    style = HTML[HTML.index('<style id="v7-0-29-recent-assets-meta-layout-fix">'):HTML.index('</style>', HTML.index('<style id="v7-0-29-recent-assets-meta-layout-fix">'))]
-    assert 'grid-template-columns:minmax(88px,1fr) 72px 126px 62px!important;' in style
-    assert 'grid-template-columns:minmax(72px,1fr) 66px 116px 58px!important;' in style
-    assert '.insight-recent-row>.insight-recent-quantity' in style
-    assert '.insight-recent-row>.insight-recent-value' in style
-    assert '.insight-recent-row>time' in style
-    assert 'align-items:start!important;' in style
-    assert 'grid-template-columns:minmax(58px,1fr) 58px 98px 50px!important;' in style
-    assert style.count('grid-template-columns:minmax(') >= 3
-    assert 'align-self:start!important;' in style
-    assert 'padding-top:6px!important;' in style
-    assert 'column-gap:6px!important;' in style
-    assert 'column-gap:5px!important;' in style
-    assert 'column-gap:3px!important}' in style
-    assert 'white-space:nowrap!important;' in style
+def test_recent_asset_details_move_to_the_themed_tooltip_on_launch_date():
+    assert 'id="v7-0-29-recent-assets-date-tooltip"' in HTML
+    style = HTML[HTML.index('<style id="v7-0-29-recent-assets-date-tooltip">'):HTML.index('</style>', HTML.index('<style id="v7-0-29-recent-assets-date-tooltip">'))]
+    assert 'grid-template-columns:minmax(0,1fr) max-content!important;' in style
+    assert '.insight-recent-date-tooltip' in style
+    assert 'cursor:default!important;' in style
+    assert 'text-align:right!important;' in style
     assert '@media(max-width:700px)' in style
     assert '@media(max-width:380px)' in style
+    assert 'data-app-tooltip="${recentTooltipLabel(asset)}"' in HTML
+    assert 'Qtd. comprada:' in HTML and 'Valor do lançamento:' in HTML
 
 
 def test_recent_assets_quantity_is_aggregated_from_purchases_on_latest_purchase_day():

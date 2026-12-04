@@ -98,12 +98,14 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertIn('.position-insights .insight-highlight-pill { cursor: default !important; }', HTML)
         self.assertIn('.variation-money-floating-tooltip {', HTML)
 
-    def test_recent_asset_metric_columns_are_left_aligned(self):
-        start = HTML.index('<style id="v7-0-29-recent-assets-meta-layout-fix">')
+    def test_recent_asset_details_use_a_date_anchored_themed_tooltip(self):
+        start = HTML.index('<style id="v7-0-29-recent-assets-date-tooltip">')
         end = HTML.index('</style>', start)
         block = HTML[start:end]
-        self.assertIn('text-align:left!important;', block)
-        self.assertIn('justify-self:start!important;', block)
+        self.assertIn('grid-template-columns:minmax(0,1fr) max-content!important;', block)
+        self.assertIn('cursor:default!important;', block)
+        self.assertIn('text-align:right!important;', block)
+        self.assertIn('data-app-tooltip="${recentTooltipLabel(asset)}"', HTML)
 
     def test_top_summary_cards_have_balanced_vertical_padding(self):
         start = HTML.index('<style id="v7-0-29-summary-top-cards-balanced-spacing">')
