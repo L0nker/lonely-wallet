@@ -3443,6 +3443,39 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 @media(max-width:380px){.favorites-class-group{padding:12px}.favorite-asset-card{padding:9px}.favorite-asset-price{font-size:13px}}
 </style>
 
+<style id="v7-0-33-favorites-list-card-and-header-tooltips">
+/* Minha lista acompanha os painéis do projeto e mantém os grupos visualmente aninhados. */
+.favorites-list-panel{
+  margin:18px 0 0;
+  padding:16px;
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:12px;
+  box-shadow:0 2px 8px rgba(0,0,0,.07);
+  min-width:0;
+}
+.favorites-list-panel .favorites-list-head{
+  margin:0 0 12px;
+  align-items:center;
+}
+.favorites-list-panel .favorite-quotes-progress{
+  margin:0 0 10px;
+}
+.favorites-list-panel .favorites-asset-groups{
+  margin:0;
+}
+.favorites-list-panel .favorites-class-group{
+  background:var(--panel2,var(--bg));
+  border:1px solid var(--line);
+  border-radius:10px;
+}
+#privacyToggle,#themeToggle{cursor:pointer!important}
+@media(max-width:760px){
+ .favorites-list-panel{padding:12px;margin-top:16px}
+ .favorites-list-panel .favorites-list-head{margin-bottom:10px}
+}
+</style>
+
 <style id="v7-0-7-favorites-autocomplete">
 .favorites-search-panel{position:relative;z-index:5;overflow:visible}
 .favorites-query-field{position:relative;z-index:6;min-width:0}
@@ -4303,8 +4336,8 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 
 <div id="loadingScreen"><img class="loading-logo" src="/static/lonely-wallet-logo.png" alt="Lonely Wallet"><div class="loading-spinner"></div><div class="loading-label">Carregando sua carteira…</div></div>
 <header class="top"><div class="brand"><div class="brand-identity"><button class="mobile-header-menu-toggle utility-btn" id="mobileHeaderMenuToggle" type="button" aria-label="Abrir menu de ações" aria-controls="topActions" aria-expanded="false" onclick="toggleMobileHeaderMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="5.5" r="1.45"/><path d="M9 5.5h11M9 12h11M9 18.5h11"/><circle cx="4" cy="12" r="1.45"/><circle cx="4" cy="18.5" r="1.45"/></svg></button><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><img src="/static/lonely-wallet-favicon.png" alt="" aria-hidden="true" class="brand-icon"></div><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright" id="topActions"><span id="updated" class="mini">Dados da carteira</span>
-<button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="closeMobileHeaderMenu();togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
-<button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="closeMobileHeaderMenu();toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
+<button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" data-app-tooltip="Visualizar / ocultar valores" onclick="closeMobileHeaderMenu();togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+<button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" data-app-tooltip="Tema claro / escuro" onclick="closeMobileHeaderMenu();toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="closeMobileHeaderMenu();showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
 <button class="primary" type="button" onclick="closeMobileHeaderMenu();openModal('op')">＋ Adicionar lançamento</button><button class="utility-btn page-shortcut-btn settings-shortcut-btn" id="settingsShortcut" type="button" aria-label="Configurações" data-app-tooltip="Configurações" onclick="closeMobileHeaderMenu();showPage('seguranca')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5 1.1.9-1.5 2.6-1.4-.5a7.5 7.5 0 0 1-1.6.9l-.2 1.5h-3l-.3-1.5a7.5 7.5 0 0 1-1.6-.9l-1.4.5L8 14.4l1.1-.9a7.7 7.7 0 0 1 0-1.9L8 10.7l1.5-2.6 1.4.5a7.5 7.5 0 0 1 1.6-.9l.3-1.5h3l.2 1.5a7.5 7.5 0 0 1 1.6.9l1.4-.5 1.5 2.6-1.1.9a7.7 7.7 0 0 1 0 1.9Z"/></svg></button><button class="ghost logout-top-btn" type="button" onclick="closeMobileHeaderMenu();securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
 <nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a></nav>
@@ -4463,9 +4496,11 @@ window.addEventListener('resize',()=>{if(!isCompactMobileHeaderViewport())closeM
  </div>
  <div id="favoriteSearchMessage" class="mini favorites-message" role="status" aria-live="polite">Digite pelo menos dois caracteres para ver sugestões de ativos.</div>
 </div>
-<div class="sectionhead favorites-list-head"><h2>Minha lista <span class="mini" id="favoriteAssetCount">(0)</span></h2><span class="mini">Organizada por classe de ativo</span></div>
-<div id="favoriteQuotesProgress" class="mini favorite-quotes-progress" role="status" aria-live="polite"></div>
-<div id="favoriteAssetGroups" class="favorites-asset-groups"><div class="panel mini">Carregando favoritos…</div></div>
+<div class="panel favorites-list-panel">
+ <div class="sectionhead favorites-list-head"><h2>Minha lista <span class="mini" id="favoriteAssetCount">(0)</span></h2><span class="mini">Organizada por classe de ativo</span></div>
+ <div id="favoriteQuotesProgress" class="mini favorite-quotes-progress" role="status" aria-live="polite"></div>
+ <div id="favoriteAssetGroups" class="favorites-asset-groups"><div class="panel mini">Carregando favoritos…</div></div>
+</div>
 
 <div id="favoritesCalculatorSection" class="favorites-calculator-section">
 <div class="pagehead favorites-calculator-head"><div><h2>Calculadoras automáticas</h2><div class="sub">Consulte avaliações de ativos com dados fundamentalistas e de proventos obtidos automaticamente.</div></div></div>
@@ -9131,6 +9166,7 @@ function applyTheme(light){
  const b=document.getElementById('themeToggle');
  if(b){
   b.removeAttribute('title');
+  b.setAttribute('data-app-tooltip','Tema claro / escuro');
   b.setAttribute('aria-label',light?'Ativar tema escuro':'Ativar tema claro');
   b.innerHTML=light
    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>'
@@ -9182,6 +9218,7 @@ function applyPrivacy(hidden){
  const b=document.getElementById('privacyToggle');
  if(b){
   b.removeAttribute('title');
+  b.setAttribute('data-app-tooltip','Visualizar / ocultar valores');
   b.setAttribute('aria-label',hidden?'Mostrar valores':'Ocultar valores');
   b.setAttribute('aria-pressed',hidden?'true':'false');
   b.innerHTML=hidden

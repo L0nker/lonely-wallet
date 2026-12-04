@@ -49,4 +49,4 @@ def test_three_market_sort_selects_remain_in_their_respective_tabs():
 
 
 def test_version_metadata_is_732():
-    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.32'
+    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.33'

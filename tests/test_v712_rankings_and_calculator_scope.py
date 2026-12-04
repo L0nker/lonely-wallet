@@ -162,11 +162,11 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
         self.assertIn('.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:auto!important;min-height:48px!important;max-height:52px!important', HTML)
 
     def test_version_metadata_is_7_0_15(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.32')
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.33')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "7.0.32"', compose)
+        self.assertIn('version: "7.0.33"', compose)
         status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-        self.assertEqual(status['application_version'], '7.0.32')
+        self.assertEqual(status['application_version'], '7.0.33')
 
 
 if __name__ == '__main__':
