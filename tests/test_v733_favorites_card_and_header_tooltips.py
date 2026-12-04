@@ -46,13 +46,16 @@ def test_release_metadata_is_733():
     assert compose.count('v=7.0.33') == 2
 
 
-def test_settings_button_uses_uploaded_gear_mask_and_is_centered():
+
+def test_settings_button_restores_original_svg_and_is_centered():
     header = block_after(HTML, '<header class="top">', '</header>')
     settings = block_after(header, 'id="settingsShortcut"', '</button>')
-    assert '<span class="settings-gear-icon" aria-hidden="true"></span>' in settings
-    assert '<svg' not in settings
-    assert (ROOT / 'app/static/lonely-wallet-settings-gear.png').is_file()
-    css = block_after(HTML, '<style id="v7-0-33-settings-gear-icon">', '</style>')
-    for token in ('justify-content:center', 'align-items:center', 'background:currentColor', 'mask:', 'center/contain'):
+    assert '<svg viewBox="0 0 24 24" aria-hidden="true">' in settings
+    assert settings.count('<path ') == 2
+    assert 'settings-gear-icon' not in settings
+    css = block_after(HTML, '<style id="v7-0-33-settings-button-centering">', '</style>')
+    for token in ('display:inline-flex', 'align-items:center', 'justify-content:center', 'svg{display:block', 'margin:auto'):
         assert token in css
-    assert '7.0.33' in css
+    assert 'data-app-tooltip="Configurações"' in settings
+    assert "showPage('seguranca')" in settings
+    assert not (ROOT / 'app/static/lonely-wallet-settings-gear.png').exists()
