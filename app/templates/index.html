@@ -162,7 +162,7 @@ main{max-width:1500px;margin:26px auto;padding:0 4.5%}.pagehead{display:flex;jus
 .insight-split b{display:block;font-size:17px;margin-top:8px}.insight-highlight-column{min-width:0;min-height:0;padding:8px 16px;border:0;border-radius:0;background:transparent;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}.insight-highlight-pill{margin-top:8px}
 .insight-profit-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 10px}.insight-profit-summary .insight-main{margin:0}.insight-card:has(.insight-profit-summary){display:flex;flex-direction:column;justify-content:space-between;min-height:132px}.insight-card:has(.insight-profit-summary) .insight-bar{margin:8px 0 10px}.insight-card:has(.insight-profit-summary) .insight-profit-links{margin-top:auto}
 .insight-bar{height:8px;border-radius:99px;background:#303541;overflow:hidden;display:flex;margin:10px 0}
-.insight-bar .positive{background:#20bd82}.insight-bar .negative{background:#f17898}.insight-bar .neutral{background:var(--blue)}
+.insight-bar .positive{background:#20bd82}.insight-bar .negative{background:#f17898}
 .insight-action{width:100%;margin-top:9px;border:1px solid var(--line);border-radius:99px;background:transparent;color:var(--text);padding:7px;cursor:pointer;font-size:11px}
 @media(max-width:900px){.position-insights{grid-template-columns:repeat(2,minmax(0,1fr))}.position-insights>.insight-card:nth-child(4){grid-column:auto}}
 @media(max-width:560px){.position-insights{grid-template-columns:1fr}}
@@ -4302,11 +4302,11 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 <div class="modalback utility-modal-back" id="columnsModalBack" onclick="if(event.target===this)closeUtilityModal('columnsModalBack')"><div class="modal utility-modal columns-modal"><div class="modalhead"><div><h2>Editar colunas</h2><div class="sub">Adicione ou remova as colunas que deseja visualizar na tabela.</div></div><button class="close" onclick="closeUtilityModal('columnsModalBack')">×</button></div><div id="columnsModalContent" class="columns-modal-content"></div><div class="columns-modal-footer"><button class="text-button" onclick="restorePositionColumns()">Restaurar padrão</button><button class="primary" onclick="savePositionColumns()">Salvar</button></div></div></div>
 
 <div id="loadingScreen"><img class="loading-logo" src="/static/lonely-wallet-logo.png" alt="Lonely Wallet"><div class="loading-spinner"></div><div class="loading-label">Carregando sua carteira…</div></div>
-<header class="top"><div class="brand"><div class="brand-identity"><button class="mobile-header-menu-toggle utility-btn" id="mobileHeaderMenuToggle" type="button" aria-label="Abrir menu de ações" aria-controls="topActions" aria-expanded="false" onclick="toggleMobileHeaderMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="5.5" r="1.45"/><path d="M9 5.5h11M9 12h11M9 18.5h11"/><circle cx="4" cy="12" r="1.45"/><circle cx="4" cy="18.5" r="1.45"/></svg></button><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"></div><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright" id="topActions"><span id="updated" class="mini">Dados da carteira</span>
+<header class="top"><div class="brand"><div class="brand-identity"><button class="mobile-header-menu-toggle utility-btn" id="mobileHeaderMenuToggle" type="button" aria-label="Abrir menu de ações" aria-controls="topActions" aria-expanded="false" onclick="toggleMobileHeaderMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="5.5" r="1.45"/><path d="M9 5.5h11M9 12h11M9 18.5h11"/><circle cx="4" cy="12" r="1.45"/><circle cx="4" cy="18.5" r="1.45"/></svg></button><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><img src="/static/lonely-wallet-favicon.png" alt="" aria-hidden="true" class="brand-icon"></div><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright" id="topActions"><span id="updated" class="mini">Dados da carteira</span>
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="closeMobileHeaderMenu();togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="closeMobileHeaderMenu();toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="closeMobileHeaderMenu();showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
-<button class="pillbtn" type="button" onclick="closeMobileHeaderMenu();openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="closeMobileHeaderMenu();openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="closeMobileHeaderMenu();securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
+<button class="pillbtn mobile-menu-only-b3-import" type="button" onclick="closeMobileHeaderMenu();openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="closeMobileHeaderMenu();openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="closeMobileHeaderMenu();securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
 <nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <script>
 function closeMobileHeaderMenu(){
@@ -4323,7 +4323,11 @@ function toggleMobileHeaderMenu(){
  button.setAttribute('aria-expanded',open?'true':'false');
  button.setAttribute('aria-label',open?'Ocultar menu de ações':'Abrir menu de ações');
 }
-window.addEventListener('resize',()=>{if(window.innerWidth>760)closeMobileHeaderMenu();},{passive:true});
+function isCompactMobileHeaderViewport(){
+ if(window.innerWidth<=760)return true;
+ return Boolean(window.matchMedia&&window.matchMedia('(max-width:900px) and (orientation: landscape) and (pointer: coarse)').matches);
+}
+window.addEventListener('resize',()=>{if(!isCompactMobileHeaderViewport())closeMobileHeaderMenu();},{passive:true});
 </script>
 <div id="dashboardDataWait" class="dashboard-data-wait" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
@@ -4418,7 +4422,7 @@ window.addEventListener('resize',()=>{if(window.innerWidth>760)closeMobileHeader
  <div class="panel market-overview-note asset-rankings-note"><h2>Sobre os rankings</h2><p>Os critérios, as posições e os valores são obtidos da página pública do Investidor10. Cada painel apresenta até cinco ativos, conforme a disponibilidade publicada pela fonte.</p><p class="mini">Os rankings podem mudar a qualquer momento. A data da consulta e eventuais dados em cache são informados acima; campos ausentes não são estimados pelo Lonely Wallet.</p></div>
 </section>
 <section id="page-lancamentos" class="page hidden">
-<div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
+<div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
@@ -5109,13 +5113,18 @@ function renderPositionInsights(rows){
   if(missing.length)incomplete.push({ticker:String(item.ticker||item.nome||'Ativo'),fields:[...new Set(missing)]});
  });
  const countableRows=eligibleRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&totalReturnPct(item)!==null);
- const winners=countableRows.filter(item=>totalReturnPct(item)>0).length;
- const negativeRows=countableRows.filter(item=>totalReturnPct(item)<0).length;
+ const winners=countableRows.filter(item=>totalReturnPct(item)>0.000001).length;
+ const negativeRows=countableRows.filter(item=>totalReturnPct(item)<-0.000001).length;
  const unchanged=countableRows.filter(item=>Math.abs(totalReturnPct(item))<=0.000001).length;
  const losers=negativeRows+unchanged;
  const positivePct=countableRows.length?(winners/countableRows.length)*100:0;
- const neutralPct=countableRows.length?(unchanged/countableRows.length)*100:0;
- const negativePct=countableRows.length?(negativeRows/countableRows.length)*100:0;
+ // Retornos negativos, zerados ou sem variação pertencem ao mesmo grupo visual de prejuízo.
+ const lossPct=countableRows.length?(losers/countableRows.length)*100:0;
+ // Uma única camada de preenchimento evita qualquer faixa neutra/azul residual.
+ // Todo retorno zerado ou negativo já está incluído em losers e, portanto, no vermelho.
+ const positionsBarBackground=countableRows.length
+  ? `linear-gradient(90deg,#20bd82 0%,#20bd82 ${positivePct}%,#f17898 ${positivePct}%,#f17898 100%)`
+  : 'var(--line)';
  const sorted=eligibleRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&appreciationPct(item)!==null)
   .slice().sort((a,b)=>appreciationPct(b)-appreciationPct(a));
  const bestCount=Math.min(2,sorted.length);
@@ -5157,9 +5166,9 @@ function renderPositionInsights(rows){
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Posições da carteira<span class="info-tip" tabindex="0" aria-label="Sobre as posições da carteira" data-tip="Mostra posições de renda variável no lucro ou no prejuízo, usando os mesmos percentuais de Meus ativos. Retornos zerados ou sem variação são agrupados em No prejuízo e destacados em azul.">i</span></div>
+   <div class="insight-title">Posições da carteira<span class="info-tip" tabindex="0" aria-label="Sobre as posições da carteira" data-tip="Mostra posições de renda variável no lucro ou no prejuízo, excluindo Renda Fixa. Usa os mesmos percentuais de Meus ativos. Retornos negativos, zerados ou sem variação são agrupados em No prejuízo.">i</span></div>
    <div class="insight-profit-summary"><div class="insight-main">${winners} de ${eligibleRows.length}</div></div>
-   <div class="insight-bar"><span class="positive" style="width:${positivePct}%"></span><span class="neutral" style="width:${neutralPct}%"></span><span class="negative" style="width:${negativePct}%"></span></div>
+   <div class="insight-bar" role="img" aria-label="${winners} posições no lucro e ${losers} posições no prejuízo"><span class="insight-bar-fill" style="background:${positionsBarBackground}"></span></div>
    <div class="insight-profit-counts insight-profit-links"><button type="button" class="green" onclick="openProfitPositionsModal('lucro')">${winners} no lucro ▲</button><button type="button" class="red" onclick="openProfitPositionsModal('prejuizo')">${losers} no prejuízo ▼</button></div>
   </article>
   <article class="insight-card">
@@ -9126,10 +9135,12 @@ function setThemeBrandAssets(light){
   icon:`/static/lonely-wallet-favicon${suffix}.png`
  };
  const brand=document.querySelector('.brand-logo');
+ const brandIcon=document.querySelector('.brand-icon');
  const loading=document.querySelector('#loadingScreen .loading-logo');
  const favicon=document.getElementById('appFavicon');
  const touchIcon=document.getElementById('appAppleTouchIcon');
  if(brand && brand.getAttribute('src')!==paths.brand)brand.setAttribute('src',paths.brand);
+ if(brandIcon && brandIcon.getAttribute('src')!==paths.icon)brandIcon.setAttribute('src',paths.icon);
  if(loading && loading.getAttribute('src')!==paths.loading)loading.setAttribute('src',paths.loading);
  if(favicon && favicon.getAttribute('href')!==paths.icon)favicon.setAttribute('href',paths.icon);
  if(touchIcon && touchIcon.getAttribute('href')!==paths.icon)touchIcon.setAttribute('href',paths.icon);
@@ -13548,15 +13559,23 @@ body.light-theme .position-insights .insight-profit-links button.red{border-colo
 <style id="v7-0-29-mobile-actions-menu-and-centered-position-modals">
 /* Menu compacto no mobile: agrupa os seis comandos do cabeçalho e deixa a barra principal limpa. */
 .brand-identity{display:flex;align-items:center;gap:8px;min-width:0;flex:0 0 auto}
+.brand-icon{display:none}
+.mobile-menu-only-b3-import{display:none!important}
+.insight-bar{position:relative;overflow:hidden;background:var(--line)}
+.insight-bar-fill{display:block;width:100%;height:100%;border-radius:inherit}
 .mobile-header-menu-toggle{display:none;place-items:center;width:40px;height:40px;min-width:40px;padding:7px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text)}
 .mobile-header-menu-toggle svg{width:23px;height:23px;fill:currentColor;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 @media(max-width:760px){
  .brand-identity{gap:6px!important;flex:0 0 auto!important}
  .mobile-header-menu-toggle{display:inline-grid!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important}
- .brand-logo{width:clamp(100px,30vw,128px)!important;max-width:none!important;height:36px!important}
+ .brand-logo{display:none!important}
+ .brand-icon{display:block!important;width:36px!important;height:36px!important;max-width:36px!important;object-fit:contain!important;flex:0 0 36px!important}
  .topright{display:none!important}
  .top.mobile-header-menu-open .topright{display:grid!important}
- .topright #updated{display:block!important}
+ .topright #updated{display:block!important;grid-column:1/-1!important}
+ .top.mobile-header-menu-open .topright{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:8px!important}
+ .topright .mobile-menu-only-b3-import{display:inline-flex!important;grid-column:1/-1!important;justify-content:center!important}
+ .topright>button{width:100%!important;min-width:0!important;justify-content:center!important}
  .top.mobile-header-menu-open{gap:9px!important}
  .topright .utility-btn,.topright .pillbtn,.topright .primary,.topright .ghost{min-height:44px!important}
  .position-insights .insight-profit-counts{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
@@ -13573,6 +13592,25 @@ body.light-theme .position-insights .insight-profit-links button.red{border-colo
   max-height:min(calc(var(--lw-mobile-visual-height,100dvh) - 24px),900px)!important;
   border-radius:17px!important;
  }
+}
+</style>
+<style id="v7-0-30-mobile-landscape-header">
+/* Celulares em paisagem: mesma identidade compacta e menu de ações do modo retrato. */
+@media (min-width:761px) and (max-width:900px) and (orientation:landscape) and (pointer:coarse){
+ .top{display:flex!important;flex-direction:row!important;flex-wrap:wrap!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;width:100%!important;height:auto!important;min-height:58px!important;padding:8px 12px!important}
+ .brand{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;gap:7px!important;width:auto!important;min-width:0!important;max-width:none!important;overflow:visible!important}
+ .brand-identity{display:flex!important;align-items:center!important;gap:6px!important;flex:0 0 auto!important}
+ .mobile-header-menu-toggle{display:inline-grid!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important}
+ .brand-logo{display:none!important}
+ .brand-icon{display:block!important;width:36px!important;height:36px!important;max-width:36px!important;object-fit:contain!important;flex:0 0 36px!important}
+ .wallet-picker{margin-left:3px!important;max-width:clamp(92px,17vw,128px)!important}
+ .investidor10-link{margin-left:2px!important;min-height:34px!important;padding:6px 8px!important;font-size:11px!important;gap:4px!important}
+ .topright{display:none!important}
+ .top.mobile-header-menu-open .topright{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:8px!important;width:100%!important}
+ .topright #updated{display:block!important;grid-column:1/-1!important}
+ .topright .mobile-menu-only-b3-import{display:inline-flex!important;grid-column:1/-1!important;justify-content:center!important}
+ .topright>button{width:100%!important;min-width:0!important;justify-content:center!important;min-height:44px!important}
+ .topright>.primary,.topright .logout-top-btn{grid-column:1/-1!important}
 }
 </style>
 </body></html>

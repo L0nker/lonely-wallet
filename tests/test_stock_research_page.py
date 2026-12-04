@@ -17,7 +17,7 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertNotIn('initStockResearchUi();', HTML)
 
     def test_investidor10_button_is_next_to_wallet_picker_and_opens_official_site(self):
-        brand = HTML[HTML.index('<div class="brand">'):HTML.index('<div class="topright">', HTML.index('<div class="brand">'))]
+        brand = HTML[HTML.index('<div class="brand">'):HTML.index('id="topActions"', HTML.index('<div class="brand">'))]
         self.assertIn('id="walletPicker"', brand)
         self.assertIn('class="investidor10-link"', brand)
         self.assertIn('href="https://investidor10.com.br/"', brand)

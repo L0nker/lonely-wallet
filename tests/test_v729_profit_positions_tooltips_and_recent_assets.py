@@ -75,7 +75,7 @@ def test_recent_assets_quantity_is_aggregated_from_purchases_on_latest_purchase_
 
 
 def test_release_version_remains_729():
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.29"
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.30"
 
 
 def test_opportunity_portfolio_cell_uses_the_green_ideal_balance_apport_tooltip():

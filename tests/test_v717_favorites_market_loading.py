@@ -45,7 +45,7 @@ def test_favorites_and_calculator_are_icon_shortcuts_not_navigation_tabs():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
     assert 'data-page="favoritos"' not in nav
     assert 'data-page="calculadora"' not in nav
-    top = block_after(HTML, '<div class="topright">', '</div></header>')
+    top = block_after(HTML, '<div class="topright" id="topActions">', '</div></header>')
     assert top.index('id="themeToggle"') < top.index('id="favoritesShortcut"') and 'id="calculatorShortcut"' not in top
     assert 'showPage(\'favoritos\')' in top and 'favorites-calculator-shortcut' in top
     show_page = block_after(HTML, 'function showPage(', "document.getElementById('nav').addEventListener")
@@ -118,10 +118,10 @@ def test_initial_loading_waits_for_dashboard_payload_and_empty_or_failed_pages_e
 
 
 def test_release_metadata_matches_v717():
-    assert VERSION == '7.0.29'
+    assert VERSION == '7.0.30'
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert 'version: "7.0.29"' in compose
+    assert 'version: "7.0.30"' in compose
     assert status['application_version'] == VERSION
 
 

@@ -81,4 +81,4 @@ def test_tooltips_use_project_theme_and_normal_cursor():
 
 
 def test_release_version_remains_729():
-    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.29'
+    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.30'

@@ -24,4 +24,4 @@ assert.match(html, /value-pill neutral/, 'zero or missing variation must keep th
 assert.match(html, /openProfitPositionsModal\('prejuizo'\)/, 'loss filter includes positions without variation');
 assert.match(html, /class="value-pill \$\{variationTone\}/);
 assert.match(html, /class="value-pill \$\{profitabilityTone\}/);
-console.log('profit positions runtime: exact Meus ativos values and blue neutral state validated');
+console.log('profit positions runtime: exact Meus ativos source values and modal zero-state validated');

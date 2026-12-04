@@ -139,7 +139,7 @@ class WalletDeletionContractTests(unittest.TestCase):
     def test_logout_button_is_in_header_and_not_pin_settings(self):
         header = TEMPLATE[TEMPLATE.index('<header class="top">'):TEMPLATE.index('</header>', TEMPLATE.index('<header class="top">'))]
         self.assertIn('class="ghost logout-top-btn"', header)
-        self.assertIn('onclick="securityLogout()"', header)
+        self.assertIn('securityLogout()', header)
         self.assertNotIn('Sair e bloquear</button>', TEMPLATE[TEMPLATE.index('id="securityPinActions"'):TEMPLATE.index('id="securityPinMessage"')])
 
 

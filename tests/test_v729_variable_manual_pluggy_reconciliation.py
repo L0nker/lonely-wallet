@@ -136,20 +136,24 @@ class TestVariableManualPluggyReconciliationTests:
         assert result is None
 
 
-def test_profit_positions_uses_exact_meus_ativos_percent_fields_and_blue_neutral_state():
+def test_profit_positions_uses_exact_meus_ativos_fields_and_two_color_loss_bucket():
     assert 'function profitPositionReturnPct(item){' in HTML
     helper = HTML[HTML.index('function profitPositionReturnPct(item){'):HTML.index('function isVariableQuotedPosition(item){')]
     assert 'item.lucro_pct' in helper
     assert 'function profitPositionVariationPct(item){' in helper
     assert 'item.variacao_pct' in helper
     assert "return rows.filter(item=>{\n  const value=profitPositionReturnPct(item);" in HTML
-    assert "return Math.abs(value)<=0.000001;" in HTML
+    assert "return value<=0.000001;" in HTML
     assert "profitPositionTone(value){return value>0.000001?'positive':value< -0.000001?'negative':'neutral';}" in HTML
     assert 'class="value-pill ${variationTone}' in HTML
     assert 'class="value-pill ${profitabilityTone}' in HTML
     assert '.value-pill.neutral{' in HTML
-    assert '<span class="neutral" style="width:${neutralPct}%"></span>' in HTML
-    assert "openProfitPositionsModal('neutro')" in HTML
+    assert 'const lossPct=countableRows.length?(losers/countableRows.length)*100:0;' in HTML
+    assert '<span class="insight-bar-fill" style="background:${positionsBarBackground}"></span>' in HTML
+    assert 'linear-gradient(90deg,#20bd82 0%,#20bd82 ${positivePct}%,#f17898 ${positivePct}%,#f17898 100%)' in HTML
+    assert '<span class="negative" style="width:${lossPct}%"></span>' not in HTML
+    assert '<span class="neutral" style="width:${neutralPct}%"></span>' not in HTML
+    assert "openProfitPositionsModal('neutro')" not in HTML
 
 
 def test_pluggy_variable_manual_reconciliation_is_called_only_after_real_buy_or_sell_confirmation():

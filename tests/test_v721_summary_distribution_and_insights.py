@@ -41,7 +41,9 @@ def test_profit_card_hides_evaluated_percentage_and_diagnostic_counter_line():
     assert "${winners} de ${eligibleRows.length}" in card
     assert "% avaliado" not in card
     assert "sem variação" in card
-    assert 'class="blue" onclick="openProfitPositionsModal(\'neutro\')"' in card
+    assert 'class="blue" onclick="openProfitPositionsModal(\'neutro\')"' not in card
+    assert 'openProfitPositionsModal(\'lucro\')' in card
+    assert 'openProfitPositionsModal(\'prejuizo\')' in card
     assert "incompletos" not in card
 
 

@@ -53,7 +53,8 @@ A interface web é responsiva e pode ser aberta pelo navegador do celular ou tab
 ### Navegação
 
 - Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição, APIs e Configurações. O atalho Investidor10 fica ao lado do seletor de carteira.
-- O cabeçalho reduz o tamanho do logotipo e organiza os atalhos de privacidade, tema, importação B3 e novo lançamento em controles adequados ao toque.
+- Em telas mobile, o cabeçalho mostra somente o ícone da carteira. O botão de menu agrupa privacidade, tema claro/escuro, Favoritos, importação da B3, novo lançamento e saída; a mesma interação funciona em retrato e em paisagem em celulares com tela sensível ao toque.
+- Na página Lançamentos, a ação **Importar tabela da B3** fica ao lado de **Editar importações da B3**, mantendo a importação acessível também pelo menu compacto mobile.
 - Os painéis e indicadores passam para uma ou duas colunas conforme a largura disponível.
 
 ### Tabelas
