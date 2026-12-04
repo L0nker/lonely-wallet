@@ -1621,15 +1621,15 @@ body.light-theme select option{background:#fff!important;color:#202633!important
 .position-category-arrow{width:25px;height:24px;flex:0 0 24px}
 .insight-profit-links{display:flex;justify-content:flex-start;align-items:center;gap:8px;margin-top:2px;flex-wrap:wrap}
 .insight-profit-links button{padding:5px 9px;border:1px solid var(--line);border-radius:5px;background:var(--panel2);color:var(--text);font:inherit;font-size:11px;cursor:pointer;line-height:1.2;transition:background .15s,border-color .15s,color .15s}
-.insight-profit-links button.green{color:var(--green);border-color:rgba(32,189,130,.38);background:rgba(32,189,130,.10)}
-.insight-profit-links button.red{color:var(--red);border-color:rgba(239,102,128,.38);background:rgba(239,102,128,.10)}
+.insight-profit-links button.green{color:var(--text);border-color:rgba(32,189,130,.68);background:var(--panel2)}
+.insight-profit-links button.red{color:var(--text);border-color:rgba(239,102,128,.68);background:var(--panel2)}
 .insight-profit-links button:hover{text-decoration:none;filter:brightness(1.08)}
 .insight-highlight-pill{display:inline-flex;align-items:center;gap:5px;width:max-content;margin-top:6px;padding:4px 9px;border-radius:999px;font-size:13px;font-weight:650;line-height:1.1}
 .insight-highlight-pill.positive{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
 .insight-highlight-pill.negative{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
 body.light-theme .insight-profit-links button{background:var(--panel2);color:var(--text);border-color:var(--line)}
-body.light-theme .insight-profit-links button.green{color:#07895d;background:#e5f7ef;border-color:#b9ead5}
-body.light-theme .insight-profit-links button.red{color:#d94362;background:#fdebf0;border-color:#f5c6d1}
+body.light-theme .insight-profit-links button.green{color:var(--text);background:var(--panel2);border-color:#07895d}
+body.light-theme .insight-profit-links button.red{color:var(--text);background:var(--panel2);border-color:#d94362}
 body.light-theme .insight-highlight-pill.positive{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
 body.light-theme .insight-highlight-pill.negative{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
 .insight-card-placeholder{min-height:130px}
@@ -4568,7 +4568,7 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
   <div class="modalhead"><h2>Posições no lucro</h2><button class="close" onclick="closeProfitPositionsModal()">×</button></div>
   <div class="opportunity-note">ⓘ <span>Consideramos a rentabilidade total, incluindo proventos. Renda fixa e ativos sem cotação atual são excluídos.</span></div>
   <div class="profit-filter"><button type="button" id="profitWinnersTab" class="active" onclick="setProfitPositionsFilter('lucro')">No lucro ▲</button><button type="button" id="profitLosersTab" onclick="setProfitPositionsFilter('prejuizo')">No prejuízo ▼</button></div>
-  <div class="tablewrap"><table class="data"><thead><tr><th>Ativo</th><th>Valor</th><th>Variação</th><th>Rentabilidade</th></tr></thead><tbody id="profitPositionsRows"></tbody></table></div>
+  <div class="tablewrap"><table class="data profit-positions-table"><thead><tr><th>Ativo</th><th>P/VP</th><th>Valor</th><th>Variação</th><th>Rentabilidade</th></tr></thead><tbody id="profitPositionsRows"></tbody></table></div>
   <div id="profitPositionsPagination" class="opportunity-pagination"></div>
  </div>
 </div>
@@ -5135,7 +5135,7 @@ function renderPositionInsights(rows){
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Posições no lucro<span class="info-tip" tabindex="0" aria-label="Sobre posições no lucro" data-tip="Considera somente classes de renda variável com custo de aquisição e valor atual disponíveis. Renda Fixa não participa deste indicador.">i</span></div>
+   <div class="insight-title">Posições<span class="info-tip" tabindex="0" aria-label="Sobre posições" data-tip="Mostra quantas posições de renda variável estão no lucro ou no prejuízo, considerando rentabilidade total e excluindo Renda Fixa.">i</span></div>
    <div class="insight-profit-summary"><div class="insight-main">${winners} de ${eligibleRows.length}</div></div>
    <div class="insight-bar"><span class="positive" style="width:${positivePct}%"></span><span class="negative" style="width:${countableRows.length?losers/countableRows.length*100:0}%"></span></div>
    <div class="insight-profit-counts insight-profit-links"><button type="button" class="green" onclick="openProfitPositionsModal('lucro')">${winners} no lucro ▲</button><button type="button" class="red" onclick="openProfitPositionsModal('prejuizo')">${losers} no prejuízo ▼</button></div>
@@ -6013,7 +6013,7 @@ function renderProfitPositionsModal(){
  const page=all.slice((profitPositionsPage-1)*size,profitPositionsPage*size);
  document.getElementById('profitPositionsRows').innerHTML=page.length?page.map(item=>{
   const variableTypes=new Set(['acao','fii','stocks','bdr','etf','internacional','reit','cripto']);
-  const investidorUrl=investidor10AssetUrl(item.ticker,item.tipo);const name=variableTypes.has(String(item.tipo||'').toLowerCase())&&investidorUrl?`<a class="asset-market-link" href="${escapeHTML(investidorUrl)}" target="_blank" rel="noopener noreferrer" data-hint="Abrir no Investidor10 · ${escapeHTML(item.nome||item.ticker)} (${escapeHTML(item.ticker)})" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()">${escapeHTML(item.ticker)}</a>`:escapeHTML(item.ticker);
+  const investidorUrl=investidor10AssetUrl(item.ticker,item.tipo);const name=variableTypes.has(String(item.tipo||'').toLowerCase())&&investidorUrl?`<a class="asset-market-link profit-position-asset-link" href="${escapeHTML(investidorUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${escapeHTML(item.ticker)} no Investidor10">${escapeHTML(item.ticker)}</a>`:escapeHTML(item.ticker);
   const logo=assetLogoMarkup(item.ticker,item.tipo,'compact',item.logo||'');
   const tickerLabel=`<span class="asset-inline-label">${logo}<span>${name}</span></span>`;
   const variation=Number(item.preco_medio)>0&&Number(item.preco_atual)>0?(Number(item.preco_atual)/Number(item.preco_medio)-1)*100:null;
@@ -6024,17 +6024,38 @@ function renderProfitPositionsModal(){
    ? '<span class="muted">—</span>'
    : `<span class="value-pill ${variation>=0?'positive':'negative'} variation-money-trigger" data-hint="${escapeHTML(variationHint)}" aria-label="${escapeHTML(variationHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${pct(variation)} ${variation>=0?'▲':'▼'}</span>`;
   const profitabilityMarkup=`<span class="value-pill ${profitability>=0?'positive':'negative'} profitability-money-trigger" data-hint="${escapeHTML(profitabilityHint)}" aria-label="${escapeHTML(profitabilityHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${pct(profitability)} ${profitability>=0?'↗':'↘'}</span>`;
-  return `<tr><td class="ticker">${tickerLabel}</td><td>${brl(item.valor_atual)}</td><td>${variationMarkup}</td><td>${profitabilityMarkup}</td></tr>`;
- }).join(''):rowEmpty(4,profitPositionsFilter==='lucro'?'Nenhuma posição no lucro.':'Nenhuma posição no prejuízo.');
+  return `<tr><td class="ticker">${tickerLabel}</td><td class="profit-position-pvp">${opportunityPvpMarkup(item)}</td><td>${brl(item.valor_atual)}</td><td>${variationMarkup}</td><td>${profitabilityMarkup}</td></tr>`;
+ }).join(''):rowEmpty(5,profitPositionsFilter==='lucro'?'Nenhuma posição no lucro.':'Nenhuma posição no prejuízo.');
  document.getElementById('profitWinnersTab').classList.toggle('active',profitPositionsFilter==='lucro');
  document.getElementById('profitLosersTab').classList.toggle('active',profitPositionsFilter==='prejuizo');
  document.getElementById('profitPositionsPagination').innerHTML=totalPages>1
   ?`<button type="button" onclick="changeProfitPositionsPage(${profitPositionsPage-1})" ${profitPositionsPage===1?'disabled':''}>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button type="button" class="${profitPositionsPage===i+1?'active':''}" onclick="changeProfitPositionsPage(${i+1})">${i+1}</button>`).join('')}<button type="button" onclick="changeProfitPositionsPage(${profitPositionsPage+1})" ${profitPositionsPage===totalPages?'disabled':''}>Próximo</button>`:'';
 }
-function openProfitPositionsModal(filter='lucro'){profitPositionsFilter=filter==='prejuizo'?'prejuizo':'lucro';profitPositionsPage=1;renderProfitPositionsModal();document.getElementById('profitPositionsBack').style.display='flex';}
+async function loadProfitPositionsPvpForCurrentPage(){
+ const visible=getProfitPositionRows().slice((profitPositionsPage-1)*5,profitPositionsPage*5);
+ const supported=new Set(['acao','fii','bdr','stocks','reit']);
+ const assets=[...new Set(visible.filter(item=>supported.has(String(item.tipo||'').toLowerCase())).map(item=>opportunityPvpKey(item)))];
+ if(!assets.length)return;
+ const signature='profit:'+assets.slice().sort().join('|');
+ if(opportunityPvpLoads.has(signature))return opportunityPvpLoads.get(signature);
+ const params=new URLSearchParams();assets.forEach(asset=>params.append('asset',asset));
+ const task=(async()=>{
+  try{
+   const cached=await api('/api/oportunidades/pvp?cache_only=1&'+params.toString(),{timeoutMs:12000});
+   mergeOpportunityPvpCache(cached);
+   if(document.getElementById('profitPositionsBack')?.style.display==='flex')renderProfitPositionsModal();
+   const refreshed=await api('/api/oportunidades/pvp?refresh=1&'+params.toString(),{timeoutMs:120000});
+   mergeOpportunityPvpCache(refreshed);
+   if(document.getElementById('profitPositionsBack')?.style.display==='flex')renderProfitPositionsModal();
+  }catch(error){console.warn('Não foi possível atualizar P/VP das posições pelo Investidor10:',error?.message||error);}
+  finally{opportunityPvpLoads.delete(signature);}
+ })();
+ opportunityPvpLoads.set(signature,task);return task;
+}
+function openProfitPositionsModal(filter='lucro'){profitPositionsFilter=filter==='prejuizo'?'prejuizo':'lucro';profitPositionsPage=1;renderProfitPositionsModal();document.getElementById('profitPositionsBack').style.display='flex';loadProfitPositionsPvpForCurrentPage();}
 function closeProfitPositionsModal(){document.getElementById('profitPositionsBack').style.display='none';}
-function setProfitPositionsFilter(filter){profitPositionsFilter=filter;profitPositionsPage=1;renderProfitPositionsModal();}
-function changeProfitPositionsPage(page){profitPositionsPage=page;renderProfitPositionsModal();}
+function setProfitPositionsFilter(filter){profitPositionsFilter=filter;profitPositionsPage=1;renderProfitPositionsModal();loadProfitPositionsPvpForCurrentPage();}
+function changeProfitPositionsPage(page){profitPositionsPage=page;renderProfitPositionsModal();loadProfitPositionsPvpForCurrentPage();}
 
 function openFixedIncomeSalePicker(){
  const holdings=(sellableAssets||[]).filter(item=>String(item.tipo||'').toLowerCase()==='renda_fixa'&&Number(item.quantidade)>0);
@@ -13430,6 +13451,23 @@ body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .peri
 }
 </style>
 
+<style id="v7-0-29-profit-positions-pvp-column">
+/* P/VP do Investidor10 também no modal Posições, com cinco colunas equidistantes. */
+.profit-positions-modal .tablewrap{width:100%!important;max-width:100%!important;overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+.profit-positions-modal .profit-positions-table{width:100%!important;min-width:760px!important;table-layout:fixed!important;white-space:nowrap!important}
+.profit-positions-modal .profit-positions-table th,
+.profit-positions-modal .profit-positions-table td{width:20%!important;text-align:center!important;padding-left:9px!important;padding-right:9px!important}
+.profit-positions-modal .profit-positions-table th:first-child,
+.profit-positions-modal .profit-positions-table td:first-child{text-align:left!important}
+.profit-positions-modal .profit-position-pvp{font-variant-numeric:tabular-nums}
+.profit-positions-modal .profit-position-asset-link,
+.profit-positions-modal .profit-position-asset-link:visited,
+.profit-positions-modal .profit-position-asset-link:hover,
+.profit-positions-modal .profit-position-asset-link:focus,
+.profit-positions-modal .profit-position-asset-link:active{text-decoration:none!important;border-bottom:0!important;outline-offset:2px}
+@media(max-width:620px){.profit-positions-modal .profit-positions-table{min-width:760px!important}}
+</style>
+
 <style id="v7-0-29-opportunity-pvp-column">
 /* P/VP do Investidor10 e identificação clicável sem sublinhado/tooltip. */
 .opportunity-modal{width:min(960px,calc(100vw - 28px))!important;max-width:min(1180px,calc(100vw - 28px))!important}
@@ -13452,4 +13490,21 @@ body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .peri
 }
 </style>
 
+
+<style id="v7-0-29-profit-position-outline-buttons">
+/* Os botões de lucro/prejuízo usam o fundo neutro dos demais controles;
+   somente a borda comunica o estado financeiro. */
+.position-insights .insight-profit-links button.green,
+.position-insights .insight-profit-links button.red,
+body.light-theme .position-insights .insight-profit-links button.green,
+body.light-theme .position-insights .insight-profit-links button.red{
+  background:var(--panel2)!important;
+  color:var(--text)!important;
+  box-shadow:none!important;
+}
+.position-insights .insight-profit-links button.green,
+body.light-theme .position-insights .insight-profit-links button.green{border-color:var(--green)!important}
+.position-insights .insight-profit-links button.red,
+body.light-theme .position-insights .insight-profit-links button.red{border-color:var(--red)!important}
+</style>
 </body></html>

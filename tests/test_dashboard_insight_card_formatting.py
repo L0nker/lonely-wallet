@@ -56,7 +56,7 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         assert 'margin-bottom:0!important;' in block
 
     def test_target_cards_are_all_present(self):
-        for title in ('Destaques da carteira', 'Posições no lucro', 'Oportunidades de compra'):
+        for title in ('Destaques da carteira', 'Posições', 'Oportunidades de compra'):
             self.assertIn(f'<div class="insight-title">{title}', HTML)
 
     def test_highlight_best_and_worst_positions_use_opposite_edges(self):
