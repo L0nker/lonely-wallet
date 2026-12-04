@@ -3668,7 +3668,12 @@ body.light-theme .market-overview-card--commodity .market-overview-icon-tile--co
   line-height:1!important;
   z-index:auto!important;
 }
-.asset-ranking-position.rank-first{color:var(--gold)!important;font-weight:800!important}
+/* Medalhas para as três primeiras posições de todos os rankings. */
+.asset-ranking-position.rank-first{color:var(--gold)!important;font-weight:900!important}
+.asset-ranking-position.rank-second{color:#c3ccd7!important;font-weight:850!important}
+.asset-ranking-position.rank-third{color:#c58a5a!important;font-weight:850!important}
+body.light-theme .asset-ranking-position.rank-second{color:#758294!important}
+body.light-theme .asset-ranking-position.rank-third{color:#a76638!important}
 .asset-ranking-logo{
   display:grid!important;
   place-items:center!important;
@@ -8042,7 +8047,9 @@ function renderAssetRankingsPage(){
    const logoUrl=safeAssetRankingLogo(item.logo);
    const logo=assetRankingLogoMarkup(ticker,type,logoUrl);
    const value=String(item.valor||'').trim()||'—';
-   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${item.posicao||rowIndex+1}. ${ticker} ${name} ${value}`)}"><span class="asset-ranking-position ${rowIndex===0?'rank-first':''}">#${escapeHTML(item.posicao||rowIndex+1)}</span><span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(ticker||name)}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
+   const rankPos=Number.parseInt(String(item.posicao||'').replace(/\D/g,''),10)||rowIndex+1;
+   const rankClass=rankPos===1?'rank-first':rankPos===2?'rank-second':rankPos===3?'rank-third':'';
+   return `<a class="asset-ranking-item" href="${escapeHTML(assetHref||'https://investidor10.com.br/') }" ${assetHref?'target="_blank" rel="noopener noreferrer"':''} aria-label="${escapeHTML(`${rankPos}. ${ticker} ${name} ${value}`)}"><span class="asset-ranking-position ${rankClass}">#${escapeHTML(item.posicao||rowIndex+1)}</span><span class="asset-ranking-logo">${logo}</span><span class="asset-ranking-identity"><strong>${escapeHTML(ticker||name)}</strong><small>${escapeHTML(name)}</small></span><span class="asset-ranking-value">${escapeHTML(value)}</span><span class="asset-ranking-chevron" aria-hidden="true">›</span></a>`;
   }).join('');
   const viewHref=safeAssetRankingHref(ranking.href);
   return `<article class="asset-ranking-card"><header class="asset-ranking-card-head"><h2>${escapeHTML(ranking.titulo||`Ranking ${index+1}`)}</h2></header><div class="asset-ranking-list">${rows||'<div class="mini">Sem posições publicadas.</div>'}</div><footer class="asset-ranking-footer">${viewHref?`<a href="${escapeHTML(viewHref)}" target="_blank" rel="noopener noreferrer">Ver ranking completo ↗</a>`:'<span class="mini">Link de origem indisponível</span>'}</footer></article>`;

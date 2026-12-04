@@ -8,9 +8,13 @@ MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
 
 class V715VisualRegressionTests(unittest.TestCase):
-    def test_first_rank_position_does_not_reuse_global_sticky_top_class(self):
-        self.assertIn("rowIndex===0?'rank-first':''", HTML)
-        self.assertIn(".asset-ranking-position.rank-first", HTML)
+    def test_top_three_rank_positions_use_gold_silver_and_bronze_classes(self):
+        self.assertIn("rankPos===1?'rank-first':rankPos===2?'rank-second':rankPos===3?'rank-third':''", HTML)
+        self.assertIn(".asset-ranking-position.rank-first{color:var(--gold)", HTML)
+        self.assertIn(".asset-ranking-position.rank-second{color:#c3ccd7", HTML)
+        self.assertIn(".asset-ranking-position.rank-third{color:#c58a5a", HTML)
+        self.assertIn("body.light-theme .asset-ranking-position.rank-second", HTML)
+        self.assertIn("body.light-theme .asset-ranking-position.rank-third", HTML)
         self.assertNotIn("rowIndex===0?'top':''", HTML)
 
     def test_bundled_rank_logos_override_remote_placeholders(self):
