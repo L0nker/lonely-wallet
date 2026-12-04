@@ -12236,6 +12236,99 @@ def _favorite_investidor10_metrics(tipo, ticker):
         return {}, True, 'Investidor10: ' + safe_error_text(exc, 140)
 
 
+# P/VP das oportunidades de compra: cache persistente por ativo na carteira ativa.
+# O último valor válido permanece no SQLite quando o Investidor10 está indisponível
+# ou durante uma atualização; respostas vazias nunca apagam um P/VP já conhecido.
+OPPORTUNITY_PVP_CACHE_TTL = 12 * 60 * 60
+OPPORTUNITY_PVP_INVESTIDOR10_TYPES = {'acao', 'fii', 'bdr', 'stocks', 'reit'}
+
+
+def _opportunity_pvp_cache_key(tipo, ticker):
+    return f"opportunity-pvp:{str(tipo or '').strip().lower()}:{str(ticker or '').strip().upper()}"
+
+
+def _opportunity_pvp_cache_get(tipo, ticker):
+    snapshot = _wallet_snapshot_get(_opportunity_pvp_cache_key(tipo, ticker)) or {}
+    payload = snapshot.get('payload') if isinstance(snapshot.get('payload'), dict) else {}
+    value = finite_number(payload.get('pvp'))
+    if value is None or value <= 0:
+        return None
+    source_updated_at = finite_number(payload.get('source_updated_at')) or float(snapshot.get('updated_at') or 0)
+    age = max(0, time.time() - source_updated_at) if source_updated_at else float('inf')
+    return {
+        'pvp': round(value, 4),
+        'atualizado_em': str(payload.get('atualizado_em') or ''),
+        'fonte': str(payload.get('fonte') or 'Investidor10'),
+        'desatualizado': bool(payload.get('desatualizado') or age >= OPPORTUNITY_PVP_CACHE_TTL),
+        'source_updated_at': source_updated_at,
+    }
+
+
+def _opportunity_pvp_cache_store(tipo, ticker, pvp, source_stale=False):
+    value = finite_number(pvp)
+    if value is None or value <= 0:
+        return False
+    now = time.time()
+    # Quando o HTML vem do cache stale do provedor, guarda o valor para não
+    # deixar a célula vazia, mas mantém o marcador expirado para tentar novamente.
+    source_updated_at = now if not source_stale else now - OPPORTUNITY_PVP_CACHE_TTL - 1
+    existing = _opportunity_pvp_cache_get(tipo, ticker)
+    updated_label = (existing or {}).get('atualizado_em') or datetime.now(TZ).isoformat(timespec='seconds')
+    if not source_stale:
+        updated_label = datetime.now(TZ).isoformat(timespec='seconds')
+    return _wallet_snapshot_store(
+        _opportunity_pvp_cache_key(tipo, ticker),
+        {
+            'pvp': round(value, 4),
+            'source_updated_at': source_updated_at,
+            'atualizado_em': updated_label,
+            'fonte': 'Investidor10',
+            'desatualizado': bool(source_stale),
+        },
+        source='Investidor10 · P/VP de Oportunidades de compra',
+    )
+
+
+@app.route('/api/oportunidades/pvp')
+def opportunity_pvp_api():
+    """Return persistent P/VP values and refresh expired values from Investidor10."""
+    raw_assets = request.args.getlist('asset')
+    if len(raw_assets) > 30:
+        return jsonify(ok=False, erro='Limite de ativos por consulta excedido.'), 400
+    cache_only = str(request.args.get('cache_only') or '').strip().lower() in ('1', 'true', 'sim')
+    refresh = str(request.args.get('refresh') or '').strip().lower() in ('1', 'true', 'sim')
+    records = {}
+    for raw in raw_assets:
+        kind, separator, raw_ticker = str(raw or '').partition(':')
+        kind = kind.strip().lower()
+        ticker, symbol_error = _variable_asset_symbol(kind, raw_ticker if separator else '')
+        if symbol_error or kind not in OPPORTUNITY_PVP_INVESTIDOR10_TYPES:
+            continue
+        key = f'{kind}:{ticker}'
+        if key in records:
+            continue
+        cached = _opportunity_pvp_cache_get(kind, ticker)
+        should_refresh = bool(refresh and not cache_only and (not cached or cached.get('desatualizado')))
+        if should_refresh:
+            try:
+                published, provider_stale, _error = _favorite_investidor10_metrics(kind, ticker)
+                published_pvp = finite_number((published or {}).get('pvp'))
+                if published_pvp is not None and published_pvp > 0:
+                    # Uma resposta stale pode preencher o primeiro valor, mas
+                    # nunca substitui um P/VP válido mais recente já persistido.
+                    if not provider_stale or not cached:
+                        _opportunity_pvp_cache_store(kind, ticker, published_pvp, source_stale=provider_stale)
+            except Exception as exc:
+                app.logger.warning('Falha ao atualizar P/VP de %s (%s) no Investidor10: %s', ticker, kind, safe_error_text(exc, 120))
+            cached = _opportunity_pvp_cache_get(kind, ticker) or cached
+        if cached:
+            cached.pop('source_updated_at', None)
+            records[key] = cached
+        else:
+            records[key] = {'pvp': None, 'atualizado_em': '', 'fonte': 'Investidor10', 'desatualizado': True}
+    return jsonify(ok=True, fonte='Investidor10', itens=records)
+
+
 def _favorite_asset_indicators(tipo, ticker, current_quote):
     """Fetch only the indicator modules needed by the Favorites cards."""
     quote = dict(current_quote or {})

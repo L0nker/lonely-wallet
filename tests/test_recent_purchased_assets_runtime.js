@@ -28,4 +28,21 @@ assert.deepEqual(JSON.parse(JSON.stringify(rows[1])), {
   ticker: 'KLBN4', tipo: 'acao', date: '2026-11-29', purchasedQuantity: 144, purchasedValue: 461.2
 });
 
-console.log('recent purchased assets runtime: same-day quantity and transaction value summed with costs; prior dates, sells and scheduled buys excluded');
+const tooltipStart = html.indexOf('function recentPurchasedAssetQuantityLabel(asset){');
+const tooltipEnd = html.indexOf('\nfunction syncAssetTypeOptions', tooltipStart);
+assert.ok(tooltipStart >= 0 && tooltipEnd > tooltipStart, 'recent purchase tooltip formatter must exist');
+const tooltipContext = {
+  Number,
+  String,
+  brl: value => `R$ ${Number(value).toFixed(2).replace('.', ',')}`,
+};
+vm.runInNewContext(`${html.slice(tooltipStart, tooltipEnd)}\nthis.recentPurchasedAssetTooltipText=recentPurchasedAssetTooltipText;`, tooltipContext);
+assert.equal(
+  tooltipContext.recentPurchasedAssetTooltipText(rows[0]),
+  'Qtd. comprada: 111\nValor do lançamento: R$ 803,25',
+  'the launch-date tooltip must carry the exact quantity and purchase value for the latest purchase day'
+);
+assert.match(html, /<time class="insight-recent-date-tooltip" tabindex="0"[^>]*data-app-tooltip="\$\{recentTooltipLabel\(asset\)\}"/);
+assert.match(html, /\.insight-recent-date-tooltip[\s\S]*?cursor:default!important;/);
+
+console.log('recent purchased assets runtime: same-day quantity/value tooltip formatting and date trigger validated');

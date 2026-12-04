@@ -5,26 +5,28 @@ HTML = (Path(__file__).resolve().parents[1] / "app/templates/index.html").read_t
 
 
 class PatrimonyDiscountCardTests(unittest.TestCase):
-    def test_adjusted_patrimony_replaces_only_fixed_income_gross_total(self):
+    def test_real_patrimony_replaces_only_fixed_income_gross_total(self):
         self.assertIn("calculatePatrimonyWithDiscountedFixedIncome(state.itens||[],summaryPatrimony)", HTML)
         self.assertIn("return Number((base-fixedGross+discounted.total).toFixed(2));", HTML)
+        self.assertIn("const summaryPatrimonyRealReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied);", HTML)
 
-    def test_card_shows_adjusted_patrimony_left_and_invested_value_right(self):
+    def test_card_shows_real_patrimony_and_invested_value_without_tooltips(self):
         marker = '<div class="card stat patrimony-stat-card">'
         self.assertIn(marker, HTML)
         start = HTML.index(marker)
         end = HTML.index('</div>\n <div class="card stat">', start)
         card = HTML[start:end]
-        self.assertLess(card.index('Patrimônio com proventos'), card.index('Valor investido'))
-        self.assertIn('brl(summaryPatrimonyWithProventos)', card)
-        self.assertIn('summaryPatrimonyWithDiscounts+summaryReceivedProventos', HTML)
+        self.assertLess(card.index('Patrimônio real'), card.index('Valor investido'))
+        self.assertIn("${summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)}", card)
+        self.assertIn("summaryPatrimonyRealReturn", card)
+        self.assertIn("class=\"summary-patrimony-real-variation ${summaryPatrimonyRealReturn>=0?'green':'red'}\"", card)
+        self.assertIn("${pct(summaryPatrimonyRealReturn)} ${summaryPatrimonyRealReturn>=0?'▲':'▼'}", card)
+        self.assertIn('.summary-investor10>.patrimony-stat-card .summary-patrimony-real-variation{', HTML)
         self.assertIn('${brl(summaryApplied)}', card)
-        self.assertIn('summaryPatrimonyWithProventosReturn', HTML)
-        self.assertIn('calculatePatrimonyDiscountReturn(summaryPatrimonyWithProventos,summaryApplied)', HTML)
-        self.assertIn('Patrimônio total com descontos', HTML)
-        self.assertIn('Patrimônio com proventos', HTML)
-        self.assertIn('patrimonyDiscountWithProventosTooltip', HTML)
-        self.assertIn('statdetail-value-inline', card)
+        self.assertNotIn('data-app-tooltip', card)
+        self.assertNotIn('tabindex="0"', card)
+        self.assertNotIn('Patrimônio com proventos', card)
+        self.assertNotIn('patrimony-total-value-hint', card)
 
     def test_card_uses_same_two_column_detail_pattern_as_total_profit(self):
         self.assertIn('.summary-investor10>.patrimony-stat-card{', HTML)

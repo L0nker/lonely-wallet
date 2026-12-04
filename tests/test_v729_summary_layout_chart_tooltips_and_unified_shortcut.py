@@ -51,11 +51,12 @@ def test_one_fused_favorites_calculator_shortcut_remains_in_header():
     assert "onclick=\"showPage('favoritos')\"" in header
 
 
-def test_recent_launch_metrics_keep_shared_columns_left_aligned():
-    block = HTML.split('<style id="v7-0-29-recent-assets-meta-layout-fix">', 1)[1].split("</style>", 1)[0]
-    assert "grid-template-columns:minmax(88px,1fr) 72px 126px 62px!important" in block
-    assert "text-align:left!important" in block
-    assert "justify-self:start!important" in block
+def test_recent_launch_metrics_move_to_date_tooltip_with_default_cursor():
+    block = HTML.split('<style id="v7-0-29-recent-assets-date-tooltip">', 1)[1].split("</style>", 1)[0]
+    assert "grid-template-columns:minmax(0,1fr) max-content!important" in block
+    assert "cursor:default!important" in block
+    assert 'data-app-tooltip="${recentTooltipLabel(asset)}"' in HTML
+    assert 'class="insight-recent-date-tooltip" tabindex="0"' in HTML
 
 
 def test_offline_chart_fallback_honors_external_tooltip_renderer():

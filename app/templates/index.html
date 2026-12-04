@@ -180,8 +180,18 @@ main{max-width:1500px;margin:26px auto;padding:0 4.5%}.pagehead{display:flex;jus
 .opportunity-note{display:flex;gap:12px;align-items:center;background:#171a22;border-radius:9px;padding:14px 16px;margin:4px 0 22px;font-size:12px;color:#d8deea}
 .opportunity-table{min-width:560px}
 .opportunity-table th,.opportunity-table td{padding:11px 9px}
+.opportunity-modal{width:min(960px,calc(100vw - 28px));max-width:min(1180px,96vw)}
+.opportunity-table{min-width:760px!important}
+.opportunity-table th:nth-child(1){width:22%}
+.opportunity-table th:nth-child(2){width:10%}
+.opportunity-table th:nth-child(3),.opportunity-table th:nth-child(4){width:16%}
+.opportunity-table th:nth-child(5){width:18%}
+.opportunity-table th:nth-child(6){width:18%}
+.opportunity-table .opportunity-pvp{font-variant-numeric:tabular-nums}
+.opportunity-asset-link,.opportunity-asset-link:visited{color:inherit!important;text-decoration:none!important;cursor:pointer}
+.opportunity-asset-link:hover,.opportunity-asset-link:focus,.opportunity-asset-link:active{color:inherit!important;text-decoration:none!important}
 
-@media(max-width:620px){.modal{padding:16px}.formgrid{grid-template-columns:1fr}.operation-form .full{grid-column:1}.opportunity-modal{overflow:auto}.opportunity-table{min-width:560px}}
+@media(max-width:620px){.modal{padding:16px}.formgrid{grid-template-columns:1fr}.operation-form .full{grid-column:1}.opportunity-modal{overflow:auto}.opportunity-table{min-width:760px!important}}
 .prov-charts{grid-template-columns:minmax(260px,.8fr) minmax(420px,1.5fr)}
 .prov-summary{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 8px}
 .prov-summary .summary-number{font-size:19px;font-weight:750;margin-top:5px}
@@ -3742,7 +3752,7 @@ body.light-theme .market-overview-card--commodity .market-overview-icon-tile--co
 .valuation-calculator>.valuation-result{box-sizing:border-box!important;min-height:116px!important;align-content:start!important}
 .valuation-calculator>.valuation-comparison-grid{min-height:62px!important;align-items:stretch!important}
 .valuation-calculator>.valuation-caveat{min-height:4.4em!important;margin-bottom:12px!important}
-.valuation-calculator>.valuation-auto-calculator{box-sizing:border-box!important;min-height:264px!important;margin-top:auto!important;align-content:start!important}
+.valuation-calculator>.valuation-auto-calculator{box-sizing:border-box!important;min-height:264px!important;margin-top:10px!important;margin-bottom:16px!important;align-content:start!important}
 .valuation-calculator .valuation-auto-heading{min-height:42px!important;align-items:flex-start!important}
 .valuation-calculator .valuation-auto-controls{min-height:62px!important;align-items:end!important}
 .valuation-calculator .valuation-auto-result{align-items:stretch!important}
@@ -3752,7 +3762,7 @@ body.light-theme .market-overview-card--commodity .market-overview-icon-tile--co
  .valuation-calculator{height:auto!important}
  .valuation-calculator>.valuation-input-grid{min-height:0!important}
  .valuation-calculator>.valuation-caveat{min-height:0!important}
- .valuation-calculator>.valuation-auto-calculator{min-height:0!important;margin-top:16px!important}
+ .valuation-calculator>.valuation-auto-calculator{min-height:0!important;margin-top:10px!important;margin-bottom:16px!important}
 }
 
 /* Moedas: símbolos e molduras usam as cores de identidade azul/dourado do projeto. */
@@ -4294,7 +4304,7 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 <header class="top"><div class="brand"><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright"><span id="updated" class="mini">Dados da carteira</span>
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
-<button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.75" y="2.7" width="14.5" height="18.6" rx="2.1"/><path d="M8 6.4h8"/><path d="m12 4.9.72 1.43 1.58.23-1.15 1.12.27 1.58L12 8.51l-1.42.75.27-1.58L9.7 6.56l1.58-.23L12 4.9Z"/><path d="M8 12.2h1.1m2.35 0h1.1m2.35 0H16M8 15.5h1.1m2.35 0h1.1m2.35 0H16M8 18.4h1.1m2.35 0h1.1m2.35 0H16"/></svg></button>
+<button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
 <button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
 <nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
 <div id="dashboardDataWait" class="dashboard-data-wait" role="status" aria-live="polite">
@@ -4433,15 +4443,6 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 <div class="valuation-calculators-grid">
  <section class="panel valuation-calculator" aria-labelledby="bazinTitle">
   <div class="panelhead"><div><h2 id="bazinTitle">Método Bazin</h2><div class="mini">Preço-teto baseado nos dividendos/proventos por ação ou cota. </div></div><span class="valuation-method-tag">Dividendos</span></div>
-  <div class="valuation-formula">Preço-teto = Média anual de proventos por ação/cota (5 anos) ÷ (DY mínimo ÷ 100)</div>
-  <div class="valuation-input-grid bazin-manual-input-grid">
-   <div class="field"><label for="bazinDividends">Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos</label><input id="bazinDividends" type="text" inputmode="decimal" placeholder="Ex.: 3,20" oninput="calculateBazin()"></div>
-   <div class="field"><label for="bazinYield">DY mínimo exigido (%)</label><input id="bazinYield" type="text" inputmode="decimal" value="6" oninput="syncBazinAutoYield('manual')"></div>
-   <div class="field"><label for="bazinCurrentPrice">Cotação atual (R$), opcional</label><input id="bazinCurrentPrice" type="text" inputmode="decimal" placeholder="Ex.: 42,50" oninput="calculateBazin()"></div>
-  </div>
-  <div class="valuation-result" aria-live="polite"><span>Preço-teto pelo método Bazin</span><strong id="bazinResult">—</strong><p id="bazinMessage">Informe a média anual de dividendos/proventos por ação ou cota dos últimos 5 anos (ou do período disponível).</p></div>
-  <div class="valuation-comparison-grid"><div class="valuation-comparison-item"><span>DY estimado na cotação informada</span><strong id="bazinCurrentYield">—</strong></div><div class="valuation-comparison-item"><span>Distância até o preço-teto</span><strong id="bazinDistance">—</strong></div></div>
-  <p class="mini valuation-caveat">A referência tradicional de 6% é editável. Para seguir a abordagem apresentada pelo Investidor10, informe a média anual dos dividendos/proventos por ação ou cota dos últimos cinco anos; para empresas com histórico menor, use a média de todo o período disponível. O método não presume que pagamentos futuros manterão esse nível.</p>
   <div class="valuation-auto-calculator" id="bazinAutoPanel">
    <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Busca automática disponível para Ações e FIIs. O Investidor10 é consultado primeiro; APIs completam apenas os dados ausentes.</p></div><span class="valuation-method-tag">Bazin</span></div>
    <div class="valuation-auto-controls valuation-auto-controls-bazin">
@@ -4452,19 +4453,20 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
    <div class="valuation-auto-result" id="bazinAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="bazinAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>Média anual de proventos</span><strong id="bazinAutoAverage">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="bazinAutoPrice">—</strong></div><div class="valuation-auto-summary"><span>DY mínimo</span><strong id="bazinAutoYieldValue">6%</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço-teto automático</span><strong id="bazinAutoValue">—</strong></div></div>
    <p class="mini valuation-auto-status" id="bazinAutoStatus" role="status">Digite pelo menos dois caracteres para pesquisar um ativo.</p>
   </div>
+  <div class="valuation-formula">Preço-teto = Média anual de proventos por ação/cota (5 anos) ÷ (DY mínimo ÷ 100)</div>
+  <div class="valuation-input-grid bazin-manual-input-grid">
+   <div class="field"><label for="bazinDividends">Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos</label><input id="bazinDividends" type="text" inputmode="decimal" placeholder="Ex.: 3,20" oninput="calculateBazin()"></div>
+   <div class="field"><label for="bazinYield">DY mínimo exigido (%)</label><input id="bazinYield" type="text" inputmode="decimal" value="6" oninput="syncBazinAutoYield('manual')"></div>
+   <div class="field"><label for="bazinCurrentPrice">Cotação atual (R$), opcional</label><input id="bazinCurrentPrice" type="text" inputmode="decimal" placeholder="Ex.: 42,50" oninput="calculateBazin()"></div>
+  </div>
+  <div class="valuation-result" aria-live="polite"><span>Preço-teto pelo método Bazin</span><strong id="bazinResult">—</strong><p id="bazinMessage">Informe a média anual de dividendos/proventos por ação ou cota dos últimos 5 anos (ou do período disponível).</p></div>
+  <div class="valuation-comparison-grid"><div class="valuation-comparison-item"><span>DY estimado na cotação informada</span><strong id="bazinCurrentYield">—</strong></div><div class="valuation-comparison-item"><span>Distância até o preço-teto</span><strong id="bazinDistance">—</strong></div></div>
+  <p class="mini valuation-caveat">A referência tradicional de 6% é editável. Para seguir a abordagem apresentada pelo Investidor10, informe a média anual dos dividendos/proventos por ação ou cota dos últimos cinco anos; para empresas com histórico menor, use a média de todo o período disponível. O método não presume que pagamentos futuros manterão esse nível.</p>
+  
 
  </section>
  <section class="panel valuation-calculator" aria-labelledby="grahamTitle">
   <div class="panelhead"><div><h2 id="grahamTitle">Fórmula de Benjamin Graham</h2><div class="mini">Número de Graham com lucro e patrimônio por ação.</div></div><span class="valuation-method-tag">Fundamentos</span></div>
-  <div class="valuation-formula">Preço justo = √(22,5 × LPA × VPA)</div>
-  <div class="valuation-input-grid">
-   <div class="field"><label for="grahamLpa">LPA · Lucro por ação (R$)</label><input id="grahamLpa" type="text" inputmode="decimal" placeholder="Ex.: 4,20" oninput="calculateGraham()"></div>
-   <div class="field"><label for="grahamVpa">VPA · Valor patrimonial por ação (R$)</label><input id="grahamVpa" type="text" inputmode="decimal" placeholder="Ex.: 20,40" oninput="calculateGraham()"></div>
-   <div class="field"><label for="grahamCurrentPrice">Cotação atual (R$), opcional</label><input id="grahamCurrentPrice" type="text" inputmode="decimal" placeholder="Ex.: 42,50" oninput="calculateGraham()"></div>
-  </div>
-  <div class="valuation-result" aria-live="polite"><span>Preço justo pela fórmula clássica de Graham</span><strong id="grahamResult">—</strong><p id="grahamMessage">Informe o LPA e o VPA para calcular.</p></div>
-  <div class="valuation-comparison-grid"><div class="valuation-comparison-item"><span>Distância da cotação ao preço justo</span><strong id="grahamDistance">—</strong></div><div class="valuation-comparison-item"><span>Fator da fórmula</span><strong>22,5</strong></div></div>
-  <p class="mini valuation-caveat">O cálculo exige LPA e VPA positivos. A fórmula clássica não considera crescimento, endividamento, qualidade do lucro ou ativos intangíveis.</p>
   <div class="valuation-auto-calculator" id="grahamAutoPanel">
    <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Busca automática disponível somente para Ações. LPA e VPA vêm primeiro do Investidor10; APIs completam campos ausentes.</p></div><span class="valuation-method-tag">Graham</span></div>
    <div class="valuation-auto-controls">
@@ -4474,6 +4476,16 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
    <div class="valuation-auto-result" id="grahamAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="grahamAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>LPA</span><strong id="grahamAutoLpa">—</strong></div><div class="valuation-auto-summary"><span>VPA</span><strong id="grahamAutoVpa">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="grahamAutoPrice">—</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço justo automático</span><strong id="grahamAutoValue">—</strong></div></div>
    <p class="mini valuation-auto-status" id="grahamAutoStatus" role="status">Digite pelo menos dois caracteres para pesquisar um ativo.</p>
   </div>
+  <div class="valuation-formula">Preço justo = √(22,5 × LPA × VPA)</div>
+  <div class="valuation-input-grid">
+   <div class="field"><label for="grahamLpa">LPA · Lucro por ação (R$)</label><input id="grahamLpa" type="text" inputmode="decimal" placeholder="Ex.: 4,20" oninput="calculateGraham()"></div>
+   <div class="field"><label for="grahamVpa">VPA · Valor patrimonial por ação (R$)</label><input id="grahamVpa" type="text" inputmode="decimal" placeholder="Ex.: 20,40" oninput="calculateGraham()"></div>
+   <div class="field"><label for="grahamCurrentPrice">Cotação atual (R$), opcional</label><input id="grahamCurrentPrice" type="text" inputmode="decimal" placeholder="Ex.: 42,50" oninput="calculateGraham()"></div>
+  </div>
+  <div class="valuation-result" aria-live="polite"><span>Preço justo pela fórmula clássica de Graham</span><strong id="grahamResult">—</strong><p id="grahamMessage">Informe o LPA e o VPA para calcular.</p></div>
+  <div class="valuation-comparison-grid"><div class="valuation-comparison-item"><span>Distância da cotação ao preço justo</span><strong id="grahamDistance">—</strong></div><div class="valuation-comparison-item"><span>Fator da fórmula</span><strong>22,5</strong></div></div>
+  <p class="mini valuation-caveat">O cálculo exige LPA e VPA positivos. A fórmula clássica não considera crescimento, endividamento, qualidade do lucro ou ativos intangíveis.</p>
+  
 
  </section>
 </div>
@@ -4547,7 +4559,7 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
  <div class="modal opportunity-modal">
   <div class="modalhead"><h2>Oportunidades de compra</h2><button class="close" onclick="closeOpportunityModal()">×</button></div>
   <div class="opportunity-note">ⓘ <span id="opportunityMessage">Ativos com preço atual abaixo do seu preço médio de aquisição.</span></div>
-  <div class="tablewrap"><table class="data opportunity-table"><thead><tr><th>Ativo</th><th>Preço Médio</th><th>Preço Atual</th><th>% na carteira</th><th>% Ideal</th></tr></thead><tbody id="opportunityRows"></tbody></table></div>
+  <div class="tablewrap"><table class="data opportunity-table"><thead><tr><th>Ativo</th><th>P/VP</th><th>Preço Médio</th><th>Preço Atual</th><th>% na carteira</th><th>% Ideal</th></tr></thead><tbody id="opportunityRows"></tbody></table></div>
   <div id="opportunityPagination" class="opportunity-pagination"></div>
  </div>
 </div>
@@ -5028,6 +5040,19 @@ function buildRecentPurchasedAssets(operations){
  });
  return Array.from(recentByAsset.values()).sort((a,b)=>b.date.localeCompare(a.date)||a.ticker.localeCompare(b.ticker));
 }
+function recentPurchasedAssetQuantityLabel(asset){
+ const raw=asset?.purchasedQuantity;
+ if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
+ return Number(raw).toLocaleString('pt-BR',{maximumFractionDigits:8});
+}
+function recentPurchasedAssetValueLabel(asset){
+ const raw=asset?.purchasedValue;
+ if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
+ return brl(Number(raw));
+}
+function recentPurchasedAssetTooltipText(asset){
+ return `Qtd. comprada: ${recentPurchasedAssetQuantityLabel(asset)}\nValor do lançamento: ${recentPurchasedAssetValueLabel(asset)}`;
+}
 function syncAssetTypeOptions(){
  const select=document.querySelector('#opForm select[name="tipo"]');
  if(!select)return;
@@ -5089,16 +5114,7 @@ function renderPositionInsights(rows){
   !(Number(item.preco_atual)>0) || !(Number(item.preco_medio)>0)
  );
  const recentAssets=buildRecentPurchasedAssets(state.operacoes||[]).slice(0,2);
- const recentQuantityLabel=asset=>{
-  const raw=asset?.purchasedQuantity;
-  if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
-  return Number(raw).toLocaleString('pt-BR',{maximumFractionDigits:8});
- };
- const recentPurchaseValueLabel=asset=>{
-  const raw=asset?.purchasedValue;
-  if(raw===null||raw===undefined||raw===''||!Number.isFinite(Number(raw)))return '—';
-  return brl(Number(raw));
- };
+ const recentTooltipLabel=asset=>escapeHTML(recentPurchasedAssetTooltipText(asset)).replace(/\n/g,'&#10;');
  const recentDateLabel=date=>{const [year,month,day]=date.split('-');return `${day}/${month}/${year}`;};
  const diagnosticMarkup=incomplete.length
   ? `<div class="insight-data-diagnostics"><strong>${incomplete.length} ativo(s) sem dados suficientes para todos os cálculos:</strong><span>${incomplete.slice(0,12).map(item=>`${escapeHTML(item.ticker)}: preencher ${escapeHTML(item.fields.join(' e '))}`).join(' · ')}${incomplete.length>12?' · e outros':''}</span></div>`
@@ -5108,7 +5124,7 @@ function renderPositionInsights(rows){
   <article class="insight-card insight-recent-card">
    <div class="insight-title">Últimos ativos lançados<span class="info-tip" tabindex="0" aria-label="Sobre os últimos ativos lançados" data-tip="Mostra os dois ativos com compras mais recentes, a quantidade e o valor financeiro das compras realizadas na data da última compra.">i</span></div>
    <div class="insight-recent-list">
-    ${recentAssets.length?recentAssets.map(asset=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><span class="insight-recent-quantity">Qtd. comprada ${recentQuantityLabel(asset)}</span><span class="insight-recent-value">Valor do lançamento ${recentPurchaseValueLabel(asset)}</span><time>${recentDateLabel(asset.date)}</time></div>`).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
+    ${recentAssets.length?recentAssets.map(asset=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(asset.ticker,asset.tipo)}<b>${escapeHTML(asset.ticker)}</b></span><span>${escapeHTML(labels[asset.tipo]||asset.tipo||'Ativo')}</span></div><time class="insight-recent-date-tooltip" tabindex="0" aria-label="Detalhes do lançamento em ${escapeHTML(recentDateLabel(asset.date))}: ${escapeHTML(recentPurchasedAssetTooltipText(asset).replace(/\n/g, '; '))}" data-app-tooltip="${recentTooltipLabel(asset)}">${recentDateLabel(asset.date)}</time></div>`).join(''):'<div class="insight-recent-empty">Nenhum lançamento registrado.</div>'}
    </div>
   </article>
   <article class="insight-card">
@@ -5909,6 +5925,19 @@ function getOpportunityRows(){
   .sort((a,b)=>(Number(a.preco_atual)/Number(a.preco_medio))-(Number(b.preco_atual)/Number(b.preco_medio)));
 }
 let opportunityPage=1;
+let opportunityPvpCache=Object.create(null),opportunityPvpLoads=new Map();
+function opportunityPvpKey(item){return `${String(item?.tipo||'').toLowerCase()}:${String(item?.ticker||'').trim().toUpperCase()}`;}
+function opportunityPvpMarkup(item){
+ const cached=opportunityPvpCache[opportunityPvpKey(item)];
+ const fallback=Number(item?.indicadores?.pvp??item?.pvp);
+ const value=Number(cached?.pvp??(Number.isFinite(fallback)&&fallback>0?fallback:null));
+ return Number.isFinite(value)&&value>0?value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'—';
+}
+function opportunityAssetNameMarkup(item){
+ const ticker=String(item?.ticker||'').trim().toUpperCase(),url=investidor10AssetUrl(ticker,item?.tipo);
+ const label=escapeHTML(ticker);
+ return url?`<a class="opportunity-asset-link" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${label} no Investidor10">${label}</a>`:label;
+}
 function renderOpportunityModal(){
  const rows=getOpportunityRows(),pageSize=5,totalPages=Math.max(1,Math.ceil(rows.length/pageSize));
  opportunityPage=Math.min(Math.max(1,opportunityPage),totalPages);
@@ -5919,18 +5948,49 @@ function renderOpportunityModal(){
  const start=(opportunityPage-1)*pageSize,visible=rows.slice(start,start+pageSize);
  document.getElementById('opportunityRows').innerHTML=visible.length?visible.map(item=>`
   <tr>
-   <td class="ticker"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></td>
+   <td class="ticker"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${opportunityAssetNameMarkup(item)}</span></span></td>
+   <td class="opportunity-pvp">${opportunityPvpMarkup(item)}</td>
    <td>${brl(item.preco_medio)}</td>
    <td class="red">${brl(item.preco_atual)}</td>
    <td>${idealBalanceTooltipMarkup(verifiedPositionCurrentValue(item),item.portfolioPct,item.idealPct,item.portfolioTotal,Number(item.portfolioPct).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%')}</td>
    <td>${item.allocationNotConfigured?'Não configurada':pct(item.idealPct)}</td>
-  </tr>`).join(''):rowEmpty(5,'Nenhuma oportunidade encontrada.');
+  </tr>`).join(''):rowEmpty(6,'Nenhuma oportunidade encontrada.');
  document.getElementById('opportunityPagination').innerHTML=totalPages>1
   ?`<button type="button" onclick="changeOpportunityPage(${opportunityPage-1})" ${opportunityPage===1?'disabled':''}>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button type="button" class="${opportunityPage===i+1?'active':''}" onclick="changeOpportunityPage(${i+1})">${i+1}</button>`).join('')}<button type="button" onclick="changeOpportunityPage(${opportunityPage+1})" ${opportunityPage===totalPages?'disabled':''}>Próximo</button>`
   :'';
 }
-function changeOpportunityPage(page){opportunityPage=page;renderOpportunityModal();}
-function openOpportunityModal(){opportunityPage=1;renderOpportunityModal();document.getElementById('opportunityBack').style.display='flex';}
+function mergeOpportunityPvpCache(payload){
+ const entries=payload?.itens&&typeof payload.itens==='object'?payload.itens:{};
+ Object.entries(entries).forEach(([key,item])=>{
+  const value=Number(item?.pvp);
+  if(Number.isFinite(value)&&value>0)opportunityPvpCache[key]={pvp:value,atualizado_em:item.atualizado_em||'',desatualizado:Boolean(item.desatualizado),fonte:item.fonte||'Investidor10'};
+ });
+}
+async function loadOpportunityPvpForCurrentPage(){
+ const visible=getOpportunityRows().slice((opportunityPage-1)*5,opportunityPage*5);
+ const supported=new Set(['acao','fii','bdr','stocks','reit']);
+ const assets=[...new Set(visible.filter(item=>supported.has(String(item.tipo||'').toLowerCase())).map(item=>opportunityPvpKey(item)))];
+ if(!assets.length)return;
+ const signature=assets.slice().sort().join('|');
+ if(opportunityPvpLoads.has(signature))return opportunityPvpLoads.get(signature);
+ const params=new URLSearchParams();assets.forEach(asset=>params.append('asset',asset));
+ const task=(async()=>{
+  try{
+   const cached=await api('/api/oportunidades/pvp?cache_only=1&'+params.toString(),{timeoutMs:12000});
+   mergeOpportunityPvpCache(cached);
+   if(document.getElementById('opportunityBack')?.style.display==='flex')renderOpportunityModal();
+   const refreshed=await api('/api/oportunidades/pvp?refresh=1&'+params.toString(),{timeoutMs:120000});
+   mergeOpportunityPvpCache(refreshed);
+   if(document.getElementById('opportunityBack')?.style.display==='flex')renderOpportunityModal();
+  }catch(error){
+   // O último P/VP persistido continua visível mesmo quando a fonte falha.
+   console.warn('Não foi possível atualizar P/VP pelo Investidor10:',error?.message||error);
+  }finally{opportunityPvpLoads.delete(signature);}
+ })();
+ opportunityPvpLoads.set(signature,task);return task;
+}
+function changeOpportunityPage(page){opportunityPage=page;renderOpportunityModal();loadOpportunityPvpForCurrentPage();}
+function openOpportunityModal(){opportunityPage=1;renderOpportunityModal();document.getElementById('opportunityBack').style.display='flex';loadOpportunityPvpForCurrentPage();}
 function closeOpportunityModal(){document.getElementById('opportunityBack').style.display='none';}
 
 
@@ -7348,19 +7408,12 @@ const topDividendPayers=getTopPaidDividendPayers(provDash.maiores_pagadores||[],
 const summaryPatrimony=Number((summaryApplied+summaryCapitalGain).toFixed(2));
 const summaryReceivedProventos=Math.max(0,Number(r.proventos||0)||0);
 const summaryPatrimonyWithDiscounts=calculatePatrimonyWithDiscountedFixedIncome(state.itens||[],summaryPatrimony);
-const summaryPatrimonyWithProventos=Number((summaryPatrimony+summaryReceivedProventos).toFixed(2));
-const summaryPatrimonyWithProventosReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithProventos,summaryApplied);
-const summaryRealWithProventos=summaryPatrimonyWithDiscounts===null?null:Number((summaryPatrimonyWithDiscounts+summaryReceivedProventos).toFixed(2));
-const patrimonyDiscountTooltip=summaryPatrimonyWithDiscounts===null
- ? 'Patrimônio total com descontos\nIndisponível: faltam dados confiáveis do saldo líquido de Renda Fixa.'
- : `Patrimônio total com descontos\n${brl(summaryPatrimonyWithDiscounts)}`;
-const patrimonyDiscountWithProventosTooltip=summaryRealWithProventos===null
- ? 'Patrimônio com descontos e proventos\nIndisponível: faltam dados confiáveis do saldo líquido de Renda Fixa.'
- : `Patrimônio com descontos e proventos\n${brl(summaryRealWithProventos)}`;
+// Patrimônio real é o patrimônio total após substituir o valor bruto da Renda Fixa pelo saldo líquido estimado.
+const summaryPatrimonyRealReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied);
 const proventosMonthlyAverage=receivedProventosMonthlyAverage(provDash);
 const totalProfit=calculateTotalProfit(summaryCapitalGain,summaryReceivedProventos);
 document.getElementById('stats').innerHTML=`
- <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total</div><div class="statvalue statvalue-inline"><span class="patrimony-total-value-hint" tabindex="0" role="note" data-app-tooltip="${escapeHTML(patrimonyDiscountTooltip)}" aria-label="${escapeHTML(patrimonyDiscountTooltip.replace(/\n/g,' · '))}">${brl(summaryPatrimony)}</span> <small class="${summaryCapitalGain>=0?'green':'red'}">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio com proventos</span><b class="statdetail-value-inline patrimony-proventos-tooltip" tabindex="0" role="note" data-app-tooltip="${escapeHTML(patrimonyDiscountWithProventosTooltip)}" aria-label="${escapeHTML(patrimonyDiscountWithProventosTooltip.replace(/\n/g,' · '))}">${brl(summaryPatrimonyWithProventos)}${summaryPatrimonyWithProventosReturn===null?'':` <small class="${summaryPatrimonyWithProventosReturn>=0?'green':'red'}">${pct(summaryPatrimonyWithProventosReturn)} ${summaryPatrimonyWithProventosReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
+ <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total</div><div class="statvalue statvalue-inline"><span>${brl(summaryPatrimony)}</span> <small class="${summaryCapitalGain>=0?'green':'red'}">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio real</span><b class="statdetail-value-inline">${summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)}${summaryPatrimonyRealReturn===null?'':` <small class="summary-patrimony-real-variation ${summaryPatrimonyRealReturn>=0?'green':'red'}">${pct(summaryPatrimonyRealReturn)} ${summaryPatrimonyRealReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Lucro total<span class="info-tip" tabindex="0" aria-label="Sobre o lucro total" data-tip="Seu resultado acumulado na carteira: ganho de capital (valorização dos ativos) somado aos dividendos e proventos recebidos.">i</span></div><div class="statvalue ${totalProfit>=0?'green':'red'}">${brl(totalProfit)}</div><div class="statdetail"><span>Ganho de capital</span><b>${brl(summaryCapitalGain)}</b></div><div class="statdetail"><span>Dividendos recebidos</span><b>${brl(summaryReceivedProventos)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Proventos recebidos (12M)<span class="info-tip" tabindex="0" aria-label="Sobre os proventos recebidos e confirmados" data-tip="O valor principal considera pagamentos recebidos nos últimos 12 meses. A média mensal divide esse total pela quantidade de meses, dentro do período de 12 meses, em que houve recebimentos. O Total confirmado soma os recebimentos aos proventos já anunciados, com pagamento previsto para os próximos 12 meses.">i</span></div><div class="statvalue">${brl(provDash.total_12m||0)}</div><div class="statdetail proventos-summary-pair"><div class="proventos-summary-item"><span>Média mensal</span><b>${brl(proventosMonthlyAverage.value)}</b></div><div class="proventos-summary-item"><span>Total confirmado</span><b>${brl(provDash.total_confirmado_12m??provDash.total_12m??0)}</b></div></div></div>
  <div class="card stat top-dividend-payers-card"><div class="statlabel-row">Ranking de proventos<span class="info-tip" tabindex="0" aria-label="Sobre o ranking de proventos" data-tip="Os ativos com maior total acumulado de dividendos, JCP e rendimentos efetivamente recebidos. Considera somente pagamentos confirmados até a data atual.">i</span></div><div class="insight-recent-list">${topDividendPayers.length?topDividendPayers.map(item=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<b>${escapeHTML(item.ticker)}</b></span><span>${escapeHTML(labels[item.tipo]||item.tipo||'Ativo')}</span></div><strong class="top-dividend-payer-total">${brl(item.total)}</strong></div>`).join(''):'<div class="insight-recent-empty">Nenhum provento recebido.</div>'}</div></div>`;
@@ -13007,8 +13060,6 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
   font-variant-numeric:tabular-nums;
 }
 .summary-investor10 .proventos-summary-item span{max-width:100%;overflow-wrap:anywhere}
-.patrimony-total-value-hint{display:inline-block!important;cursor:default!important;text-decoration:none!important;border-bottom:0!important;outline:0!important}
-.patrimony-proventos-tooltip{cursor:default!important;text-decoration:none!important;border:0!important;outline:0!important}
 .fixed-income-total-value-tooltip{display:block!important;width:max-content!important;max-width:100%!important;margin:3px 0 0 auto!important;cursor:default!important;text-decoration:none!important;border:0!important;outline:0!important;white-space:normal!important;line-height:1.2!important}
 .insight-card .insight-action{
   border-radius:5px;
@@ -13035,7 +13086,6 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
 [data-hint]:not(button):not(a),
 [data-tip]:not(button):not(a),
 [data-app-tooltip]:not(button):not(a),
-.patrimony-total-value-hint,
 .fixed-income-total-value-tooltip {
   cursor: default !important;
 }
@@ -13201,76 +13251,7 @@ body.light-theme .app-native-theme-tooltip {
 </script>
 
 
-<style id="v7-0-29-recent-assets-meta-layout-fix">
-/* Últimos ativos lançados: colunas compartilhadas para alinhar as métricas entre todos os ativos. */
-.position-insights .insight-recent-card .insight-recent-list{
-  display:grid!important;
-  grid-template-columns:minmax(0,1fr)!important;
-  align-content:start!important;
-  gap:0!important;
-  min-height:0!important;
-}
-.position-insights .insight-recent-card .insight-recent-row{
-  display:grid!important;
-  grid-template-columns:minmax(88px,1fr) 72px 126px 62px!important;
-  align-items:start!important;
-  column-gap:6px!important;
-  min-width:0!important;
-  min-height:0!important;
-  height:auto!important;
-  padding:10px 0!important;
-}
-.position-insights .insight-recent-card .insight-asset-copy{
-  display:grid!important;
-  grid-template-columns:minmax(0,1fr)!important;
-  grid-template-rows:auto auto!important;
-  align-items:center!important;
-  align-content:center!important;
-  row-gap:2px!important;
-  min-width:0!important;
-}
-.position-insights .insight-recent-card .insight-asset-copy>.asset-inline-label{
-  grid-column:1!important;
-  grid-row:1!important;
-  min-width:0!important;
-  white-space:nowrap!important;
-}
-.position-insights .insight-recent-card .insight-asset-copy>span:not(.asset-inline-label){
-  grid-column:1!important;
-  grid-row:2!important;
-  min-width:0!important;
-  white-space:nowrap!important;
-}
-.position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,
-.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value,
-.position-insights .insight-recent-card .insight-recent-row>time{
-  display:block!important;
-  min-width:0!important;
-  max-width:100%!important;
-  justify-self:stretch!important;
-  align-self:start!important;
-  padding-top:6px!important;
-  overflow:hidden!important;
-  text-overflow:ellipsis!important;
-  white-space:nowrap!important;
-  font-size:9px!important;
-  line-height:1.3!important;
-  text-align:left!important;
-  justify-self:start!important;
-  font-variant-numeric:tabular-nums;
-}
-@media(max-width:700px){
-  .position-insights .insight-recent-card .insight-recent-row{grid-template-columns:minmax(72px,1fr) 66px 116px 58px!important;column-gap:5px!important;padding:9px 0!important}
-  .position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value,.position-insights .insight-recent-card .insight-recent-row>time{font-size:8.5px!important}
-  .position-insights .insight-recent-card .insight-recent-row .asset-inline-label{gap:5px!important}
-}
-@media(max-width:380px){
-  .position-insights .insight-recent-card .insight-recent-row{grid-template-columns:minmax(58px,1fr) 58px 98px 50px!important;column-gap:3px!important}
-  .position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value,.position-insights .insight-recent-card .insight-recent-row>time{font-size:7px!important}
-  .position-insights .insight-recent-card .insight-recent-row .asset-inline-label{gap:4px!important}
-  .position-insights .insight-recent-card .insight-recent-row .asset-inline-label img{width:20px!important;height:20px!important}
-}
-</style>
+
 
 
 
@@ -13361,6 +13342,115 @@ body.light-theme .app-native-theme-tooltip {
 }
 .summary-investor10>.top-dividend-payers-card .insight-recent-row:last-child{padding-bottom:0!important}
 @media(max-width:560px){.summary-investor10>.stat{padding-top:18px!important;padding-bottom:18px!important;min-height:160px}}
+
+/* v7.0.29 — percentual do Patrimônio real no mesmo padrão do Patrimônio total. */
+.summary-investor10>.patrimony-stat-card .summary-patrimony-real-variation{
+ display:inline-flex!important;
+ align-items:baseline!important;
+ font-size:13px!important;
+ line-height:1.2!important;
+ font-weight:700!important;
+ white-space:nowrap!important;
+ margin-left:2px!important;
+ vertical-align:baseline!important;
+}
+
+/* No mobile, a ação principal ocupa as duas colunas da grade. */
+@media(max-width:760px){
+ .topright > .primary{grid-column:1 / -1!important;justify-self:stretch!important;width:100%!important;}
+}
+</style>
+
+
+<style id="v7-0-29-recent-assets-date-tooltip">
+/* Qtd. comprada e valor do lançamento ficam no tooltip da data; a data usa cursor normal. */
+.position-insights .insight-recent-card .insight-recent-row{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) max-content!important;
+  align-items:center!important;
+  column-gap:12px!important;
+  min-width:0!important;
+}
+.position-insights .insight-recent-card .insight-asset-copy{
+  min-width:0!important;
+  align-self:center!important;
+}
+.position-insights .insight-recent-card .insight-recent-date-tooltip{
+  display:block!important;
+  min-width:0!important;
+  max-width:100%!important;
+  justify-self:end!important;
+  align-self:center!important;
+  padding:0!important;
+  margin:0!important;
+  color:var(--muted)!important;
+  font-size:9px!important;
+  line-height:1.3!important;
+  font-weight:500!important;
+  text-align:right!important;
+  white-space:nowrap!important;
+  cursor:default!important;
+  text-decoration:none!important;
+  border:0!important;
+  outline:none;
+  font-variant-numeric:tabular-nums;
+}
+@media(max-width:700px){
+  .position-insights .insight-recent-card .insight-recent-row{column-gap:8px!important}
+  .position-insights .insight-recent-card .insight-recent-date-tooltip{font-size:8.5px!important}
+}
+@media(max-width:380px){
+  .position-insights .insight-recent-card .insight-recent-row{column-gap:5px!important}
+  .position-insights .insight-recent-card .insight-recent-date-tooltip{font-size:7.5px!important}
+}
+
+
+/* v7.0.29 — seleção visível do período em Meus proventos no tema escuro */
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active{
+ background:#9ecbff!important;
+ color:#172033!important;
+ border-radius:6px!important;
+ padding:7px 9px!important;
+ font-weight:750!important;
+}
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active span{
+ color:#172033!important;
+ font-weight:750!important;
+}
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active input{
+ accent-color:#245b91!important;
+}
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover{
+ background:rgba(158,203,255,.13)!important;
+ border-radius:6px!important;
+}
+body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active{
+ background:#9ecbff!important;
+ color:#172033!important;
+}
+</style>
+
+<style id="v7-0-29-opportunity-pvp-column">
+/* P/VP do Investidor10 e identificação clicável sem sublinhado/tooltip. */
+.opportunity-modal{width:min(960px,calc(100vw - 28px))!important;max-width:min(1180px,calc(100vw - 28px))!important}
+.opportunity-modal .tablewrap{width:100%!important;max-width:100%!important;overflow-x:auto!important;overflow-y:visible!important;-webkit-overflow-scrolling:touch}
+.opportunity-modal .opportunity-table{width:100%!important;min-width:820px!important;max-width:none!important;table-layout:fixed!important;white-space:nowrap!important}
+.opportunity-modal .opportunity-table th:nth-child(1){width:22%!important}
+.opportunity-modal .opportunity-table th:nth-child(2){width:10%!important}
+.opportunity-modal .opportunity-table th:nth-child(3),
+.opportunity-modal .opportunity-table th:nth-child(4){width:16%!important}
+.opportunity-modal .opportunity-table th:nth-child(5){width:18%!important}
+.opportunity-modal .opportunity-table th:nth-child(6){width:18%!important}
+.opportunity-modal .opportunity-table td.opportunity-pvp{font-variant-numeric:tabular-nums}
+.opportunity-modal .opportunity-asset-link,
+.opportunity-modal .opportunity-asset-link:visited,
+.opportunity-modal .opportunity-asset-link:hover,
+.opportunity-modal .opportunity-asset-link:focus,
+.opportunity-modal .opportunity-asset-link:active{color:inherit!important;text-decoration:none!important;outline-offset:2px}
+@media(max-width:620px){
+ .opportunity-modal{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;padding:12px!important}
+ .opportunity-modal .opportunity-table{min-width:820px!important}
+}
 </style>
 
 </body></html>

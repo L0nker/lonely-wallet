@@ -14,7 +14,7 @@ class GlobalThemedTooltipTests(unittest.TestCase):
         for selector in (
             ".value-hint", ".info-tip", ".ideal-balance-hint",
             ".variation-money-trigger", ".price-update-tooltip-trigger",
-            ".patrimony-total-value-hint", ".fixed-income-total-value-tooltip",
+            ".fixed-income-total-value-tooltip",
         ):
             self.assertIn(selector, HTML)
         self.assertIn("[data-hint]:not(button):not(a)", HTML)
