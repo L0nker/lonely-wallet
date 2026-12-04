@@ -46,10 +46,10 @@ def test_favorites_and_calculator_are_icon_shortcuts_not_navigation_tabs():
     assert 'data-page="favoritos"' not in nav
     assert 'data-page="calculadora"' not in nav
     top = block_after(HTML, '<div class="topright">', '</div></header>')
-    assert top.index('id="themeToggle"') < top.index('id="favoritesShortcut"') < top.index('id="calculatorShortcut"')
-    assert 'showPage(\'favoritos\')' in top and 'openCalculatorInFavorites()' in top
+    assert top.index('id="themeToggle"') < top.index('id="favoritesShortcut"') and 'id="calculatorShortcut"' not in top
+    assert 'showPage(\'favoritos\')' in top and 'favorites-calculator-shortcut' in top
     show_page = block_after(HTML, 'function showPage(', "document.getElementById('nav').addEventListener")
-    assert "['favoritesShortcut','favoritos']" in show_page
+    assert "const favoritesShortcut=document.getElementById('favoritesShortcut')" in show_page
     assert "['calculatorShortcut','calculadora']" not in show_page
     assert "const legacyCalculatorRoute=name==='calculadora';if(legacyCalculatorRoute)name='favoritos';" in show_page
     assert "setAttribute('aria-current','page')" in show_page

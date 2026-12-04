@@ -30,8 +30,8 @@ def test_summary_insight_cards_render_asset_icons():
 def test_portfolio_highlights_show_two_best_and_two_worst_with_icons():
     insights = block_after("function renderPositionInsights(rows){", "\nfunction toggleAssetGroup(")
     assert "const bestPositions=sorted.slice(0,bestCount);" in insights
-    assert "const bestCount=Math.min(3,sorted.length);" in insights
-    assert "const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,3);" in insights
+    assert "const bestCount=Math.min(2,sorted.length);" in insights
+    assert "const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);" in insights
     assert "Melhores posições" in insights
     assert "Piores posições" in insights
     assert "assetLogoMarkup(item.ticker,item.tipo)" in insights

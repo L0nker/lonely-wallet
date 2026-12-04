@@ -106,9 +106,9 @@ def test_calculator_is_embedded_in_favorites_and_keeps_two_separate_methods():
     positions = [nav.index(item) for item in tokens]
     assert positions == sorted(positions)
     assert 'data-page="calculadora"' not in nav
-    assert 'id="calculatorShortcut"' in HTML
+    assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' not in HTML and 'favorites-calculator-shortcut' in HTML
     assert 'id="page-calculadora"' not in HTML
-    assert 'onclick="openCalculatorInFavorites()"' in HTML
+    assert 'function openCalculatorInFavorites(' in HTML and 'openFavoriteAssetInCalculator' in HTML
     page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-apis"')
     assert 'Método Bazin' in page
     assert 'Fórmula de Benjamin Graham' in page

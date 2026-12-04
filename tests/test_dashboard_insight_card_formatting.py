@@ -66,14 +66,14 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertIn('align-items:flex-end', right)
         self.assertIn('text-align:right', right)
 
-    def test_highlights_show_up_to_three_best_and_three_worst_without_duplicates(self):
+    def test_highlights_show_up_to_two_best_and_two_worst_without_duplicates(self):
         start = HTML.index("function renderPositionInsights(rows){")
         end = HTML.index("\nfunction ", start + 1)
         renderer = HTML[start:end]
-        self.assertIn("const bestCount=Math.min(3,sorted.length);", renderer)
+        self.assertIn("const bestCount=Math.min(2,sorted.length);", renderer)
         self.assertIn("const bestPositions=sorted.slice(0,bestCount);", renderer)
         self.assertIn("const selectedBest=new Set(bestPositions);", renderer)
-        self.assertIn("const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,3);", renderer)
+        self.assertIn("const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);", renderer)
         self.assertIn("bestPositions.map(renderPositionHighlight)", renderer)
         self.assertIn("worstPositions.map(renderPositionHighlight)", renderer)
         self.assertIn("Melhores posições", renderer)
@@ -97,6 +97,37 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertNotIn('title="${escapeHTML(title)}"', renderer)
         self.assertIn('.position-insights .insight-highlight-pill { cursor: default !important; }', HTML)
         self.assertIn('.variation-money-floating-tooltip {', HTML)
+
+    def test_recent_asset_metric_columns_are_left_aligned(self):
+        start = HTML.index('<style id="v7-0-29-recent-assets-meta-layout-fix">')
+        end = HTML.index('</style>', start)
+        block = HTML[start:end]
+        self.assertIn('text-align:left!important;', block)
+        self.assertIn('justify-self:start!important;', block)
+
+    def test_top_summary_cards_have_balanced_vertical_padding(self):
+        start = HTML.index('<style id="v7-0-29-summary-top-cards-balanced-spacing">')
+        end = HTML.index('</style>', start)
+        block = HTML[start:end]
+        self.assertIn('padding-top:18px!important;', block)
+        self.assertIn('padding-bottom:18px!important;', block)
+        self.assertIn('.top-dividend-payers-card .insight-recent-list', block)
+        self.assertIn('justify-content:space-evenly!important;', block)
+
+    def test_circular_chart_tooltips_render_outside_canvas(self):
+        self.assertIn('function renderFloatingDoughnutTooltip(context)', HTML)
+        self.assertIn('position:fixed!important;z-index:2147483600!important', HTML)
+        chart_factory = HTML[HTML.index('function chart(id,type,data,options={})'):HTML.index('function stat(', HTML.index('function chart(id,type,data,options={}'))]
+        self.assertIn("type==='doughnut'||type==='pie'", chart_factory)
+        self.assertIn('enabled:false,external:renderFloatingDoughnutTooltip', chart_factory)
+        self.assertIn('external:renderFloatingDoughnutTooltip', HTML[HTML.index('launchDistributionChart=new Chart'):HTML.index('function openLaunchDistribution')])
+
+    def test_favorites_and_calculator_share_one_fused_header_shortcut(self):
+        self.assertIn('id="favoritesShortcut"', HTML)
+        self.assertIn('favorites-calculator-shortcut', HTML)
+        self.assertNotIn('id="calculatorShortcut"', HTML)
+        self.assertIn('Abrir Favoritos e Calculadora', HTML)
+        self.assertIn('onclick="showPage(\'favoritos\')"', HTML)
 
 
 if __name__ == '__main__':

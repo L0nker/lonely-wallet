@@ -23,7 +23,7 @@ def test_indices_moedas_and_commodities_navigation_order_and_pages():
     positions = [nav.index(token) for token in order]
     assert positions == sorted(positions)
     assert 'data-page="favoritos"' not in nav and 'data-page="calculadora"' not in nav
-    assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' in HTML
+    assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' not in HTML
     assert '<section id="page-indices"' in HTML
     assert '<section id="page-moedas"' in HTML
     assert '<section id="page-commodities"' in HTML

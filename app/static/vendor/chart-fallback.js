@@ -59,6 +59,7 @@
       global.cancelAnimationFrame(this._animationFrame);
     }
     this._hideTooltip();
+    this._hideExternalTooltip();
     const ctx = this.canvas.getContext && this.canvas.getContext('2d');
     if (ctx) ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     delete instances[this.id];
@@ -77,6 +78,8 @@
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+    this.width = width;
+    this.height = height;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const labels = Array.isArray(this.data.labels) ? this.data.labels : [];
     const datasets = Array.isArray(this.data.datasets) ? this.data.datasets : [];
@@ -333,14 +336,48 @@
     return lines;
   };
 
+  Chart.prototype._hideExternalTooltip = function () {
+    const tooltipOptions = (((this.options || {}).plugins || {}).tooltip || {});
+    if (typeof tooltipOptions.external !== 'function') return;
+    try { tooltipOptions.external({ chart: this, tooltip: { opacity: 0 } }); } catch (_) { /* tooltip externo não deve interromper o fallback */ }
+  };
+
   Chart.prototype._showTooltip = function (hit, event) {
     const tooltipOptions = (((this.options || {}).plugins || {}).tooltip || {});
-    if (tooltipOptions.enabled === false || !hit || typeof document === 'undefined' || !document.body) {
+    if (!hit || typeof document === 'undefined' || !document.body) {
       this._hideTooltip();
+      this._hideExternalTooltip();
       return;
     }
     const lines = this._tooltipLines(hit);
-    if (!lines.length) { this._hideTooltip(); return; }
+    if (!lines.length) { this._hideTooltip(); this._hideExternalTooltip(); return; }
+    if (typeof tooltipOptions.external === 'function') {
+      const rect = this.canvas.getBoundingClientRect();
+      const dataset = (this.data.datasets || [])[hit.datasetIndex] || {};
+      const borderColors = dataset.borderColor;
+      const borderColor = Array.isArray(borderColors) ? borderColors[hit.index] : borderColors;
+      const clientX = Number(event && event.clientX) || rect.left + rect.width / 2;
+      const clientY = Number(event && event.clientY) || rect.top + rect.height / 2;
+      try {
+        tooltipOptions.external({
+          chart: this,
+          tooltip: {
+            opacity: 1,
+            title: lines.length ? [lines[0]] : [],
+            body: [{ before: [], lines: lines.slice(1), after: [] }],
+            labelColors: [{ backgroundColor: asColor(dataset, hit.index), borderColor }],
+            caretX: clientX - rect.left,
+            caretY: clientY - rect.top,
+          },
+        });
+      } catch (_) { /* tooltip externo não deve interromper o fallback */ }
+      this._hideTooltip();
+      return;
+    }
+    if (tooltipOptions.enabled === false) {
+      this._hideTooltip();
+      return;
+    }
     if (!this._tooltipElement) {
       this._tooltipElement = document.createElement('div');
       this._tooltipElement.setAttribute('role', 'tooltip');
@@ -387,6 +424,7 @@
 
   Chart.prototype._handleLeave = function () {
     this._hideTooltip();
+    this._hideExternalTooltip();
     if (this._hoverIndex !== undefined) {
       this._hoverIndex = undefined;
       this._refreshHover();

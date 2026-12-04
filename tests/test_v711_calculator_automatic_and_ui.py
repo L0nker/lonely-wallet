@@ -95,7 +95,7 @@ def test_calculator_section_is_inside_favorites_after_the_market_pages():
     nav_end = HTML.index('</nav>', nav_start)
     nav = HTML[nav_start:nav_end]
     assert 'data-page="calculadora"' not in nav
-    assert 'id="calculatorShortcut"' in HTML
+    assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' not in HTML and 'favorites-calculator-shortcut' in HTML
     assert HTML.index('id="page-commodities"') < HTML.index('id="page-favoritos"') < HTML.index('id="favoritesCalculatorSection"')
     assert 'id="page-calculadora"' not in HTML
 

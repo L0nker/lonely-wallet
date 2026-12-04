@@ -48,7 +48,8 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertNotIn('data-page="favoritos"', nav)
         self.assertNotIn('data-page="calculadora"', nav)
         self.assertIn('id="favoritesShortcut"', HTML)
-        self.assertIn('id="calculatorShortcut"', HTML)
+        self.assertNotIn('id="calculatorShortcut"', HTML)
+        self.assertIn('favorites-calculator-shortcut', HTML)
 
     def test_old_asset_query_does_not_break_page_fallback(self):
         self.assertIn("const legacyCalculatorRoute=name==='calculadora';if(legacyCalculatorRoute)name='favoritos';", HTML)

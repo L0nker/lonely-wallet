@@ -27,14 +27,14 @@ function flushAnimations() {
   }
   return steps;
 }
-function canvas(id) {
+function canvas(id, left = 0, top = 0) {
   const handlers = {};
   return {
     id, width: 0, height: 0, clientWidth: 420, clientHeight: 240,
     parentElement: {},
     addEventListener: (name, fn) => { handlers[name] = fn; },
     removeEventListener: name => { delete handlers[name]; },
-    getBoundingClientRect: () => ({ width: 420, height: 240, left: 0, top: 0 }),
+    getBoundingClientRect: () => ({ width: 420, height: 240, left, top }),
     getContext: () => context2d,
     _handlers: handlers,
   };
@@ -51,17 +51,23 @@ const body = {
 };
 const document = {
   body,
+  documentElement: { clientWidth: 500, clientHeight: 360 },
   createElement(tag) {
     return {
       tagName: tag.toUpperCase(), style: {}, attributes: {}, textContent: '', parentNode: null,
+      children: [], hidden: false, className: '',
       setAttribute(name, value) { this.attributes[name] = value; },
+      appendChild(child) { this.children.push(child); child.parentNode = this; },
+      replaceChildren() { this.children = []; this.textContent = ''; },
+      getBoundingClientRect() { return { width: 220, height: 76, left: Number.parseFloat(this.style.left) || 0, top: Number.parseFloat(this.style.top) || 0 }; },
     };
   },
 };
 const animationQueue = [];
 let animationId = 0;
 const window = {
-  devicePixelRatio: 1,
+  devicePixelRatio: 1, innerWidth: 500, innerHeight: 360,
+  addEventListener() {},
   requestAnimationFrame(callback) { animationQueue.push(callback); return ++animationId; },
   cancelAnimationFrame() {},
 };
@@ -162,6 +168,28 @@ const donut = new window.Chart(canvas('donut'), {
   options: { cutout: '62%', animation: false },
 });
 assert.ok(donut._hits.length === 2, 'doughnut fallback should render slices');
+
+// Doughnut charts use the same external body-level tooltip even when Chart.js is unavailable.
+const floatingTooltipRuntime = html.match(/<script id="v7-0-29-floating-doughnut-tooltip-runtime">([\s\S]*?)<\/script>/);
+assert.ok(floatingTooltipRuntime, 'index template should define the shared floating doughnut tooltip runtime');
+vm.runInContext(floatingTooltipRuntime[1], sandbox);
+const externalDonutCanvas = canvas('external-donut', 0, 100);
+const externalDonut = new window.Chart(externalDonutCanvas, {
+  type: 'doughnut',
+  data: { labels: ['Ações', 'FIIs'], datasets: [{ data: [60, 40], backgroundColor: ['#20bd82', '#78b7f5'] }] },
+  options: { cutout: '62%', animation: false, plugins: { tooltip: { enabled: false, external: sandbox.renderFloatingDoughnutTooltip,
+    callbacks: { label: context => `Valor: R$ ${Number(context.raw).toFixed(2)}` } } } },
+});
+flushAnimations();
+externalDonutCanvas._handlers.mousemove({ clientX: 210, clientY: 310 });
+const floatingTooltip = tooltipElements.find(element => element.id === 'lwChartFloatingTooltip');
+assert.ok(floatingTooltip && !floatingTooltip.hidden, 'fallback doughnut must render the shared external tooltip');
+assert.ok(floatingTooltip.children.some(child => child.textContent === 'Ações'), 'external tooltip should show the slice title');
+assert.ok(floatingTooltip.children.some(child => (child.children || []).some(nested => nested.textContent.includes('Valor: R$ 60.00'))), 'external tooltip should preserve value callback text');
+const tooltipTop = Number.parseFloat(floatingTooltip.style.top);
+assert.ok(tooltipTop >= 10 && tooltipTop + 76 <= 350, 'external tooltip should stay fully inside the viewport near the lower chart edge');
+externalDonutCanvas._handlers.mouseleave();
+assert.strictEqual(floatingTooltip.hidden, true, 'external doughnut tooltip should hide after leaving the chart');
 
 // If the real Chart.js was loaded successfully, the fallback must leave it untouched.
 const existingChart = function ExistingChart() {};
