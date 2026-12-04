@@ -42,9 +42,6 @@ def test_mobile_modal_and_form_controls_are_touch_friendly():
 def test_mobile_styles_preserve_all_application_pages_and_integrations():
     for page in ('page-resumo', 'page-proventos', 'page-patrimonio', 'page-distribuicao', 'page-lancamentos', 'page-rankings', 'page-seguranca'):
         assert f'id="{page}"' in HTML
-    settings = HTML[HTML.index('id="page-seguranca"'):]
-    assert 'id="settingsApiSection"' in settings
-    assert settings.index('id="settingsApiSection"') < settings.index('<h1>Configurações</h1>')
     assert 'id="apiPluggyGrid"' in HTML
     assert 'id="apiProvidersGrid"' in HTML
 

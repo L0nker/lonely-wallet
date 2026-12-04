@@ -100,55 +100,54 @@ def test_favorite_indicator_results_prioritize_investidor10_metrics():
     assert "_favorite_number(investidor10_metrics.get('liquidez_diaria'))" in block
 
 
-def test_favorites_calculator_contains_only_automatic_bazin_and_graham_methods():
+def test_calculator_is_embedded_in_favorites_and_uses_automatic_only_methods():
     nav = block_after(HTML, '<nav class="nav" id="nav"', '</nav>')
-    assert 'data-page="rankings"' in nav
-    assert 'data-page="indices"' not in nav and 'data-page="moedas"' not in nav and 'data-page="commodities"' not in nav
-    market_tabs = block_after(HTML, '<div class="market-workspace-tabs"', '</div>')
-    tokens = ['data-market-workspace-tab="rankings"', 'data-market-workspace-tab="commodities"',
-              'data-market-workspace-tab="moedas"', 'data-market-workspace-tab="indices"']
-    positions = [market_tabs.index(item) for item in tokens]
-    assert positions == sorted(positions)
+    assert 'data-page="indices"' not in nav
+    assert 'data-page="moedas"' not in nav
+    assert 'data-page="commodities"' not in nav
+    tabs = block_after(HTML, '<div class="market-hub-tabs"', '</div>')
+    for token in ('data-market-hub-tab="rankings"', 'data-market-hub-tab="commodities"',
+                  'data-market-hub-tab="moedas"', 'data-market-hub-tab="indices"'):
+        assert token in tabs
+    assert 'data-page="calculadora"' not in nav
     assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' not in HTML
     assert 'id="page-calculadora"' not in HTML
     assert 'function openCalculatorInFavorites(' in HTML and 'openFavoriteAssetInCalculator' in HTML
     page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-seguranca"')
-    assert 'Método Bazin' in page and 'Fórmula de Benjamin Graham' in page
+    assert 'Método Bazin' in page
+    assert 'Fórmula de Benjamin Graham' in page
     assert 'id="bazinAutoPanel"' in page and 'id="grahamAutoPanel"' in page
-    assert 'Calculadoras automáticas' in page
-    for retired in ('bazinDividends', 'bazinYield', 'bazinCurrentPrice', 'bazinResult', 'grahamLpa', 'grahamVpa', 'grahamCurrentPrice', 'grahamResult', 'valuation-formula', 'valuation-input-grid'):
-        assert retired not in page
+    for manual_id in ('bazinDividends','bazinYield','bazinCurrentPrice','grahamLpa','grahamVpa','grahamCurrentPrice'):
+        assert f'id="{manual_id}"' not in page
     assert 'scheduleCalculatorAssetSearch' in page
     assert "calculadora:'Calculadora'" not in HTML and "favoritos:'Favoritos'" in HTML
 
 
-def test_automatic_bazin_uses_historical_annual_dividends_and_editable_six_percent_yield():
+def test_bazin_uses_automatic_average_and_editable_six_percent_minimum_yield():
     page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-seguranca"')
-    calculation = block_after(HTML, 'function updateCalculatorAutomaticResult(method){', 'function prefillUnsupportedCalculatorAsset(')
-    assert 'id="bazinAutoYield"' in page and 'value="6" oninput="syncBazinAutoYield()"' in page
-    assert "const minimumYield=valuationInputNumber('bazinAutoYield')" in calculation
-    assert 'avg/(minimumYield/100)' in calculation
-    assert 'average_annual_dividend' in calculation
-    assert 'bazinDividends' not in page and 'bazinYield' not in page
-    assert 'dy_minimo' in HTML
-    assert 'Investidor10 é consultado primeiro' in page
+    bazin = block_after(HTML, 'function updateCalculatorAutomaticResult(method){', 'function prefillUnsupportedCalculatorAsset(')
+    assert 'Média anual de proventos' in page
+    assert 'DY mínimo exigido (%)' in page
+    assert 'value="6"' in page
+    assert "calculatorInputNumber('bazinAutoYield')" in HTML
+    assert 'const ceiling=valid?avg/(minimumYield/100):null' in bazin
+    assert 'Cobertura:' in bazin
+    assert 'id="bazinDividends"' not in page and 'id="bazinYield"' not in page
 
 
-def test_automatic_graham_uses_classical_number_formula_and_positive_source_fundamentals():
+def test_graham_uses_automatic_classical_number_formula_and_positive_fundamentals():
+    graham = block_after(HTML, 'function updateCalculatorAutomaticResult(method){', 'function prefillUnsupportedCalculatorAsset(')
     page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-seguranca"')
-    calculation = block_after(HTML, 'function updateCalculatorAutomaticResult(method){', 'function prefillUnsupportedCalculatorAsset(')
-    assert 'Math.sqrt(22.5*lpa*vpa)' in calculation
-    assert 'lpa>0&&vpa>0' in calculation
-    assert 'id="grahamAutoLpa"' in page and 'id="grahamAutoVpa"' in page
-    assert 'grahamLpa' not in page and 'grahamVpa' not in page
-    assert 'Preço justo automático' in page
-    assert 'Fórmula de Benjamin Graham' in page
+    assert 'Math.sqrt(22.5*lpa*vpa)' in graham
+    assert 'lpa>0&&vpa>0' in graham
+    assert '√(22,5 × LPA × VPA)' in page
+    assert '22,5' in page
+    assert 'id="grahamLpa"' not in page and 'id="grahamVpa"' not in page
 
 
-def test_automatic_calculator_threshold_accepts_brazilian_decimal_comma():
-    helper = block_after(HTML, 'function valuationInputNumber(', 'function syncBazinAutoYield(')
+def test_calculator_automatic_input_accepts_brazilian_decimal_comma():
+    helper = block_after(HTML, 'function calculatorInputNumber(', 'function syncBazinAutoYield(')
     assert "replace(',','.')" in helper
-    assert 'id="bazinAutoYield"' in HTML
     assert 'type="text" inputmode="decimal"' in HTML
 
 

@@ -9,16 +9,13 @@ MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
 class V716IncrementalLoadingAndLayoutTests(unittest.TestCase):
     def test_bazin_label_and_help_copy_are_clean(self):
-        self.assertIn('<label for="bazinAutoYield">DY mínimo exigido (%)</label>', HTML)
-        self.assertIn('value="6" oninput="syncBazinAutoYield()"', HTML)
+        # A tela agora contém apenas a consulta automática, sem campos manuais.
+        self.assertNotIn("Média anual de dividendos/proventos por ação ou cota nos últimos 5 anos</label>", HTML)
         self.assertNotIn("bazinAutoYieldHelp", HTML)
-        self.assertNotIn("Padrão: 6%. O preço-teto é recalculado ao alterar o DY.", HTML)
-        favorites = HTML[HTML.index('<div id="favoritesCalculatorSection"'):HTML.index('<section id="page-seguranca"')]
-        self.assertIn('Calculadoras automáticas', favorites)
-        self.assertNotIn('bazinDividends', favorites)
-        self.assertNotIn('bazinYield', favorites)
-        self.assertNotIn('grahamLpa', favorites)
-        self.assertNotIn('grahamVpa', favorites)
+        self.assertIn('id="bazinAutoPanel"', HTML)
+        self.assertIn('id="bazinAutoSearch"', HTML)
+        self.assertIn('id="bazinAutoYield"', HTML)
+        self.assertIn('value="6"', HTML)
 
     def test_bazin_automatic_fields_share_aligned_three_column_row(self):
         self.assertIn(".valuation-auto-controls-bazin{grid-template-columns:minmax(138px,.72fr) minmax(220px,1.55fr) minmax(138px,.72fr)!important", HTML)

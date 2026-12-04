@@ -3514,10 +3514,24 @@ body.light-theme .market-overview-currency-tile>span{color:#273449!important}
 .valuation-calculators-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
 .valuation-calculator{min-width:0;padding:17px}
 .valuation-method-tag{flex:0 0 auto;padding:5px 9px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--muted);font-size:10px;font-weight:700}
+.valuation-formula{margin:8px 0 16px;padding:11px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);font-size:12px;font-weight:700;line-height:1.45;color:var(--text)}
+.valuation-input-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.valuation-input-grid .field:last-child:nth-child(odd){grid-column:1/-1}
+.valuation-result{display:grid;gap:6px;margin-top:16px;padding:15px;border:1px solid var(--line);border-radius:11px;background:var(--panel2)}
+.valuation-result>span{font-size:11px;color:var(--muted);font-weight:650}
+.valuation-result>strong{font-size:25px;line-height:1.2;font-weight:800;letter-spacing:-.02em;color:var(--accent)}
+.valuation-result>p{margin:0;font-size:11px;line-height:1.5;color:var(--muted)}
+.valuation-comparison-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:10px}
+.valuation-comparison-item{display:grid;gap:5px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.valuation-comparison-item span{font-size:9px;line-height:1.3;color:var(--muted)}
+.valuation-comparison-item strong{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.valuation-caveat{margin:12px 0 0;line-height:1.55}
 .valuation-method-note{margin-top:16px}
+body.light-theme .valuation-method-tag,body.light-theme .valuation-formula,body.light-theme .valuation-result{background:#f4f6fa;border-color:#dfe5ed}
+body.light-theme .valuation-comparison-item{background:#fff;border-color:#dfe5ed}
 @media(max-width:1050px){.favorites-asset-groups{grid-template-columns:minmax(0,1fr)}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){grid-template-columns:minmax(105px,1fr) minmax(92px,.85fr) minmax(0,1.8fr) 64px!important;gap:6px!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{padding:4px 5px!important}}
-@media(max-width:760px){.valuation-calculators-grid{grid-template-columns:minmax(0,1fr)}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){height:158px!important;min-height:158px!important;max-height:158px!important;grid-template-columns:minmax(0,1fr) minmax(100px,auto)!important;grid-template-rows:54px 48px 32px!important;grid-template-areas:"identity quote" "metrics metrics" "actions actions"!important;gap:6px!important;padding:8px!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-area:identity}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-area:quote;align-items:flex-end!important;justify-content:center!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-area:metrics;grid-template-columns:repeat(4,minmax(0,1fr))!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-area:actions;justify-content:flex-end!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-remove-button{width:auto!important;min-width:96px!important}}
-@media(max-width:420px){.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){height:178px!important;min-height:178px!important;max-height:178px!important;grid-template-rows:60px 64px 32px!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:760px){.valuation-calculators-grid{grid-template-columns:minmax(0,1fr)}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){height:158px!important;min-height:158px!important;max-height:158px!important;grid-template-columns:minmax(0,1fr) minmax(100px,auto)!important;grid-template-rows:54px 48px 32px!important;grid-template-areas:"identity quote" "metrics metrics" "actions actions"!important;gap:6px!important;padding:8px!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-main{grid-area:identity}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-quote{grid-area:quote;align-items:flex-end!important;justify-content:center!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-area:metrics;grid-template-columns:repeat(4,minmax(0,1fr))!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-asset-actions{grid-area:actions;justify-content:flex-end!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-remove-button{width:auto!important;min-width:96px!important}.valuation-input-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){height:178px!important;min-height:178px!important;max-height:178px!important;grid-template-rows:60px 64px 32px!important}.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metrics-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}.valuation-comparison-grid{grid-template-columns:minmax(0,1fr)}}
 
 /* v7.0.11: automatic calculators, native-color logos and clear tooltip cursor. */
 .valuation-auto-calculator{display:grid;gap:12px;margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--panel2)}
@@ -3729,10 +3743,16 @@ body.light-theme .market-overview-card--commodity .market-overview-icon-tile--co
  .asset-ranking-value{min-width:72px!important}
 }
 
-/* Calculadoras automáticas: colunas equilibradas e painéis alinhados. */
+/* Calculadora: equal-height columns, matching manual rows and aligned automatic panels. */
 .valuation-calculators-grid{align-items:stretch!important;grid-auto-rows:1fr!important}
 .valuation-calculator{display:flex!important;flex-direction:column!important;align-self:stretch!important;min-width:0!important;height:100%!important}
 .valuation-calculator>.panelhead{min-height:42px!important;align-items:center!important}
+.valuation-calculator>.valuation-formula{display:flex!important;align-items:center!important;box-sizing:border-box!important;min-height:50px!important;margin:8px 0 16px!important}
+.valuation-calculator>.valuation-input-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:start!important;gap:11px!important;min-height:126px!important}
+.valuation-calculator>.valuation-input-grid .field{min-width:0!important;min-height:54px!important}
+.valuation-calculator>.valuation-result{box-sizing:border-box!important;min-height:116px!important;align-content:start!important}
+.valuation-calculator>.valuation-comparison-grid{min-height:62px!important;align-items:stretch!important}
+.valuation-calculator>.valuation-caveat{min-height:4.4em!important;margin-bottom:12px!important}
 .valuation-calculator>.valuation-auto-calculator{box-sizing:border-box!important;min-height:264px!important;margin-top:10px!important;margin-bottom:16px!important;align-content:start!important}
 .valuation-calculator .valuation-auto-heading{min-height:42px!important;align-items:flex-start!important}
 .valuation-calculator .valuation-auto-controls{min-height:62px!important;align-items:end!important}
@@ -3741,6 +3761,8 @@ body.light-theme .market-overview-card--commodity .market-overview-icon-tile--co
 @media(max-width:760px){
  .valuation-calculators-grid{grid-auto-rows:auto!important}
  .valuation-calculator{height:auto!important}
+ .valuation-calculator>.valuation-input-grid{min-height:0!important}
+ .valuation-calculator>.valuation-caveat{min-height:0!important}
  .valuation-calculator>.valuation-auto-calculator{min-height:0!important;margin-top:10px!important;margin-bottom:16px!important}
 }
 
@@ -4284,7 +4306,7 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="closeMobileHeaderMenu();togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="closeMobileHeaderMenu();toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="closeMobileHeaderMenu();showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
-<button class="primary" type="button" onclick="closeMobileHeaderMenu();openModal('op')">＋ Adicionar lançamento</button><button class="utility-btn settings-shortcut-btn" id="settingsShortcut" type="button" aria-label="Configurações" data-tooltip="Configurações" onclick="closeMobileHeaderMenu();showPage('seguranca')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.2 13.5 1.1.9-1.1 1.9-1.4-.5a7.7 7.7 0 0 1-1.7 1l-.2 1.5h-2.2l-.4-1.5a7.4 7.4 0 0 1-2-.1l-.9 1.2-1.9-1.1.5-1.4a7.7 7.7 0 0 1-1-1.7l-1.5-.2v-2.2l1.5-.4a7.4 7.4 0 0 1 .1-2l-1.2-.9 1.1-1.9 1.4.5a7.7 7.7 0 0 1 1.7-1l.2-1.5h2.2l.4 1.5a7.4 7.4 0 0 1 2 .1l.9-1.2 1.9 1.1-.5 1.4a7.7 7.7 0 0 1 1 1.7l1.5.2v2.2l-1.5.4a7.4 7.4 0 0 1-.1 2Z"/></svg></button><button class="ghost logout-top-btn" type="button" onclick="closeMobileHeaderMenu();securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
+<button class="primary" type="button" onclick="closeMobileHeaderMenu();openModal('op')">＋ Adicionar lançamento</button><button class="utility-btn page-shortcut-btn settings-shortcut-btn" id="settingsShortcut" type="button" aria-label="Configurações" data-app-tooltip="Configurações" onclick="closeMobileHeaderMenu();showPage('seguranca')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5 1.1.9-1.5 2.6-1.4-.5a7.5 7.5 0 0 1-1.6.9l-.2 1.5h-3l-.3-1.5a7.5 7.5 0 0 1-1.6-.9l-1.4.5L8 14.4l1.1-.9a7.7 7.7 0 0 1 0-1.9L8 10.7l1.5-2.6 1.4.5a7.5 7.5 0 0 1 1.6-.9l.3-1.5h3l.2 1.5a7.5 7.5 0 0 1 1.6.9l1.4-.5 1.5 2.6-1.1.9a7.7 7.7 0 0 1 0 1.9Z"/></svg></button><button class="ghost logout-top-btn" type="button" onclick="closeMobileHeaderMenu();securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
 <nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a></nav>
 <script>
 function closeMobileHeaderMenu(){
@@ -4387,13 +4409,15 @@ window.addEventListener('resize',()=>{if(!isCompactMobileHeaderViewport())closeM
 <div class="panel distribution-comparison section"><div class="panelhead"><div><h2>Distribuição atual x desejada</h2><span class="mini">Compare a participação de cada classe com o percentual definido como meta.</span></div><span class="mini" id="distributionPortfolioTotal"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Classe</th><th>Valor atual</th><th>Atual</th><th>Ideal</th><th>Diferença</th></tr></thead><tbody id="distributionComparisonRows"></tbody></table></div></div>
 <div class="distribution-footer"><span>As metas de distribuição são independentes dos valores atuais da carteira.</span><span id="distributionStatus" class="mini">Alterações ainda não salvas</span></div>
 </section>
-<section id="page-rankings" class="page hidden"><div class="market-workspace-tabs" role="tablist" aria-label="Seções de mercado">
- <button type="button" id="marketWorkspaceTab-rankings" class="active" role="tab" aria-selected="true" aria-controls="marketWorkspace-rankings" data-market-workspace-tab="rankings" onclick="setMarketWorkspaceTab('rankings')">🏆 Rankings</button>
- <button type="button" id="marketWorkspaceTab-commodities" role="tab" aria-selected="false" aria-controls="marketWorkspace-commodities" data-market-workspace-tab="commodities" onclick="setMarketWorkspaceTab('commodities')">◈ Commodities</button>
- <button type="button" id="marketWorkspaceTab-moedas" role="tab" aria-selected="false" aria-controls="marketWorkspace-moedas" data-market-workspace-tab="moedas" onclick="setMarketWorkspaceTab('moedas')">$ Moedas</button>
- <button type="button" id="marketWorkspaceTab-indices" role="tab" aria-selected="false" aria-controls="marketWorkspace-indices" data-market-workspace-tab="indices" onclick="setMarketWorkspaceTab('indices')">↗ Índices</button>
-</div>
-<div id="marketWorkspace-rankings" class="market-workspace-panel" role="tabpanel" aria-labelledby="marketWorkspaceTab-rankings"><div class="pagehead"><div><h1>Rankings de ativos</h1><div class="sub">Consulte os rankings públicos do Investidor10 por classe de ativo, com os critérios e valores apresentados pela própria fonte.</div></div><button class="ghost" id="assetRankingsRefresh" type="button" onclick="loadAssetRankingsPage(true)">↻ Atualizar rankings</button></div>
+<section id="page-rankings" class="page hidden">
+ <div class="market-hub-tabs" role="tablist" aria-label="Áreas de mercado">
+  <button type="button" class="market-hub-tab active" role="tab" aria-selected="true" data-market-hub-tab="rankings" onclick="selectMarketHubTab('rankings')">🏆 Rankings</button>
+  <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-market-hub-tab="commodities" onclick="selectMarketHubTab('commodities')">◈ Commodities</button>
+  <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-market-hub-tab="moedas" onclick="selectMarketHubTab('moedas')">$ Moedas</button>
+  <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-market-hub-tab="indices" onclick="selectMarketHubTab('indices')">↗ Índices</button>
+ </div>
+<div id="marketHubPanel-rankings" class="market-hub-panel" data-market-hub-panel="rankings">
+ <div class="pagehead"><div><h1>Rankings de ativos</h1><div class="sub">Consulte os rankings públicos do Investidor10 por classe de ativo, com os critérios e valores apresentados pela própria fonte.</div></div><button class="ghost" id="assetRankingsRefresh" type="button" onclick="loadAssetRankingsPage(true)">↻ Atualizar rankings</button></div>
  <div class="asset-rankings-toolbar" role="tablist" aria-label="Classe de ativos">
   <button type="button" class="active" role="tab" aria-selected="true" data-ranking-type="acao" onclick="selectAssetRankingType('acao')">Ações</button>
   <button type="button" role="tab" aria-selected="false" data-ranking-type="fii" onclick="selectAssetRankingType('fii')">FIIs</button>
@@ -4402,20 +4426,23 @@ window.addEventListener('resize',()=>{if(!isCompactMobileHeaderViewport())closeM
  </div>
  <div class="asset-rankings-status mini" id="assetRankingsStatus" role="status" aria-live="polite">Consultando os rankings do Investidor10…</div>
  <div class="asset-rankings-grid" id="assetRankingsGrid"><div class="panel mini">Carregando rankings…</div></div>
- <div class="panel market-overview-note asset-rankings-note"><h2>Sobre os rankings</h2><p>Os critérios, as posições e os valores são obtidos da página pública do Investidor10. Cada painel apresenta até cinco ativos, conforme a disponibilidade publicada pela fonte.</p><p class="mini">Os rankings podem mudar a qualquer momento. A data da consulta e eventuais dados em cache são informados acima; campos ausentes não são estimados pelo Lonely Wallet.</p></div></div>
-<div id="marketWorkspace-commodities" class="market-workspace-panel hidden" role="tabpanel" aria-labelledby="marketWorkspaceTab-commodities"><div class="pagehead"><div><h1>Commodities</h1><div class="sub">Acompanhe preços e variações de matérias-primas agrícolas, energéticas e metálicas. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="commoditiesRefreshButton" type="button" onclick="loadMarketOverviewPage('commodities',true)">↻ Atualizar commodities</button></div>
+ <div class="panel market-overview-note asset-rankings-note"><h2>Sobre os rankings</h2><p>Os critérios, as posições e os valores são obtidos da página pública do Investidor10. Cada painel apresenta até cinco ativos, conforme a disponibilidade publicada pela fonte.</p><p class="mini">Os rankings podem mudar a qualquer momento. A data da consulta e eventuais dados em cache são informados acima; campos ausentes não são estimados pelo Lonely Wallet.</p></div>
+</div><div id="page-commodities" class="market-hub-panel hidden" data-market-hub-panel="commodities">
+<div class="pagehead"><div><h1>Commodities</h1><div class="sub">Acompanhe preços e variações de matérias-primas agrícolas, energéticas e metálicas. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="commoditiesRefreshButton" type="button" onclick="loadMarketOverviewPage('commodities',true)">↻ Atualizar commodities</button></div>
 <div class="market-overview-toolbar"><span class="mini" id="commoditiesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><label class="mini" for="commoditiesSort">Ordenar por</label><select id="commoditiesSort" onchange="renderMarketOverviewPage('commodities')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="commoditiesCards"><div class="panel mini">Carregando commodities…</div></div>
-<div class="panel market-overview-note"><h2>Mercado de Commodities</h2><p>Commodities são produtos básicos padronizados, negociados em mercados globais. Entre os principais grupos estão produtos agrícolas, energéticos e metais.</p><p class="mini">Preços e variações são informativos e podem sofrer atrasos. A atualização automática consulta a fonte a cada 60 segundos, sem garantir transmissão tick a tick. O último dado conhecido permanece visível quando uma atualização não estiver disponível.</p></div></div>
-<div id="marketWorkspace-moedas" class="market-workspace-panel hidden" role="tabpanel" aria-labelledby="marketWorkspaceTab-moedas"><div class="pagehead"><div><h1>Moedas</h1><div class="sub">Acompanhe cotações de moedas internacionais em relação ao real e suas variações acumuladas nos últimos 12 meses.</div></div><button class="ghost" id="moedasRefreshButton" type="button" onclick="loadMarketOverviewPage('moedas',true)">↻ Atualizar moedas</button></div>
+<div class="panel market-overview-note"><h2>Mercado de Commodities</h2><p>Commodities são produtos básicos padronizados, negociados em mercados globais. Entre os principais grupos estão produtos agrícolas, energéticos e metais.</p><p class="mini">Preços e variações são informativos e podem sofrer atrasos. A atualização automática consulta a fonte a cada 60 segundos, sem garantir transmissão tick a tick. O último dado conhecido permanece visível quando uma atualização não estiver disponível.</p></div>
+</div><div id="page-moedas" class="market-hub-panel hidden" data-market-hub-panel="moedas">
+<div class="pagehead"><div><h1>Moedas</h1><div class="sub">Acompanhe cotações de moedas internacionais em relação ao real e suas variações acumuladas nos últimos 12 meses.</div></div><button class="ghost" id="moedasRefreshButton" type="button" onclick="loadMarketOverviewPage('moedas',true)">↻ Atualizar moedas</button></div>
 <div class="market-overview-toolbar"><span class="mini" id="moedasStatus" role="status" aria-live="polite">Carregando cotações cambiais…</span><label class="mini" for="moedasSort">Ordenar por</label><select id="moedasSort" onchange="renderMarketOverviewPage('moedas')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="moedasCards"><div class="panel mini">Carregando moedas…</div></div>
-<div class="panel market-overview-note"><h2>Cotações de moedas</h2><p>A página apresenta referências cambiais de moedas internacionais em relação ao real brasileiro. A moeda Real Brasileiro é exibida em sentido inverso, com sua equivalência em dólar, conforme a referência da fonte.</p><p class="mini">As consultas são atualizadas automaticamente a cada 60 segundos, respeitando a disponibilidade da fonte. Isso não representa transmissão tick a tick. Quando a fonte estiver indisponível, o último snapshot conhecido permanece visível com indicação de contingência.</p></div></div>
-<div id="marketWorkspace-indices" class="market-workspace-panel hidden" role="tabpanel" aria-labelledby="marketWorkspaceTab-indices"><div class="pagehead"><div><h1>Índices</h1><div class="sub">Acompanhe índices de mercado e indicadores econômicos. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="indicesRefreshButton" type="button" onclick="loadMarketOverviewPage('indices',true)">↻ Atualizar índices</button></div>
+<div class="panel market-overview-note"><h2>Cotações de moedas</h2><p>A página apresenta referências cambiais de moedas internacionais em relação ao real brasileiro. A moeda Real Brasileiro é exibida em sentido inverso, com sua equivalência em dólar, conforme a referência da fonte.</p><p class="mini">As consultas são atualizadas automaticamente a cada 60 segundos, respeitando a disponibilidade da fonte. Isso não representa transmissão tick a tick. Quando a fonte estiver indisponível, o último snapshot conhecido permanece visível com indicação de contingência.</p></div>
+</div><div id="page-indices" class="market-hub-panel hidden" data-market-hub-panel="indices">
+<div class="pagehead"><div><h1>Índices</h1><div class="sub">Acompanhe índices de mercado e indicadores econômicos. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="indicesRefreshButton" type="button" onclick="loadMarketOverviewPage('indices',true)">↻ Atualizar índices</button></div>
 <div class="market-overview-toolbar"><span class="mini" id="indicesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><label class="mini" for="indicesSort">Ordenar por</label><select id="indicesSort" onchange="renderMarketOverviewPage('indices')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="indicesCards"><div class="panel mini">Carregando índices…</div></div>
-<div class="panel market-overview-note"><h2>Índices financeiros</h2><p>Índices e indicadores econômicos ajudam a acompanhar o desempenho dos mercados, a inflação, os juros e diferentes segmentos da bolsa. As informações exibidas dependem das fontes públicas consultadas.</p><p class="mini">A atualização automática consulta a fonte a cada 60 segundos; isso não significa transmissão tick a tick. Quando a fonte estiver indisponível, o Lonely Wallet mantém o último snapshot disponível e identifica sua referência.</p></div></div>
-</section>
+<div class="panel market-overview-note"><h2>Índices financeiros</h2><p>Índices e indicadores econômicos ajudam a acompanhar o desempenho dos mercados, a inflação, os juros e diferentes segmentos da bolsa. As informações exibidas dependem das fontes públicas consultadas.</p><p class="mini">A atualização automática consulta a fonte a cada 60 segundos; isso não significa transmissão tick a tick. Quando a fonte estiver indisponível, o Lonely Wallet mantém o último snapshot disponível e identifica sua referência.</p></div>
+</div></section>
 <section id="page-lancamentos" class="page hidden">
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
@@ -4441,12 +4468,12 @@ window.addEventListener('resize',()=>{if(!isCompactMobileHeaderViewport())closeM
 <div id="favoriteAssetGroups" class="favorites-asset-groups"><div class="panel mini">Carregando favoritos…</div></div>
 
 <div id="favoritesCalculatorSection" class="favorites-calculator-section">
-<div class="pagehead favorites-calculator-head"><div><h2>Calculadoras automáticas</h2><div class="sub">Avaliações por dividendos e fundamentos com dados consultados nas fontes disponíveis. Selecione um ativo para realizar a consulta e visualizar o cálculo.</div></div></div>
+<div class="pagehead favorites-calculator-head"><div><h2>Calculadoras automáticas</h2><div class="sub">Consulte avaliações de ativos com dados fundamentalistas e de proventos obtidos automaticamente.</div></div></div>
 <div class="valuation-calculators-grid">
  <section class="panel valuation-calculator" aria-labelledby="bazinTitle">
-  <div class="panelhead"><div><h2 id="bazinTitle">Método Bazin</h2><div class="mini">Preço-teto automático baseado no histórico de dividendos e proventos por ação ou cota.</div></div><span class="valuation-method-tag">Dividendos</span></div>
+  <div class="panelhead"><div><h2 id="bazinTitle">Método Bazin</h2><div class="mini">Preço-teto baseado na média anual de dividendos e proventos por ação ou cota.</div></div><span class="valuation-method-tag">Dividendos</span></div>
   <div class="valuation-auto-calculator" id="bazinAutoPanel">
-   <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Disponível para Ações e FIIs. O Investidor10 é consultado primeiro; APIs completam apenas os dados ausentes.</p></div><span class="valuation-method-tag">Bazin</span></div>
+   <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Busca automática disponível para Ações e FIIs. O Investidor10 é consultado primeiro; APIs completam apenas os dados ausentes.</p></div><span class="valuation-method-tag">Bazin</span></div>
    <div class="valuation-auto-controls valuation-auto-controls-bazin">
     <div class="field"><label for="bazinAutoType">Classe de ativo</label><select id="bazinAutoType" onchange="changeCalculatorAssetType('bazin')"><option value="acao">Ações</option><option value="fii">FIIs</option></select></div>
     <div class="field favorites-query-field" id="bazinAutoSearchField"><label for="bazinAutoSearch">Ticker ou nome do ativo</label><input id="bazinAutoSearch" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: PETR4, Petrobras" oninput="scheduleCalculatorAssetSearch('bazin')" onfocus="openCalculatorAssetSuggestions('bazin')" onkeydown="handleCalculatorAssetSearchKeydown(event,'bazin')"><div id="bazinAutoSuggestions" class="favorites-search-results valuation-auto-suggestions" role="list" aria-label="Sugestões de ativos para Bazin" hidden></div></div>
@@ -4455,11 +4482,13 @@ window.addEventListener('resize',()=>{if(!isCompactMobileHeaderViewport())closeM
    <div class="valuation-auto-result" id="bazinAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="bazinAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>Média anual de proventos</span><strong id="bazinAutoAverage">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="bazinAutoPrice">—</strong></div><div class="valuation-auto-summary"><span>DY mínimo</span><strong id="bazinAutoYieldValue">6%</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço-teto automático</span><strong id="bazinAutoValue">—</strong></div></div>
    <p class="mini valuation-auto-status" id="bazinAutoStatus" role="status">Digite pelo menos dois caracteres para pesquisar um ativo.</p>
   </div>
+  <div class="valuation-formula">Preço-teto = Média anual de proventos por ação/cota ÷ (DY mínimo ÷ 100)</div>
+  <p class="mini valuation-auto-note">O DY mínimo exigido é editável e começa em 6%. A média anual e a cotação são consultadas automaticamente nas fontes disponíveis. Histórico incompleto e campos ausentes são identificados no resultado.</p>
  </section>
  <section class="panel valuation-calculator" aria-labelledby="grahamTitle">
-  <div class="panelhead"><div><h2 id="grahamTitle">Fórmula de Benjamin Graham</h2><div class="mini">Número de Graham calculado automaticamente a partir dos fundamentos da ação.</div></div><span class="valuation-method-tag">Fundamentos</span></div>
+  <div class="panelhead"><div><h2 id="grahamTitle">Fórmula de Benjamin Graham</h2><div class="mini">Número de Graham calculado automaticamente com lucro e patrimônio por ação.</div></div><span class="valuation-method-tag">Fundamentos</span></div>
   <div class="valuation-auto-calculator" id="grahamAutoPanel">
-   <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Disponível somente para Ações. LPA e VPA vêm primeiro do Investidor10; APIs completam campos ausentes.</p></div><span class="valuation-method-tag">Graham</span></div>
+   <div class="valuation-auto-heading"><div><h3>Calculadora automática</h3><p class="mini">Busca automática disponível somente para Ações. LPA e VPA vêm primeiro do Investidor10; APIs completam campos ausentes.</p></div><span class="valuation-method-tag">Graham</span></div>
    <div class="valuation-auto-controls">
     <div class="field"><label>Classe de ativo</label><div class="valuation-fixed-type" role="status" aria-label="Classe fixa: Ações">Ações</div></div>
     <div class="field favorites-query-field" id="grahamAutoSearchField"><label for="grahamAutoSearch">Ticker ou nome do ativo</label><input id="grahamAutoSearch" type="search" maxlength="80" autocomplete="off" placeholder="Ex.: ITUB4, Itaú Unibanco" oninput="scheduleCalculatorAssetSearch('graham')" onfocus="openCalculatorAssetSuggestions('graham')" onkeydown="handleCalculatorAssetSearchKeydown(event,'graham')"><div id="grahamAutoSuggestions" class="favorites-search-results valuation-auto-suggestions" role="list" aria-label="Sugestões de ativos para Graham" hidden></div></div>
@@ -4467,16 +4496,15 @@ window.addEventListener('resize',()=>{if(!isCompactMobileHeaderViewport())closeM
    <div class="valuation-auto-result" id="grahamAutoResult" aria-live="polite"><div class="valuation-auto-summary"><span>Ativo selecionado</span><strong id="grahamAutoTicker">Nenhum</strong></div><div class="valuation-auto-summary"><span>LPA</span><strong id="grahamAutoLpa">—</strong></div><div class="valuation-auto-summary"><span>VPA</span><strong id="grahamAutoVpa">—</strong></div><div class="valuation-auto-summary"><span>Cotação atual</span><strong id="grahamAutoPrice">—</strong></div><div class="valuation-auto-summary valuation-auto-result-main"><span>Preço justo automático</span><strong id="grahamAutoValue">—</strong></div></div>
    <p class="mini valuation-auto-status" id="grahamAutoStatus" role="status">Digite pelo menos dois caracteres para pesquisar um ativo.</p>
   </div>
+  <div class="valuation-formula">Preço justo = √(22,5 × LPA × VPA)</div>
+  <p class="mini valuation-auto-note">LPA e VPA são obtidos automaticamente. O cálculo exige valores positivos; fundamentos ausentes ou inválidos permanecem indisponíveis.</p>
  </section>
 </div>
-<div class="panel market-overview-note valuation-method-note"><h2>Como interpretar os resultados</h2><p>O preço-teto de Bazin relaciona a média anual de proventos por ação ou cota a uma taxa mínima de retorno escolhida. O Número de Graham combina lucro por ação e valor patrimonial por ação usando o fator clássico 22,5. Os dados são consultados automaticamente nas fontes disponíveis para cada ativo.</p><p class="mini">Os cálculos dependem da cobertura, atualização e disponibilidade dos dados nas fontes consultadas. Quando algum indicador estiver ausente ou inválido, o resultado será identificado como indisponível, sem preenchimento por estimativas artificiais. As ferramentas não constituem recomendação de compra ou venda.</p></div>
+<div class="panel market-overview-note valuation-method-note"><h2>Como interpretar os resultados</h2><p>O preço-teto de Bazin relaciona dividendos/proventos por ação ou cota a uma taxa mínima de retorno escolhida. O Número de Graham combina lucro por ação e valor patrimonial por ação usando o fator clássico 22,5.</p><p class="mini">As duas ferramentas são estimativas matemáticas com premissas simplificadas, não recomendações de compra ou venda. Confira a origem, o período e a qualidade dos dados utilizados.</p></div>
 </div>
 </section>
 
-<section id="page-seguranca" class="page hidden"><div id="settingsApiSection" class="settings-api-section">
- <div class="pagehead settings-api-heading"><div><h1>Integrações e APIs</h1><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div>
- <div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div>
-</div><div class="security-divider settings-api-divider"></div><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
+<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
 <div id="securityUsersPanel" class="security-users-panel" hidden><div class="security-divider"></div><div class="panelhead"><div><h2>Gerenciar usuários</h2></div><button class="ghost" type="button" onclick="loadManagedUsers()">↻ Atualizar</button></div><div id="securityUsersList" class="security-users-list"><div class="mini">Carregando usuários…</div></div><div id="securityUsersMessage" class="mini" role="status" aria-live="polite"></div></div>
 {% endif %}<div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2><span id="securityPinStatus" class="badge ok">Obrigatório</span></div><p class="mini" id="securityPinDescription">O PIN é obrigatório para entrar na sua conta.</p><div id="securityPinActions" class="formgrid" style="max-width:720px"><div class="field"><label for="securityCurrentPin">PIN atual</label><input id="securityCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="Digite seu PIN atual"></div><div class="field"><label for="securityNewPin">Novo PIN (6 a 12 números)</label><input id="securityNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Novo PIN"></div><div class="field"><label for="securityConfirmPin">Confirmar novo PIN</label><input id="securityConfirmPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Repita o novo PIN"></div><div class="toolbar full"><button class="primary" type="button" id="securitySavePin" onclick="saveSecurityPin()">Alterar PIN</button></div></div><div id="securityPinMessage" class="mini" role="status" style="margin-top:12px"></div><div class="notice" style="margin-top:18px"><b>Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN. A sessão é encerrada após 30 minutos sem atividade. Ao reiniciar o Docker, os acessos anteriores são invalidados e será necessário entrar novamente.</div><div class="security-delete-zone" id="securityDeleteAccountPanel"><div class="security-divider"></div><div class="panelhead"><h2 id="securityDeleteAccountTitle">{% if current_user_role == 'master' %}Excluir instalação{% else %}Excluir minha conta{% endif %}</h2><span class="badge danger-badge" id="securityDeleteAccountBadge">{% if current_user_role == 'master' %}Master · Ação irreversível{% else %}Sua conta · Ação irreversível{% endif %}</span></div><p class="mini" id="securityDeleteAccountDescription">{% if current_user_role == 'master' %}Você pode apagar sua própria conta a qualquer momento. Se houver outras contas, a conta mais antiga restante será promovida automaticamente a Master; somente seus dados serão removidos. Se você for o único usuário, a instalação será reiniciada para o primeiro acesso. Backups antigos não são alterados automaticamente.{% else %}Você pode apagar sua própria conta a qualquer momento. Isso exclui somente seu usuário, todas as suas carteiras, dados financeiros, conexões bancárias Pluggy, tokens de API compartilhados entre suas carteiras e caches. Todos os outros usuários e seus dados permanecem preservados. Backups antigos não são alterados automaticamente.{% endif %}</p><button class="danger" type="button" id="securityDeleteAccountButton" onclick="deleteOwnAccount()">Excluir minha conta</button><div class="mini" id="securityDeleteAccountMessage" role="status" aria-live="polite" style="margin-top:10px"></div></div></div></div></section>
 {% if current_user_role in ['master','admin'] %}<div class="modalback" id="managedUserEditorBack" onclick="if(event.target===this)closeManagedUserEditor()"><div class="modal managed-user-modal"><div class="modalhead"><div><h2 id="managedUserEditorTitle">Editar usuário</h2><div class="mini">Confirme sua senha PIN atual para autorizar a alteração.</div></div><button class="close" type="button" onclick="closeManagedUserEditor()">×</button></div><form id="managedUserEditorForm"><input id="managedUserId" type="hidden"><div class="formgrid"><div class="field"><label for="managedUserName">Nome de usuário</label><input id="managedUserName" type="text" minlength="3" maxlength="24" required></div><div class="field" id="managedUserRoleField"><label for="managedUserRole">Permissão</label><select id="managedUserRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div><div class="field"><label for="managedUserNewPin">Novo PIN (opcional)</label><input id="managedUserNewPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password"></div><div class="field"><label for="managedUserConfirmPin">Confirmar novo PIN</label><input id="managedUserConfirmPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password"></div><div class="field" style="grid-column:1/-1"><label for="managedUserActorPin">Seu PIN atual</label><input id="managedUserActorPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" required></div></div><div id="managedUserEditorMessage" class="mini" role="status" style="margin-top:10px"></div><div class="modalactions"><button class="ghost" type="button" onclick="closeManagedUserEditor()">Cancelar</button><button class="primary" id="managedUserEditorSave" type="submit">Salvar alterações</button></div></form></div></div>{% endif %}
@@ -8087,7 +8115,7 @@ async function loadMarketOverviewPage(kind,force=false){
  }catch(error){state.error=error.message||'Falha ao atualizar a fonte.';renderMarketOverviewPage(kind);}
  finally{
   state.loading=false;if(button){button.disabled=false;button.textContent=kind==='indices'?'↻ Atualizar índices':kind==='moedas'?'↻ Atualizar moedas':'↻ Atualizar commodities';}
-  if(!state.refreshTimer)state.refreshTimer=setInterval(()=>{const panel=document.getElementById('marketWorkspace-'+kind)||document.getElementById('page-'+kind);const workspace=document.getElementById('page-rankings');if(panel&& !panel.classList.contains('hidden')&&workspace&&!workspace.classList.contains('hidden'))loadMarketOverviewPage(kind,false);},60*1000);
+  if(!state.refreshTimer)state.refreshTimer=setInterval(()=>{if(!document.getElementById('page-'+kind)?.classList.contains('hidden'))loadMarketOverviewPage(kind,false);},60*1000);
  }
 }
 
@@ -8178,17 +8206,19 @@ async function loadAssetRankingsPage(force=false,type=assetRankingsState.selecte
  }
 }
 
-function valuationInputNumber(id){
+function calculatorInputNumber(id){
  const input=document.getElementById(id);if(!input)return null;
  const raw=String(input.value??'').trim();if(!raw)return null;
  const normalized=raw.replace(/\s/g,'').replace(/R\$/gi,'').replace(/\.(?=\d{3}(?:,|$))/g,'').replace(',','.');
  const value=Number(normalized);return Number.isFinite(value)?value:null;
 }
 function syncBazinAutoYield(){
- const yieldValue=valuationInputNumber('bazinAutoYield');
+ const yieldValue=calculatorInputNumber('bazinAutoYield');
  setValuationText('bazinAutoYieldValue',yieldValue!==null?`${yieldValue.toLocaleString('pt-BR',{maximumFractionDigits:2})}%`:'—');
- updateCalculatorAutomaticResult('bazin');
+ if(calculatorAutoState.bazin.detail)updateCalculatorAutomaticResult('bazin');
 }
+function setValuationText(id,value){const el=document.getElementById(id);if(el)el.textContent=value;}
+
 function setCalculatorSelectedAssetName(method){
  const state=calculatorAutoState[method],el=document.getElementById(method+'AutoTicker');
  if(!el||!state?.selected)return;
@@ -8197,11 +8227,7 @@ function setCalculatorSelectedAssetName(method){
  const href=typeof investidor10AssetUrl==='function'?investidor10AssetUrl(selected.ticker,selected.tipo):'';
  if(!href){el.textContent=label;return;}
  const link=document.createElement('a');
- link.className='calculator-auto-asset-link';
- link.href=href;
- link.target='_blank';
- link.rel='noopener noreferrer';
- link.textContent=label;
+ link.className='calculator-auto-asset-link';link.href=href;link.target='_blank';link.rel='noopener noreferrer';link.textContent=label;
  el.replaceChildren(link);
 }
 
@@ -8256,7 +8282,7 @@ function handleCalculatorAssetSearchKeydown(event,method){
 }
 document.addEventListener('click',event=>{if(!event.target.closest('#bazinAutoSearchField'))closeCalculatorAssetSuggestions('bazin');if(!event.target.closest('#grahamAutoSearchField'))closeCalculatorAssetSuggestions('graham');});
 function resetCalculatorAutomaticDisplay(method){
- if(method==='bazin'){['bazinAutoTicker','bazinAutoAverage','bazinAutoPrice','bazinAutoValue'].forEach(id=>setValuationText(id,id==='bazinAutoTicker'?'Nenhum':'—'));const y=valuationInputNumber('bazinAutoYield');setValuationText('bazinAutoYieldValue',y!==null?`${y.toLocaleString('pt-BR',{maximumFractionDigits:2})}%`:'—');}
+ if(method==='bazin'){['bazinAutoTicker','bazinAutoAverage','bazinAutoPrice','bazinAutoValue'].forEach(id=>setValuationText(id,id==='bazinAutoTicker'?'Nenhum':'—'));const y=calculatorInputNumber('bazinAutoYield');setValuationText('bazinAutoYieldValue',y!==null?`${y.toLocaleString('pt-BR',{maximumFractionDigits:2})}%`:'—');}
  else{['grahamAutoTicker','grahamAutoLpa','grahamAutoVpa','grahamAutoPrice','grahamAutoValue'].forEach(id=>setValuationText(id,id==='grahamAutoTicker'?'Nenhum':'—'));}
 }
 async function selectCalculatorAsset(method,tipo,ticker,nome){
@@ -8268,7 +8294,7 @@ async function selectCalculatorAsset(method,tipo,ticker,nome){
  const input=document.getElementById(method+'AutoSearch');if(input)input.value=`${state.selected.nome} · ${state.selected.ticker}`;const type=document.getElementById(method+'AutoType');if(type)type.value=state.selected.tipo;
  closeCalculatorAssetSuggestions(method);resetCalculatorAutomaticDisplay(method);setCalculatorSelectedAssetName(method);
  calculatorAutoStatus(method,'Consultando Investidor10 e verificando APIs para completar campos ausentes…');
- const requestId=state.request;const params=new URLSearchParams({metodo:method,tipo:state.selected.tipo,ticker:state.selected.ticker});if(method==='bazin')params.set('dy_minimo',String(valuationInputNumber('bazinAutoYield')||6));
+ const requestId=state.request;const params=new URLSearchParams({metodo:method,tipo:state.selected.tipo,ticker:state.selected.ticker});if(method==='bazin')params.set('dy_minimo',String(calculatorInputNumber('bazinAutoYield')||6));
  try{const data=await api('/api/calculadora/automatico?'+params.toString(),{skipAutoRefresh:true,timeoutMs:60000});if(requestId!==state.request)return;state.detail=data;updateCalculatorAutomaticResult(method);}
  catch(error){if(requestId!==state.request)return;calculatorAutoStatus(method,error.message||'Não foi possível carregar os dados automáticos.');}
 }
@@ -8278,7 +8304,7 @@ function updateCalculatorAutomaticResult(method){
  const sources=[...new Set(Object.values(data.fontes||{}).filter(Boolean))];const sourceText=sources.length?`Fontes usadas: ${sources.join(', ')}.`:'Nenhuma fonte retornou os campos necessários.';const warningText=Array.isArray(data.avisos)&&data.avisos.length?` Avisos: ${data.avisos.join(' | ')}`:'';
  if(method==='bazin'){
   const bazin=data.bazin||{};const avg=calculatorAutoNumber(bazin.average_annual_dividend);setValuationText('bazinAutoAverage',avg!==null?calculatorAutoMoney(avg,currency):'Indisponível');
-  const minimumYield=valuationInputNumber('bazinAutoYield');setValuationText('bazinAutoYieldValue',minimumYield!==null?`${minimumYield.toLocaleString('pt-BR',{maximumFractionDigits:2})}%`:'—');const valid=avg!==null&&avg>0&&minimumYield!==null&&minimumYield>0&&minimumYield<=100;const ceiling=valid?avg/(minimumYield/100):null;
+  const minimumYield=calculatorInputNumber('bazinAutoYield');setValuationText('bazinAutoYieldValue',minimumYield!==null?`${minimumYield.toLocaleString('pt-BR',{maximumFractionDigits:2})}%`:'—');const valid=avg!==null&&avg>0&&minimumYield!==null&&minimumYield>0&&minimumYield<=100;const ceiling=valid?avg/(minimumYield/100):null;
   setValuationText('bazinAutoValue',ceiling!==null?calculatorAutoMoney(ceiling,currency):'Indisponível');
   const coverage=bazin.years_requested?`Cobertura: ${Number(bazin.years_observed)||0} de ${Number(bazin.years_requested)||5} anos completos; ${Number(bazin.event_count)||0} pagamentos identificados.${bazin.coverage_complete?'':' O preço-teto é provisório porque o histórico está incompleto.'}`:'';const reason=bazin.reason||(!valid?'Aguardando média anual positiva de proventos e DY mínimo válido.':'Preço-teto calculado com a média anual retornada.');
   calculatorAutoStatus(method,[reason,coverage,sourceText,data.desatualizado?'Há dados em cache/contingência.':'',warningText].filter(Boolean).join(' '));
@@ -8319,50 +8345,60 @@ function openFavoriteAssetInCalculator(tipo,ticker,nome){
  });
 }
 
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Mercado',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
-function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
-const MARKET_WORKSPACE_TYPES=new Set(['rankings','commodities','moedas','indices']);
-const MARKET_WORKSPACE_LABELS={rankings:'Rankings',commodities:'Commodities',moedas:'Moedas',indices:'Índices'};
-function setMarketWorkspaceTab(kind,historyMode='push'){
- const selected=MARKET_WORKSPACE_TYPES.has(String(kind||'').toLowerCase())?String(kind).toLowerCase():'rankings';
- document.querySelectorAll('[data-market-workspace-tab]').forEach(button=>{const active=button.dataset.marketWorkspaceTab===selected;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
- document.querySelectorAll('#page-rankings .market-workspace-panel').forEach(panel=>panel.classList.toggle('hidden',panel.id!=='marketWorkspace-'+selected));
- const labels=MARKET_WORKSPACE_LABELS;document.title='Lonely Wallet | '+(labels[selected]||'Mercado');
- if(selected==='rankings')loadAssetRankingsPage(false);else loadMarketOverviewPage(selected,false);
- if(historyMode==='push')window.history.pushState({page:'rankings',market:selected},'','/?page=rankings'+(selected==='rankings'?'':'&market='+encodeURIComponent(selected)));
- window.setTimeout(()=>Object.values(charts).forEach(chart=>{try{chart.resize()}catch(e){}}),80);
+const legacyMarketPageTabs={commodities:'commodities',moedas:'moedas',indices:'indices'};
+let activeMarketHubTab='rankings';
+function selectMarketHubTab(tab,historyMode='push'){
+ const allowed=['rankings','commodities','moedas','indices'];if(!allowed.includes(tab))tab='rankings';
+ activeMarketHubTab=tab;
+ document.querySelectorAll('#page-rankings [data-market-hub-tab]').forEach(button=>{const active=button.dataset.marketHubTab===tab;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
+ document.querySelectorAll('#page-rankings [data-market-hub-panel]').forEach(panel=>panel.classList.toggle('hidden',panel.dataset.marketHubPanel!==tab));
+ if(historyMode==='push'){
+  const url='/?page=rankings'+(tab==='rankings'?'':'&tab='+encodeURIComponent(tab));
+  if(window.location.pathname+window.location.search!==url)window.history.pushState({page:'rankings',tab},'',url);
+ }
+ clearMarketOverviewRefreshTimer();
+ if(tab==='rankings')loadAssetRankingsPage(false);else loadMarketOverviewPage(tab);
+ window.setTimeout(()=>document.querySelectorAll('#marketHubPanel-'+tab+' select').forEach(select=>select.__lwSyncCustom?.()),0);
 }
-function showPage(name,historyMode='push'){
+function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select,.market-overview-toolbar select,.asset-rankings-toolbar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
+function showPage(name,historyMode='push',requestedMarketTab=null){
+ const requestedName=name;
  const legacyCalculatorRoute=name==='calculadora';if(legacyCalculatorRoute)name='favoritos';
- let legacyMarketRoute='';if(['commodities','moedas','indices'].includes(name)){legacyMarketRoute=name;name='rankings';}
- const legacySettingsRoute=['apis','configuracoes'].includes(name);if(legacySettingsRoute)name='seguranca';
- closePluggyManager();if(!document.getElementById('page-'+name))name='resumo';
+ const legacyApiRoute=name==='apis';if(legacyApiRoute)name='seguranca';
+ if(name==='configuracoes')name='seguranca';
+ if(legacyMarketPageTabs[name]){requestedMarketTab=legacyMarketPageTabs[name];name='rankings';}
+ if(!document.getElementById('page-'+name))name='resumo';
+ if(name==='rankings'&&!requestedMarketTab)requestedMarketTab='rankings';
+ closePluggyManager();
  document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById('page-'+name).classList.remove('hidden');
  resetPageFilterDefaults(name);
- document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');});
+ document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current','page');});
  const favoritesShortcut=document.getElementById('favoritesShortcut');if(favoritesShortcut){const active=name==='favoritos';favoritesShortcut.classList.toggle('active',active);if(active)favoritesShortcut.setAttribute('aria-current','page');else favoritesShortcut.removeAttribute('aria-current');favoritesShortcut.setAttribute('aria-label',active?'Favoritos e Calculadora (página atual)':'Abrir Favoritos e Calculadora');}
  const settingsShortcut=document.getElementById('settingsShortcut');if(settingsShortcut){const active=name==='seguranca';settingsShortcut.classList.toggle('active',active);settingsShortcut.setAttribute('aria-label',active?'Configurações (página atual)':'Configurações');}
- const canonicalTarget=name==='rankings'&&legacyMarketRoute?('/?page=rankings&market='+encodeURIComponent(legacyMarketRoute)):'/?page='+encodeURIComponent(name);
+ let canonicalUrl='/?page='+encodeURIComponent(name);
+ if(name==='rankings'&&requestedMarketTab&&requestedMarketTab!=='rankings')canonicalUrl+='&tab='+encodeURIComponent(requestedMarketTab);
  if(historyMode==='push'){
-  if(window.location.pathname+window.location.search!==canonicalTarget)window.history.pushState({page:name,market:legacyMarketRoute||''},'',canonicalTarget);
- }else if(legacyCalculatorRoute||legacyMarketRoute||legacySettingsRoute){
-  if(window.location.pathname+window.location.search!==canonicalTarget)window.history.replaceState({page:name,market:legacyMarketRoute||''},'',canonicalTarget);
+  if(window.location.pathname+window.location.search!==canonicalUrl)window.history.pushState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
+ }else if(requestedName!==name || legacyCalculatorRoute || legacyApiRoute || requestedName==='configuracoes' || legacyMarketPageTabs[requestedName]){
+  window.history.replaceState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
  }
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();
  if(name==='distribuicao')loadDistribution();
- if(name==='rankings')setMarketWorkspaceTab(legacyMarketRoute||new URLSearchParams(window.location.search).get('market')||'rankings','none');
+ if(name==='rankings')selectMarketHubTab(requestedMarketTab||'rankings','none');
  if(name==='favoritos')loadFavoritesPage();
  if(name==='seguranca'){loadAPIProviders();loadSecuritySettings();}
- setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups')},100);
- window.scrollTo({top:0,behavior:'smooth'});if(legacyCalculatorRoute)window.setTimeout(()=>document.getElementById('favoritesCalculatorSection')?.scrollIntoView({behavior:'smooth',block:'start'}),150);
+ setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups');if(name==='rankings')document.querySelectorAll('#page-rankings .lw-select-wrap').forEach(w=>w.style.maxWidth='100%');},100);
+ window.scrollTo({top:0,behavior:'smooth'});
+ if(legacyCalculatorRoute)window.setTimeout(()=>document.getElementById('favoritesCalculatorSection')?.scrollIntoView({behavior:'smooth',block:'start'}),150);
 }
 document.getElementById('nav').addEventListener('click',event=>{
  const link=event.target.closest('a[data-page]');if(!link)return;
  if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
  event.preventDefault();showPage(link.dataset.page,'push');
 });
-window.addEventListener('popstate',()=>{const page=new URLSearchParams(window.location.search).get('page')||'resumo';showPage(page,'none');});
+window.addEventListener('popstate',()=>{const params=new URLSearchParams(window.location.search);const page=params.get('page')||'resumo';showPage(page,'none',params.get('tab'));});
 function renderSpecificFields(type){
  const host=document.getElementById('assetSpecificFields'); if(!host)return;
  const fixed=['renda_fixa','tesouro'].includes(type);
@@ -9372,6 +9408,8 @@ async function confirmB3Import(){
   const style=getComputedStyle(select);
   const wrap=document.createElement('span');
   wrap.className='lw-select-wrap';
+  const filterContext=select.closest('.toolbar,.panelhead,.field,.filters,.filter-row,.filter-bar,.filter-group,.market-overview-toolbar,.asset-rankings-toolbar,.operation-manager-filters,.favorites-search-grid,.distribution-add,.return-investor-filters')||/(filter|sort|period|type|ticker|status|asset|category|allocation|granularity)/i.test(select.id)||Array.from(select.labels||[]).some(label=>/(ordenar por|filtro|tipo|classe|ativo|per[ií]odo|status|categoria|aloca[cç][aã]o)/i.test(label.textContent||''));
+  if(filterContext)wrap.classList.add('lw-select-filter-control');
   wrap.style.width=rect.width+'px';
   wrap.style.height=rect.height+'px';
   wrap.style.minWidth=(style.minWidth!=='0px' && style.minWidth!=='auto')?style.minWidth:'0';
@@ -9852,7 +9890,7 @@ function investidor10AssetUrl(ticker,type){
  return '';
 }
 const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional','bdr','stocks','reit','cripto']);
-(function(){const initialPage=new URLSearchParams(window.location.search).get('page');const legacyPages=new Set(['calculadora','apis','configuracoes','commodities','moedas','indices']);if(initialPage&&(document.getElementById('page-'+initialPage)||legacyPages.has(initialPage)))showPage(initialPage,'none');})();
+(function(){const params=new URLSearchParams(window.location.search);const initialPage=params.get('page');if(initialPage)showPage(initialPage,'none',params.get('tab'));})();
 </script>
 
 <style>
@@ -13515,7 +13553,7 @@ body.light-theme .position-insights .insight-profit-links button.red{border-colo
  .topright{display:none!important}
  .top.mobile-header-menu-open .topright{display:grid!important}
  .topright #updated{display:block!important;grid-column:1/-1!important}
- .top.mobile-header-menu-open .topright{grid-template-columns:repeat(2,minmax(0,1fr))!important;align-items:stretch!important;gap:8px!important}
+ .top.mobile-header-menu-open .topright{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important;align-items:stretch!important;gap:8px!important}
  .topright>button{width:100%!important;min-width:0!important;justify-content:center!important}
  .top.mobile-header-menu-open{gap:9px!important}
  .topright .utility-btn,.topright .pillbtn,.topright .primary,.topright .ghost{min-height:44px!important}
@@ -13554,42 +13592,115 @@ body.light-theme .position-insights .insight-profit-links button.red{border-colo
 }
 </style>
 
-<style id="v7-0-31-market-workspace-settings-navigation">
-.market-workspace-tabs{display:flex;align-items:center;gap:7px;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:2px 0 12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
-.market-workspace-tabs button{flex:0 0 auto;min-height:38px;padding:8px 14px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--muted);font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-.market-workspace-tabs button:hover{border-color:var(--blue);color:var(--text)}
-.market-workspace-tabs button.active{background:var(--panel2);border-color:var(--blue);color:var(--text);box-shadow:inset 0 -2px 0 var(--blue)}
-.market-workspace-panel{min-width:0}
-.settings-api-section{margin-bottom:18px}
-.settings-api-heading{margin-bottom:12px}
-.settings-api-heading h1{font-size:20px;margin:0 0 4px}
-.settings-api-divider{margin:18px 0 22px}
-.settings-shortcut-btn{position:relative;cursor:pointer}
-.settings-shortcut-btn::after{content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 8px);z-index:100;transform:translate(-50%,4px);padding:6px 9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;box-shadow:0 5px 18px rgba(0,0,0,.22);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .12s,transform .12s,visibility .12s}
-.settings-shortcut-btn:hover::after,.settings-shortcut-btn:focus-visible::after{opacity:1;visibility:visible;transform:translate(-50%,0)}
-.settings-shortcut-btn.active{border-color:var(--blue);color:var(--blue)}
+<style id="v7-0-31-settings-market-hub-and-filter-theme">
+/* Cabeçalho: Configurações ocupa a posição imediatamente anterior a Sair no desktop. */
+.settings-shortcut-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.settings-shortcut-btn.active{border-color:var(--blue);color:var(--text);background:color-mix(in srgb,var(--blue) 12%,var(--panel))}
+/* Menu de mercado unificado. */
+.market-hub-tabs{display:flex;align-items:center;gap:7px;overflow-x:auto;overscroll-behavior-inline:contain;padding:0 0 12px;margin:0 0 16px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.market-hub-tab{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;gap:7px;min-height:38px;padding:8px 13px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--muted);font:inherit;font-size:13px;white-space:nowrap;cursor:pointer}
+.market-hub-tab:hover{border-color:var(--blue);color:var(--text)}
+.market-hub-tab.active{background:color-mix(in srgb,var(--blue) 14%,var(--panel));border-color:var(--blue);color:var(--text);font-weight:650}
+.market-hub-panel{min-width:0}
+.market-hub-panel.hidden{display:none!important}
+.settings-api-section{margin:0 0 22px;padding:0 0 20px;border-bottom:1px solid var(--line)}
+.settings-api-section .pagehead{margin-bottom:14px}
+.settings-api-section .pagehead h2{font-size:17px;margin:0}
+.settings-api-section .api-security-note{margin-bottom:16px}
+/* Todos os filtros e ordenações usam o mesmo seletor customizado, com as cores do tema ativo. */
+.lw-select-filter-control{min-width:0;max-width:100%}
+.lw-select-filter-control .lw-select-button{min-height:38px!important;background:var(--panel2)!important;color:var(--text)!important;border-color:var(--line)!important;border-radius:9px!important}
+.lw-select-filter-control .lw-select-button:hover{border-color:var(--blue)!important}
+.lw-select-filter-control .lw-select-button:focus-visible{outline:2px solid var(--blue)!important;outline-offset:2px!important}
+.lw-select-menu{background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important}
+.lw-select-option{color:var(--text)!important}
+.lw-select-option:hover,.lw-select-option.active,.lw-select-option[aria-selected="true"]{background:color-mix(in srgb,var(--blue) 24%,var(--panel2))!important;color:var(--text)!important}
+body.light-theme .lw-select-menu{background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important}
+body.light-theme .lw-select-option{color:var(--text)!important}
+body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.active,body.light-theme .lw-select-option[aria-selected="true"]{background:color-mix(in srgb,var(--blue) 18%,var(--panel))!important;color:var(--text)!important}
+.valuation-auto-note{line-height:1.5;margin:12px 0 0}
 @media(max-width:760px){
- .top.mobile-header-menu-open .topright{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:minmax(44px,auto)!important}
- .topright #updated{grid-column:1/-1!important;grid-row:1!important}
+ .top.mobile-header-menu-open .topright{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important}
  .topright #privacyToggle{grid-column:1!important;grid-row:2!important}
  .topright #themeToggle{grid-column:2!important;grid-row:2!important}
  .topright #favoritesShortcut{grid-column:1!important;grid-row:3!important}
  .topright #settingsShortcut{grid-column:2!important;grid-row:3!important}
  .topright>.primary{grid-column:1/-1!important;grid-row:4!important}
  .topright>.logout-top-btn{grid-column:1/-1!important;grid-row:5!important}
- .settings-shortcut-btn::after{bottom:calc(100% + 5px)}
- .market-workspace-tabs{gap:6px;padding-bottom:10px}
- .market-workspace-tabs button{min-height:36px;padding:7px 11px;font-size:11px}
+ .topright #updated{grid-column:1/-1!important;grid-row:1!important}
+ .market-hub-tabs{gap:6px;padding-bottom:10px}
+ .market-hub-tab{min-height:40px;padding:8px 11px}
 }
-@media (min-width:761px) and (max-width:900px) and (orientation:landscape) and (pointer:coarse){
- .top.mobile-header-menu-open .topright{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:minmax(44px,auto)!important}
- .topright #updated{grid-column:1/-1!important;grid-row:1!important}
+@media(min-width:761px) and (max-width:900px) and (orientation:landscape) and (pointer:coarse){
+ .top.mobile-header-menu-open .topright{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-flow:row!important}
  .topright #privacyToggle{grid-column:1!important;grid-row:2!important}
  .topright #themeToggle{grid-column:2!important;grid-row:2!important}
  .topright #favoritesShortcut{grid-column:1!important;grid-row:3!important}
  .topright #settingsShortcut{grid-column:2!important;grid-row:3!important}
  .topright>.primary{grid-column:1/-1!important;grid-row:4!important}
  .topright>.logout-top-btn{grid-column:1/-1!important;grid-row:5!important}
+ .topright #updated{grid-column:1/-1!important;grid-row:1!important}
 }
 </style>
+
+
+<style id="v7-0-31-global-filter-theme">
+/* Filtros, seletores e ordenações usam os mesmos tokens visuais do restante do Lonely Wallet. */
+.lw-select-filter-control{min-width:0;max-width:100%;}
+.lw-select-filter-control .lw-select-button,
+.lw-select-wrap .lw-select-button{
+ min-height:38px!important;background:var(--panel2)!important;color:var(--text)!important;
+ border:1px solid var(--line)!important;border-radius:9px!important;box-shadow:none!important;
+ font-family:inherit!important;font-size:12px!important;
+}
+.lw-select-filter-control .lw-select-button:hover,
+.lw-select-wrap .lw-select-button:hover{border-color:var(--blue)!important;filter:none!important;}
+.lw-select-filter-control .lw-select-button:focus-visible,
+.lw-select-wrap .lw-select-button:focus-visible{outline:2px solid var(--blue)!important;outline-offset:2px!important;}
+.lw-select-menu{
+ background:var(--panel)!important;color:var(--text)!important;border:1px solid var(--line)!important;
+ border-radius:9px!important;padding:5px!important;box-shadow:0 12px 30px #0004!important;
+}
+.lw-select-option{min-height:34px!important;padding:8px 10px!important;border-radius:6px!important;color:var(--text)!important;}
+.lw-select-option:hover,.lw-select-option.active,.lw-select-option[aria-selected="true"]{
+ background:color-mix(in srgb,var(--blue) 18%,var(--panel2))!important;color:var(--text)!important;
+}
+select:not([multiple]):not([data-native-select]){color-scheme:dark;}
+body.light-theme select:not([multiple]):not([data-native-select]){color-scheme:light;}
+/* Menus de filtros customizados de Proventos e seletores de período. */
+.prov-history-trigger,.prov-chart-period-trigger{
+ background:var(--panel2)!important;color:var(--text)!important;border-color:var(--line)!important;
+ border-radius:9px!important;
+}
+.prov-history-menu,.my-prov-period-menu,.prov-chart-period-menu,.prov-total-menu{
+ background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important;
+ border-radius:9px!important;box-shadow:0 12px 30px #0004!important;
+}
+.prov-history-menu .history-option,.my-prov-period-menu .period-option,.prov-chart-period-menu .period-option,
+.prov-total-menu button{color:var(--text)!important;border-radius:6px!important;}
+.prov-history-menu .history-option:hover,.prov-history-menu .history-option.active,
+.my-prov-period-menu .period-option:hover,.my-prov-period-menu .period-option.active,
+.prov-chart-period-menu .period-option:hover,.prov-chart-period-menu .period-option.active,
+.prov-total-menu button:hover,.prov-total-menu button.active{
+ background:color-mix(in srgb,var(--blue) 16%,var(--panel2))!important;color:var(--text)!important;
+}
+.prov-history-menu .history-search{background:var(--panel2)!important;color:var(--text)!important;border-color:var(--line)!important;}
+body.light-theme .lw-select-menu,body.light-theme .prov-history-menu,body.light-theme .my-prov-period-menu,
+body.light-theme .prov-chart-period-menu,body.light-theme .prov-total-menu{
+ background:var(--panel)!important;color:var(--text)!important;border-color:var(--line)!important;
+ box-shadow:0 12px 30px #17203320!important;
+}
+body.light-theme .lw-select-option,body.light-theme .prov-history-menu .history-option,
+body.light-theme .my-prov-period-menu .period-option,body.light-theme .prov-chart-period-menu .period-option,
+body.light-theme .prov-total-menu button{color:var(--text)!important;}
+body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.active,
+body.light-theme .lw-select-option[aria-selected="true"],body.light-theme .prov-history-menu .history-option:hover,
+body.light-theme .prov-history-menu .history-option.active,body.light-theme .my-prov-period-menu .period-option:hover,
+body.light-theme .my-prov-period-menu .period-option.active,body.light-theme .prov-chart-period-menu .period-option:hover,
+body.light-theme .prov-chart-period-menu .period-option.active,body.light-theme .prov-total-menu button:hover,
+body.light-theme .prov-total-menu button.active{
+ background:color-mix(in srgb,var(--blue) 13%,var(--panel2))!important;color:var(--text)!important;
+}
+</style>
+
 </body></html>

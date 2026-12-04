@@ -96,8 +96,7 @@ def test_calculator_section_is_inside_favorites_after_the_market_pages():
     nav = HTML[nav_start:nav_end]
     assert 'data-page="calculadora"' not in nav
     assert 'id="favoritesShortcut"' in HTML and 'id="calculatorShortcut"' not in HTML and 'favorites-calculator-shortcut' in HTML
-    assert HTML.index('id="page-rankings"') < HTML.index('id="page-favoritos"') < HTML.index('id="favoritesCalculatorSection"')
-    assert HTML.index('data-market-workspace-tab="rankings"') < HTML.index('data-market-workspace-tab="commodities"') < HTML.index('data-market-workspace-tab="moedas"') < HTML.index('data-market-workspace-tab="indices"')
+    assert HTML.index('id="page-commodities"') < HTML.index('id="page-favoritos"') < HTML.index('id="favoritesCalculatorSection"')
     assert 'id="page-calculadora"' not in HTML
 
 

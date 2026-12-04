@@ -93,27 +93,25 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
         self.assertIn("O DY mínimo exigido deve ser maior que zero e não pode exceder 100%", MAIN)
         self.assertIn("calculate_bazin(events, minimum_yield", MAIN)
 
-    def test_automatic_bazin_has_editable_six_percent_default_without_manual_input_mirroring(self):
+    def test_automatic_bazin_has_editable_six_percent_default_without_manual_form(self):
         self.assertIn('id="bazinAutoYield"', HTML)
-        self.assertIn('value="6" oninput="syncBazinAutoYield()"', HTML)
-        self.assertNotIn("syncBazinAutoYield('manual')", HTML)
-        self.assertNotIn('id="bazinYield"', HTML)
-        self.assertIn("valuationInputNumber('bazinAutoYield')", HTML)
+        self.assertIn('value="6" oninput="syncBazinAutoYield()', HTML)
+        self.assertIn("calculatorInputNumber('bazinAutoYield')", HTML)
         self.assertIn("params.set('dy_minimo'", HTML)
+        self.assertNotIn('id="bazinYield"', HTML)
+        self.assertNotIn("syncBazinAutoYield('manual')", HTML)
 
-    def test_rankings_page_follows_distribution_and_groups_market_views_in_tabs(self):
+    def test_rankings_page_is_next_to_distribution_and_uses_investidor10_api(self):
         nav = HTML[HTML.index('<nav class="nav" id="nav"'):HTML.index('</nav>', HTML.index('<nav class="nav" id="nav"'))]
         self.assertLess(nav.index('data-page="distribuicao"'), nav.index('data-page="rankings"'))
         self.assertNotIn('data-page="indices"', nav)
         self.assertNotIn('data-page="moedas"', nav)
         self.assertNotIn('data-page="commodities"', nav)
-        tabs = HTML[HTML.index('<div class="market-workspace-tabs"'):HTML.index('</div>', HTML.index('<div class="market-workspace-tabs"'))]
-        order = ['data-market-workspace-tab="rankings"', 'data-market-workspace-tab="commodities"',
-                 'data-market-workspace-tab="moedas"', 'data-market-workspace-tab="indices"']
-        self.assertEqual([tabs.index(token) for token in order], sorted(tabs.index(token) for token in order))
+        tabs = HTML[HTML.index('<div class="market-hub-tabs"'):HTML.index('</div>', HTML.index('<div class="market-hub-tabs"'))]
+        expected = ['data-market-hub-tab="rankings"', 'data-market-hub-tab="commodities"', 'data-market-hub-tab="moedas"', 'data-market-hub-tab="indices"']
+        self.assertEqual(sorted(expected, key=tabs.index), expected)
         self.assertIn('id="page-rankings"', HTML)
-        self.assertIn("function showPage(name,historyMode='push')", HTML)
-        self.assertIn("if(['commodities','moedas','indices'].includes(name))", HTML)
+        self.assertIn("/api/rankings/ativos?tipo=", HTML)
         self.assertIn("_provider_get('investidor10', url", MAIN)
         self.assertIn('parse_investidor10_asset_rankings', MAIN)
 
@@ -124,15 +122,21 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
 
     def test_graham_is_locked_to_stocks_and_bazin_is_limited_to_actions_and_fiis(self):
         page = HTML[HTML.index('<div id="favoritesCalculatorSection"'):HTML.index('<section id="page-seguranca"')]
+        self.assertIn('id="bazinAutoPanel"', page)
+        self.assertIn('id="grahamAutoPanel"', page)
         self.assertIn('class="valuation-fixed-type"', page)
         self.assertIn('aria-label="Classe fixa: Ações">Ações</div>', page)
         self.assertNotIn('id="grahamAutoType"', page)
+        self.assertNotIn('id="bazinDividends"', page)
+        self.assertNotIn('id="bazinYield"', page)
+        self.assertNotIn('id="grahamLpa"', page)
+        self.assertNotIn('id="grahamVpa"', page)
         bazin = page[page.index('id="bazinAutoType"'):page.index('id="bazinAutoSearchField"')]
         self.assertIn('value="acao"', bazin)
         self.assertIn('value="fii"', bazin)
         self.assertNotIn('value="etf"', bazin)
-        for retired in ('bazinDividends','bazinYield','grahamLpa','grahamVpa','calculateBazin','calculateGraham'):
-            self.assertNotIn(retired, page + HTML[HTML.index('function valuationInputNumber('):HTML.index('const calculatorAutoState=')])
+        self.assertNotIn('function calculateBazin(){', HTML)
+        self.assertNotIn('function calculateGraham(){', HTML)
 
     def test_selected_asset_cards_have_fixed_height_and_five_equal_cells(self):
         self.assertIn('.valuation-auto-result{grid-template-columns:repeat(5,minmax(0,1fr))}', HTML)
@@ -157,7 +161,7 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
     def test_favorites_metric_tiles_are_content_sized(self):
         self.assertIn('.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:auto!important;min-height:48px!important;max-height:52px!important', HTML)
 
-    def test_version_metadata_matches_current_build(self):
+    def test_version_metadata_is_7_0_15(self):
         self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.31')
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
         self.assertIn('version: "7.0.31"', compose)

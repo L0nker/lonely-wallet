@@ -42,7 +42,9 @@ def test_all_circle_chart_construction_paths_are_covered():
 
 def test_one_fused_favorites_calculator_shortcut_remains_in_header():
     header = HTML.split('id="topActions">', 1)[1].split("</div></header>", 1)[0]
-    assert header.count('class="utility-btn page-shortcut-btn') == 1
+    assert header.count('class="utility-btn page-shortcut-btn') == 2
+    assert header.count('id="favoritesShortcut"') == 1
+    assert header.count('id="settingsShortcut"') == 1
     assert 'id="favoritesShortcut"' in header
     assert 'favorites-calculator-shortcut' in header
     assert 'Abrir Favoritos e Calculadora' in header

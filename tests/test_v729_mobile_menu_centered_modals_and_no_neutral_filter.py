@@ -4,19 +4,23 @@ ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
 
-def test_mobile_header_has_three_dot_list_menu_before_logo_and_settings_instead_of_b3():
+def test_mobile_header_has_three_dot_list_menu_and_six_actions_without_global_b3_import():
     header = HTML[HTML.index('<header class="top"'):HTML.index('</header>', HTML.index('<header class="top"'))]
     assert header.index('id="mobileHeaderMenuToggle"') < header.index('class="brand-logo"')
     assert 'aria-controls="topActions"' in header
     assert 'id="topActions"' in header
-    assert 'openB3Import()' not in header
-    assert 'data-tooltip="Configurações"' in header
     for action in (
         'togglePrivacy()', 'toggleTheme()', "showPage('favoritos')",
         "showPage('seguranca')", "openModal('op')", 'securityLogout()'
     ):
         assert action in header
         assert 'closeMobileHeaderMenu();' + action in header
+    assert 'openB3Import()' not in header
+    assert 'data-app-tooltip="Configurações"' in header
+    launch_start = HTML.index('<section id="page-lancamentos"')
+    launch_end = HTML.index('</section>', launch_start)
+    launch = HTML[launch_start:launch_end]
+    assert launch.index('openB3Import()') < launch.index('openB3ImportsManager()')
 
 
 def test_mobile_menu_starts_hidden_and_opens_as_grid():
