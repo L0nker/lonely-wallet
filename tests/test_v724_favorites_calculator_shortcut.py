@@ -53,9 +53,9 @@ def test_calculator_prefill_runtime_for_equities_fiis_and_etfs():
 
 def test_release_metadata_is_v724():
     import json
-    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.35'
+    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.36'
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-    assert 'version: "7.0.35"' in compose
-    assert compose.count('v=7.0.35') == 2
+    assert 'version: "7.0.36"' in compose
+    assert compose.count('v=7.0.36') == 2
     status = json.loads((ROOT / 'app' / 'static' / 'vendor' / 'chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert status['application_version'] == '7.0.35'
+    assert status['application_version'] == '7.0.36'
