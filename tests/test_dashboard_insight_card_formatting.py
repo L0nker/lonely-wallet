@@ -36,6 +36,25 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertIn('flex:1 1 0', HTML)
         self.assertIn('align-items:center', HTML)
 
+    def test_all_four_insight_cards_keep_equal_top_and_bottom_spacing(self):
+        assert 'id="v7-0-29-insight-cards-balanced-vertical-spacing"' in HTML
+        start = HTML.index('<style id="v7-0-29-insight-cards-balanced-vertical-spacing">')
+        end = HTML.index('</style>', start)
+        block = HTML[start:end]
+        assert 'padding-top:18px!important;' in block
+        assert 'padding-bottom:18px!important;' in block
+        assert '.insight-recent-card .insight-recent-list' in block
+        assert 'justify-content:space-between!important;' in block
+        assert 'min-height:max-content!important;' in block
+        assert 'flex:0 0 auto!important;' in block
+        assert '.insight-recent-row:last-child' in block
+        assert '.insight-ranking-split' in block
+        assert 'padding-top:10px!important;' in block
+        assert 'padding-bottom:0!important;' in block
+        assert '.insight-profit-links' in block
+        assert '.insight-action' in block
+        assert 'margin-bottom:0!important;' in block
+
     def test_target_cards_are_all_present(self):
         for title in ('Destaques da carteira', 'Posições no lucro', 'Oportunidades de compra'):
             self.assertIn(f'<div class="insight-title">{title}', HTML)

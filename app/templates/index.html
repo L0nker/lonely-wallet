@@ -13186,6 +13186,68 @@ body.light-theme .app-native-theme-tooltip {
 }
 </style>
 
+
+
+<style id="v7-0-29-insight-cards-balanced-vertical-spacing">
+/* Os quatro cards de insights compartilham o mesmo respiro externo e distribuem o conteúdo até a margem inferior. */
+.position-insights>.insight-card{
+  box-sizing:border-box;
+  padding-top:18px!important;
+  padding-bottom:18px!important;
+}
+.position-insights .insight-recent-card .insight-recent-list{
+  display:flex!important;
+  flex:1 1 auto!important;
+  flex-direction:column!important;
+  justify-content:space-between!important;
+  align-content:stretch!important;
+  min-height:max-content!important;
+}
+.position-insights .insight-recent-card .insight-recent-row{
+  flex:0 0 auto!important;
+  align-items:start!important;
+  padding-top:10px!important;
+  padding-bottom:10px!important;
+}
+.position-insights .insight-recent-card .insight-recent-row:last-child{
+  padding-bottom:0!important;
+}
+.position-insights .insight-recent-card .insight-recent-row>.insight-recent-quantity,
+.position-insights .insight-recent-card .insight-recent-row>.insight-recent-value,
+.position-insights .insight-recent-card .insight-recent-row>time{
+  align-self:start!important;
+  padding-top:6px!important;
+}
+.position-insights .insight-ranking-split{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  padding-top:10px!important;
+  padding-bottom:0!important;
+}
+.position-insights .insight-ranking-column,
+.position-insights .insight-ranking-column:nth-child(2){
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:space-between!important;
+  min-height:0!important;
+  gap:0!important;
+}
+.position-insights .insight-ranking-items{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  align-content:space-evenly!important;
+}
+.position-insights .insight-card:has(.insight-profit-summary){
+  padding-bottom:18px!important;
+}
+.position-insights .insight-card .insight-profit-links{
+  margin-top:auto!important;
+  margin-bottom:0!important;
+}
+.position-insights .insight-card .insight-action{
+  margin-top:auto!important;
+  margin-bottom:0!important;
+}
+</style>
+
 </body></html>
-
-
