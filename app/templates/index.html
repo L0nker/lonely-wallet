@@ -7348,19 +7348,12 @@ const topDividendPayers=getTopPaidDividendPayers(provDash.maiores_pagadores||[],
 const summaryPatrimony=Number((summaryApplied+summaryCapitalGain).toFixed(2));
 const summaryReceivedProventos=Math.max(0,Number(r.proventos||0)||0);
 const summaryPatrimonyWithDiscounts=calculatePatrimonyWithDiscountedFixedIncome(state.itens||[],summaryPatrimony);
-const summaryPatrimonyWithProventos=Number((summaryPatrimony+summaryReceivedProventos).toFixed(2));
-const summaryPatrimonyWithProventosReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithProventos,summaryApplied);
-const summaryRealWithProventos=summaryPatrimonyWithDiscounts===null?null:Number((summaryPatrimonyWithDiscounts+summaryReceivedProventos).toFixed(2));
-const patrimonyDiscountTooltip=summaryPatrimonyWithDiscounts===null
- ? 'Patrimônio total com descontos\nIndisponível: faltam dados confiáveis do saldo líquido de Renda Fixa.'
- : `Patrimônio total com descontos\n${brl(summaryPatrimonyWithDiscounts)}`;
-const patrimonyDiscountWithProventosTooltip=summaryRealWithProventos===null
- ? 'Patrimônio com descontos e proventos\nIndisponível: faltam dados confiáveis do saldo líquido de Renda Fixa.'
- : `Patrimônio com descontos e proventos\n${brl(summaryRealWithProventos)}`;
+// Patrimônio real é o patrimônio total após substituir o valor bruto da Renda Fixa pelo saldo líquido estimado.
+const summaryPatrimonyRealReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied);
 const proventosMonthlyAverage=receivedProventosMonthlyAverage(provDash);
 const totalProfit=calculateTotalProfit(summaryCapitalGain,summaryReceivedProventos);
 document.getElementById('stats').innerHTML=`
- <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total</div><div class="statvalue statvalue-inline"><span class="patrimony-total-value-hint" tabindex="0" role="note" data-app-tooltip="${escapeHTML(patrimonyDiscountTooltip)}" aria-label="${escapeHTML(patrimonyDiscountTooltip.replace(/\n/g,' · '))}">${brl(summaryPatrimony)}</span> <small class="${summaryCapitalGain>=0?'green':'red'}">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio com proventos</span><b class="statdetail-value-inline patrimony-proventos-tooltip" tabindex="0" role="note" data-app-tooltip="${escapeHTML(patrimonyDiscountWithProventosTooltip)}" aria-label="${escapeHTML(patrimonyDiscountWithProventosTooltip.replace(/\n/g,' · '))}">${brl(summaryPatrimonyWithProventos)}${summaryPatrimonyWithProventosReturn===null?'':` <small class="${summaryPatrimonyWithProventosReturn>=0?'green':'red'}">${pct(summaryPatrimonyWithProventosReturn)} ${summaryPatrimonyWithProventosReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
+ <div class="card stat patrimony-stat-card"><div class="statlabel-row">Patrimônio total</div><div class="statvalue statvalue-inline"><span>${brl(summaryPatrimony)}</span> <small class="${summaryCapitalGain>=0?'green':'red'}">${pct(portfolioReturn)} ${summaryCapitalGain>=0?'▲':'▼'}</small></div><div class="statdetail"><span>Patrimônio real</span><b class="statdetail-value-inline">${summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)}${summaryPatrimonyRealReturn===null?'':` <small class="summary-patrimony-real-variation ${summaryPatrimonyRealReturn>=0?'green':'red'}">${pct(summaryPatrimonyRealReturn)} ${summaryPatrimonyRealReturn>=0?'▲':'▼'}</small>`}</b></div><div class="statdetail"><span>Valor investido</span><b>${brl(summaryApplied)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Lucro total<span class="info-tip" tabindex="0" aria-label="Sobre o lucro total" data-tip="Seu resultado acumulado na carteira: ganho de capital (valorização dos ativos) somado aos dividendos e proventos recebidos.">i</span></div><div class="statvalue ${totalProfit>=0?'green':'red'}">${brl(totalProfit)}</div><div class="statdetail"><span>Ganho de capital</span><b>${brl(summaryCapitalGain)}</b></div><div class="statdetail"><span>Dividendos recebidos</span><b>${brl(summaryReceivedProventos)}</b></div></div>
  <div class="card stat"><div class="statlabel-row">Proventos recebidos (12M)<span class="info-tip" tabindex="0" aria-label="Sobre os proventos recebidos e confirmados" data-tip="O valor principal considera pagamentos recebidos nos últimos 12 meses. A média mensal divide esse total pela quantidade de meses, dentro do período de 12 meses, em que houve recebimentos. O Total confirmado soma os recebimentos aos proventos já anunciados, com pagamento previsto para os próximos 12 meses.">i</span></div><div class="statvalue">${brl(provDash.total_12m||0)}</div><div class="statdetail proventos-summary-pair"><div class="proventos-summary-item"><span>Média mensal</span><b>${brl(proventosMonthlyAverage.value)}</b></div><div class="proventos-summary-item"><span>Total confirmado</span><b>${brl(provDash.total_confirmado_12m??provDash.total_12m??0)}</b></div></div></div>
  <div class="card stat top-dividend-payers-card"><div class="statlabel-row">Ranking de proventos<span class="info-tip" tabindex="0" aria-label="Sobre o ranking de proventos" data-tip="Os ativos com maior total acumulado de dividendos, JCP e rendimentos efetivamente recebidos. Considera somente pagamentos confirmados até a data atual.">i</span></div><div class="insight-recent-list">${topDividendPayers.length?topDividendPayers.map(item=>`<div class="insight-recent-row"><div class="insight-asset-copy"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<b>${escapeHTML(item.ticker)}</b></span><span>${escapeHTML(labels[item.tipo]||item.tipo||'Ativo')}</span></div><strong class="top-dividend-payer-total">${brl(item.total)}</strong></div>`).join(''):'<div class="insight-recent-empty">Nenhum provento recebido.</div>'}</div></div>`;
@@ -13007,8 +13000,6 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
   font-variant-numeric:tabular-nums;
 }
 .summary-investor10 .proventos-summary-item span{max-width:100%;overflow-wrap:anywhere}
-.patrimony-total-value-hint{display:inline-block!important;cursor:default!important;text-decoration:none!important;border-bottom:0!important;outline:0!important}
-.patrimony-proventos-tooltip{cursor:default!important;text-decoration:none!important;border:0!important;outline:0!important}
 .fixed-income-total-value-tooltip{display:block!important;width:max-content!important;max-width:100%!important;margin:3px 0 0 auto!important;cursor:default!important;text-decoration:none!important;border:0!important;outline:0!important;white-space:normal!important;line-height:1.2!important}
 .insight-card .insight-action{
   border-radius:5px;
@@ -13035,7 +13026,6 @@ body.light-theme .patrimony-category-title .patrimony-class-icon {
 [data-hint]:not(button):not(a),
 [data-tip]:not(button):not(a),
 [data-app-tooltip]:not(button):not(a),
-.patrimony-total-value-hint,
 .fixed-income-total-value-tooltip {
   cursor: default !important;
 }
@@ -13364,3 +13354,16 @@ body.light-theme .app-native-theme-tooltip {
 </style>
 
 </body></html>
+
+
+/* v7.0.29 — percentual do Patrimônio real no mesmo padrão do Patrimônio total. */
+.summary-investor10>.patrimony-stat-card .summary-patrimony-real-variation{
+ display:inline-flex!important;
+ align-items:baseline!important;
+ font-size:13px!important;
+ line-height:1.2!important;
+ font-weight:700!important;
+ white-space:nowrap!important;
+ margin-left:2px!important;
+ vertical-align:baseline!important;
+}

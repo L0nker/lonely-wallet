@@ -36,33 +36,25 @@ def test_proventos_summary_pair_is_horizontal_with_left_and_right_values():
     assert 'grid-template-columns:minmax(0,1fr) minmax(0,1fr)' in HTML
 
 
-def test_patrimony_with_proventos_uses_total_plus_confirmed_received_income():
-    assert "const summaryPatrimonyWithProventos=Number((summaryPatrimony+summaryReceivedProventos).toFixed(2));" in HTML
-    assert '>Patrimônio com proventos</span>' in HTML
-    assert 'brl(summaryPatrimonyWithProventos)' in HTML
-    assert "summaryPatrimonyWithDiscounts+summaryReceivedProventos" in HTML
-    assert "Patrimônio total com descontos" in HTML
-    assert "Patrimônio com proventos" in HTML
-    assert "Patrimônio com descontos e proventos" in HTML
-    assert "patrimonyDiscountTooltip" in HTML
-    assert "patrimonyDiscountWithProventosTooltip" in HTML
-    assert "summaryPatrimonyWithDiscounts+summaryReceivedProventos" in HTML
-    assert 'class="statdetail-value-inline patrimony-proventos-tooltip"' in HTML
-    assert '<span>Patrimônio com proventos</span><b class="statdetail-value-inline patrimony-proventos-tooltip"' in HTML
+def test_real_patrimony_uses_total_with_fixed_income_discounts_only():
+    assert "const summaryPatrimonyWithDiscounts=calculatePatrimonyWithDiscountedFixedIncome(state.itens||[],summaryPatrimony);" in HTML
+    assert "const summaryPatrimonyRealReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied);" in HTML
+    assert '>Patrimônio real</span>' in HTML
+    assert "summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)" in HTML
+    assert "summaryPatrimonyWithDiscounts+summaryReceivedProventos" not in HTML
+    assert "summaryPatrimonyWithProventos" not in HTML
+    assert "Patrimônio com proventos" not in HTML
 
 
-def test_patrimony_total_uses_project_themed_tooltip_and_no_native_title():
+def test_patrimony_total_has_no_tooltip_and_no_native_title():
     start = HTML.index('class="card stat patrimony-stat-card"')
-    end = HTML.index('</div></div>', start) + len('</div></div>')
+    end = HTML.index('</div>\n <div class="card stat">', start)
     card = HTML[start:end]
-    assert 'class="patrimony-total-value-hint"' in card
-    assert 'data-app-tooltip="${escapeHTML(patrimonyDiscountTooltip)}"' in card
-    assert 'tabindex="0"' in card
-    assert 'class="value-hint patrimony-total-value-hint"' not in card
-    assert 'border-bottom:0!important' in HTML
+    assert '<div class="statvalue statvalue-inline"><span>${brl(summaryPatrimony)}</span>' in card
+    assert 'data-app-tooltip' not in card
+    assert 'tabindex="0"' not in card
+    assert 'patrimony-total-value-hint' not in HTML
     assert 'title="Ganho de capital' not in card
-    assert 'cursor:default!important' in HTML
-    assert '<span>Patrimônio total com descontos</span>' not in card
 
 
 def test_opportunity_action_uses_profit_button_corner_radius_without_changing_color():

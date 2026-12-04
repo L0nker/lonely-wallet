@@ -11,10 +11,14 @@ def test_fixed_income_total_uses_project_tooltip_for_real_total():
     assert 'Com descontos:' not in HTML
 
 
-def test_patrimony_total_uses_floating_tooltip_without_dotted_underline():
-    assert 'class="patrimony-total-value-hint" tabindex="0" role="note" data-app-tooltip=' in HTML
-    assert 'class="value-hint patrimony-total-value-hint"' not in HTML
-    assert '.patrimony-total-value-hint{display:inline-block!important;cursor:default!important;text-decoration:none!important;border-bottom:0!important' in HTML
+def test_patrimony_total_value_has_no_tooltip_or_hint_decoration():
+    card_start = HTML.index('class="card stat patrimony-stat-card"')
+    card_end = HTML.index('</div>\n <div class="card stat">', card_start)
+    card = HTML[card_start:card_end]
+    assert '<div class="statvalue statvalue-inline"><span>${brl(summaryPatrimony)}</span>' in card
+    assert 'data-app-tooltip' not in card
+    assert 'tabindex="0"' not in card
+    assert 'patrimony-total-value-hint' not in HTML
 
 
 def test_class_tooltip_helpers_return_only_question_and_amount():
@@ -28,17 +32,19 @@ def test_fixed_income_total_label_and_value_keep_separate_vertical_lines():
     assert 'Valor total com desconto\\n${brl(fixedIncomeDiscountSummary.total)}' in HTML
 
 
-def test_patrimony_tooltips_show_discounted_total_and_discounted_total_plus_received_proventos():
-    assert "const patrimonyDiscountTooltip=summaryPatrimonyWithDiscounts===null" in HTML
-    assert '`Patrimônio total com descontos\\n${brl(summaryPatrimonyWithDiscounts)}`' in HTML
-    assert "const patrimonyDiscountWithProventosTooltip=summaryRealWithProventos===null" in HTML
-    assert '`Patrimônio com descontos e proventos\\n${brl(summaryRealWithProventos)}`' in HTML
-    assert 'data-app-tooltip="${escapeHTML(patrimonyDiscountTooltip)}"' in HTML
-    assert 'data-app-tooltip="${escapeHTML(patrimonyDiscountWithProventosTooltip)}"' in HTML
-    assert '`Patrimônio com descontos e proventos\\n${brl(summaryRealWithProventos)}`' in HTML
+def test_real_patrimony_is_the_discounted_total_without_proventos_or_tooltips():
+    assert "const summaryPatrimonyWithDiscounts=calculatePatrimonyWithDiscountedFixedIncome(state.itens||[],summaryPatrimony);" in HTML
+    assert "const summaryPatrimonyRealReturn=calculatePatrimonyDiscountReturn(summaryPatrimonyWithDiscounts,summaryApplied);" in HTML
     card_start = HTML.index('class="card stat patrimony-stat-card"')
-    card_end = HTML.index('</div></div>', card_start) + len('</div></div>')
+    card_end = HTML.index('</div>\n <div class="card stat">', card_start)
     card = HTML[card_start:card_end]
-    assert '<span>Patrimônio com proventos</span><b class="statdetail-value-inline patrimony-proventos-tooltip"' in card
-    assert card.count('data-app-tooltip="${escapeHTML(patrimonyDiscountWithProventosTooltip)}"') == 1
-    assert 'patrimony-proventos-tooltip" tabindex="0"' in card
+    assert '<span>Patrimônio real</span><b class="statdetail-value-inline">' in card
+    assert "${summaryPatrimonyWithDiscounts===null?'—':brl(summaryPatrimonyWithDiscounts)}" in card
+    assert 'summaryPatrimonyRealReturn' in card
+    assert 'Patrimônio com proventos' not in HTML
+    assert 'summaryPatrimonyWithProventos' not in HTML
+    assert 'patrimonyDiscountTooltip' not in HTML
+    assert 'patrimonyDiscountWithProventosTooltip' not in HTML
+    assert 'data-app-tooltip' not in card
+    assert 'patrimony-proventos-tooltip' not in HTML
+
