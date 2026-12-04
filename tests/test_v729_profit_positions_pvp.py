@@ -56,13 +56,16 @@ def test_summary_insight_card_is_named_posicoes_da_carteira():
 
 
 def test_profit_position_summary_buttons_use_neutral_action_style_and_colored_arrows():
-    style_start = HTML.index('<style id="v7-0-36-profit-position-neutral-buttons">')
+    style_start = HTML.index('<style id="v7-0-37-profit-position-action-buttons">')
     style_end = HTML.index('</style>', style_start)
     style = HTML[style_start:style_end]
     assert 'background:transparent!important;' in style
     assert 'color:var(--text)!important;' in style
     assert 'border:1px solid var(--line)!important;' in style
-    assert 'border-radius:99px!important;' in style
+    assert 'border-radius:5px!important;' in style
+    assert 'padding:5px 9px!important;' in style
+    assert 'min-height:30px!important;' in style
+    assert 'line-height:1.2!important;' in style
     assert '.profit-position-arrow.positive{color:var(--green)!important}' in style
     assert '.profit-position-arrow.negative{color:var(--red)!important}' in style
     assert 'box-shadow:none!important;' in style
@@ -84,11 +87,10 @@ def test_profit_position_asset_names_have_no_native_or_custom_tooltip():
 
 
 def test_profit_positions_buttons_match_opportunity_card_action_background():
-    # O botão Ver ativos do card Oportunidades usa background transparente
-    # sobre o mesmo painel; os dois estados de Posições repetem esse padrão.
-    base_action = '.insight-action{width:100%;margin-top:9px;border:1px solid var(--line);border-radius:99px;background:transparent;'
+    # Os botões de Posições repetem o contorno retangular neutro do Ver ativos.
+    base_action = '.insight-card .insight-action{\n  border-radius:5px;\n  min-height:30px;\n  padding:5px 9px;'
     assert base_action in HTML
-    style_start = HTML.index('<style id="v7-0-36-profit-position-neutral-buttons">')
+    style_start = HTML.index('<style id="v7-0-37-profit-position-action-buttons">')
     style_end = HTML.index('</style>', style_start)
     style = HTML[style_start:style_end]
     assert 'background:transparent!important;' in style

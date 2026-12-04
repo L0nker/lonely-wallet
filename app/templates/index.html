@@ -13632,8 +13632,8 @@ body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .peri
 </style>
 
 
-<style id="v7-0-36-profit-position-neutral-buttons">
-/* Os botões repetem o tratamento neutro da ação Ver ativos; somente as setas identificam o resultado. */
+<style id="v7-0-37-profit-position-action-buttons">
+/* Os dois atalhos usam o mesmo acabamento retangular do botão Ver ativos. */
 .position-insights .insight-profit-links button.green,
 .position-insights .insight-profit-links button.red,
 body.light-theme .position-insights .insight-profit-links button.green,
@@ -13641,9 +13641,18 @@ body.light-theme .position-insights .insight-profit-links button.red{
   background:transparent!important;
   color:var(--text)!important;
   border:1px solid var(--line)!important;
-  border-radius:99px!important;
-  padding:7px!important;
+  border-radius:5px!important;
+  padding:5px 9px!important;
+  min-height:30px!important;
+  font-size:11px!important;
+  line-height:1.2!important;
   box-shadow:none!important;
+}
+.position-insights .insight-profit-links button.green:hover,
+.position-insights .insight-profit-links button.red:hover{
+  border-color:var(--blue)!important;
+  background:var(--panel2)!important;
+  filter:none!important;
 }
 .position-insights .insight-profit-links .profit-position-arrow.positive{color:var(--green)!important}
 .position-insights .insight-profit-links .profit-position-arrow.negative{color:var(--red)!important}

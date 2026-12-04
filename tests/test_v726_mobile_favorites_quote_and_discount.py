@@ -50,7 +50,7 @@ def test_release_metadata_is_7_0_26_and_synchronized():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     status = json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))
-    assert version == "7.0.36"
-    assert 'version: "7.0.36"' in compose
-    assert compose.count("v=7.0.36") == 2
+    assert version == "7.0.37"
+    assert 'version: "7.0.37"' in compose
+    assert compose.count("v=7.0.37") == 2
     assert status["application_version"] == version
