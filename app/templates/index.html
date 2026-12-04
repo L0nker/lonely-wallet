@@ -4302,12 +4302,29 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 <div class="modalback utility-modal-back" id="columnsModalBack" onclick="if(event.target===this)closeUtilityModal('columnsModalBack')"><div class="modal utility-modal columns-modal"><div class="modalhead"><div><h2>Editar colunas</h2><div class="sub">Adicione ou remova as colunas que deseja visualizar na tabela.</div></div><button class="close" onclick="closeUtilityModal('columnsModalBack')">×</button></div><div id="columnsModalContent" class="columns-modal-content"></div><div class="columns-modal-footer"><button class="text-button" onclick="restorePositionColumns()">Restaurar padrão</button><button class="primary" onclick="savePositionColumns()">Salvar</button></div></div></div>
 
 <div id="loadingScreen"><img class="loading-logo" src="/static/lonely-wallet-logo.png" alt="Lonely Wallet"><div class="loading-spinner"></div><div class="loading-label">Carregando sua carteira…</div></div>
-<header class="top"><div class="brand"><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright"><span id="updated" class="mini">Dados da carteira</span>
-<button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
-<button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
-<button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
-<button class="pillbtn" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
+<header class="top"><div class="brand"><div class="brand-identity"><button class="mobile-header-menu-toggle utility-btn" id="mobileHeaderMenuToggle" type="button" aria-label="Abrir menu de ações" aria-controls="topActions" aria-expanded="false" onclick="toggleMobileHeaderMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="5.5" r="1.45"/><path d="M9 5.5h11M9 12h11M9 18.5h11"/><circle cx="4" cy="12" r="1.45"/><circle cx="4" cy="18.5" r="1.45"/></svg></button><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"></div><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright" id="topActions"><span id="updated" class="mini">Dados da carteira</span>
+<button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" onclick="closeMobileHeaderMenu();togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
+<button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" onclick="closeMobileHeaderMenu();toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
+<button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="closeMobileHeaderMenu();showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
+<button class="pillbtn" type="button" onclick="closeMobileHeaderMenu();openB3Import()">⇧ Importar tabela da B3</button><button class="primary" type="button" onclick="closeMobileHeaderMenu();openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="closeMobileHeaderMenu();securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
 <nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=indices" data-page="indices">↗ Índices</a><a href="/?page=moedas" data-page="moedas">$ Moedas</a><a href="/?page=commodities" data-page="commodities">◈ Commodities</a><a href="/?page=apis" data-page="apis">⌘ APIs</a><a href="/?page=seguranca" data-page="seguranca">⚙ Configurações</a></nav>
+<script>
+function closeMobileHeaderMenu(){
+ const header=document.querySelector('.top');
+ const button=document.getElementById('mobileHeaderMenuToggle');
+ header?.classList.remove('mobile-header-menu-open');
+ if(button){button.setAttribute('aria-expanded','false');button.setAttribute('aria-label','Abrir menu de ações');}
+}
+function toggleMobileHeaderMenu(){
+ const header=document.querySelector('.top');
+ const button=document.getElementById('mobileHeaderMenuToggle');
+ if(!header||!button)return;
+ const open=header.classList.toggle('mobile-header-menu-open');
+ button.setAttribute('aria-expanded',open?'true':'false');
+ button.setAttribute('aria-label',open?'Ocultar menu de ações':'Abrir menu de ações');
+}
+window.addEventListener('resize',()=>{if(window.innerWidth>760)closeMobileHeaderMenu();},{passive:true});
+</script>
 <div id="dashboardDataWait" class="dashboard-data-wait" role="status" aria-live="polite">
  <div class="dashboard-data-wait-card">
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
@@ -4568,7 +4585,7 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
  <div class="modal profit-positions-modal">
   <div class="modalhead"><h2>Posições no lucro</h2><button class="close" onclick="closeProfitPositionsModal()">×</button></div>
   <div class="opportunity-note">ⓘ <span>Consideramos a rentabilidade total, incluindo proventos. Renda fixa e ativos sem cotação atual são excluídos.</span></div>
-  <div class="profit-filter"><button type="button" id="profitWinnersTab" class="active" onclick="setProfitPositionsFilter('lucro')">No lucro ▲</button><button type="button" id="profitNeutralTab" onclick="setProfitPositionsFilter('neutro')">Sem variação •</button><button type="button" id="profitLosersTab" onclick="setProfitPositionsFilter('prejuizo')">No prejuízo ▼</button></div>
+  <div class="profit-filter"><button type="button" id="profitWinnersTab" class="active" onclick="setProfitPositionsFilter('lucro')">No lucro ▲</button><button type="button" id="profitLosersTab" onclick="setProfitPositionsFilter('prejuizo')">No prejuízo ▼</button></div>
   <div class="tablewrap"><table class="data profit-positions-table"><thead><tr><th>Ativo</th><th>P/VP</th><th>Valor</th><th>Variação</th><th>Rentabilidade</th></tr></thead><tbody id="profitPositionsRows"></tbody></table></div>
   <div id="profitPositionsPagination" class="opportunity-pagination"></div>
  </div>
@@ -5093,11 +5110,12 @@ function renderPositionInsights(rows){
  });
  const countableRows=eligibleRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&totalReturnPct(item)!==null);
  const winners=countableRows.filter(item=>totalReturnPct(item)>0).length;
- const losers=countableRows.filter(item=>totalReturnPct(item)<0).length;
- const unchanged=countableRows.length-winners-losers;
+ const negativeRows=countableRows.filter(item=>totalReturnPct(item)<0).length;
+ const unchanged=countableRows.filter(item=>Math.abs(totalReturnPct(item))<=0.000001).length;
+ const losers=negativeRows+unchanged;
  const positivePct=countableRows.length?(winners/countableRows.length)*100:0;
  const neutralPct=countableRows.length?(unchanged/countableRows.length)*100:0;
- const negativePct=countableRows.length?(losers/countableRows.length)*100:0;
+ const negativePct=countableRows.length?(negativeRows/countableRows.length)*100:0;
  const sorted=eligibleRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&appreciationPct(item)!==null)
   .slice().sort((a,b)=>appreciationPct(b)-appreciationPct(a));
  const bestCount=Math.min(2,sorted.length);
@@ -5139,10 +5157,10 @@ function renderPositionInsights(rows){
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Posições da carteira<span class="info-tip" tabindex="0" aria-label="Sobre as posições da carteira" data-tip="Mostra posições de renda variável no lucro, sem variação ou no prejuízo, usando os mesmos percentuais de Meus ativos e excluindo Renda Fixa.">i</span></div>
+   <div class="insight-title">Posições da carteira<span class="info-tip" tabindex="0" aria-label="Sobre as posições da carteira" data-tip="Mostra posições de renda variável no lucro ou no prejuízo, usando os mesmos percentuais de Meus ativos. Retornos zerados ou sem variação são agrupados em No prejuízo e destacados em azul.">i</span></div>
    <div class="insight-profit-summary"><div class="insight-main">${winners} de ${eligibleRows.length}</div></div>
    <div class="insight-bar"><span class="positive" style="width:${positivePct}%"></span><span class="neutral" style="width:${neutralPct}%"></span><span class="negative" style="width:${negativePct}%"></span></div>
-   <div class="insight-profit-counts insight-profit-links"><button type="button" class="green" onclick="openProfitPositionsModal('lucro')">${winners} no lucro ▲</button><button type="button" class="blue" onclick="openProfitPositionsModal('neutro')">${unchanged} sem variação •</button><button type="button" class="red" onclick="openProfitPositionsModal('prejuizo')">${losers} no prejuízo ▼</button></div>
+   <div class="insight-profit-counts insight-profit-links"><button type="button" class="green" onclick="openProfitPositionsModal('lucro')">${winners} no lucro ▲</button><button type="button" class="red" onclick="openProfitPositionsModal('prejuizo')">${losers} no prejuízo ▼</button></div>
   </article>
   <article class="insight-card">
    <div class="insight-title">Oportunidades de compra<span class="info-tip" tabindex="0" aria-label="Sobre oportunidades de compra" data-tip="Ativos com cotação abaixo do preço médio. Sem meta de Distribuição, o critério de participação não é aplicado.">i</span></div>
@@ -6020,12 +6038,11 @@ function getProfitPositionRows(){
  return rows.filter(item=>{
   const value=profitPositionReturnPct(item);
   if(profitPositionsFilter==='lucro')return value>0.000001;
-  if(profitPositionsFilter==='prejuizo')return value< -0.000001;
-  return Math.abs(value)<=0.000001;
- }).sort((a,b)=>profitPositionsFilter==='lucro'?profitPositionReturnPct(b)-profitPositionReturnPct(a):profitPositionsFilter==='prejuizo'?profitPositionReturnPct(a)-profitPositionReturnPct(b):String(a.ticker||'').localeCompare(String(b.ticker||'')));
+  return value<=0.000001;
+ }).sort((a,b)=>profitPositionsFilter==='lucro'?profitPositionReturnPct(b)-profitPositionReturnPct(a):profitPositionReturnPct(a)-profitPositionReturnPct(b));
 }
 function renderProfitPositionsModal(){
- document.querySelector('#profitPositionsBack .modalhead h2').textContent=profitPositionsFilter==='lucro'?'Posições no lucro':profitPositionsFilter==='prejuizo'?'Posições no prejuízo':'Posições sem variação';
+ document.querySelector('#profitPositionsBack .modalhead h2').textContent=profitPositionsFilter==='lucro'?'Posições no lucro':'Posições no prejuízo';
  const all=getProfitPositionRows(),size=5,totalPages=Math.max(1,Math.ceil(all.length/size));
  profitPositionsPage=Math.min(Math.max(1,profitPositionsPage),totalPages);
  const page=all.slice((profitPositionsPage-1)*size,profitPositionsPage*size);
@@ -6043,13 +6060,12 @@ function renderProfitPositionsModal(){
   const variationArrow=variationTone==='positive'?'▲':variationTone==='negative'?'▼':'↔';
   const profitabilityArrow=profitabilityTone==='positive'?'↗':profitabilityTone==='negative'?'↘':'↔';
   const variationMarkup=variation===null
-   ? '<span class="muted">—</span>'
+   ? '<span class="value-pill neutral">— ↔</span>'
    : `<span class="value-pill ${variationTone} variation-money-trigger" data-hint="${escapeHTML(variationHint)}" aria-label="${escapeHTML(variationHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${pct(variation)} ${variationArrow}</span>`;
   const profitabilityMarkup=`<span class="value-pill ${profitabilityTone} profitability-money-trigger" data-hint="${escapeHTML(profitabilityHint)}" aria-label="${escapeHTML(profitabilityHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${pct(profitability)} ${profitabilityArrow}</span>`;
   return `<tr><td class="ticker">${tickerLabel}</td><td class="profit-position-pvp">${opportunityPvpMarkup(item)}</td><td>${brl(item.valor_atual)}</td><td>${variationMarkup}</td><td>${profitabilityMarkup}</td></tr>`;
- }).join(''):rowEmpty(5,profitPositionsFilter==='lucro'?'Nenhuma posição no lucro.':profitPositionsFilter==='prejuizo'?'Nenhuma posição no prejuízo.':'Nenhuma posição sem variação.');
+ }).join(''):rowEmpty(5,profitPositionsFilter==='lucro'?'Nenhuma posição no lucro.':'Nenhuma posição no prejuízo.');
  document.getElementById('profitWinnersTab').classList.toggle('active',profitPositionsFilter==='lucro');
- document.getElementById('profitNeutralTab')?.classList.toggle('active',profitPositionsFilter==='neutro');
  document.getElementById('profitLosersTab').classList.toggle('active',profitPositionsFilter==='prejuizo');
  document.getElementById('profitPositionsPagination').innerHTML=totalPages>1
   ?`<button type="button" onclick="changeProfitPositionsPage(${profitPositionsPage-1})" ${profitPositionsPage===1?'disabled':''}>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button type="button" class="${profitPositionsPage===i+1?'active':''}" onclick="changeProfitPositionsPage(${i+1})">${i+1}</button>`).join('')}<button type="button" onclick="changeProfitPositionsPage(${profitPositionsPage+1})" ${profitPositionsPage===totalPages?'disabled':''}>Próximo</button>`:'';
@@ -6075,9 +6091,9 @@ async function loadProfitPositionsPvpForCurrentPage(){
  })();
  opportunityPvpLoads.set(signature,task);return task;
 }
-function openProfitPositionsModal(filter='lucro'){profitPositionsFilter=['prejuizo','neutro'].includes(filter)?filter:'lucro';profitPositionsPage=1;renderProfitPositionsModal();document.getElementById('profitPositionsBack').style.display='flex';loadProfitPositionsPvpForCurrentPage();}
+function openProfitPositionsModal(filter='lucro'){profitPositionsFilter=filter==='prejuizo'?'prejuizo':'lucro';profitPositionsPage=1;renderProfitPositionsModal();document.getElementById('profitPositionsBack').style.display='flex';loadProfitPositionsPvpForCurrentPage();}
 function closeProfitPositionsModal(){document.getElementById('profitPositionsBack').style.display='none';}
-function setProfitPositionsFilter(filter){profitPositionsFilter=filter;profitPositionsPage=1;renderProfitPositionsModal();loadProfitPositionsPvpForCurrentPage();}
+function setProfitPositionsFilter(filter){profitPositionsFilter=filter==='prejuizo'?'prejuizo':'lucro';profitPositionsPage=1;renderProfitPositionsModal();loadProfitPositionsPvpForCurrentPage();}
 function changeProfitPositionsPage(page){profitPositionsPage=page;renderProfitPositionsModal();loadProfitPositionsPvpForCurrentPage();}
 
 function openFixedIncomeSalePicker(){
@@ -13528,5 +13544,35 @@ body.light-theme .position-insights .insight-profit-links button.red{
 body.light-theme .position-insights .insight-profit-links button.green{border-color:var(--green)!important}
 .position-insights .insight-profit-links button.red,
 body.light-theme .position-insights .insight-profit-links button.red{border-color:var(--red)!important}
+</style>
+<style id="v7-0-29-mobile-actions-menu-and-centered-position-modals">
+/* Menu compacto no mobile: agrupa os seis comandos do cabeçalho e deixa a barra principal limpa. */
+.brand-identity{display:flex;align-items:center;gap:8px;min-width:0;flex:0 0 auto}
+.mobile-header-menu-toggle{display:none;place-items:center;width:40px;height:40px;min-width:40px;padding:7px;border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text)}
+.mobile-header-menu-toggle svg{width:23px;height:23px;fill:currentColor;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+@media(max-width:760px){
+ .brand-identity{gap:6px!important;flex:0 0 auto!important}
+ .mobile-header-menu-toggle{display:inline-grid!important;flex:0 0 38px!important;width:38px!important;height:38px!important;min-width:38px!important}
+ .brand-logo{width:clamp(100px,30vw,128px)!important;max-width:none!important;height:36px!important}
+ .topright{display:none!important}
+ .top.mobile-header-menu-open .topright{display:grid!important}
+ .topright #updated{display:block!important}
+ .top.mobile-header-menu-open{gap:9px!important}
+ .topright .utility-btn,.topright .pillbtn,.topright .primary,.topright .ghost{min-height:44px!important}
+ .position-insights .insight-profit-counts{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+}
+/* Estes dois modais ficam centralizados verticalmente no mobile, não como bottom-sheet. */
+@media(max-width:760px){
+ #profitPositionsBack.modalback,#opportunityBack.modalback{
+  align-items:center!important;
+  justify-content:center!important;
+  padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))!important;
+ }
+ #profitPositionsBack>.modal,#opportunityBack>.modal{
+  margin:auto!important;
+  max-height:min(calc(var(--lw-mobile-visual-height,100dvh) - 24px),900px)!important;
+  border-radius:17px!important;
+ }
+}
 </style>
 </body></html>
