@@ -63,4 +63,4 @@ def test_mobile_patrimony_legend_fix_remains_in_the_v729_release():
 
 
 def test_release_version_remains_729():
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.33"
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.35"

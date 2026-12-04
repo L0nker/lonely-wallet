@@ -8434,6 +8434,79 @@ document.getElementById('nav').addEventListener('click',event=>{
  event.preventDefault();showPage(link.dataset.page,'push');
 });
 window.addEventListener('popstate',()=>{const params=new URLSearchParams(window.location.search);const page=params.get('page')||'resumo';showPage(page,'none',params.get('tab'));});
+
+/* v7.0.35: navegação entre páginas por gesto horizontal no mobile. */
+(function installMobileSwipePageNavigation(){
+ const main=document.querySelector('main');
+ const nav=document.getElementById('nav');
+ if(!main||!nav||main.dataset.lwSwipeNavigation==='installed')return;
+ main.dataset.lwSwipeNavigation='installed';
+ const SWIPE_THRESHOLD=56;
+ const HORIZONTAL_LOCK_THRESHOLD=28;
+ let start=null;
+ let horizontalIntent=false;
+ const ignoredSelector='a,button,input,select,textarea,summary,label,[contenteditable="true"],[role="button"],video,iframe,.tablewrap,.nav,.tax-tabs,.modal,.modalback,.utility-modal-back,.prov-history-menu,.my-prov-period-menu,.prov-chart-period-menu,.prov-total-menu,[data-swipe-ignore]';
+ function isMobileViewport(){return window.matchMedia?window.matchMedia('(max-width: 760px)').matches:window.innerWidth<=760;}
+ function shouldIgnoreSwipe(target){
+  if(!(target instanceof Element))return true;
+  if(target.closest(ignoredSelector))return true;
+  if(document.body.classList.contains('lw-main-modal-open'))return true;
+  for(let node=target;node&&node!==main;node=node.parentElement){
+   const overflowX=window.getComputedStyle(node).overflowX;
+   if((overflowX==='auto'||overflowX==='scroll')&&node.scrollWidth>node.clientWidth+8)return true;
+  }
+  return false;
+ }
+ function handleTouchStart(event){
+  if(!isMobileViewport()||event.touches.length!==1||shouldIgnoreSwipe(event.target)){
+   start=null;horizontalIntent=false;return;
+  }
+  const touch=event.touches[0];
+  start={x:touch.clientX,y:touch.clientY,id:touch.identifier};
+  horizontalIntent=false;
+ }
+ function handleTouchMove(event){
+  if(!start||event.touches.length!==1)return;
+  const touch=Array.from(event.touches).find(item=>item.identifier===start.id);
+  if(!touch)return;
+  const deltaX=touch.clientX-start.x;
+  const deltaY=touch.clientY-start.y;
+  if(Math.abs(deltaX)>=HORIZONTAL_LOCK_THRESHOLD&&Math.abs(deltaX)>Math.abs(deltaY)*1.25){
+   horizontalIntent=true;
+   if(event.cancelable)event.preventDefault();
+  }
+ }
+ function handleTouchEnd(event){
+  if(!start)return;
+  const touch=Array.from(event.changedTouches).find(item=>item.identifier===start.id);
+  if(!touch){start=null;horizontalIntent=false;return;}
+  const origin=start;
+  const shouldNavigate=horizontalIntent;
+  start=null;horizontalIntent=false;
+  if(!shouldNavigate||!isMobileViewport())return;
+  const deltaX=touch.clientX-origin.x;
+  const deltaY=touch.clientY-origin.y;
+  if(Math.abs(deltaX)<SWIPE_THRESHOLD||Math.abs(deltaX)<Math.abs(deltaY)*1.25)return;
+  if(document.body.classList.contains('lw-main-modal-open'))return;
+  const links=Array.from(nav.querySelectorAll('a[data-page]')).filter(link=>document.getElementById('page-'+link.dataset.page));
+  const visiblePage=document.querySelector('main > .page:not(.hidden)');
+  const currentPage=visiblePage?.id?.replace(/^page-/,'');
+  const currentIndex=links.findIndex(link=>link.dataset.page===currentPage);
+  if(currentIndex<0)return;
+  const nextLink=links[currentIndex+(deltaX<0?1:-1)];
+  if(!nextLink)return;
+  showPage(nextLink.dataset.page,'push');
+  const navRect=nav.getBoundingClientRect();
+  const linkRect=nextLink.getBoundingClientRect();
+  const centeredLeft=nav.scrollLeft+linkRect.left-navRect.left-(nav.clientWidth-linkRect.width)/2;
+  nav.scrollTo({left:Math.max(0,centeredLeft),behavior:'smooth'});
+ }
+ function handleTouchCancel(){start=null;horizontalIntent=false;}
+ main.addEventListener('touchstart',handleTouchStart,{passive:true});
+ main.addEventListener('touchmove',handleTouchMove,{passive:false});
+ main.addEventListener('touchend',handleTouchEnd,{passive:true});
+ main.addEventListener('touchcancel',handleTouchCancel,{passive:true});
+})();
 function renderSpecificFields(type){
  const host=document.getElementById('assetSpecificFields'); if(!host)return;
  const fixed=['renda_fixa','tesouro'].includes(type);
@@ -13840,6 +13913,34 @@ body.light-theme .prov-total-menu button.active{
     grid-column:1/-1!important;grid-row:4!important;
     width:100%!important;min-width:0!important;min-height:44px!important;
     justify-self:stretch!important;
+  }
+}
+</style>
+
+
+
+<style id="v7-0-35-mobile-proventos-card-alignment">
+/* No mobile, o card da evolução ocupa exatamente a mesma largura útil dos demais cards de Proventos. */
+@media (max-width:760px){
+  #page-proventos .earnings-dashboard{
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    margin-left:0!important;margin-right:0!important;
+  }
+  #page-proventos .earnings-sidebar,
+  #page-proventos .earnings-main{
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    margin-left:0!important;margin-right:0!important;
+    box-sizing:border-box!important;
+  }
+  #page-proventos .earnings-main{display:block!important;padding:0!important;}
+  #page-proventos .earnings-main>.panel{
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    height:auto!important;min-height:0!important;
+    margin-left:0!important;margin-right:0!important;
+    box-sizing:border-box!important;
   }
 }
 </style>
