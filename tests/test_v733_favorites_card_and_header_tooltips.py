@@ -44,3 +44,15 @@ def test_release_metadata_is_733():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     assert 'version: "7.0.33"' in compose
     assert compose.count('v=7.0.33') == 2
+
+
+def test_settings_button_uses_uploaded_gear_mask_and_is_centered():
+    header = block_after(HTML, '<header class="top">', '</header>')
+    settings = block_after(header, 'id="settingsShortcut"', '</button>')
+    assert '<span class="settings-gear-icon" aria-hidden="true"></span>' in settings
+    assert '<svg' not in settings
+    assert (ROOT / 'app/static/lonely-wallet-settings-gear.png').is_file()
+    css = block_after(HTML, '<style id="v7-0-33-settings-gear-icon">', '</style>')
+    for token in ('justify-content:center', 'align-items:center', 'background:currentColor', 'mask:', 'center/contain'):
+        assert token in css
+    assert '7.0.33' in css
