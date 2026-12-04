@@ -47,14 +47,16 @@ def test_release_metadata_is_733():
 
 
 
-def test_settings_button_restores_original_svg_and_is_centered():
+def test_settings_button_uses_redesigned_project_gear_and_is_centered():
     header = block_after(HTML, '<header class="top">', '</header>')
     settings = block_after(header, 'id="settingsShortcut"', '</button>')
     assert '<svg viewBox="0 0 24 24" aria-hidden="true">' in settings
-    assert settings.count('<path ') == 2
+    assert settings.count('<path ') == 1
+    assert settings.count('<circle ') == 2
+    assert 'stroke="currentColor"' not in settings  # color is supplied by the shared SVG CSS
     assert 'settings-gear-icon' not in settings
     css = block_after(HTML, '<style id="v7-0-33-settings-button-centering">', '</style>')
-    for token in ('display:inline-flex', 'align-items:center', 'justify-content:center', 'svg{display:block', 'margin:auto'):
+    for token in ('display:inline-flex', 'align-items:center', 'justify-content:center', 'svg{display:block', 'margin:auto', 'stroke:currentColor', 'stroke-linejoin:round'):
         assert token in css
     assert 'data-app-tooltip="Configurações"' in settings
     assert "showPage('seguranca')" in settings
