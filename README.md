@@ -98,10 +98,11 @@ O **Lonely Wallet Android v7.0.37** é um cliente nativo complementar que abre a
 - **Guia de instalação e configuração:** [android/README.md](android/README.md)
 - Cliente Tailscale `tsnet` integrado ao APK. Não é necessário instalar o app Tailscale separadamente no celular.
 - Campo editável para o IP IPv4 ou IPv6 atual do servidor na Tailnet. O campo começa vazio e salva o endereço no aparelho. A porta remota é `8085`.
-- **Solicitar biometria ao conectar:** pode ser ativado ou desativado. Quando ativado, usa a biometria do Android e, conforme compatibilidade, a credencial de bloqueio do aparelho.
-- **Entrar automaticamente:** desligado por padrão. Quando ativado, o app inicia a conexão na abertura sem tocar no botão. Se a biometria também estiver ativa, a digital é solicitada imediatamente; se estiver desativada, conecta diretamente.
+- **Autenticação por usuário e PIN:** a conta é autenticada na tela web do Lonely Wallet. Esta versão Android não possui opção nem fluxo de biometria.
+- **Entrar automaticamente:** desligado por padrão e opcional. Quando ativado, a primeira autenticação continua sendo feita com usuário e PIN; após um login aceito pelo servidor, o app armazena as credenciais cifradas no armazenamento privado do Android e tenta reutilizá-las quando a sessão web expira.
+- **Proteção do cache:** as credenciais de entrada automática são cifradas com AES-GCM, e a chave é protegida pelo Android Keystore. Desativar a entrada automática remove o cache e a chave locais.
 - Interface nativa no tema escuro do Lonely Wallet, com área segura para relógio, câmera/notch e navegação por gestos.
-- Preferências de IP, biometria e entrada automática, além dos estados de cards do WebView, são preservadas no aparelho.
+- Preferências de IP e entrada automática, além dos estados de cards do WebView, são preservadas no aparelho.
 
 ### Configuração resumida
 
@@ -109,7 +110,7 @@ O **Lonely Wallet Android v7.0.37** é um cliente nativo complementar que abre a
 2. Descubra o IP atual do host com `sudo docker exec tailscale tailscale ip -4`.
 3. Confirme que o serviço responde pela porta host `8085` e que as ACLs/grants permitem o acesso do celular.
 4. Siga [o tutorial Android](android/README.md) para preparar o Windows, compilar e instalar o APK.
-5. No primeiro uso, informe o IP do seu próprio servidor, escolha as opções de biometria e entrada automática e autorize o novo dispositivo no navegador quando solicitado.
+5. No primeiro uso, informe o IP do seu próprio servidor, escolha se deseja ativar a entrada automática e autorize o novo dispositivo no navegador quando solicitado.
 
 O repositório não deve conter IP privado, auth key, senha ou credencial administrativa da Tailnet. Não exponha a porta HTTP 8085 diretamente à internet; use as ACLs/grants da Tailnet para limitar o acesso.
 
