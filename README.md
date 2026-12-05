@@ -940,6 +940,7 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 
 ```text
 .
+├── .gitignore                  # Segredos, bancos locais e arquivos gerados
 ├── app/
 │   ├── main.py                  # Backend Flask, autenticação, carteiras, cálculos e integrações
 │   ├── stock_data.py            # Normalização e validação dos dados de mercado
