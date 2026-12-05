@@ -534,9 +534,8 @@ class RegressionTests(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_non_finite_values_rejected_by_financial_endpoints(self):
+    def test_non_finite_values_rejected_by_financial_write_endpoints(self):
         cases = [
-            ('/api/proventos', {'ticker':'TEST4','valor_total':'Infinity','data':'2026-01-02'}),
             ('/api/irpf/lancamentos', {'grupo':'isento','natureza':'Teste','fonte_pagadora':'Teste','valor':'Infinity','data':'2026-01-02'}),
             ('/api/darfs', {'competencia':'2026-01','codigo':'6015','valor':'Infinity','vencimento':'2026-02-20','status':'pendente'}),
         ]
@@ -544,6 +543,13 @@ class RegressionTests(unittest.TestCase):
             with self.subTest(url=url):
                 response = self.client.post(url, json=payload)
                 self.assertEqual(response.status_code, 400)
+
+    def test_proventos_collection_is_read_only(self):
+        response = self.client.post(
+            '/api/proventos',
+            json={'ticker':'TEST4','valor_total':'Infinity','data':'2026-01-02'}
+        )
+        self.assertEqual(response.status_code, 405)
 
     def test_imported_balance_asset_can_be_sold(self):
         with wallet.app.app_context():

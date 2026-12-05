@@ -8,7 +8,7 @@ def test_fused_favorites_calculator_shortcut_uses_the_favorites_star_icon():
     header = HTML.split('<div class="topright" id="topActions">', 1)[1].split("</div></header>", 1)[0]
     button = header.split('id="favoritesShortcut"', 1)[1].split("</button>", 1)[0]
     assert 'aria-label="Abrir Favoritos e Calculadora"' in button
-    assert "closeMobileHeaderMenu();showPage('favoritos')" in header
+    assert "onclick=\"showPage('favoritos')\"" in header
     assert "<svg" in button and "viewBox=\"0 0 24 24\"" in button
     assert "M12 3.5 14.62 8.8" in button
     assert "<rect" not in button

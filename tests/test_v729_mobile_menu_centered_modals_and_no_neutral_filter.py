@@ -14,7 +14,8 @@ def test_mobile_header_has_three_dot_list_menu_and_six_actions_without_global_b3
         "showPage('seguranca')", "openModal('op')", 'securityLogout()'
     ):
         assert action in header
-        assert 'closeMobileHeaderMenu();' + action in header
+        # The menu persists after actions; only its toggle closes or reopens it.
+        assert 'closeMobileHeaderMenu();' + action not in header
     assert 'openB3Import()' not in header
     assert 'data-app-tooltip="Configurações"' in header
     launch_start = HTML.index('<section id="page-lancamentos"')
