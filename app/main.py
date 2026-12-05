@@ -631,7 +631,7 @@ PROVENTOS_SYNC_STATE = {
 PROVENTOS_SYNC_PENDING_INPUTS = None
 SGS_CACHE = {}
 SGS_CACHE_TTL = 12 * 3600
-SGS_CACHE_PATH = os.environ.get('SGS_CACHE_PATH', '/data/sgs_cache.json')
+SGS_CACHE_PATH = os.environ.get('SGS_CACHE_PATH', str(DATA_ROOT / 'sgs_cache.json'))
 SGS_CACHE_LOCK = threading.RLock()
 SGS_CACHE_LOADED = False
 BENCHMARK_CACHE = {'time': 0, 'data': {}}
@@ -1775,8 +1775,8 @@ def _migrate_unconfirmed_proventos_api_status(connection):
             candidates = []
         else:
             candidates = connection.execute(
-                """SELECT pe.external_id,pe.event_date,pe.amount,tx.ticker,
-                          tx.transaction_date,tx.amount,tx.movement_type,tx.description,tx.raw_json
+                """SELECT pe.external_id,pe.event_date,pe.amount AS event_amount,tx.ticker,
+                          tx.transaction_date,tx.amount AS transaction_amount,tx.movement_type,tx.description,tx.raw_json
                    FROM pluggy_imported_events pe
                    JOIN pluggy_investment_transactions tx ON tx.transaction_id=pe.external_id
                    JOIN proventos p ON p.id=pe.target_id
