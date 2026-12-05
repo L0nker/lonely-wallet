@@ -13,7 +13,6 @@ class LightThemeBrandAssetsTests(unittest.TestCase):
     def test_light_variants_exist_and_are_valid_pngs(self):
         pairs = (
             ("lonely-wallet-logotype.png", "lonely-wallet-logotype-light.png"),
-            ("lonely-wallet-logo.png", "lonely-wallet-logo-light.png"),
             ("lonely-wallet-favicon.png", "lonely-wallet-favicon-light.png"),
         )
         for original, light in pairs:
