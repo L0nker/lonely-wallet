@@ -1,4 +1,8 @@
 name: Testar e publicar imagem
+
+concurrency:
+  group: lonely-wallet-main-validation-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
     branches: [main]
