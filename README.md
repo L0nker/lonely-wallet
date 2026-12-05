@@ -54,6 +54,7 @@ A interface web é responsiva e pode ser aberta pelo navegador do celular ou tab
 ### Navegação
 
 - Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição e Rankings. Commodities, Moedas e Índices ficam em abas dentro de Rankings; Configurações é acessada pela engrenagem no cabeçalho. O atalho Investidor10 fica ao lado do seletor de carteira.
+- As trocas de páginas deslizam lateralmente conforme a direção da navegação. Modais, menus, sugestões, seletor de carteiras e painéis internos usam entradas curtas e leves; a animação não espera o carregamento dos dados e respeita a preferência do sistema por movimento reduzido.
 - Em telas mobile, o cabeçalho mostra somente o ícone da carteira. O botão de menu agrupa privacidade, tema claro/escuro, Favoritos, Configurações, novo lançamento e saída; a mesma interação funciona em retrato e em paisagem em celulares com tela sensível ao toque.
 - Na página Lançamentos, a ação **Importar tabela da B3** fica ao lado de **Editar importações da B3**, mantendo a importação no contexto de operações. A importação não aparece no menu global mobile.
 - Os painéis e indicadores passam para uma ou duas colunas conforme a largura disponível.

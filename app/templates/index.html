@@ -4329,6 +4329,37 @@ window.addEventListener('scroll',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingTooltip.hidden=true;},{passive:true});
 </script>
 
+<style id="lw-opening-motion-v737">
+/* v7.0.37: transições laterais leves para navegação, painéis e sobreposições. */
+@keyframes lwPageEnterFromRight{from{opacity:.62;transform:translate3d(22px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes lwPageEnterFromLeft{from{opacity:.62;transform:translate3d(-22px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes lwPaneEnterFromRight{from{opacity:.55;transform:translate3d(15px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes lwPaneEnterFromLeft{from{opacity:.55;transform:translate3d(-15px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes lwOverlayEnter{from{opacity:0}to{opacity:1}}
+@keyframes lwModalEnter{from{opacity:.72;transform:translate3d(15px,0,0) scale(.99)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes lwPopupEnter{from{opacity:0;transform:translate3d(10px,-3px,0) scale(.985)}to{opacity:1;transform:translate3d(0,0,0) scale(1)}}
+@keyframes lwHeaderMenuEnter{from{opacity:0;transform:translate3d(0,-8px,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+@keyframes lwGroupReveal{from{opacity:0;transform:translate3d(12px,0,0)}to{opacity:1;transform:translate3d(0,0,0)}}
+.page.lw-page-enter-forward{animation:lwPageEnterFromRight 230ms cubic-bezier(.2,.72,.25,1) both}
+.page.lw-page-enter-backward{animation:lwPageEnterFromLeft 230ms cubic-bezier(.2,.72,.25,1) both}
+.market-hub-panel.lw-pane-enter-forward,.tax-tab-pane.lw-pane-enter-forward{animation:lwPaneEnterFromRight 205ms cubic-bezier(.2,.72,.25,1) both}
+.market-hub-panel.lw-pane-enter-backward,.tax-tab-pane.lw-pane-enter-backward{animation:lwPaneEnterFromLeft 205ms cubic-bezier(.2,.72,.25,1) both}
+.modalback[style*="display: flex"],.modalback.open{animation:lwOverlayEnter 170ms ease-out both}
+.modalback[style*="display: flex"]>.modal,.modalback.open>.modal{animation:lwModalEnter 205ms cubic-bezier(.2,.72,.25,1) both}
+.wallet-picker-menu:not([hidden]),.prov-history-menu:not(.hidden),.suggestions:not(.hidden),.valuation-auto-suggestions:not([hidden]),.favorites-search-results:not([hidden]),.asset-action-menu{animation:lwPopupEnter 175ms cubic-bezier(.2,.72,.25,1) both;transform-origin:top right}
+.asset-category-body.lw-group-open{animation:lwGroupReveal 190ms cubic-bezier(.2,.72,.25,1) both}
+.top.mobile-header-menu-open .topright{animation:lwHeaderMenuEnter 190ms ease-out both}
+@media(prefers-reduced-motion:reduce){
+ .page.lw-page-enter-forward,.page.lw-page-enter-backward,
+ .market-hub-panel.lw-pane-enter-forward,.market-hub-panel.lw-pane-enter-backward,
+ .tax-tab-pane.lw-pane-enter-forward,.tax-tab-pane.lw-pane-enter-backward,
+ .modalback[style*="display: flex"],.modalback.open,
+ .modalback[style*="display: flex"]>.modal,.modalback.open>.modal,
+ .wallet-picker-menu:not([hidden]),.prov-history-menu:not(.hidden),.suggestions:not(.hidden),
+ .valuation-auto-suggestions:not([hidden]),.favorites-search-results:not([hidden]),.asset-action-menu,.asset-category-body.lw-group-open,
+ .top.mobile-header-menu-open .topright{animation:none!important;transform:none!important}
+}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -5204,6 +5235,13 @@ function renderPositionInsights(rows){
   ${diagnosticMarkup}`;
 }
 
+function animateExpandedAssetGroup(type,opening){
+ if(!opening)return;
+ const safeType=String(type||'').replace(/[^a-z0-9_-]/gi,'');
+ const body=document.querySelector(`#summaryGroups .asset-category[data-category-key="${safeType}"] .asset-category-body`);
+ if(!body)return;
+ playLwEntryMotion(body,'lw-group-open',230);
+}
 function toggleAssetGroup(type){
  const isExpanded=expandedAssetGroups[type]!==undefined
   ? expandedAssetGroups[type]
@@ -5211,12 +5249,14 @@ function toggleAssetGroup(type){
  expandedAssetGroups[type]=!isExpanded;
  persistPositionAssetGroups();
  renderPositionGroups(state.itens||[],'summaryGroups',true);
+ animateExpandedAssetGroup(type,!isExpanded);
 }
 function toggleSummaryAssetGroup(type){
  const currentlyExpanded=summaryExpandedAssetGroups[type]!==false;
  summaryExpandedAssetGroups[type]=!currentlyExpanded;
  persistSummaryExpandedAssetGroups();
  renderPositionGroups(state.itens||[],'summaryGroups',true);
+ animateExpandedAssetGroup(type,!currentlyExpanded);
 }
 function getPositionCategoryOrder(){
  const defaults=['acao','fii','stocks','bdr','etf','internacional','reit','cripto','renda_fixa','tesouro','outros'];
@@ -8383,12 +8423,30 @@ function openFavoriteAssetInCalculator(tipo,ticker,nome){
 function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 const legacyMarketPageTabs={commodities:'commodities',moedas:'moedas',indices:'indices'};
+function playLwEntryMotion(element,className,duration=260){
+ if(!element)return;
+ if(element.__lwMotionCleanup)window.clearTimeout(element.__lwMotionCleanup);
+ element.classList.remove('lw-page-enter-forward','lw-page-enter-backward','lw-pane-enter-forward','lw-pane-enter-backward','lw-group-open');
+ void element.offsetWidth;
+ element.classList.add(className);
+ element.__lwMotionCleanup=window.setTimeout(()=>{
+  element.classList.remove('lw-page-enter-forward','lw-page-enter-backward','lw-pane-enter-forward','lw-pane-enter-backward','lw-group-open');
+  element.__lwMotionCleanup=null;
+ },duration);
+}
 let activeMarketHubTab='rankings';
 function selectMarketHubTab(tab,historyMode='push'){
  const allowed=['rankings','commodities','moedas','indices'];if(!allowed.includes(tab))tab='rankings';
+ const previousTab=activeMarketHubTab;
  activeMarketHubTab=tab;
  document.querySelectorAll('#page-rankings [data-market-hub-tab]').forEach(button=>{const active=button.dataset.marketHubTab===tab;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
- document.querySelectorAll('#page-rankings [data-market-hub-panel]').forEach(panel=>panel.classList.toggle('hidden',panel.dataset.marketHubPanel!==tab));
+ const marketTabs=['rankings','commodities','moedas','indices'];
+ const marketMotion=marketTabs.indexOf(tab)<marketTabs.indexOf(previousTab)?'backward':'forward';
+ document.querySelectorAll('#page-rankings [data-market-hub-panel]').forEach(panel=>{
+  const active=panel.dataset.marketHubPanel===tab;
+  panel.classList.toggle('hidden',!active);
+  if(active&&previousTab!==tab)playLwEntryMotion(panel,marketMotion==='backward'?'lw-pane-enter-backward':'lw-pane-enter-forward',250);
+ });
  if(historyMode==='push'){
   const url='/?page=rankings'+(tab==='rankings'?'':'&tab='+encodeURIComponent(tab));
   if(window.location.pathname+window.location.search!==url)window.history.pushState({page:'rankings',tab},'',url);
@@ -8406,8 +8464,18 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  if(legacyMarketPageTabs[name]){requestedMarketTab=legacyMarketPageTabs[name];name='rankings';}
  if(!document.getElementById('page-'+name))name='resumo';
  if(name==='rankings'&&!requestedMarketTab)requestedMarketTab='rankings';
+ const previousPage=document.querySelector('main > .page:not(.hidden)');
+ const targetPage=document.getElementById('page-'+name);
+ let pageMotion='forward';
+ if(previousPage&&targetPage&&previousPage!==targetPage){
+  const pageOrder=Array.from(document.querySelectorAll('main > .page'));
+  const previousIndex=pageOrder.indexOf(previousPage),targetIndex=pageOrder.indexOf(targetPage);
+  if(previousIndex>=0&&targetIndex>=0&&targetIndex<previousIndex)pageMotion='backward';
+ }
  closePluggyManager();
- document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));document.getElementById('page-'+name).classList.remove('hidden');
+ document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
+ targetPage.classList.remove('hidden');
+ if(previousPage&&previousPage!==targetPage)playLwEntryMotion(targetPage,pageMotion==='backward'?'lw-page-enter-backward':'lw-page-enter-forward',280);
  resetPageFilterDefaults(name);
  document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current','page');});
  const favoritesShortcut=document.getElementById('favoritesShortcut');if(favoritesShortcut){const active=name==='favoritos';favoritesShortcut.classList.toggle('active',active);if(active)favoritesShortcut.setAttribute('aria-current','page');else favoritesShortcut.removeAttribute('aria-current');favoritesShortcut.setAttribute('aria-label',active?'Favoritos e Calculadora (página atual)':'Abrir Favoritos e Calculadora');}
@@ -8954,9 +9022,17 @@ async function loadIRPF(){
  catch(e){toast(e.message)}
 }
 function showIRPFTab(name){
+ const previousPane=document.getElementById(`irpfPane-${activeIRPFTab}`);
+ const targetPane=document.getElementById(`irpfPane-${name}`);
+ const panes=Array.from(document.querySelectorAll('.tax-tab-pane'));
+ const motion=panes.indexOf(targetPane)<panes.indexOf(previousPane)?'backward':'forward';
  activeIRPFTab=name;
  document.querySelectorAll('[data-irpf-tab]').forEach(button=>button.classList.toggle('active',button.dataset.irpfTab===name));
- document.querySelectorAll('.tax-tab-pane').forEach(pane=>pane.classList.toggle('hidden',pane.id!==`irpfPane-${name}`));
+ panes.forEach(pane=>{
+  const active=pane.id===`irpfPane-${name}`;
+  pane.classList.toggle('hidden',!active);
+  if(active&&previousPane!==targetPane)playLwEntryMotion(pane,motion==='backward'?'lw-pane-enter-backward':'lw-pane-enter-forward',250);
+ });
 }
 function renderIRPF(){
  const summary=irpfData.resumo||{};const year=irpfData.ano||new Date().getFullYear();
