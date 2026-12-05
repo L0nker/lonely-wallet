@@ -949,7 +949,6 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 │   │   └── auth.html            # Login username + PIN e configuração inicial
 │   └── static/
 │       ├── lonely-wallet-logo.png
-│       ├── lonely-wallet-logo-light.png
 │       ├── lonely-wallet-logotype.png
 │       ├── lonely-wallet-logotype-light.png
 │       ├── lonely-wallet-favicon.png
