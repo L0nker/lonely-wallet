@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const html = fs.readFileSync('app/templates/index.html', 'utf8');
-const start = html.indexOf('function closeMobileHeaderMenu(){');
+const start = html.indexOf("const MOBILE_HEADER_MENU_STORAGE_KEY='lonelyWalletMobileHeaderMenuOpenV1';");
 const end = html.indexOf("window.addEventListener('resize'", start);
 assert.ok(start >= 0 && end > start, 'mobile header menu handlers must exist');
 const source = html.slice(start, end);
@@ -16,7 +16,11 @@ const header = { classList: {
 }};
 const button = {setAttribute(name,value){attrs[name]=value}};
 const viewport = {innerWidth:390, matchMedia(query){return {matches:query.includes('orientation: landscape') && viewport.innerWidth===844};}};
-const context = {document:{querySelector(){return header},getElementById(){return button}},window:viewport};
+const context = {
+  document:{querySelector(){return header},getElementById(){return button}},
+  window:viewport,
+  localStorage:{getItem(){return null},setItem(){}}
+};
 vm.runInNewContext(`${source}\nthis.toggle=toggleMobileHeaderMenu;this.close=closeMobileHeaderMenu;this.isCompact=isCompactMobileHeaderViewport;`, context);
 context.toggle();
 assert(classes.has('mobile-header-menu-open'));
@@ -32,5 +36,7 @@ assert.equal(context.isCompact(),false,'desktop width should not use compact hea
 assert.match(html, /id="mobileHeaderMenuToggle"[^>]*aria-controls="topActions"/);
 assert.doesNotMatch(html.slice(html.indexOf('<header class=\"top\">'), html.indexOf('</header>', html.indexOf('<header class=\"top\">'))), /openB3Import/);
 assert.match(html, /onclick="openB3Import\(\)"/);
-assert.match(html, /onclick="closeMobileHeaderMenu\(\);openModal\('op'\)"/);
+const topActions = html.slice(html.indexOf('<div class="topright" id="topActions">'), html.indexOf('</header>', html.indexOf('<header class="top">')));
+assert.match(topActions, /onclick="openModal\('op'\)"/);
+assert.doesNotMatch(topActions, /closeMobileHeaderMenu\(\);openModal/);
 console.log('Mobile header menu runtime checks passed.');
