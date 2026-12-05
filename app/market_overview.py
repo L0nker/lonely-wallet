@@ -9,7 +9,7 @@ BASE = 'https://investidor10.com.br/'
 # Todos os ícones de commodities são servidos do próprio pacote, sem depender
 # de URLs relativas ou assets temporários do HTML público do Investidor10.
 COMMODITY_ICON_BY_SLUG = {
-    'aluminio': '684067907e619.svg',
+    'aluminio': '683f44243849a.svg',
     'ouro': '684065ed5646b.svg',
     'minerio-de-ferro': '68406602e8a83.svg',
     'milho': '6840666c853fd.svg',
@@ -19,11 +19,11 @@ COMMODITY_ICON_BY_SLUG = {
     'petroleo-brent': '6840675c6428d.svg',
     'prata': '684067907e619.svg',
     'soja': '684067b02c22c.svg',
-    'acucar': '6840666c853fd.svg',
-    'trigo': '6840666c853fd.svg',
+    'acucar': '68ae0dc76b758.svg',
+    'trigo': '68ae0ed02f60a.svg',
     'boi-gordo': '68ae47361d004.svg',
-    'aco': '683f44243849a.svg',
-    'algodao': '68ae0dc76b758.svg',
+    'aco': '68ae4890c0298.svg',
+    'algodao': '68ae499c45f95.svg',
 }
 DEFAULT_COMMODITY_ICON = 'commodity-default.svg'
 
