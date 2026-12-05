@@ -5,7 +5,7 @@ HTML = (Path(__file__).resolve().parents[1] / "app" / "templates" / "index.html"
 
 def test_loading_screen_has_no_image_that_can_flash_at_intrinsic_size():
     loader_start = HTML.index('<div id="loadingScreen"')
-    loader_end = HTML.index("</div>", loader_start) + len("</div>")
+    loader_end = HTML.index("</div></div>", loader_start) + len("</div></div>")
     loader = HTML[loader_start:loader_end]
     assert "<img" not in loader
     assert 'class="loading-spinner"' in loader
@@ -22,7 +22,8 @@ def test_theme_switcher_no_longer_changes_loading_logo_image():
     theme_end = HTML.index("function applyTheme(light)", theme_start)
     theme_script = HTML[theme_start:theme_end]
     assert "loading" not in theme_script.lower()
-    assert "lonely-wallet-logo" not in theme_script
+    assert "/static/lonely-wallet-logo${suffix}.png" not in theme_script
+    assert "/static/lonely-wallet-logotype${suffix}.png" in theme_script
     assert "brand" in theme_script and "favicon" in theme_script
 
 
