@@ -8501,7 +8501,7 @@ document.getElementById('nav').addEventListener('click',event=>{
  if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
  event.preventDefault();showPage(link.dataset.page,'push');
 });
-window.addEventListener('popstate',()=>{const params=new URLSearchParams(window.location.search);const page=params.get('page')||'resumo';showPage(page,'none',params.get('tab'));});
+window.addEventListener('popstate',event=>{if(window.handleLonelyWalletMobilePopupBack&&window.handleLonelyWalletMobilePopupBack(event))return;const params=new URLSearchParams(window.location.search);const page=params.get('page')||'resumo';showPage(page,'none',params.get('tab'));});
 
 /* v7.0.35: navegação entre páginas por gesto horizontal no mobile. */
 (function installMobileSwipePageNavigation(){
@@ -14060,4 +14060,94 @@ body.light-theme .prov-total-menu button.active{
   }
 }
 </style>
+
+<script id="v7-0-37-mobile-popup-back-navigation">
+(function installMobilePopupBackNavigation(){
+ if(window.__lwMobilePopupBackNavigationInstalled)return;
+ window.__lwMobilePopupBackNavigationInstalled=true;
+
+ const tracked=new Set();
+ const stack=[];
+ let sequence=0;
+ let ignoreNextPop=0;
+ const selector='.modalback, [id$="Back"]';
+
+ function isMobile(){
+  return window.matchMedia?window.matchMedia('(max-width: 760px)').matches:window.innerWidth<=760;
+ }
+ function isVisible(element){
+  if(!element||!element.isConnected||element.hidden||element.classList.contains('hidden'))return false;
+  const style=window.getComputedStyle(element);
+  return style.display!=='none'&&style.visibility!=='hidden'&&Number(style.opacity||1)>0;
+ }
+ function listOverlays(){
+  return Array.from(document.querySelectorAll(selector)).filter(element=>element.querySelector('.close, [data-popup-close]'));
+ }
+ function pushOverlayEntry(element){
+  if(!isMobile()||element.__lwPopupBackEntry)return;
+  const token=(element.id||'popup')+'-'+(++sequence);
+  const current=history.state&&typeof history.state==='object'?history.state:{};
+  const next=Object.assign({},current,{__lwPopupBackToken:token});
+  history.pushState(next,'',window.location.href);
+  element.__lwPopupBackEntry=token;
+  stack.push({element,token});
+ }
+ function removeOverlayEntry(element,fromPop){
+  const token=element&&element.__lwPopupBackEntry;
+  if(!token)return;
+  element.__lwPopupBackEntry=null;
+  const index=stack.findIndex(item=>item.token===token);
+  if(index>=0)stack.splice(index,1);
+  if(!fromPop&&index===stack.length){
+   ignoreNextPop++;
+   history.back();
+  }else if(!fromPop&&index>=0){
+   // Overlays are normally closed in LIFO order. If a parent is closed first,
+   // keep the browser history coherent without dismissing the child overlay.
+   ignoreNextPop++;
+   history.back();
+  }
+ }
+ function closeOverlay(element){
+  if(!element)return;
+  const closeButton=element.querySelector('[data-popup-close], .modalhead .close, button.close, .close');
+  if(closeButton){closeButton.click();return;}
+  element.style.display='none';
+  element.classList.remove('open');
+  element.setAttribute('aria-hidden','true');
+ }
+ window.handleLonelyWalletMobilePopupBack=function(){
+  if(!isMobile())return false;
+  if(ignoreNextPop>0){ignoreNextPop--;return true;}
+  const entry=stack.pop();
+  if(!entry)return false;
+  entry.element.__lwPopupBackEntry=null;
+  if(isVisible(entry.element))closeOverlay(entry.element);
+  return true;
+ };
+
+ function scan(){
+  if(!isMobile())return;
+  const current=listOverlays();
+  current.forEach(element=>{
+   if(isVisible(element)){
+    tracked.add(element);
+    if(!element.__lwPopupBackEntry)pushOverlayEntry(element);
+   }else if(element.__lwPopupBackEntry){
+    removeOverlayEntry(element,false);
+   }
+  });
+  for(const element of Array.from(tracked)){
+   if(!element.isConnected)tracked.delete(element);
+   else if(!isVisible(element)&&element.__lwPopupBackEntry)removeOverlayEntry(element,false);
+  }
+ }
+ const observer=new MutationObserver(scan);
+ observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['style','class','hidden','aria-hidden']});
+ window.addEventListener('resize',scan,{passive:true});
+ window.addEventListener('pageshow',scan);
+ scan();
+})();
+</script>
+
 </body></html>
