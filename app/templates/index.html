@@ -4360,6 +4360,71 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
  .top.mobile-header-menu-open .topright{animation:none!important;transform:none!important}
 }
 </style>
+<style id="v7-0-37-android-startup-dashboard-ready-gate">
+/* Mantém a WebView coberta enquanto o primeiro resumo válido ainda está sendo hidratado. */
+#loadingScreen{
+ position:fixed!important;
+ inset:0!important;
+ z-index:5000!important;
+ width:100%!important;
+ height:auto!important;
+ min-height:100vh!important;
+ min-height:100dvh!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:18px!important;
+ padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))!important;
+ box-sizing:border-box!important;
+ background:var(--bg)!important;
+ opacity:1;
+ visibility:visible;
+ pointer-events:auto;
+ transition:opacity .24s ease,visibility .24s ease;
+}
+#loadingScreen::after{
+ content:"";
+ position:absolute!important;
+ top:0!important;
+ left:0!important;
+ width:34%!important;
+ height:3px!important;
+ background:linear-gradient(90deg,transparent,var(--blue),var(--gold),transparent)!important;
+ animation:loadingBar 1.15s ease-in-out infinite;
+}
+/* O logotipo foi removido do loader para impedir flashes em tamanho intrínseco. */
+#loadingScreen .loading-spinner{
+ display:block!important;
+ width:30px!important;
+ height:30px!important;
+ border:3px solid var(--line)!important;
+ border-top-color:var(--blue)!important;
+ border-right-color:var(--gold)!important;
+ border-radius:50%!important;
+ animation:spin .8s linear infinite!important;
+}
+#loadingScreen .loading-label{
+ display:block!important;
+ max-width:280px!important;
+ color:var(--muted)!important;
+ text-align:center!important;
+ font-size:13px!important;
+ line-height:1.5!important;
+ letter-spacing:.2px!important;
+}
+#loadingScreen.done{
+ opacity:0!important;
+ visibility:hidden!important;
+ pointer-events:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ #loadingScreen,#loadingScreen::after,#loadingScreen .loading-spinner{
+  animation:none!important;
+  transition:none!important;
+ }
+}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -14201,70 +14266,6 @@ body.lw-theme-transition *::after {
 }
 </style>
 
-<style id="v7-0-37-android-startup-dashboard-ready-gate">
-/* Mantém a WebView coberta enquanto o primeiro resumo válido ainda está sendo hidratado. */
-#loadingScreen{
- position:fixed!important;
- inset:0!important;
- z-index:5000!important;
- width:100%!important;
- height:auto!important;
- min-height:100vh!important;
- min-height:100dvh!important;
- display:flex!important;
- flex-direction:column!important;
- align-items:center!important;
- justify-content:center!important;
- gap:18px!important;
- padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))!important;
- box-sizing:border-box!important;
- background:var(--bg)!important;
- opacity:1;
- visibility:visible;
- pointer-events:auto;
- transition:opacity .24s ease,visibility .24s ease;
-}
-#loadingScreen::after{
- content:"";
- position:absolute!important;
- top:0!important;
- left:0!important;
- width:34%!important;
- height:3px!important;
- background:linear-gradient(90deg,transparent,var(--blue),var(--gold),transparent)!important;
- animation:loadingBar 1.15s ease-in-out infinite;
-}
-/* O logotipo foi removido do loader para impedir flashes em tamanho intrínseco. */
-#loadingScreen .loading-spinner{
- display:block!important;
- width:30px!important;
- height:30px!important;
- border:3px solid var(--line)!important;
- border-top-color:var(--blue)!important;
- border-right-color:var(--gold)!important;
- border-radius:50%!important;
- animation:spin .8s linear infinite!important;
-}
-#loadingScreen .loading-label{
- display:block!important;
- max-width:280px!important;
- color:var(--muted)!important;
- text-align:center!important;
- font-size:13px!important;
- line-height:1.5!important;
- letter-spacing:.2px!important;
-}
-#loadingScreen.done{
- opacity:0!important;
- visibility:hidden!important;
- pointer-events:none!important;
-}
-@media(prefers-reduced-motion:reduce){
- #loadingScreen,#loadingScreen::after,#loadingScreen .loading-spinner{
-  animation:none!important;
-  transition:none!important;
- }
-}
-</style>
+
 
 </body></html>
