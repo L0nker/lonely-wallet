@@ -39,7 +39,7 @@ def test_market_overview_sort_controls_are_aligned_at_right_edge():
     assert 'grid-column:2!important;justify-self:end!important' in css
     assert '@media(max-width:620px)' in css
     assert 'grid-template-columns:minmax(0,1fr) minmax(130px,190px)!important' in css
-    assert '.market-overview-toolbar>span:not(.lw-select-wrap){grid-column:1/-1!important;width:100%!important}' in css
+    assert '.market-overview-toolbar>span:not(.lw-select-wrap){grid-column:1!important;width:100%!important;min-width:0!important;max-width:100%!important}' in css
 
 
 def test_three_market_sort_selects_remain_in_their_respective_tabs():
@@ -64,8 +64,11 @@ def test_market_sort_selectors_have_no_redundant_caption_and_stay_above_cards():
         assert toolbar_start < cards_start
 
 
-def test_mobile_sort_grid_does_not_treat_custom_select_wrapper_as_status():
+def test_mobile_sort_control_shares_status_row_without_expanding_above_cards():
     css = block_after(HTML, '<style id="v7-0-32-rankings-tab-hover-and-market-sort-alignment">', '</style>')
-    assert '.market-overview-toolbar>span:not(.lw-select-wrap){grid-column:1/-1!important;width:100%!important}' in css
+    assert '@media(max-width:620px)' in css
+    assert '.market-overview-toolbar>span:not(.lw-select-wrap){grid-column:1!important;width:100%!important;min-width:0!important;max-width:100%!important}' in css
     assert '.market-overview-toolbar>.lw-select-wrap' in css
+    assert '.market-overview-toolbar>select' in css
     assert 'grid-column:2!important;justify-self:end!important' in css
+    assert 'grid-column:1/-1!important;width:100%!important' not in css
