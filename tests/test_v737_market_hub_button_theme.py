@@ -33,4 +33,4 @@ def test_market_hub_tabs_match_standard_project_button_theme():
 def test_market_hub_tab_theme_does_not_change_navigation_behavior():
     tabs = block_after(HTML, '<div class="market-hub-tabs"', '</div>')
     for name in ("rankings", "commodities", "moedas", "indices"):
-        assert f"onclick=\\"selectMarketHubTab('{name}')\\"" in tabs
+        assert f'''onclick="selectMarketHubTab('{name}')"''' in tabs
