@@ -93,7 +93,7 @@ A revisão responsiva não substitui um aplicativo Android/iOS nativo. A interfa
 
 ## Aplicativo Android com Tailscale integrado
 
-O **Lonely Wallet Android v7.0.41** é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
+O **Lonely Wallet Android v7.0.42** é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
 
 - **Guia de instalação e configuração:** [android/README.md](android/README.md)
 - Cliente Tailscale `tsnet` integrado ao APK. Não é necessário instalar o app Tailscale separadamente no celular.

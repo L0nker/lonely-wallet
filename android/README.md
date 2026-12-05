@@ -1,11 +1,11 @@
-# Lonely Wallet Android — v7.0.41
+# Lonely Wallet Android — v7.0.42
 
 Cliente Android nativo do Lonely Wallet com Tailscale incorporado via `tailscale.com/tsnet`. O app abre a instalação hospedada no ZimaOS/CasaOS; não é um servidor financeiro independente.
 
-**Cliente Android:** v7.0.41  
+**Cliente Android:** v7.0.42  
 **Servidor compatível:** v7.0.37  
 
-A v7.0.41 ajusta a escala da marca do launcher e do splash: a área visível fica em aproximadamente 235 × 231 px numa tela de 512 × 512 px, com margens de 138–141 px nos quatro lados. As camadas colorida e monocromática compartilham a mesma máscara. O logotipo completo da tela de conexão e o nome **Lonely Wallet** permanecem inalterados.
+A v7.0.42 ajusta a escala da marca do launcher e do splash: a área visível fica em aproximadamente 235 × 231 px numa tela de 512 × 512 px, com margens de 138–141 px nos quatro lados. As camadas colorida e monocromática compartilham a mesma máscara. O logotipo completo da tela de conexão e o nome **Lonely Wallet** permanecem inalterados.
 
 **Application ID:** `com.lonelywallet.mobile`  
 **Android mínimo:** API 26  
@@ -64,7 +64,7 @@ O script prepara o bridge Go/Tailscale, executa `go mod tidy`, `go mod verify` e
 APK gerado:
 
 ```text
-dist\\LonelyWallet-Android-v7.0.41-debug.apk
+dist\\LonelyWallet-Android-v7.0.42-debug.apk
 ```
 
 Também fica em `app/build/outputs/apk/debug/app-debug.apk`. O APK debug é destinado a instalação e testes. Para distribuição em produção/loja, configure uma assinatura release própria; não coloque chaves privadas no repositório.
@@ -80,7 +80,7 @@ Também fica em `app/build/outputs/apk/debug/app-debug.apk`. O APK debug é dest
    ```powershell
    $adb = "$env:LOCALAPPDATA\\Android\\Sdk\\platform-tools\\adb.exe"
    & $adb devices
-   & $adb install -r ".\\dist\\LonelyWallet-Android-v7.0.41-debug.apk"
+   & $adb install -r ".\\dist\\LonelyWallet-Android-v7.0.42-debug.apk"
    ```
 
 O aparelho deve aparecer como `device`, não `unauthorized`. O parâmetro `-r` atualiza a instalação existente se applicationId e assinatura forem compatíveis.
