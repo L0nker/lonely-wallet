@@ -14026,7 +14026,7 @@ body.light-theme .prov-total-menu button.active{
   margin:0!important;fill:none!important;stroke:currentColor!important;stroke-width:1.2!important;
   stroke-linecap:round!important;stroke-linejoin:round!important;
 }
-/* Status à esquerda e somente o seletor de ordenação à direita, logo acima dos cards. */
+/* Status à esquerda e seletor à direita, compartilhando a mesma linha no mobile. */
 .market-overview-toolbar{
   display:grid!important;grid-template-columns:minmax(0,1fr) minmax(150px,190px)!important;
   align-items:center!important;justify-content:stretch!important;gap:10px!important;width:100%!important;
@@ -14049,7 +14049,7 @@ body.light-theme .prov-total-menu button.active{
     grid-template-columns:minmax(0,1fr) minmax(130px,190px)!important;
     align-items:center!important;gap:8px!important;
   }
-  .market-overview-toolbar>span:not(.lw-select-wrap){grid-column:1/-1!important;width:100%!important}
+  .market-overview-toolbar>span:not(.lw-select-wrap){grid-column:1!important;width:100%!important;min-width:0!important;max-width:100%!important}
   .market-overview-toolbar>.lw-select-wrap,
   .market-overview-toolbar>select{
     grid-column:2!important;width:min(190px,48vw)!important;min-width:0!important;max-width:100%!important;justify-self:end!important;
