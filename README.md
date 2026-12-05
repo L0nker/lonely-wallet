@@ -14,6 +14,7 @@
 - [Sobre o projeto](#sobre-o-projeto)
 - [Principais recursos](#principais-recursos)
 - [Uso em celulares e tablets](#uso-em-celulares-e-tablets)
+- [Aplicativo Android com Tailscale integrado](#aplicativo-android-com-tailscale-integrado)
 - [Como os dados são obtidos](#como-os-dados-são-obtidos)
 - [Arquitetura](#arquitetura)
 - [Requisitos](#requisitos)
@@ -89,6 +90,28 @@ Formulários passam a uma coluna. Diálogos abrem próximos à parte inferior da
 > A revisão responsiva foi verificada em larguras de referência de 280 px a 1.920 px, incluindo orientação retrato e paisagem. A validação automatizada não substitui o teste em aparelhos físicos e navegadores diferentes.
 
 A revisão responsiva não substitui um aplicativo Android/iOS nativo. A interface mobile é a mesma aplicação web, ligada ao mesmo servidor e aos mesmos dados.
+
+## Aplicativo Android com Tailscale integrado
+
+O **Lonely Wallet Android v7.0.37** é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
+
+- **Guia de instalação e configuração:** [android/README.md](android/README.md)
+- Cliente Tailscale `tsnet` integrado ao APK. Não é necessário instalar o app Tailscale separadamente no celular.
+- Campo editável para o IP IPv4 ou IPv6 atual do servidor na Tailnet. O campo começa vazio e salva o endereço no aparelho. A porta remota é `8085`.
+- **Solicitar biometria ao conectar:** pode ser ativado ou desativado. Quando ativado, usa a biometria do Android e, conforme compatibilidade, a credencial de bloqueio do aparelho.
+- **Entrar automaticamente:** desligado por padrão. Quando ativado, o app inicia a conexão na abertura sem tocar no botão. Se a biometria também estiver ativa, a digital é solicitada imediatamente; se estiver desativada, conecta diretamente.
+- Interface nativa no tema escuro do Lonely Wallet, com área segura para relógio, câmera/notch e navegação por gestos.
+- Preferências de IP, biometria e entrada automática, além dos estados de cards do WebView, são preservadas no aparelho.
+
+### Configuração resumida
+
+1. Mantenha o servidor Lonely Wallet ativo no Docker e o Tailscale do ZimaOS conectado à Tailnet.
+2. Descubra o IP atual do host com `sudo docker exec tailscale tailscale ip -4`.
+3. Confirme que o serviço responde pela porta host `8085` e que as ACLs/grants permitem o acesso do celular.
+4. Siga [o tutorial Android](android/README.md) para preparar o Windows, compilar e instalar o APK.
+5. No primeiro uso, informe o IP do seu próprio servidor, escolha as opções de biometria e entrada automática e autorize o novo dispositivo no navegador quando solicitado.
+
+O repositório não deve conter IP privado, auth key, senha ou credencial administrativa da Tailnet. Não exponha a porta HTTP 8085 diretamente à internet; use as ACLs/grants da Tailnet para limitar o acesso.
 
 ## Sobre o projeto
 
