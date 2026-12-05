@@ -12,7 +12,14 @@ const attrs = {};
 const header = { classList: {
   add(name){classes.add(name)},
   remove(name){classes.delete(name)},
-  toggle(name){if(classes.has(name)){classes.delete(name);return false;}classes.add(name);return true;}
+  toggle(name,force){
+    if(force!==undefined){
+      if(force)classes.add(name);else classes.delete(name);
+      return Boolean(force);
+    }
+    if(classes.has(name)){classes.delete(name);return false;}
+    classes.add(name);return true;
+  }
 }};
 const button = {setAttribute(name,value){attrs[name]=value}};
 const viewport = {innerWidth:390, matchMedia(query){return {matches:query.includes('orientation: landscape') && viewport.innerWidth===844};}};
