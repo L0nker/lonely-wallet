@@ -35,11 +35,19 @@ jobs:
             for (const run of runs) {
               if (run.id === context.runId || run.status === "completed") continue;
               core.info(`Cancelando execução supersedida #${run.run_number} (${run.id})`);
-              await github.rest.actions.cancelWorkflowRun({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                run_id: run.id
-              });
+              try {
+                await github.rest.actions.cancelWorkflowRun({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  run_id: run.id
+                });
+              } catch (error) {
+                if ([404, 409, 422].includes(error.status)) {
+                  core.info(`Execução ${run.id} já terminou ou não está mais cancelável; seguindo.`);
+                  continue;
+                }
+                throw error;
+              }
             }
 
   test:
