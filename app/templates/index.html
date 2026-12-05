@@ -14673,7 +14673,7 @@ body.light-theme .asset-ranking-footer a:hover{
 
 
 <style id="v7-0-37-global-hover-accent-pages-and-popups">
-/* Destaque azul ao passar o mouse sobre botões nas páginas principais solicitadas e em seus popups. */
+/* Contorno azul em botões das páginas, exceto nos cabeçalhos de Meus ativos no Resumo. */
 :where(
  #page-proventos,
  #page-patrimonio,
@@ -14681,7 +14681,6 @@ body.light-theme .asset-ranking-footer a:hover{
  #page-distribuicao,
  #page-rankings,
  #page-favoritos,
- #page-resumo,
  #page-seguranca,
  .modalback,
  .utility-modal-back,
@@ -14699,7 +14698,6 @@ body.light-theme .asset-ranking-footer a:hover{
  #page-distribuicao,
  #page-rankings,
  #page-favoritos,
- #page-resumo,
  #page-seguranca,
  .modalback,
  .utility-modal-back,
@@ -14715,7 +14713,6 @@ body.light-theme .asset-ranking-footer a:hover{
  #page-distribuicao,
  #page-rankings,
  #page-favoritos,
- #page-resumo,
  #page-seguranca,
  .modalback,
  .utility-modal-back,
@@ -14727,7 +14724,7 @@ body.light-theme .asset-ranking-footer a:hover{
  border-color:var(--blue)!important;
  box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
 }
-/* Filtros e seletores customizados recebem o mesmo contorno ao passar o mouse. */
+/* Os filtros do Resumo continuam com o destaque; somente os cabeçalhos de Meus ativos ficam fora dele. */
 :where(
  #page-proventos,
  #page-patrimonio,
@@ -14760,6 +14757,29 @@ body.light-theme .asset-ranking-footer a:hover{
  .pluggy-manager-dialog,
  .pluggy-manager-inline
 ) select:hover:not(:disabled){
+ border-color:var(--blue)!important;
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
+}
+/* Filtros especiais de Histórico mensal e Meus proventos precisam do hover explícito. */
+#page-proventos .earnings-history-toolbar .prov-history-trigger:hover,
+#page-proventos .my-provents-toolbar .prov-history-trigger:hover,
+#page-proventos .prov-chart-period-trigger:hover{
+ border-color:var(--blue)!important;
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
+}
+/* Em Meus ativos, preserva o hover antigo dos cards e aplica o novo contorno apenas às setas de mover. */
+#page-resumo .asset-category-head:hover,
+#page-resumo .summary-category-toggle:hover{
+ box-shadow:none!important;
+}
+#page-resumo .position-category-arrow:hover{
+ border-color:var(--blue)!important;
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
+}
+/* Efeito também nos botões e atalhos da faixa superior. */
+.top .topright button:hover:not(:disabled),
+.top .wallet-picker-trigger:hover,
+.top .investidor10-link:hover{
  border-color:var(--blue)!important;
  box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
 }
