@@ -60,6 +60,6 @@ def test_full_ranking_link_uses_standard_primary_button_theme():
 def test_ranking_tabs_keep_existing_navigation_and_accessibility():
     markup = block_after(HTML, '<div class="asset-rankings-toolbar"', '</div>')
     for kind in ("acao", "fii", "stocks", "cripto"):
-        assert f"onclick=\\"selectAssetRankingType('{kind}')\\"" in markup
+        assert f'''onclick="selectAssetRankingType('{kind}')"''' in markup
     assert 'role="tab"' in markup
     assert 'aria-selected="true"' in markup
