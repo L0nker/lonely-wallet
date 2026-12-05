@@ -43,3 +43,11 @@ def test_terminal_loading_error_releases_retry_ui_and_respects_reduced_motion():
     assert "releaseInitialDashboardLoadingForRecovery();" in HTML
     assert "@media(prefers-reduced-motion:reduce)" in HTML
     assert "transition:none!important" in HTML
+
+
+def test_startup_loader_gate_css_is_available_before_document_body():
+    head, body = HTML.split("</head>", 1)
+    gate_id = 'id="v7-0-37-android-startup-dashboard-ready-gate"'
+    assert gate_id in head
+    assert gate_id not in body
+    assert body.index('<div id="loadingScreen"') < body.index('<header class="top">')
