@@ -14,6 +14,8 @@ os.environ['DB_PATH'] = str(ROOT / 'legacy.db')
 os.environ['TOKEN_DB_PATH'] = str(ROOT / 'tokens.db')
 os.environ['SESSION_SECRET_FILE'] = str(ROOT / '.session.key')
 os.environ['API_KEYS_KEY_FILE'] = str(ROOT / '.api.key')
+os.environ['DATA_DIR'] = str(ROOT / 'data')
+os.environ['SGS_CACHE_PATH'] = str(ROOT / 'sgs_cache.json')
 
 from app import main as wallet  # noqa: E402
 
@@ -26,12 +28,21 @@ class RegressionTests(unittest.TestCase):
 
     def setUp(self):
         self.client = wallet.app.test_client()
+        self.test_username = 'testmaster'
+        self.test_pin = '123456'
         with wallet.app.app_context():
-            # Auth data lives in tokens.db; financial fixtures live in ativos.db.
+            # Legacy credential tables and provider state are isolated per test.
             secrets_db = wallet.token_db()
             secrets_db.execute('DELETE FROM app_auth')
             secrets_db.execute('DELETE FROM auth_attempts')
             secrets_db.commit()
+
+            identity = wallet.identity_connection()
+            identity.execute('DELETE FROM users')
+            identity.execute('DELETE FROM auth_attempts')
+            identity.execute('DELETE FROM registration_attempts')
+            identity.commit()
+            identity.close()
 
             con = wallet.db()
             # Each test starts with clean financial source tables. This prevents
@@ -45,6 +56,13 @@ class RegressionTests(unittest.TestCase):
                 con.execute(f'DELETE FROM {table}')
             con.execute("DELETE FROM app_settings WHERE key='pluggy_sync_interval'")
             con.commit()
+
+        # The application now protects every portfolio API with a user session.
+        # Create a disposable Master through the same first-run endpoint the UI uses.
+        authenticated = self.client.post('/api/auth/setup', json={
+            'username': self.test_username, 'pin': self.test_pin, 'confirm': self.test_pin
+        })
+        self.assertEqual(authenticated.status_code, 200, authenticated.get_data(as_text=True))
 
     def test_00_setup_fixture_leaves_a_balance_for_next_test_to_check(self):
         with wallet.app.app_context():
@@ -388,8 +406,10 @@ class RegressionTests(unittest.TestCase):
     def test_pluggy_429_cooldown_blocks_requests_even_if_gap_is_disabled(self):
         with wallet.app.app_context(), patch.object(wallet, 'PLUGGY_REQUEST_GAP_SECONDS', 0):
             wallet._provider_set_cooldown('pluggy', 60, 429, 'rate_limited')
-            with self.assertRaises(ValueError):
+            with self.assertRaises(wallet.ProviderCooldownError) as raised:
                 wallet._provider_wait_for_gap('pluggy')
+        self.assertEqual(raised.exception.status_code, 429)
+        self.assertGreaterEqual(raised.exception.retry_after, 1)
 
     def test_api_provider_cooldown_is_persisted_after_network_failure(self):
         with wallet.app.app_context():
@@ -474,38 +494,27 @@ class RegressionTests(unittest.TestCase):
                 self.assertIsNone(result)
                 self.assertIsNotNone(error)
 
-    def test_disable_pin_has_shared_lockout(self):
-        salt = '11' * 16
-        digest = wallet.pin_digest('123456', salt)
-        with wallet.app.app_context():
-            con = wallet.token_db()
-            con.execute(
-                'INSERT INTO app_auth(id,pin_salt,pin_hash,failed_attempts,locked_until,updated_at,enabled) VALUES(1,?,?,0,0,?,1)',
-                (salt, digest, '2026-01-01T00:00:00')
-            )
-            con.commit()
-        statuses = []
-        for _ in range(5):
-            response = self.client.post('/api/auth/disable', json={'pin': '000000'})
-            statuses.append(response.status_code)
-        self.assertEqual(statuses[-1], 429)
-        response = self.client.post('/api/auth/disable', json={'pin': '123456'})
-        self.assertEqual(response.status_code, 429)
+    def test_user_pin_authentication_cannot_be_disabled(self):
+        response = self.client.post('/api/auth/disable', json={'pin': self.test_pin})
+        self.assertEqual(response.status_code, 410)
+        self.assertIn('não pode ser desativada', response.get_json()['error'])
 
 
     def test_pin_lockout_is_scoped_to_client_ip(self):
-        salt = '22' * 16
-        digest = wallet.pin_digest('123456', salt)
-        with wallet.app.app_context():
-            con = wallet.token_db()
-            con.execute(
-                'INSERT INTO app_auth(id,pin_salt,pin_hash,failed_attempts,locked_until,updated_at,enabled) VALUES(1,?,?,0,0,?,1)',
-                (salt, digest, '2026-01-01T00:00:00')
-            )
-            con.commit()
+        statuses = []
         for _ in range(5):
-            self.client.post('/api/auth/login', json={'pin':'000000'})
-        response = self.client.post('/api/auth/login', json={'pin':'123456'}, environ_base={'REMOTE_ADDR':'192.0.2.44'})
+            response = self.client.post(
+                '/api/auth/login',
+                json={'username': self.test_username, 'pin': '000000'},
+                environ_base={'REMOTE_ADDR': '192.0.2.10'},
+            )
+            statuses.append(response.status_code)
+        self.assertEqual(statuses[-1], 429)
+        response = self.client.post(
+            '/api/auth/login',
+            json={'username': self.test_username, 'pin': self.test_pin},
+            environ_base={'REMOTE_ADDR': '192.0.2.44'},
+        )
         self.assertEqual(response.status_code, 200)
 
     def test_cross_origin_auth_post_rejected(self):
