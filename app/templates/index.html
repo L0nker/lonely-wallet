@@ -4891,6 +4891,7 @@ async function refreshDashboardInBackground(showWait=true){
    const updated=document.getElementById('updated');
    if(updated)updated.textContent='Atualizado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
    hideDashboardDataWait();
+   finishInitialDashboardLoading();
   }else{
    dashboardFullRefreshQueued=true;
   }
@@ -4914,7 +4915,18 @@ async function refreshDashboardInBackground(showWait=true){
 function showChartEmptyState(id,message){const canvas=document.getElementById(id);if(!canvas)return;if(charts[id]){try{charts[id].destroy()}catch(e){}delete charts[id];}canvas.style.display='none';const host=canvas.parentElement;if(!host)return;let empty=host.querySelector('.chart-empty-state');if(!empty){empty=document.createElement('div');empty.className='chart-empty-state';host.appendChild(empty);}empty.textContent=message||'Nenhum dado disponível para exibir.';}
 function clearChartEmptyState(id){const canvas=document.getElementById(id);if(!canvas)return;canvas.style.display='';const empty=canvas.parentElement?.querySelector('.chart-empty-state');if(empty)empty.remove();}
 function dashboardPayloadReady(payload){return Boolean(payload&&Array.isArray(payload.itens)&&Array.isArray(payload.operacoes)&&payload.resumo&&typeof payload.resumo==='object'&&payload.alocacao&&typeof payload.alocacao==='object');}
-function showDashboardDataError(message){const overlay=document.getElementById('dashboardDataWait');if(!overlay)return;document.documentElement.classList.add('dashboard-wait-lock');document.body.classList.add('dashboard-wait-lock');const title=document.getElementById('dashboardDataWaitTitle');if(title)title.textContent='Não foi possível carregar os dados da carteira.';const body=document.getElementById('dashboardDataWaitMessage');if(body)body.textContent=message||'A consulta falhou. Verifique a conexão e tente novamente.';const retry=document.getElementById('dashboardDataWaitRetry');if(retry){retry.style.display='inline-flex';retry.textContent='Tentar novamente';retry.onclick=()=>{dashboardInitialRetryAttempt=0;dashboardFullRetryAttempt=0;refresh();};}overlay.classList.add('active');}
+function finishInitialDashboardLoading(){
+ const loader=document.getElementById('loadingScreen');
+ if(!loader||loader.classList.contains('done')||!dashboardPayloadReady(state))return;
+ const reveal=()=>{if(dashboardPayloadReady(state))loader.classList.add('done');};
+ if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(reveal));
+ else setTimeout(reveal,80);
+}
+function releaseInitialDashboardLoadingForRecovery(){
+ const loader=document.getElementById('loadingScreen');
+ if(loader)loader.classList.add('done');
+}
+function showDashboardDataError(message){const overlay=document.getElementById('dashboardDataWait');if(!overlay)return;document.documentElement.classList.add('dashboard-wait-lock');document.body.classList.add('dashboard-wait-lock');const title=document.getElementById('dashboardDataWaitTitle');if(title)title.textContent='Não foi possível carregar os dados da carteira.';const body=document.getElementById('dashboardDataWaitMessage');if(body)body.textContent=message||'A consulta falhou. Verifique a conexão e tente novamente.';const retry=document.getElementById('dashboardDataWaitRetry');if(retry){retry.style.display='inline-flex';retry.textContent='Tentar novamente';retry.onclick=()=>{dashboardInitialRetryAttempt=0;dashboardFullRetryAttempt=0;refresh();};}overlay.classList.add('active');releaseInitialDashboardLoadingForRecovery();}
 function chart(id,type,data,options={}){if(!document.getElementById(id))return;clearChartEmptyState(id);if(charts[id])charts[id].destroy();const finalOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#b8c1ce',boxWidth:9,font:{size:11}}}},scales:type==='bar'?{x:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}},y:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}}}:{},...options};if(type==='doughnut'||type==='pie'){finalOptions.plugins={...(finalOptions.plugins||{}),tooltip:{...(finalOptions.plugins?.tooltip||{}),enabled:false,external:renderFloatingDoughnutTooltip}};}charts[id]=new Chart(document.getElementById(id),{type,data,options:finalOptions});applyChartTheme(charts[id]);}
 function stat(label,value,sub='',color=''){return `<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div><div class="mini">${sub}</div></div>`}
 function rowEmpty(cols,msg='Nenhum registro encontrado.'){return `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`}
@@ -4947,12 +4959,14 @@ async function refresh(){
     render();
     applyPositionColumnPrefs();
     hideDashboardDataWait();
+    finishInitialDashboardLoading();
     const updated=document.getElementById('updated');
     const cacheDate=state.cache_info.saved_at?new Date(state.cache_info.saved_at).toLocaleString('pt-BR'):'';
     if(updated)updated.textContent=cacheDate?'Atualizado em '+cacheDate+' · Atualizando…':'Cache local · Atualizando…';
     refreshDashboardInBackground(false);
    }else if(alreadyHasDashboard){
     hideDashboardDataWait();
+    finishInitialDashboardLoading();
     refreshDashboardInBackground(false);
    }else{
     setDashboardDataWait('Aguardando a primeira leitura válida dos dados da carteira…',true);
@@ -4968,10 +4982,6 @@ async function refresh(){
    console.warn('Não foi possível carregar os dados da carteira nesta tentativa:',e);
    scheduleDashboardInitialRetry();
    return null;
-  }
-  finally{
-   const loader=document.getElementById('loadingScreen');
-   if(loader)loader.classList.add('done');
   }
  })();
  try{return await refreshInFlight;}
@@ -14193,4 +14203,78 @@ body.lw-theme-transition *::after {
  }
 }
 </style>
+
+<style id="v7-0-37-android-startup-dashboard-ready-gate">
+/* Mantém a WebView coberta enquanto o primeiro resumo válido ainda está sendo hidratado. */
+#loadingScreen{
+ position:fixed!important;
+ inset:0!important;
+ z-index:5000!important;
+ width:100%!important;
+ height:auto!important;
+ min-height:100vh!important;
+ min-height:100dvh!important;
+ display:flex!important;
+ flex-direction:column!important;
+ align-items:center!important;
+ justify-content:center!important;
+ gap:18px!important;
+ padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))!important;
+ box-sizing:border-box!important;
+ background:var(--bg)!important;
+ opacity:1;
+ visibility:visible;
+ pointer-events:auto;
+ transition:opacity .24s ease,visibility .24s ease;
+}
+#loadingScreen::after{
+ content:"";
+ position:absolute!important;
+ top:0!important;
+ left:0!important;
+ width:34%!important;
+ height:3px!important;
+ background:linear-gradient(90deg,transparent,var(--blue),var(--gold),transparent)!important;
+ animation:loadingBar 1.15s ease-in-out infinite;
+}
+#loadingScreen .loading-logo{
+ display:block!important;
+ width:88px!important;
+ height:88px!important;
+ object-fit:contain!important;
+ border-radius:20px!important;
+ box-shadow:0 12px 44px #0005!important;
+}
+#loadingScreen .loading-spinner{
+ display:block!important;
+ width:30px!important;
+ height:30px!important;
+ border:3px solid var(--line)!important;
+ border-top-color:var(--blue)!important;
+ border-right-color:var(--gold)!important;
+ border-radius:50%!important;
+ animation:spin .8s linear infinite!important;
+}
+#loadingScreen .loading-label{
+ display:block!important;
+ max-width:280px!important;
+ color:var(--muted)!important;
+ text-align:center!important;
+ font-size:13px!important;
+ line-height:1.5!important;
+ letter-spacing:.2px!important;
+}
+#loadingScreen.done{
+ opacity:0!important;
+ visibility:hidden!important;
+ pointer-events:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ #loadingScreen,#loadingScreen::after,#loadingScreen .loading-logo,#loadingScreen .loading-spinner{
+  animation:none!important;
+  transition:none!important;
+ }
+}
+</style>
+
 </body></html>
