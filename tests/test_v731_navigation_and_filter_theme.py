@@ -64,9 +64,9 @@ def test_all_select_filters_and_sort_controls_share_theme_tokens():
         assert token in theme or token in HTML
     for select_id in ('commoditiesSort','moedasSort','indicesSort'):
         assert f'id="{select_id}"' in HTML
-    assert 'label class="mini" for="commoditiesSort">Ordenar por' in HTML
-    assert 'label class="mini" for="moedasSort">Ordenar por' in HTML
-    assert 'label class="mini" for="indicesSort">Ordenar por' in HTML
+    for select_id in ('commoditiesSort','moedasSort','indicesSort'):
+        assert f'<label class="mini" for="{select_id}">Ordenar por</label>' not in HTML
+    assert '.market-overview-toolbar>label[for$="Sort"]' not in HTML
 
 
 def test_release_metadata_matches_new_version():

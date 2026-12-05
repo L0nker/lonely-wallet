@@ -4565,17 +4565,17 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  <div class="panel market-overview-note asset-rankings-note"><h2>Sobre os rankings</h2><p>Os critérios, as posições e os valores são obtidos da página pública do Investidor10. Cada painel apresenta até cinco ativos, conforme a disponibilidade publicada pela fonte.</p><p class="mini">Os rankings podem mudar a qualquer momento. A data da consulta e eventuais dados em cache são informados acima; campos ausentes não são estimados pelo Lonely Wallet.</p></div>
 </div><div id="page-commodities" class="market-hub-panel hidden" data-market-hub-panel="commodities">
 <div class="pagehead"><div><h1>Commodities</h1><div class="sub">Acompanhe preços e variações de matérias-primas agrícolas, energéticas e metálicas. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="commoditiesRefreshButton" type="button" onclick="loadMarketOverviewPage('commodities',true)">↻ Atualizar commodities</button></div>
-<div class="market-overview-toolbar"><span class="mini" id="commoditiesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><label class="mini" for="commoditiesSort">Ordenar por</label><select id="commoditiesSort" onchange="renderMarketOverviewPage('commodities')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
+<div class="market-overview-toolbar"><span class="mini" id="commoditiesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><select id="commoditiesSort" onchange="renderMarketOverviewPage('commodities')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="commoditiesCards"><div class="panel mini">Carregando commodities…</div></div>
 <div class="panel market-overview-note"><h2>Mercado de Commodities</h2><p>Commodities são produtos básicos padronizados, negociados em mercados globais. Entre os principais grupos estão produtos agrícolas, energéticos e metais.</p><p class="mini">Preços e variações são informativos e podem sofrer atrasos. A atualização automática consulta a fonte a cada 60 segundos, sem garantir transmissão tick a tick. O último dado conhecido permanece visível quando uma atualização não estiver disponível.</p></div>
 </div><div id="page-moedas" class="market-hub-panel hidden" data-market-hub-panel="moedas">
 <div class="pagehead"><div><h1>Moedas</h1><div class="sub">Acompanhe cotações de moedas internacionais em relação ao real e suas variações acumuladas nos últimos 12 meses.</div></div><button class="ghost" id="moedasRefreshButton" type="button" onclick="loadMarketOverviewPage('moedas',true)">↻ Atualizar moedas</button></div>
-<div class="market-overview-toolbar"><span class="mini" id="moedasStatus" role="status" aria-live="polite">Carregando cotações cambiais…</span><label class="mini" for="moedasSort">Ordenar por</label><select id="moedasSort" onchange="renderMarketOverviewPage('moedas')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
+<div class="market-overview-toolbar"><span class="mini" id="moedasStatus" role="status" aria-live="polite">Carregando cotações cambiais…</span><select id="moedasSort" onchange="renderMarketOverviewPage('moedas')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="moedasCards"><div class="panel mini">Carregando moedas…</div></div>
 <div class="panel market-overview-note"><h2>Cotações de moedas</h2><p>A página apresenta referências cambiais de moedas internacionais em relação ao real brasileiro. A moeda Real Brasileiro é exibida em sentido inverso, com sua equivalência em dólar, conforme a referência da fonte.</p><p class="mini">As consultas são atualizadas automaticamente a cada 60 segundos, respeitando a disponibilidade da fonte. Isso não representa transmissão tick a tick. Quando a fonte estiver indisponível, o último snapshot conhecido permanece visível com indicação de contingência.</p></div>
 </div><div id="page-indices" class="market-hub-panel hidden" data-market-hub-panel="indices">
 <div class="pagehead"><div><h1>Índices</h1><div class="sub">Acompanhe índices de mercado e indicadores econômicos. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="indicesRefreshButton" type="button" onclick="loadMarketOverviewPage('indices',true)">↻ Atualizar índices</button></div>
-<div class="market-overview-toolbar"><span class="mini" id="indicesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><label class="mini" for="indicesSort">Ordenar por</label><select id="indicesSort" onchange="renderMarketOverviewPage('indices')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
+<div class="market-overview-toolbar"><span class="mini" id="indicesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><select id="indicesSort" onchange="renderMarketOverviewPage('indices')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="indicesCards"><div class="panel mini">Carregando índices…</div></div>
 <div class="panel market-overview-note"><h2>Índices financeiros</h2><p>Índices e indicadores econômicos ajudam a acompanhar o desempenho dos mercados, a inflação, os juros e diferentes segmentos da bolsa. As informações exibidas dependem das fontes públicas consultadas.</p><p class="mini">A atualização automática consulta a fonte a cada 60 segundos; isso não significa transmissão tick a tick. Quando a fonte estiver indisponível, o Lonely Wallet mantém o último snapshot disponível e identifica sua referência.</p></div>
 </div></section>
@@ -14026,22 +14026,19 @@ body.light-theme .prov-total-menu button.active{
   margin:0!important;fill:none!important;stroke:currentColor!important;stroke-width:1.2!important;
   stroke-linecap:round!important;stroke-linejoin:round!important;
 }
-/* O status permanece à esquerda; o rótulo e o seletor ficam juntos no extremo direito. */
+/* Status à esquerda e somente o seletor de ordenação à direita, logo acima dos cards. */
 .market-overview-toolbar{
-  display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(150px,190px)!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(150px,190px)!important;
   align-items:center!important;justify-content:stretch!important;gap:10px!important;width:100%!important;
 }
 .market-overview-toolbar>span{
   grid-column:1!important;min-width:0!important;width:auto!important;margin:0!important;
 }
-.market-overview-toolbar>label[for$="Sort"]{
-  grid-column:2!important;justify-self:end!important;margin:0!important;white-space:nowrap!important;
-}
 .market-overview-toolbar>.lw-select-wrap{
-  grid-column:3!important;justify-self:end!important;width:150px!important;min-width:150px!important;max-width:190px!important;
+  grid-column:2!important;justify-self:end!important;width:150px!important;min-width:150px!important;max-width:190px!important;
 }
 .market-overview-toolbar>select{
-  grid-column:3!important;justify-self:end!important;width:150px!important;min-width:150px!important;max-width:190px!important;
+  grid-column:2!important;justify-self:end!important;width:150px!important;min-width:150px!important;max-width:190px!important;
 }
 @media(max-width:760px){
   .market-hub-tabs{flex-wrap:wrap!important;overflow:visible!important;padding:8px 3px 12px!important;gap:6px!important}
@@ -14053,7 +14050,6 @@ body.light-theme .prov-total-menu button.active{
     align-items:center!important;gap:8px!important;
   }
   .market-overview-toolbar>span{grid-column:1/-1!important;width:100%!important}
-  .market-overview-toolbar>label[for$="Sort"]{grid-column:1!important;justify-self:end!important}
   .market-overview-toolbar>.lw-select-wrap,
   .market-overview-toolbar>select{
     grid-column:2!important;width:min(190px,48vw)!important;min-width:0!important;max-width:100%!important;justify-self:end!important;
