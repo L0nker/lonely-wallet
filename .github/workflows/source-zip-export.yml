@@ -1,0 +1,35 @@
+name: Exportar ZIP da versão validada
+
+on:
+  push:
+    branches:
+      - tmp/export-zip-v7-0-37
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Obter o commit validado
+        uses: actions/checkout@v4
+        with:
+          ref: 2db304c1605215bdcbff4fd448d3782122853682
+          fetch-depth: 0
+
+      - name: Gerar arquivo ZIP do projeto
+        shell: bash
+        run: |
+          set -euo pipefail
+          git archive --format=zip --prefix=Lonely-Wallet-v7.0.37/ 2db304c1605215bdcbff4fd448d3782122853682 > /tmp/Lonely-Wallet-v7.0.37.zip
+          unzip -t /tmp/Lonely-Wallet-v7.0.37.zip
+
+      - name: Disponibilizar ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lonely-Wallet-v7.0.37-source
+          path: /tmp/Lonely-Wallet-v7.0.37.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
