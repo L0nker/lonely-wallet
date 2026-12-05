@@ -13383,6 +13383,17 @@ body.light-theme .app-native-theme-tooltip {
 
   function migrateTitle(element) {
     if (!(element instanceof Element)) return;
+    const legacyTipTarget = element.matches('.info-tip[data-tip], .position-category-arrow[data-tip]');
+    if (legacyTipTarget) {
+      const legacyTip = element.getAttribute('data-tip');
+      if (legacyTip && legacyTip.trim()) {
+        element.setAttribute('data-app-tooltip', legacyTip.trim());
+        element.setAttribute('data-app-tooltip-source', 'data-tip');
+      } else if (element.getAttribute('data-app-tooltip-source') === 'data-tip') {
+        element.removeAttribute('data-app-tooltip');
+        element.removeAttribute('data-app-tooltip-source');
+      }
+    }
     const nativeTitle = element.getAttribute('title');
     if (nativeTitle && nativeTitle.trim()) {
       element.setAttribute('data-app-tooltip', nativeTitle.trim());
@@ -13393,7 +13404,11 @@ body.light-theme .app-native-theme-tooltip {
   function getTooltipTarget(node) {
     if (!(node instanceof Element)) node = node && node.parentElement;
     if (!node) return null;
-    const target = node.closest('[data-app-tooltip], [title]');
+    const isCompactViewport = window.matchMedia && window.matchMedia('(max-width: 720px)').matches;
+    const selector = isCompactViewport
+      ? '[data-app-tooltip], [title], .info-tip[data-tip], .position-category-arrow[data-tip]'
+      : '[data-app-tooltip], [title]';
+    const target = node.closest(selector);
     if (target) migrateTitle(target);
     return target && target.hasAttribute('data-app-tooltip') ? target : null;
   }
@@ -13474,7 +13489,7 @@ body.light-theme .app-native-theme-tooltip {
   document.querySelectorAll('[title]').forEach(migrateTitle);
   const observer = new MutationObserver(records => {
     for (const record of records) {
-      if (record.type === 'attributes' && record.attributeName === 'title') migrateTitle(record.target);
+      if (record.type === 'attributes' && (record.attributeName === 'title' || record.attributeName === 'data-tip')) migrateTitle(record.target);
       if (record.type === 'childList') {
         record.addedNodes.forEach(node => {
           if (!(node instanceof Element)) return;
@@ -13484,7 +13499,7 @@ body.light-theme .app-native-theme-tooltip {
       }
     }
   });
-  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title'] });
+  observer.observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['title', 'data-tip'] });
 })();
 </script>
 
@@ -14032,4 +14047,17 @@ body.light-theme .prov-total-menu button.active{
 }
 </style>
 
+
+<style id="v7-0-37-mobile-tooltip-viewport-clamp">
+/* Em telas touch compactas, tooltips legados deixam de usar pseudo-elementos ancorados.
+   O runtime global mede o gatilho e limita o balão à viewport visível. */
+@media (max-width: 720px) {
+  .info-tip[data-tip]::after,
+  .position-category-arrow[data-tip]::after {
+    content: none !important;
+    display: none !important;
+    visibility: hidden !important;
+  }
+}
+</style>
 </body></html>
