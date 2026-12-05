@@ -94,15 +94,15 @@ Copie o APK para o celular, abra-o em **Meus Arquivos** e permita a instalação
 - A porta TCP 8085 é aplicada automaticamente.
 - Se o IP mudar, edite o campo e conecte novamente. Não é necessário recompilar o APK.
 
-### Biometria
+### Autenticação da conta
 
-A biometria foi removida desta versão Android. O aplicativo não oferece solicitação de impressão digital nem dependência de autenticação biométrica.
+A autenticação do aplicativo Android é feita pela tela web do Lonely Wallet, usando nome de usuário e PIN. Esta versão não inclui configuração, solicitação ou fluxo de biometria.
 
 ### Entrar automaticamente
 
 - Opção independente e opcional na tela de conexão.
 - Quando desativada, o usuário informa username e PIN na tela web do Lonely Wallet em cada autenticação necessária.
-- Quando ativada, após o primeiro login aceito pelo servidor, o Android guarda username e PIN cifrados com AES-GCM no armazenamento privado do app. A chave é mantida pelo Android Keystore.
+- Quando ativada, o primeiro login continua sendo feito com username e PIN. Após o servidor aceitar a autenticação, o Android guarda as credenciais cifradas com AES-GCM no armazenamento privado do app. A chave é mantida pelo Android Keystore.
 - Quando a sessão web expira e o formulário de login reaparece, o app tenta recuperar as credenciais locais e reenviar a autenticação.
 - Desativar a entrada automática remove o cache cifrado e a chave local.
 - As credenciais não são gravadas em texto puro nem enviadas para serviços externos pelo aplicativo.
