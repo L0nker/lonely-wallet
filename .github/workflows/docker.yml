@@ -1,11 +1,60 @@
-name: Publicar imagem
+name: Testar e publicar imagem
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 jobs:
+  test:
+    name: Testes Python, Jinja e JavaScript
+    runs-on: ubuntu-latest
+    env:
+      TZ: America/Sao_Paulo
+      DATA_DIR: /tmp/lonely-wallet-ci
+      DB_PATH: /tmp/lonely-wallet-ci/carteira.db
+      ASSETS_DB_PATH: /tmp/lonely-wallet-ci/ativos.db
+      TOKEN_DB_PATH: /tmp/lonely-wallet-ci/tokens.db
+      SESSION_SECRET_FILE: /tmp/lonely-wallet-ci/.session.key
+      API_KEYS_KEY_FILE: /tmp/lonely-wallet-ci/.api.key
+    steps:
+      - uses: actions/checkout@v4
+      - name: Preparar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Preparar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Instalar dependências de execução e testes
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pytest
+          mkdir -p "$DATA_DIR"
+          python -m pip check
+      - name: Compilar fontes Python
+        run: python -m compileall -q app scripts tests
+      - name: Executar suíte Python e validar templates Jinja
+        run: python -m pytest -q
+      - name: Executar testes JavaScript de runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          count=0
+          for test_file in tests/*.js; do
+            echo "::group::${test_file}"
+            node "$test_file"
+            echo "::endgroup::"
+            count=$((count + 1))
+          done
+          echo "Testes JavaScript executados: $count"
+          test "$count" -gt 0
+
   build:
+    name: Construir e publicar imagem Docker
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
