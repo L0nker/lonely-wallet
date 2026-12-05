@@ -12,11 +12,11 @@ def section(start, end):
 
 
 def test_settings_page_has_one_refresh_action_for_account_and_api_status():
-    page = section('<section id="page-seguranca"', "{% if current_user_role in ['master','admin'] %}<div class="modalback" id="managedUserEditorBack"")
+    page = section('<section id="page-seguranca"', "{% if current_user_role in ['master','admin'] %}<div class=\"modalback\" id=\"managedUserEditorBack\"")
     assert 'id="settingsRefreshButton"' in page
-    assert "onclick="refreshSettingsPage()"" in page
+    assert 'onclick="refreshSettingsPage()"' in page
     assert "Atualizar status" not in page
-    assert "onclick="loadAPIProviders()"" not in page
+    assert 'onclick="loadAPIProviders()"' not in page
     assert "async function refreshSettingsPage()" in HTML
     function = section("async function refreshSettingsPage(){", "async function loadSecuritySettings(){")
     assert "loadSecuritySettings()" in function
@@ -24,7 +24,7 @@ def test_settings_page_has_one_refresh_action_for_account_and_api_status():
 
 
 def test_rankings_market_and_asset_tabs_use_capsule_reference_style():
-    css = section('<style id="v7-0-37-settings-ranking-and-pluggy-action-polish">', "</style>")
+    css = section('<style id="v7-0-37-settings-ranking-pluggy-action-polish">', "</style>")
     for selector in (".market-hub-tab,", ".asset-rankings-toolbar button{", ".market-hub-tab.active", ".asset-rankings-toolbar button.active"):
         assert selector in css
     assert "border-radius:999px!important" in css
@@ -77,7 +77,7 @@ def test_pluggy_manager_layout_is_responsive_and_keeps_connections_full_width():
 
 
 def test_master_irreversible_badge_is_removed_without_removing_account_safety_copy():
-    page = section('<section id="page-seguranca"', "{% if current_user_role in ['master','admin'] %}<div class="modalback" id="managedUserEditorBack"")
+    page = section('<section id="page-seguranca"', "{% if current_user_role in ['master','admin'] %}<div class=\"modalback\" id=\"managedUserEditorBack\"")
     assert 'id="securityDeleteAccountBadge"' not in page
     assert "Master · Ação irreversível" not in page
     assert 'id="securityDeleteAccountTitle"' in page
