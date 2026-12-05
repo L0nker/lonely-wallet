@@ -38,11 +38,21 @@ class RegressionTests(unittest.TestCase):
             secrets_db.commit()
 
             identity = wallet.identity_connection()
-            identity.execute('DELETE FROM users')
-            identity.execute('DELETE FROM auth_attempts')
-            identity.execute('DELETE FROM registration_attempts')
-            identity.commit()
-            identity.close()
+            try:
+                # The Master is protected by a database trigger in production.
+                # This fixture deliberately resets the registry between tests,
+                # so temporarily remove only the delete guard and restore it
+                # before the disposable account is created.
+                identity.execute('DROP TRIGGER IF EXISTS protect_master_delete')
+                identity.execute('DELETE FROM users')
+                identity.execute('DELETE FROM auth_attempts')
+                identity.execute('DELETE FROM registration_attempts')
+                identity.execute("""CREATE TRIGGER protect_master_delete
+                    BEFORE DELETE ON users WHEN OLD.role='master'
+                    BEGIN SELECT RAISE(ABORT, 'A conta Master não pode ser excluída por outra conta.'); END""")
+                identity.commit()
+            finally:
+                identity.close()
 
             con = wallet.db()
             # Each test starts with clean financial source tables. This prevents
