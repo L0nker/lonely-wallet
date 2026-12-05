@@ -36,13 +36,13 @@ jobs:
       - name: Instalar dependências de execução e testes
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pytest
+          python -m pip install -r requirements.txt pytest pytest-timeout
           mkdir -p "$DATA_DIR"
           python -m pip check
       - name: Compilar fontes Python
         run: python -m compileall -q app scripts tests
       - name: Executar suíte Python e validar templates Jinja
-        run: python -m pytest -vv --durations=20
+        run: python -m pytest -vv --timeout=90 --durations=20
       - name: Executar testes JavaScript de runtime
         shell: bash
         run: |
