@@ -4474,7 +4474,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  </div>
 </div>
 <main>
-<section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="ghost" onclick="refresh()">↻ Atualizar</button><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
+<section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="ghost summary-refresh-button" type="button" onclick="refresh()">↻ Atualizar</button><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
 <div class="grid stats summary-investor10" id="stats"></div><div class="grid charts"><div class="panel"><div class="panelhead"><h2>Evolução do patrimônio</h2><div class="toolbar"><select id="aportePeriod" aria-label="Período da evolução" onchange="renderEvolutionChart()"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="all">Todo o período</option></select><select id="aporteType" aria-label="Tipo de ativo da evolução" onchange="renderEvolutionChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div></div><div class="chartbox"><canvas id="aporteChart"></canvas></div><div class="chart-footnote">Patrimônio mensal calculado com histórico de preços dos ativos, incluindo ganhos e prejuízos.</div></div><div class="panel allocation-panel"><div class="panelhead"><h2>Ativos na carteira</h2><select id="allocationType" aria-label="Filtrar ativos na carteira" onchange="renderAllocationChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div><div class="allocation-content"><div class="chartbox small"><canvas id="allocationChart"></canvas></div><div id="allocationLegend" class="allocation-legend"></div></div></div></div>
 <div id="positionInsights" class="position-insights"></div><div class="sectionhead summary-assets-head"><h2>Meus ativos <span class="mini" id="summaryAssetCount">(0)</span></h2></div><div id="summaryGroups" class="position-groups summary-position-groups"></div></section>
 <section id="page-proventos" class="page hidden">
@@ -14782,6 +14782,31 @@ body.light-theme .asset-ranking-footer a:hover{
 .top .investidor10-link:hover{
  border-color:var(--blue)!important;
  box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
+}
+</style>
+
+<style id="v7-0-37-mobile-summary-refresh-button-feedback">
+/* Feedback tátil visível no Atualizar do Resumo, sem alterar seu visual em repouso. */
+#page-resumo .summary-refresh-button{
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+  transition:transform .14s ease,filter .14s ease,background-color .14s ease,border-color .14s ease,box-shadow .14s ease;
+}
+@media(max-width:760px){
+  #page-resumo .summary-refresh-button:active:not(:disabled){
+    transform:translateY(1px) scale(.97)!important;
+    filter:brightness(1.1)!important;
+    background:color-mix(in srgb,var(--blue) 16%,var(--panel2))!important;
+    border-color:var(--blue)!important;
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.2)!important;
+  }
+  body.light-theme #page-resumo .summary-refresh-button:active:not(:disabled){
+    background:color-mix(in srgb,var(--blue) 10%,#fff)!important;
+    box-shadow:inset 0 1px 3px rgba(31,41,55,.12)!important;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  #page-resumo .summary-refresh-button{transition:none!important}
 }
 </style>
 
