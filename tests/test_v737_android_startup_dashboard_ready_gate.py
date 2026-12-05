@@ -15,10 +15,10 @@ def test_startup_loader_covers_the_webview_until_dashboard_is_ready():
 
 def test_startup_loader_uses_project_brand_and_loading_indicator():
     style = HTML.split('id="v7-0-37-android-startup-dashboard-ready-gate"', 1)[1].split("</style>", 1)[0]
-    assert "#loadingScreen .loading-logo{" in style
-    assert "width:88px!important" in style
     assert "#loadingScreen .loading-spinner{" in style
     assert "#loadingScreen .loading-label{" in style
+    assert "loading-logo" not in style
+    assert "loadingBar 1.15s" in style
     assert "loadingBar 1.15s" in style
 
 
