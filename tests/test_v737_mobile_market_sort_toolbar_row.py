@@ -31,3 +31,26 @@ def test_three_market_pages_keep_status_and_sort_inside_toolbar_above_cards():
         cards = HTML.index(f'<div class="market-overview-grid" id="{page}Cards">')
         assert toolbar < cards
         assert f'<select id="{page}Sort"' in HTML[toolbar:cards]
+
+def test_desktop_market_sort_control_is_flush_right_with_cards():
+    patch = HTML.split('id="v7-0-37-desktop-market-sort-align-right"', 1)[1].split("</style>", 1)[0]
+    assert "@media(min-width:621px)" in patch
+    assert "display:flex!important" in patch
+    assert "flex-direction:row!important" in patch
+    assert "justify-content:space-between!important" in patch
+    assert "width:100%!important" in patch
+    assert "box-sizing:border-box!important" in patch
+    assert ".market-overview-toolbar>.lw-select-wrap" in patch
+    assert "margin:0 0 0 auto!important" in patch
+    assert "flex:0 0 150px!important" in patch
+
+
+def test_desktop_alignment_does_not_override_mobile_market_toolbar_layout():
+    desktop = HTML.split('id="v7-0-37-desktop-market-sort-align-right"', 1)[1].split("</style>", 1)[0]
+    mobile = HTML.split('id="v7-0-37-mobile-market-sort-toolbar-row"', 1)[1].split("</style>", 1)[0]
+    assert "@media(min-width:621px)" in desktop
+    assert "@media(max-width:620px)" in mobile
+    assert "flex-wrap:nowrap!important" in desktop
+    assert "flex-wrap:nowrap!important" in mobile
+
+
