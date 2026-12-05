@@ -970,6 +970,8 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 └── README.md
 ```
 
+- No modo mobile em paisagem, o menu de ações mantém quatro atalhos em uma linha e posiciona “Adicionar lançamento” e “Sair” lado a lado, reduzindo a altura do cabeçalho.
+
 ### Tecnologias
 
 - Python 3.12.
