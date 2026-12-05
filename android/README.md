@@ -5,7 +5,7 @@ Cliente Android nativo do Lonely Wallet com Tailscale incorporado via `tailscale
 **Cliente Android:** v7.0.42  
 **Servidor compatível:** v7.0.37  
 
-A v7.0.42 ajusta a escala da marca do launcher e do splash: a área visível fica em aproximadamente 235 × 231 px numa tela de 512 × 512 px, com margens de 138–141 px nos quatro lados. As camadas colorida e monocromática compartilham a mesma máscara. O logotipo completo da tela de conexão e o nome **Lonely Wallet** permanecem inalterados.
+A v7.0.42 restaura a arte horizontal oficial do launcher e do splash, sem deformar os triângulos: área visível de 270 × 170 px numa tela de 512 × 512 px, com 121 px de margem nas laterais e 171 px acima e abaixo. As camadas colorida, monocromática e splash compartilham a mesma geometria. O logotipo completo da tela de conexão e o nome **Lonely Wallet** permanecem inalterados.
 
 **Application ID:** `com.lonelywallet.mobile`  
 **Android mínimo:** API 26  

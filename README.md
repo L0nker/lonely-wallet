@@ -102,7 +102,7 @@ O **Lonely Wallet Android v7.0.42** é um cliente nativo complementar que abre a
 - **Entrar automaticamente:** desligado por padrão e opcional. Quando ativado, a primeira autenticação continua sendo feita com usuário e PIN; após um login aceito pelo servidor, o app armazena as credenciais cifradas no armazenamento privado do Android e tenta reutilizá-las quando a sessão web expira.
 - **Proteção do cache:** as credenciais de entrada automática são cifradas com AES-GCM, e a chave é protegida pelo Android Keystore. Desativar a entrada automática remove o cache e a chave locais.
 - Interface nativa no tema escuro do Lonely Wallet, com área segura para relógio, câmera/notch e navegação por gestos.
-- Identidade visual nativa atualizada na v7.0.41: símbolo do launcher e splash redimensionados com margens praticamente iguais nos quatro lados, camadas colorida e monocromática alinhadas e logotipo completo preservado na tela de conexão.
+- Identidade visual nativa atualizada na v7.0.42: arte horizontal oficial no launcher e splash, proporção original preservada, margens superiores e inferiores maiores e logotipo completo preservado na tela de conexão.
 - Preferências de IP e entrada automática, além dos estados de cards do WebView, são preservadas no aparelho.
 
 ### Configuração resumida
