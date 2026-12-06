@@ -15247,7 +15247,7 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  const TABLE_SELECTOR='table.data';
  let scheduled=false;
  function cleanHeader(value){
-  return String(value||'').replace(/[▲▼↕⇅]/g,'').replace(/\\s+/g,' ').trim();
+  return String(value||'').replace(/[▲▼↕⇅]/g,'').replace(/\s+/g,' ').trim();
  }
  function ensureTableWrap(table){
   let wrap=table.closest('.tablewrap');
@@ -15264,7 +15264,8 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
   const wrap=ensureTableWrap(table);
   if(!wrap)return;
   const headerRow=table.querySelector('thead tr:last-child');
-  const headers=headerRow?Array.from(headerRow.querySelectorAll('th')).map((th,index)=>cleanHeader(th.textContent)|| (index===0?'Ativo':`Campo ${index+1}`)):[];
+  const headerCells=headerRow?Array.from(headerRow.querySelectorAll('th')):[];
+  const headers=headerCells.map((th,index)=>cleanHeader(th.textContent)||(index===0?'Ativo':index===headerCells.length-1?'Ações':`Campo ${index+1}`));
   const bodyRows=Array.from(table.querySelectorAll('tbody tr'));
   const dataColumnCount=Math.max(headers.length,...bodyRows.map(row=>Array.from(row.querySelectorAll(':scope > td')).reduce((count,cell)=>count+Math.max(1,Number(cell.colSpan)||1),0)),0);
   const wide=dataColumnCount>=11||table.classList.contains('proportional-assets-table')||table.hasAttribute('data-mobile-table-scroll');
