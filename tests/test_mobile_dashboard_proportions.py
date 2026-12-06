@@ -76,3 +76,16 @@ def test_mobile_patrimony_consolidation_keeps_allocation_bars_on_the_same_row():
     assert "grid-column: 3 !important" in patrimony_mobile_css
     assert "grid-row: 1 !important" in patrimony_mobile_css
     assert "grid-template-rows: auto auto" not in patrimony_mobile_css
+
+
+
+def test_mobile_patrimony_consolidation_keeps_inline_bar_on_narrow_phones():
+    style_start = HTML.index('<style id="v7-0-37-mobile-patrimony-overview-inline-bars">')
+    style_end = HTML.index("</style>", style_start)
+    patrimony_mobile_css = HTML[style_start:style_end]
+    compact_start = patrimony_mobile_css.index("@media (max-width: 360px)")
+    compact_css = patrimony_mobile_css[compact_start:]
+
+    assert "minmax(48px, 64px)" in compact_css
+    assert "grid-template-rows: auto !important" not in compact_css
+    assert "grid-template-rows: auto auto" not in compact_css
