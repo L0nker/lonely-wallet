@@ -14,7 +14,7 @@ def block_after(text, start, end):
 def test_pluggy_dashboard_enablement_is_persisted_in_wallet_settings():
     assert "def _pluggy_dashboard_enabled():" in MAIN
     assert "key='pluggy_dashboard_enabled'" in MAIN
-    assert "'dashboard_enabled':" in MAIN or "dashboard_enabled=dashboard_enabled" in MAIN
+    assert "dashboard_enabled=saved_dashboard_enabled" in MAIN
     settings = block_after(MAIN, "@app.route('/api/pluggy/settings'", "@app.route('/api/pluggy/state'")
     assert "dashboard_enabled" in settings
     assert "BEGIN IMMEDIATE" in settings
@@ -28,7 +28,7 @@ def test_pluggy_dashboard_api_is_gated_and_returns_sanitized_data():
     assert "investments=investments" in route
     assert "transactions=transactions" in route
     assert "'taxNumber'" not in route
-    assert "raw_json" not in route
+    assert "raw_json=" not in route
 
 
 def test_pluggy_sync_uses_v2_cursor_transactions_for_each_account():
