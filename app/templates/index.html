@@ -7941,7 +7941,7 @@ function renderAPIProviders(){
 
   <div class="api-provider-links"><a href="${p.url}" target="_blank" rel="noopener noreferrer">Obter acesso</a><a href="${p.docs}" target="_blank" rel="noopener noreferrer">Documentação</a></div>
  </article>`;
- host.innerHTML=credentialed.map(card).join('');if(pluggyHost)pluggyHost.innerHTML=pluggy.map(card).join('')||'<div class="panel empty">Pluggy indisponível.</div>'; 
+ host.innerHTML=credentialed.map(card).join('');if(pluggyHost){pluggyHost.innerHTML=pluggy.map(card).join('')||'<div class="panel empty">Pluggy indisponível.</div>';const dashboardToggle=document.getElementById('pluggyDashboardEnabled');if(dashboardToggle)dashboardToggle.checked=window.pluggyDashboardEnabled===true;const managerPanel=document.getElementById('pluggyManageModal');if(managerPanel&&window.pluggyManagerShouldOpen){managerPanel.style.display='block';window.pluggyManagerShouldOpen=false;}} 
 }
 
 async function loadPluggyState(){
@@ -7951,7 +7951,7 @@ async function loadPluggyState(){
   window.pluggyConnections=data.items||[];
   const clearSelect=document.getElementById('pluggyClearItemSelect');if(clearSelect){const previous=clearSelect.value;clearSelect.innerHTML='<option value="">Selecione a conexão</option><option value="__all__">Todas as conexões</option>'+window.pluggyConnections.map(item=>`<option value="${escapeHTML(item.item_id)}">${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</option>`).join('');if(previous==='__all__'||window.pluggyConnections.some(item=>item.item_id===previous))clearSelect.value=previous;}
   if(!data.items||!data.items.length){host.innerHTML='Nenhuma conexão cadastrada. Adicione o itemId do MeuPluggy.';return;}
-  host.innerHTML=data.items.map(item=>{const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost" type="button" onclick="syncPluggyConnection(this.dataset.itemId,this)" data-item-id="${escapeHTML(item.item_id)}">Sincronizar</button><button class="ghost" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
+  host.innerHTML=data.items.map(item=>{const accounts=Number(item.accounts_count||0),transactions=Number(item.transactions_count||0),investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=accounts+transactions+investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${accounts} contas · ${transactions} transações bancárias · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost" type="button" onclick="syncPluggyConnection(this.dataset.itemId,this)" data-item-id="${escapeHTML(item.item_id)}">Sincronizar</button><button class="ghost" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
   const invHost=document.getElementById('pluggyInvestments');
   if(invHost){
    const inv=data.investments||[];
@@ -8003,9 +8003,55 @@ let pluggyAutoSyncRunning=false;
 let pluggyAutoSyncIntervalMinutes=240;
 const PLUGGY_SYNC_INTERVAL_KEY='lonelyWalletPluggySyncInterval';
 let pluggyAutoSyncSettingsLoaded=false;
+window.pluggyDashboardEnabled=false;
+window.pluggyDashboardSettingsLoaded=false;
+window.pendingMeuPluggyRoute=false;
+let pluggyDashboardData=null;
+let pluggyCashflowMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
+let pluggyCashflowDirection='all';
+
+function syncPluggyDashboardNavigation(){
+ const link=document.getElementById('navMeuPluggy');
+ if(!link)return;
+ link.hidden=!(window.pluggyDashboardSettingsLoaded&&window.pluggyDashboardEnabled);
+}
+
+async function savePluggyDashboardEnabled(input){
+ if(!input)return;
+ const previous=Boolean(window.pluggyDashboardEnabled);
+ const enabled=Boolean(input.checked);
+ input.disabled=true;
+ try{
+  const saved=await api('/api/pluggy/settings',{method:'POST',body:JSON.stringify({dashboard_enabled:enabled}),skipAutoRefresh:true});
+  if(!saved||saved.ok!==true||saved.dashboard_enabled!==enabled)throw new Error('O servidor não confirmou a configuração do Meu Pluggy.');
+  window.pluggyDashboardEnabled=enabled;
+  window.pluggyDashboardSettingsLoaded=true;
+  syncPluggyDashboardNavigation();
+  if(enabled){
+   toast('Meu Pluggy ativado na navegação.');
+   if((window.pluggyConnections||[]).length)await syncPluggy(true);
+   if(document.querySelector('#page-meu-pluggy:not(.hidden)'))await loadPluggyDashboard(false);
+  }else{
+   toast('Meu Pluggy desativado. A página foi ocultada; os dados sincronizados foram preservados.');
+   if(document.querySelector('#page-meu-pluggy:not(.hidden)'))showPage('resumo','replace');
+  }
+ }catch(error){
+  input.checked=previous;
+  toast(error.message||'Não foi possível salvar a ativação do Meu Pluggy.');
+ }finally{
+  input.disabled=false;
+ }
+}
+
 async function loadPluggyAutoSyncSettings(){
- // Exibe imediatamente o último valor confirmado, mas sempre reconcilia com o SQLite.
- try{const cachedRaw=localStorage.getItem(PLUGGY_SYNC_INTERVAL_KEY);if(cachedRaw!==null){const cached=Number(cachedRaw);if([0,15,30,60,240,720,1440].includes(cached))pluggyAutoSyncIntervalMinutes=cached;}}catch(e){}
+ // O servidor é a fonte de verdade. O cache local só antecipa o intervalo enquanto a API responde.
+ try{
+  const cachedRaw=localStorage.getItem(PLUGGY_SYNC_INTERVAL_KEY);
+  if(cachedRaw!==null){
+   const cached=Number(cachedRaw);
+   if([0,15,30,60,240,720,1440].includes(cached))pluggyAutoSyncIntervalMinutes=cached;
+  }
+ }catch(e){}
  const select=document.getElementById('pluggyAutoSyncInterval');
  if(select)select.value=String(pluggyAutoSyncIntervalMinutes);
  try{
@@ -8015,12 +8061,29 @@ async function loadPluggyAutoSyncSettings(){
    pluggyAutoSyncIntervalMinutes=interval;
    try{localStorage.setItem(PLUGGY_SYNC_INTERVAL_KEY,String(interval));}catch(e){}
   }
-  pluggyAutoSyncSettingsLoaded=true;
+  window.pluggyDashboardEnabled=settings.dashboard_enabled===true;
+  window.pluggyDashboardSettingsLoaded=true;
  }catch(error){
-  console.warn('Não foi possível carregar a frequência salva da Pluggy:',error);
+  window.pluggyDashboardEnabled=false;
+  window.pluggyDashboardSettingsLoaded=true;
+  console.warn('Não foi possível carregar as configurações salvas da Pluggy:',error);
  }
  if(select)select.value=String(pluggyAutoSyncIntervalMinutes);
+ const dashboardToggle=document.getElementById('pluggyDashboardEnabled');
+ if(dashboardToggle)dashboardToggle.checked=window.pluggyDashboardEnabled;
+ syncPluggyDashboardNavigation();
  configurePluggyAutoSyncTimer();
+ if(window.pendingMeuPluggyRoute){
+  window.pendingMeuPluggyRoute=false;
+  if(window.pluggyDashboardEnabled){
+   const params=new URLSearchParams(window.location.search);
+   showPage('meu-pluggy','none',params.get('tab')||'overview');
+  }else{
+   showPage('resumo','none');
+  }
+ }else if(!window.pluggyDashboardEnabled&&document.querySelector('#page-meu-pluggy:not(.hidden)')){
+  showPage('resumo','replace');
+ }
  return pluggyAutoSyncIntervalMinutes;
 }
 function configurePluggyAutoSyncTimer(){
@@ -8090,19 +8153,25 @@ async function syncPluggyConnection(itemId,button){
  }
 }
 
-async function syncPluggy(){
- if(!await appConfirm('Sincronizar Pluggy','A sincronização consultará somente investimentos e movimentações de investimento para atualizar sua carteira.','Sincronizar agora'))return;
- const host=document.getElementById('pluggyState');if(host)host.textContent='Sincronizando investimentos e movimentações…';
+async function syncPluggy(skipConfirmation=false){
+ if(!skipConfirmation&&!await appConfirm('Sincronizar Pluggy','A sincronização consultará contas, cartões, investimentos e movimentações disponibilizados pela Pluggy.','Sincronizar agora'))return false;
+ const host=document.getElementById('pluggyState');if(host)host.textContent='Sincronizando contas, cartões e investimentos…';
  try{
   const result=await api('/api/pluggy/sync',{method:'POST',body:JSON.stringify({force:true}),skipAutoRefresh:true,timeoutMs:900000});
   const s=result.summary||{};
   await loadPluggyState();
-  const msg=`Sincronização concluída: ${s.investments||0} investimentos, ${s.investment_transactions||0} movimentações de investimento. ${s.operations_imported||0} operações novas, ${s.operations_matched||0} conciliadas, ${s.dividends_imported||0} proventos importados e ${s.duplicates_ignored||0} duplicidades ignoradas. ${s.fixed_income_positions||0} posições de renda fixa e ${s.market_positions||0} posições variáveis lançadas na carteira. ${s.fixed_income_skipped_missing_data||0} renda(s) fixa(s) ignorada(s) por falta de indexador ou taxa.`;
-  const hasAnyData=Number(s.investments||0)+Number(s.investment_transactions||0)>0;
-  const outcome=hasAnyData?'A Pluggy retornou dados.':'A API respondeu, mas não retornou investimentos ou movimentações de investimento. Confira o itemId, o status da conexão e as permissões no MeuPluggy.';
-  if(host)host.textContent=outcome+' '+msg+(s.warnings?.length?' Avisos: '+s.warnings.join(' | '):'');toast(hasAnyData?'Sincronização concluída com dados.':'Sincronização sem dados retornados.');
+  const msg='Sincronização concluída: '+(s.accounts||0)+' contas, '+(s.account_transactions||0)+' transações bancárias, '+(s.investments||0)+' investimentos e '+(s.investment_transactions||0)+' movimentações de investimento. '+(s.operations_imported||0)+' operações novas, '+(s.operations_matched||0)+' conciliadas, '+(s.dividends_imported||0)+' proventos importados e '+(s.duplicates_ignored||0)+' duplicidades ignoradas.';
+  const hasAnyData=Number(s.accounts||0)+Number(s.account_transactions||0)+Number(s.investments||0)+Number(s.investment_transactions||0)>0;
+  if(host)host.textContent=(hasAnyData?'A Pluggy retornou dados. ':'A API respondeu, mas não retornou dados. Confira o itemId e as permissões no MeuPluggy. ')+msg+(s.warnings?.length?' Avisos: '+s.warnings.join(' | '):'');
+  toast(hasAnyData?'Sincronização concluída com dados.':'Sincronização sem dados retornados.');
   if(typeof refresh==='function')refresh();
- }catch(error){if(host)host.textContent=error.message||'Falha na sincronização.';toast(error.message||'Falha na sincronização.');}
+  if(window.pluggyDashboardEnabled&&document.querySelector('#page-meu-pluggy:not(.hidden)')&&!window.pluggyDashboardLoadingFromSync)await loadPluggyDashboard(false);
+  return true;
+ }catch(error){
+  if(host)host.textContent=error.message||'Falha na sincronização.';
+  toast(error.message||'Falha na sincronização.');
+  return false;
+ }
 }
 async function clearPluggyImportedData(){
  const select=document.getElementById('pluggyClearItemSelect'),itemId=select?.value||'';
@@ -8695,7 +8764,295 @@ function openFavoriteAssetInCalculator(tipo,ticker,nome){
  });
 }
 
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+
+function pluggyDashboardMoney(value,currency){
+ const amount=Number(value||0);
+ const code=String(currency||'BRL').toUpperCase();
+ try{return new Intl.NumberFormat('pt-BR',{style:'currency',currency:code,maximumFractionDigits:2}).format(Number.isFinite(amount)?amount:0);}
+ catch(error){return 'R$ '+(Number.isFinite(amount)?amount:0).toFixed(2).replace('.',',');}
+}
+function pluggyDashboardEscape(value){
+ return typeof escapeHTML==='function'?escapeHTML(String(value??'')):String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function pluggyDashboardDate(value){
+ const raw=String(value||'').slice(0,10);
+ const parts=raw.split('-').map(Number);
+ if(parts.length!==3||!parts.every(Number.isFinite))return null;
+ const dateValue=new Date(parts[0],parts[1]-1,parts[2],12,0,0);
+ return Number.isNaN(dateValue.getTime())?null:dateValue;
+}
+function pluggyDashboardDateKey(value){
+ const d=pluggyDashboardDate(value);
+ if(!d)return '';
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function pluggyDashboardSignedTransaction(transaction){
+ const amount=Number(transaction.amount||0);
+ const type=String(transaction.account_type||'').toUpperCase();
+ const direction=String(transaction.direction||'').toUpperCase();
+ let expense;
+ if(type==='CREDIT')expense=amount>=0;
+ else if(direction==='DEBIT')expense=true;
+ else if(direction==='CREDIT')expense=false;
+ else expense=amount<0;
+ return {expense,amount:Math.abs(amount),signed:expense?-Math.abs(amount):Math.abs(amount)};
+}
+function pluggyDashboardCategory(transaction){
+ return String(transaction.category||transaction.operation_type||'Sem categoria').trim()||'Sem categoria';
+}
+function pluggyDashboardMonthLabel(dateValue){
+ return dateValue.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+}
+function pluggyDashboardAccountOptions(){
+ const select=document.getElementById('pluggyCashAccountFilter');
+ if(!select)return;
+ const previous=select.value;
+ const accounts=(pluggyDashboardData?.accounts||[]);
+ select.innerHTML='<option value="">Todas as contas</option>'+accounts.map(account=>{
+  const label=(account.item_label||account.connector_name||'Instituição')+' · '+(account.name||account.account_type||'Conta');
+  return '<option value="'+pluggyDashboardEscape(account.account_id)+'">'+pluggyDashboardEscape(label)+'</option>';
+ }).join('');
+ if(accounts.some(account=>account.account_id===previous))select.value=previous;
+}
+async function loadPluggyDashboard(forceSync){
+ if(!window.pluggyDashboardSettingsLoaded||!window.pluggyDashboardEnabled)return false;
+ const status=document.getElementById('pluggyDashboardSyncStatus');
+ const overviewStatus=document.getElementById('pluggyOverviewStatus');
+ const empty=document.getElementById('pluggyDashboardEmpty');
+ if(status)status.textContent=forceSync?'Atualizando dados da Pluggy…':'Carregando dados sincronizados…';
+ if(overviewStatus)overviewStatus.textContent='Consultando os dados disponíveis no servidor…';
+ if(forceSync){
+  window.pluggyDashboardLoadingFromSync=true;
+  try{await syncPluggy(true);}finally{window.pluggyDashboardLoadingFromSync=false;}
+ }
+ try{
+  const data=await api('/api/pluggy/dashboard',{skipAutoRefresh:true,cache:'no-store'});
+  if(data.enabled!==true){
+   if(empty)empty.hidden=false;
+   pluggyDashboardData=null;
+   if(status)status.textContent='Meu Pluggy desativado em Gerenciar API.';
+   return false;
+  }
+  pluggyDashboardData=data;
+  const hasData=(data.accounts||[]).length+(data.investments||[]).length+(data.transactions||[]).length>0;
+  if(empty)empty.hidden=hasData;
+  if(status)status.textContent=data.synced_at?'Última sincronização: '+new Date(data.synced_at).toLocaleString('pt-BR'):'Dados sincronizados pela Pluggy';
+  if(overviewStatus)overviewStatus.textContent=hasData?'Dados recebidos das conexões ativas. Valores e movimentações dependem da cobertura liberada por cada instituição.':'Nenhuma conta ou movimentação foi retornada. Verifique as conexões em Gerenciar API e sincronize novamente.';
+  pluggyDashboardAccountOptions();
+  renderPluggyOverview();
+  renderPluggyCashflow();
+  return true;
+ }catch(error){
+  if(status)status.textContent=error.message||'Não foi possível carregar os dados do Meu Pluggy.';
+  if(overviewStatus)overviewStatus.textContent=error.message||'A consulta dos dados Pluggy falhou.';
+  if(empty)empty.hidden=true;
+  return false;
+ }
+}
+function renderPluggyOverview(){
+ const data=pluggyDashboardData||{};
+ const accounts=data.accounts||[];
+ const investments=data.investments||[];
+ const bankAccounts=accounts.filter(account=>String(account.account_type||'').toUpperCase()==='BANK');
+ const creditAccounts=accounts.filter(account=>String(account.account_type||'').toUpperCase()==='CREDIT');
+ const investmentsTotal=investments.reduce((sum,item)=>sum+Number(item.balance||0),0);
+ const bankTotal=bankAccounts.filter(item=>String(item.currency_code||'BRL').toUpperCase()==='BRL').reduce((sum,item)=>sum+Number(item.balance||0),0);
+ const creditTotal=creditAccounts.filter(item=>String(item.currency_code||'BRL').toUpperCase()==='BRL').reduce((sum,item)=>sum+Math.max(0,Number(item.balance||0)),0);
+ const bankTotalNode=document.getElementById('pluggyBankTotal');
+ const creditTotalNode=document.getElementById('pluggyCreditTotal');
+ const investmentTotalNode=document.getElementById('pluggyInvestmentTotal');
+ if(bankTotalNode)bankTotalNode.textContent=pluggyDashboardMoney(bankTotal);
+ if(creditTotalNode)creditTotalNode.textContent=pluggyDashboardMoney(creditTotal);
+ if(investmentTotalNode)investmentTotalNode.textContent=pluggyDashboardMoney(investmentsTotal);
+ const bankHost=document.getElementById('pluggyBankAccounts');
+ if(bankHost){
+  bankHost.innerHTML=bankAccounts.length?bankAccounts.map(account=>{
+   const sub=account.number?'•• '+String(account.number).slice(-4):account.account_type||'Conta bancária';
+   return '<div class="pluggy-account-row"><div class="pluggy-account-copy"><strong>'+pluggyDashboardEscape(account.name||account.item_label||'Conta')+'</strong><span class="mini">'+pluggyDashboardEscape((account.item_label||account.connector_name||'Instituição')+' · '+sub)+'</span></div><strong class="pluggy-account-value">'+pluggyDashboardMoney(account.balance,account.currency_code)+'</strong></div>';
+  }).join(''):'<div class="mini">Nenhuma conta bancária sincronizada.</div>';
+ }
+ const creditHost=document.getElementById('pluggyCreditAccounts');
+ if(creditHost){
+  creditHost.innerHTML=creditAccounts.length?creditAccounts.map(account=>{
+   const credit=account.credit_data||{};
+   const limit=Number(credit.credit_limit||0);
+   const available=Number(credit.available_credit_limit||0);
+   const used=limit>0?Math.max(0,Math.min(100,((limit-available)/limit)*100)):0;
+   const detail=limit>0?'<div class="pluggy-credit-utilization"><span style="width:'+used.toFixed(1)+'%"></span></div><div class="pluggy-credit-limit"><span>'+used.toFixed(0)+'% utilizado</span><span>Limite: '+pluggyDashboardMoney(limit,account.currency_code)+'</span></div>':'<div class="pluggy-credit-limit"><span>'+pluggyDashboardEscape(credit.brand||account.subtype||'Cartão de crédito')+'</span><span>Limite não informado</span></div>';
+   return '<div class="pluggy-account-row"><div class="pluggy-account-copy"><strong>'+pluggyDashboardEscape(account.name||account.item_label||'Cartão')+'</strong><span class="mini">'+pluggyDashboardEscape((account.item_label||account.connector_name||'Instituição')+(credit.brand?' · '+credit.brand:''))+'</span>'+detail+'</div><strong class="pluggy-account-value">'+pluggyDashboardMoney(account.balance,account.currency_code)+'</strong></div>';
+  }).join(''):'<div class="mini">Nenhum cartão de crédito sincronizado.</div>';
+ }
+ const groups={};
+ investments.forEach(item=>{
+  const label=String(item.subtype||item.investment_type||'Outros').replaceAll('_',' ').toLocaleLowerCase('pt-BR');
+  groups[label]=(groups[label]||0)+Number(item.balance||0);
+ });
+ const groupRows=Object.entries(groups).sort((a,b)=>b[1]-a[1]);
+ const groupHost=document.getElementById('pluggyInvestmentBreakdown');
+ if(groupHost){
+  const max=Math.max(1,...groupRows.map(row=>row[1]));
+  groupHost.innerHTML=groupRows.length?groupRows.slice(0,8).map(row=>{
+   const pct=Math.max(1,Math.min(100,row[1]/max*100));
+   return '<div class="pluggy-breakdown-row"><div class="pluggy-breakdown-head"><span>'+pluggyDashboardEscape(row[0])+'</span><strong>'+pluggyDashboardMoney(row[1])+'</strong></div><div class="pluggy-breakdown-track"><span style="width:'+pct.toFixed(1)+'%"></span></div></div>';
+  }).join(''):'<div class="mini">Nenhum investimento sincronizado.</div>';
+ }
+ renderPluggyMonthlyChart(data.transactions||[]);
+}
+function renderPluggyMonthlyChart(transactions){
+ const host=document.getElementById('pluggyMonthlyFlowChart');
+ if(!host)return;
+ const now=new Date();
+ const months=[];
+ for(let offset=5;offset>=0;offset--){
+  const dateValue=new Date(now.getFullYear(),now.getMonth()-offset,1);
+  months.push({key:dateValue.getFullYear()+'-'+String(dateValue.getMonth()+1).padStart(2,'0'),date:dateValue,income:0,expense:0});
+ }
+ const index=Object.fromEntries(months.map((month,i)=>[month.key,i]));
+ transactions.forEach(transaction=>{
+  const key=String(transaction.date||'').slice(0,7);
+  if(!(key in index))return;
+  const signed=pluggyDashboardSignedTransaction(transaction);
+  if(signed.expense)months[index[key]].expense+=signed.amount;
+  else months[index[key]].income+=signed.amount;
+ });
+ const max=Math.max(1,...months.flatMap(month=>[month.income,month.expense]));
+ host.innerHTML=months.map(month=>{
+  const incomeHeight=month.income?Math.max(3,month.income/max*125):2;
+  const expenseHeight=month.expense?Math.max(3,month.expense/max*125):2;
+  const label=month.date.toLocaleDateString('pt-BR',{month:'short'}).replace('.','');
+  const net=month.income-month.expense;
+  return '<div class="pluggy-monthly-column"><div class="pluggy-monthly-column-track"><span class="pluggy-monthly-bar" style="height:'+incomeHeight.toFixed(1)+'px" title="Entradas: '+pluggyDashboardMoney(month.income)+'"></span><span class="pluggy-monthly-bar expense" style="height:'+expenseHeight.toFixed(1)+'px" title="Saídas: '+pluggyDashboardMoney(month.expense)+'"></span></div><span class="pluggy-monthly-column-label">'+pluggyDashboardEscape(label)+'</span><strong class="pluggy-monthly-column-value" style="color:'+(net>=0?'var(--green)':'var(--red)')+'">'+pluggyDashboardMoney(net)+'</strong></div>';
+ }).join('');
+}
+function selectPluggyDashboardTab(tab,historyMode){
+ const allowed=['overview','cashflow'];
+ if(!allowed.includes(tab))tab='overview';
+ document.querySelectorAll('#page-meu-pluggy [data-pluggy-dashboard-tab]').forEach(button=>{
+  const active=button.dataset.pluggyDashboardTab===tab;
+  button.classList.toggle('active',active);
+  button.setAttribute('aria-selected',active?'true':'false');
+ });
+ document.querySelectorAll('#page-meu-pluggy [data-pluggy-dashboard-panel]').forEach(panel=>panel.classList.toggle('hidden',panel.dataset.pluggyDashboardPanel!==tab));
+ if(historyMode==='push'){
+  const url='/?page=meu-pluggy'+(tab==='overview'?'':'&tab='+encodeURIComponent(tab));
+  if(window.location.pathname+window.location.search!==url)window.history.pushState({page:'meu-pluggy',tab},'',url);
+ }
+ if(tab==='cashflow')renderPluggyCashflow();
+}
+function changePluggyCashflowMonth(delta){
+ pluggyCashflowMonth=new Date(pluggyCashflowMonth.getFullYear(),pluggyCashflowMonth.getMonth()+Number(delta||0),1);
+ renderPluggyCashflow();
+}
+function setPluggyCashflowDirection(direction){
+ pluggyCashflowDirection=['all','income','expense'].includes(direction)?direction:'all';
+ document.querySelectorAll('[data-pluggy-cash-direction]').forEach(button=>{
+  const active=button.dataset.pluggyCashDirection===pluggyCashflowDirection;
+  button.classList.toggle('active',active);
+  button.setAttribute('aria-pressed',active?'true':'false');
+ });
+ renderPluggyCashflowTransactions();
+}
+function pluggyDashboardGroupCategories(transactions){
+ const totals={};
+ transactions.forEach(transaction=>{
+  const label=pluggyDashboardCategory(transaction);
+  totals[label]=(totals[label]||0)+pluggyDashboardSignedTransaction(transaction).amount;
+ });
+ return Object.entries(totals).sort((a,b)=>b[1]-a[1]);
+}
+function renderPluggyCategoryBars(hostId,transactions,emptyText){
+ const host=document.getElementById(hostId);
+ if(!host)return;
+ const rows=pluggyDashboardGroupCategories(transactions);
+ const max=Math.max(1,...rows.map(row=>row[1]));
+ host.innerHTML=rows.length?rows.slice(0,8).map(row=>{
+  const pct=Math.max(2,Math.min(100,row[1]/max*100));
+  return '<div class="pluggy-category-row"><div class="pluggy-category-head"><span>'+pluggyDashboardEscape(row[0])+'</span><strong>'+pluggyDashboardMoney(row[1])+'</strong></div><div class="pluggy-category-track"><span style="width:'+pct.toFixed(1)+'%"></span></div></div>';
+ }).join(''):'<div class="mini">'+pluggyDashboardEscape(emptyText)+'</div>';
+}
+function renderPluggyCashflow(){
+ if(!pluggyDashboardData)return;
+ const transactions=pluggyDashboardData.transactions||[];
+ const selectedYear=pluggyCashflowMonth.getFullYear();
+ const selectedMonth=pluggyCashflowMonth.getMonth();
+ const selectedKey=selectedYear+'-'+String(selectedMonth+1).padStart(2,'0');
+ const currentMonth=transactions.filter(transaction=>String(transaction.date||'').slice(0,7)===selectedKey);
+ let income=0,expense=0;
+ currentMonth.forEach(transaction=>{
+  const signed=pluggyDashboardSignedTransaction(transaction);
+  if(signed.expense)expense+=signed.amount;else income+=signed.amount;
+ });
+ const today=new Date();
+ const pendingFuture=transactions.filter(transaction=>{
+  const dateValue=pluggyDashboardDate(transaction.date);
+  return String(transaction.status||'').toUpperCase()==='PENDING'&&dateValue&&dateValue>new Date(today.getFullYear(),today.getMonth(),today.getDate());
+ }).filter(transaction=>pluggyDashboardSignedTransaction(transaction).expense);
+ const currentExpenses=currentMonth.filter(transaction=>pluggyDashboardSignedTransaction(transaction).expense);
+ const monthLabel=document.getElementById('pluggyCashMonthLabel');
+ const incomeNode=document.getElementById('pluggyCashMonthIncome');
+ const expenseNode=document.getElementById('pluggyCashMonthExpense');
+ const totalExpenseNode=document.getElementById('pluggyCashExpensesTotal');
+ const totalFutureNode=document.getElementById('pluggyCashFutureTotal');
+ const expenseCountNode=document.getElementById('pluggyCashExpensesCount');
+ const futureCountNode=document.getElementById('pluggyCashFutureCount');
+ if(monthLabel)monthLabel.textContent=pluggyDashboardMonthLabel(pluggyCashflowMonth);
+ if(incomeNode)incomeNode.textContent='↘ '+pluggyDashboardMoney(income);
+ if(expenseNode)expenseNode.textContent='↗ '+pluggyDashboardMoney(expense);
+ if(totalExpenseNode)totalExpenseNode.textContent=pluggyDashboardMoney(expense);
+ if(totalFutureNode)totalFutureNode.textContent=pluggyDashboardMoney(pendingFuture.reduce((sum,t)=>sum+pluggyDashboardSignedTransaction(t).amount,0));
+ if(expenseCountNode)expenseCountNode.textContent=currentExpenses.length+' despesas no período';
+ if(futureCountNode)futureCountNode.textContent=pendingFuture.length+' transações pendentes futuras';
+ renderPluggyCategoryBars('pluggyCashExpenseCategories',currentExpenses,'Nenhuma despesa no período.');
+ renderPluggyCategoryBars('pluggyCashFutureCategories',pendingFuture,'Nenhuma despesa futura informada.');
+ renderPluggyCashflowTransactions();
+}
+function renderPluggyCashflowTransactions(){
+ if(!pluggyDashboardData)return;
+ const host=document.getElementById('pluggyCashflowTransactions');
+ if(!host)return;
+ const year=pluggyCashflowMonth.getFullYear(),month=pluggyCashflowMonth.getMonth();
+ const monthKey=year+'-'+String(month+1).padStart(2,'0');
+ const query=(document.getElementById('pluggyCashSearch')?.value||'').trim().toLocaleLowerCase('pt-BR');
+ const accountId=document.getElementById('pluggyCashAccountFilter')?.value||'';
+ const filtered=(pluggyDashboardData.transactions||[]).filter(transaction=>{
+  if(String(transaction.date||'').slice(0,7)!==monthKey)return false;
+  if(accountId&&transaction.account_id!==accountId)return false;
+  const signed=pluggyDashboardSignedTransaction(transaction);
+  if(pluggyCashflowDirection==='income'&&signed.expense)return false;
+  if(pluggyCashflowDirection==='expense'&&!signed.expense)return false;
+  if(query){
+   const haystack=[transaction.description,transaction.category,transaction.item_label,transaction.account_name].join(' ').toLocaleLowerCase('pt-BR');
+   if(!haystack.includes(query))return false;
+  }
+  return true;
+ }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ const groups={};
+ filtered.forEach(transaction=>{
+  const key=pluggyDashboardDateKey(transaction.date)||'sem-data';
+  (groups[key]||(groups[key]=[])).push(transaction);
+ });
+ const keys=Object.keys(groups).sort((a,b)=>b.localeCompare(a));
+ if(!keys.length)host.innerHTML='<div class="panel mini">Nenhuma movimentação corresponde aos filtros selecionados.</div>';
+ else host.innerHTML=keys.map(key=>{
+  const dateValue=pluggyDashboardDate(key);
+  const dayLabel=dateValue?dateValue.toLocaleDateString('pt-BR',{weekday:'long'}):'Data não informada';
+  const dateLabel=dateValue?dateValue.toLocaleDateString('pt-BR',{day:'numeric'}):'—';
+  const rows=groups[key].map(transaction=>{
+   const signed=pluggyDashboardSignedTransaction(transaction);
+   const pending=String(transaction.status||'').toUpperCase()==='PENDING';
+   const info=(transaction.item_label||'Instituição')+' · '+(transaction.account_name||'Conta')+' · '+pluggyDashboardCategory(transaction);
+   return '<div class="pluggy-transaction-row '+(signed.expense?'expense':'income')+(pending?' pending':'')+'"><span class="pluggy-transaction-icon" aria-hidden="true">'+(signed.expense?'↗':'↘')+'</span><div class="pluggy-transaction-main"><strong>'+pluggyDashboardEscape(transaction.description||'Movimentação')+'</strong><span class="mini">'+pluggyDashboardEscape(info)+'</span></div><strong class="pluggy-transaction-amount">'+(signed.expense?'−':'+')+pluggyDashboardMoney(signed.amount,transaction.account_currency)+'</strong></div>';
+  }).join('');
+  return '<section class="pluggy-transaction-day"><div class="pluggy-transaction-day-head"><strong>'+pluggyDashboardEscape(dateLabel)+'</strong><span>'+pluggyDashboardEscape(dayLabel)+'</span></div>'+rows+'</section>';
+ }).join('');
+ const count=document.getElementById('pluggyCashflowCount');
+ const balance=document.getElementById('pluggyCashflowBalance');
+ const net=filtered.reduce((sum,transaction)=>sum+pluggyDashboardSignedTransaction(transaction).signed,0);
+ if(count)count.textContent=filtered.length+' transações';
+ if(balance)balance.textContent='Saldo líquido: '+pluggyDashboardMoney(net);
+}
+
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição','meu-pluggy':'Meu Pluggy',rankings:'Rankings',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 const legacyMarketPageTabs={commodities:'commodities',moedas:'moedas',indices:'indices'};
 function playLwEntryMotion(element,className,duration=260){
@@ -8737,8 +9094,15 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  const legacyApiRoute=name==='apis';if(legacyApiRoute)name='seguranca';
  if(name==='configuracoes')name='seguranca';
  if(legacyMarketPageTabs[name]){requestedMarketTab=legacyMarketPageTabs[name];name='rankings';}
+ if(name==='meu-pluggy'&&!window.pluggyDashboardSettingsLoaded){
+  window.pendingMeuPluggyRoute=true;
+  name='resumo';
+ }else if(name==='meu-pluggy'&&!window.pluggyDashboardEnabled){
+  name='resumo';
+ }
  if(!document.getElementById('page-'+name))name='resumo';
  if(name==='rankings'&&!requestedMarketTab)requestedMarketTab='rankings';
+ if(name==='meu-pluggy'&&!requestedMarketTab)requestedMarketTab='overview';
  const previousPage=document.querySelector('main > .page:not(.hidden)');
  const targetPage=document.getElementById('page-'+name);
  let pageMotion='forward';
@@ -8757,14 +9121,16 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  const settingsShortcut=document.getElementById('settingsShortcut');if(settingsShortcut){const active=name==='seguranca';settingsShortcut.classList.toggle('active',active);settingsShortcut.setAttribute('aria-label',active?'Configurações (página atual)':'Configurações');}
  let canonicalUrl='/?page='+encodeURIComponent(name);
  if(name==='rankings'&&requestedMarketTab&&requestedMarketTab!=='rankings')canonicalUrl+='&tab='+encodeURIComponent(requestedMarketTab);
+ if(name==='meu-pluggy'&&requestedMarketTab&&requestedMarketTab!=='overview')canonicalUrl+='&tab='+encodeURIComponent(requestedMarketTab);
  if(historyMode==='push'){
-  if(window.location.pathname+window.location.search!==canonicalUrl)window.history.pushState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
+  if(window.location.pathname+window.location.search!==canonicalUrl)window.history.pushState({page:name,tab:requestedMarketTab||'overview'},'',canonicalUrl);
  }else if(requestedName!==name || legacyCalculatorRoute || legacyApiRoute || requestedName==='configuracoes' || legacyMarketPageTabs[requestedName]){
-  window.history.replaceState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
+  window.history.replaceState({page:name,tab:requestedMarketTab||'overview'},'',canonicalUrl);
  }
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();
  if(name==='distribuicao')loadDistribution();
  if(name==='rankings')selectMarketHubTab(requestedMarketTab||'rankings','none');
+ if(name==='meu-pluggy'){selectPluggyDashboardTab(requestedMarketTab||'overview','none');loadPluggyDashboard(false);}
  if(name==='favoritos')loadFavoritesPage();
  if(name==='seguranca'){loadAPIProviders();loadSecuritySettings();}
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups');if(name==='rankings')document.querySelectorAll('#page-rankings .lw-select-wrap').forEach(w=>w.style.maxWidth='100%');},100);
