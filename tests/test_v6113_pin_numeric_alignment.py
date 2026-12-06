@@ -100,7 +100,9 @@ class PinNumericAndAlignmentTests(unittest.TestCase):
         button = match.group(0)
         self.assertIn('aria-label="Sair"', button)
         self.assertNotRegex(button, r'\btitle\s*=')
-        self.assertIn('↪ Sair</button>', button)
+        self.assertIn('<svg class="lw-mobile-arrow logout-arrow"', button)
+        self.assertIn('stroke="currentColor"', button)
+        self.assertNotIn('↪', button)
         self.assertNotIn('Sair e bloquear', button)
 
     def test_missing_wallet_cache_during_background_write_is_silently_skipped(self):
