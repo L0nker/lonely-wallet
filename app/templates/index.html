@@ -6809,7 +6809,6 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
   // explícito de ganho de capital da carteira, nunca lucro total ou proventos.
   const applied=visibleHistory.map(row=>row.mes===currentMonthKey&&currentApplied>0?currentApplied:Number(row.aplicado||0));
   const gains=visibleHistory.map(row=>row.mes===currentMonthKey?currentCapitalGain:Number(row.ganho||0));
-  const gainColors=gains.map(value=>Number(value)<0?'#852d43':'#9be8c3');
   const patrimony=applied.map((value,index)=>Number((value+gains[index]).toFixed(2)));
   const note=document.querySelector(`#${canvasId}`)?.closest('.panel')?.querySelector('.chart-footnote');
   if(note){
@@ -6820,7 +6819,7 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
   }
   chart(canvasId,'bar',{labels,datasets:[
    {label:'Valor aplicado',data:applied,backgroundColor:'#28b579',borderRadius:3,stack:'patrimonio'},
-   {label:'Ganho de Capital',data:gains,backgroundColor:gainColors,borderColor:gainColors,borderWidth:0,borderRadius:3,stack:'patrimonio'}
+   {label:'Ganho de Capital',data:gains,backgroundColor:'#9be8c3',borderRadius:3,stack:'patrimonio'}
   ]},{interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#b8c1ce'}},tooltip:{
    mode:'index',intersect:false,
    backgroundColor:'#11151d',titleColor:'#f4f6fa',bodyColor:'#d7deea',
@@ -6839,13 +6838,12 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
   const selectedItems=(state.itens||[]).filter(item=>selectedType==='todos'||item.tipo===selectedType);
   const gain=sumAssetCapitalGain(selectedItems);
   const gains=monthKeys.map((_,index)=>index===monthKeys.length-1?Number(gain.toFixed(2)):0);
-  const gainColors=gains.map(value=>Number(value)<0?'#852d43':'#9be8c3');
   const fallbackPatrimony=cumulative.map((value,index)=>Number((value+gains[index]).toFixed(2)));
   const note=document.querySelector(`#${canvasId}`)?.closest('.panel')?.querySelector('.chart-footnote');
   if(note)note.textContent='Sem histórico mensal disponível para os ativos selecionados. Exibindo aportes registrados e somente a valorização ou o prejuízo atual dos ativos, sem proventos.';
   chart(canvasId,'bar',{labels:monthKeys.map(m=>m.slice(5,7)+'/'+m.slice(0,4)),datasets:[
    {label:'Valor aplicado',data:cumulative,backgroundColor:'#28b579',borderRadius:3,stack:'patrimonio'},
-   {label:'Ganho de Capital',data:gains,backgroundColor:gainColors,borderColor:gainColors,borderWidth:0,borderRadius:3,stack:'patrimonio'}
+   {label:'Ganho de Capital',data:gains,backgroundColor:'#9be8c3',borderRadius:3,stack:'patrimonio'}
   ]},{plugins:{legend:{labels:{color:'#b8c1ce'}},tooltip:{callbacks:{beforeBody:items=>{const index=items?.[0]?.dataIndex;if(index===undefined||index===null)return [];return [`Patrimônio: ${brl(fallbackPatrimony[index]||0)}`];},label:ctx=>`${ctx.dataset.label}: ${brl(ctx.raw||0)}`}}},scales:{x:{stacked:true,ticks:{color:'#8f99a8'},grid:{display:false}},y:{stacked:true,beginAtZero:true,ticks:{color:'#8f99a8',callback:v=>'R$ '+Number(v).toLocaleString('pt-BR')},grid:{color:'#303541'}}}});
   return;
  }
@@ -14248,38 +14246,6 @@ body.light-theme #page-seguranca .security-delete-zone .danger-badge {
   margin-left:3px;
   line-height:1;
   vertical-align:baseline;
-}
-</style>
-<style id="v7-0-37-light-theme-danger-and-profit-arrow-compat">
-/* A cor vinho de exclusão permanece idêntica nos temas claro e escuro. */
-html.light-theme body button.lw-remove-action,
-body.light-theme button.lw-remove-action,
-html.light-theme body .pluggy-manager-inline .pluggy-manager-dialog button.lw-remove-action {
-  background:#852d43!important;
-  border-color:#a7435a!important;
-  color:#fff!important;
-}
-html.light-theme body button.lw-remove-action:hover,
-body.light-theme button.lw-remove-action:hover {
-  background:#9d344d!important;
-  border-color:#a7435a!important;
-  color:#fff!important;
-}
-/* A etiqueta Master não volta ao rosa claro herdado do tema antigo. */
-html.light-theme body #page-seguranca .security-delete-zone .danger-badge,
-body.light-theme #page-seguranca .security-delete-zone .danger-badge {
-  background:#852d43!important;
-  border-color:#a7435a!important;
-  color:#fff!important;
-}
-/* Cores das setas continuam semânticas no tema claro. */
-html.light-theme body .profit-positions-modal .profit-filter .profit-position-arrow.positive,
-body.light-theme .profit-positions-modal .profit-filter .profit-position-arrow.positive {
-  color:var(--green)!important;
-}
-html.light-theme body .profit-positions-modal .profit-filter .profit-position-arrow.negative,
-body.light-theme .profit-positions-modal .profit-filter .profit-position-arrow.negative {
-  color:var(--red)!important;
 }
 </style>
 
