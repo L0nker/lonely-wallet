@@ -14,7 +14,8 @@
 - [Sobre o projeto](#sobre-o-projeto)
 - [Principais recursos](#principais-recursos)
 - [Uso em celulares e tablets](#uso-em-celulares-e-tablets)
-- [Aplicativo Android com Tailscale integrado](#aplicativo-android-com-tailscale-integrado)
+- [Lonely Wallet Connected para Android](#lonely-wallet-connected-para-android)
+- [Lonely Wallet Native para Android](#lonely-wallet-native-para-android)
 - [Como os dados são obtidos](#como-os-dados-são-obtidos)
 - [Arquitetura](#arquitetura)
 - [Requisitos](#requisitos)
@@ -123,7 +124,7 @@ A edição **Lonely Wallet Native** é um aplicativo Android independente, separ
 - **Projeto-fonte:** [android-native/](android-native/)
 - **Guia e estado do desenvolvimento:** [android-native/README.md](android-native/README.md)
 - **Application ID:** `com.lonelywallet.nativeapp`
-- **Versão inicial em desenvolvimento:** `1.0.0-alpha.1`
+- **Release inicial em desenvolvimento:** `1.0.0-alpha.1`
 - Ativos, operações, posições e proventos armazenados localmente.
 - Compras, vendas, preço médio, validação de venda e cotações manuais calculados no aparelho.
 - A edição Native ainda está em desenvolvimento e não substitui a Connected até concluir importação B3, backup/restauração, PIN local, cotações opcionais e os demais módulos da carteira.
