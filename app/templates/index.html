@@ -6331,20 +6331,27 @@ function buildProvPalette(count){
  return hues.map((h,i)=>`hsl(${h.toFixed(1)} ${66+(i%3)*5}% ${55+(i%4)*3}%)`);
 }
 function buildProvDistribution(records,title){
- const assetTotals={},assetTypes={},typeTotals={};
+ const assetTotals={},assetTypes={},assetStatusTotals={},typeTotals={},typeStatusTotals={};
  (records||[]).filter(x=>!String(x.tipo_evento||x.tipo||'').toUpperCase().includes('AMORTIZA')&&!isFixedIncomeProventoType(getProventoAssetType(x))).forEach(x=>{
   const amount=Number(x.valor_total||0);if(!(amount>0))return;
-  const ticker=String(x.ticker||'Outros').trim().toUpperCase(),kind=getProventoAssetType(x);
+  const ticker=String(x.ticker||'Outros').trim().toUpperCase(),kind=getProventoAssetType(x)||'outros';
+  const paymentState=x._distributionPaymentState||(x.status==='Pago'?'received':x.status==='A receber'?'upcoming':provDistributionStatus==='Pago'?'received':'upcoming');
   assetTotals[ticker]=(assetTotals[ticker]||0)+amount;
-  if(!assetTypes[ticker])assetTypes[ticker]=kind||'outros';
+  if(!assetStatusTotals[ticker])assetStatusTotals[ticker]={received:0,upcoming:0};
+  if(paymentState==='received')assetStatusTotals[ticker].received+=amount;
+  else assetStatusTotals[ticker].upcoming+=amount;
+  if(!assetTypes[ticker])assetTypes[ticker]=kind;
   typeTotals[kind]=(typeTotals[kind]||0)+amount;
+  if(!typeStatusTotals[kind])typeStatusTotals[kind]={received:0,upcoming:0};
+  if(paymentState==='received')typeStatusTotals[kind].received+=amount;
+  else typeStatusTotals[kind].upcoming+=amount;
  });
  const assetRows=Object.entries(assetTotals).sort((a,b)=>b[1]-a[1]);
  const typeRows=Object.entries(typeTotals).sort((a,b)=>b[1]-a[1]);
  const palette=buildProvPalette(Math.max(assetRows.length,typeRows.length));
  provDistributionData={
-  ativo:assetRows.map(([name,value],i)=>({name,value,color:palette[i],type:assetTypes[name]||'outros'})),
-  tipo:typeRows.map(([name,value],i)=>({name,value,color:palette[i]}))
+  ativo:assetRows.map(([name,value],i)=>({name,value,color:palette[i],type:assetTypes[name]||'outros',receivedValue:assetStatusTotals[name]?.received||0,upcomingValue:assetStatusTotals[name]?.upcoming||0})),
+  tipo:typeRows.map(([name,value],i)=>({name,value,color:palette[i],receivedValue:typeStatusTotals[name]?.received||0,upcomingValue:typeStatusTotals[name]?.upcoming||0}))
  };
  const titleEl=document.getElementById('provDistributionTitle');if(titleEl)titleEl.textContent=title||'Distribuição de proventos em 12 meses';
 }
@@ -6355,7 +6362,10 @@ function openProvDistributionForBar(key,mode){
  // stack segment that happened to receive the click. Combine paid and forecast
  // records so the chart, total and asset shares reconcile with the full column.
  const today=new Date(),todayISO=`${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
- const source=[...(d.recebidos||[]),...(d.a_receber||[]).filter(x=>String(x.data_pagamento||'')>=todayISO)];
+ const source=[
+  ...(d.recebidos||[]).map(x=>({...x,_distributionPaymentState:'received'})),
+  ...(d.a_receber||[]).filter(x=>String(x.data_pagamento||'')>=todayISO).map(x=>({...x,_distributionPaymentState:'upcoming'}))
+ ];
  const records=source.filter(x=>{
   const date=String(x.data_pagamento||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
   const dt=new Date(date+'T12:00:00');
@@ -6736,12 +6746,23 @@ function openProvDistributionModal(){
   const date=String(x.data_pagamento||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
   const dt=new Date(date+'T12:00:00');
   return dt>=cutoff&&dt<=new Date(now.getFullYear(),now.getMonth()+1,0,23,59,59);
- });
+ });.map(x=>({...x,_distributionPaymentState:'received'}));
  provDistributionStatus='Pago';
  buildProvDistribution(records,'Distribuição de proventos recebidos em 12 meses');
  back.style.display='flex';setProvDistributionMode(provDistributionMode||'ativo');
 }
 function closeProvDistributionModal(){const back=document.getElementById('provDistributionBack');if(back)back.style.display='none';}
+function getProvDistributionItemTooltip(item,total){
+ const received=Number(item?.receivedValue||0),upcoming=Number(item?.upcomingValue||0);
+ const combined=Number((received+upcoming).toFixed(2));
+ let description;
+ if(received>0&&upcoming>0)description=\`Recebido + a receber: \${brl(received)} + \${brl(upcoming)} = \${brl(combined)}\`;
+ else if(received>0)description=\`Recebido: \${brl(received)}\`;
+ else if(upcoming>0)description=\`A receber: \${brl(upcoming)}\`;
+ else description=\`Total: \${brl(Number(item?.value||0))}\`;
+ const share=total>0?Number(item?.value||0)/total*100:0;
+ return \`\${description} · \${pct(share)}\`;
+}
 function setProvDistributionMode(mode){
  provDistributionMode=mode==='tipo'?'tipo':'ativo';
  document.getElementById('provDistAssetTab')?.classList.toggle('active',provDistributionMode==='ativo');
@@ -6751,12 +6772,11 @@ function setProvDistributionMode(mode){
  const totalEl=document.getElementById('provDistributionTotal');
  if(totalEl){totalEl.textContent=brl(total);totalEl.style.color=provDistributionStatus==='A receber'?'#b9c9e8':'#00d4a0';}
  const list=document.getElementById('provDistributionDetailList');
- const itemDescription=provDistributionStatus==='A receber'?'Previsto':provDistributionStatus==='Consolidado'?'Recebido + a receber':'Recebido';
  if(list)list.innerHTML=items.length?items.map(item=>{
   const typeKey=categoryKeyFromName(item.name)||item.name;
   const displayName=provDistributionMode==='tipo'?(labels[typeKey]||item.name):item.name;
   const assetLogo=provDistributionMode==='ativo'?assetLogoMarkup(item.name,item.type||'outros') : '';
-  const tooltipText=`${itemDescription}: ${brl(item.value)} · ${pct(total?item.value/total*100:0)}`;
+  const tooltipText=getProvDistributionItemTooltip(item,total);
   return `<div class="prov-distribution-item" data-hint="${escapeHTML(tooltipText)}" aria-label="${escapeHTML(tooltipText)}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()"><span class="prov-distribution-item-name"><i style="background:${item.color}"></i>${assetLogo}<span class="prov-distribution-label">${escapeHTML(displayName)}</span></span><b>${pct(total?item.value/total*100:0)}</b></div>`;
  }).join(''):`<div class="empty">Nenhum provento ${provDistributionStatus==='A receber'?'previsto':provDistributionStatus==='Consolidado'?'recebido ou previsto':'recebido'} no período.</div>`;
  chart('provDistributionDetailChart','doughnut',{labels:items.map(x=>provDistributionMode==='tipo'?(labels[categoryKeyFromName(x.name)||x.name]||x.name):x.name),datasets:[{data:items.map(x=>Number(x.value||0)),backgroundColor:items.map(x=>x.color),borderWidth:0}]},{cutout:'48%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(Number(ctx.raw)||0)/total*100:0)}`}}}});
