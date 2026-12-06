@@ -9,11 +9,14 @@ const categoryEnd = html.indexOf('\n\nfunction readAssetNoteData', categoryStart
 const helperStart = html.indexOf('function getProventoAssetType(');
 const paletteStart = html.indexOf('function buildProvPalette(');
 const paletteEnd = html.indexOf('window.closeAllProventosMenus=function()', paletteStart);
+const tooltipStart = html.indexOf('function getProvDistributionItemTooltip(');
+const tooltipEnd = html.indexOf('\nfunction setProvDistributionMode(', tooltipStart);
 const modeStart = html.indexOf('function setProvDistributionMode(');
 const modeEnd = html.indexOf('\n\nconst chartPalette=', modeStart);
 assert(categoryStart >= 0 && categoryEnd > categoryStart, 'asset category helper must exist');
 assert(helperStart >= 0 && paletteStart > helperStart, 'proventos asset helpers must exist');
 assert(paletteStart >= 0 && paletteEnd > paletteStart, 'distribution builder functions must exist');
+assert(tooltipStart >= 0 && tooltipEnd > tooltipStart, 'distribution tooltip formatter must exist');
 assert(modeStart >= 0 && modeEnd > modeStart, 'distribution mode renderer must exist');
 
 const nodes = {
@@ -72,6 +75,7 @@ const context = {
 vm.createContext(context);
 vm.runInContext(html.slice(categoryStart, categoryEnd), context);
 vm.runInContext(html.slice(helperStart, paletteStart) + html.slice(paletteStart, paletteEnd), context);
+vm.runInContext(html.slice(tooltipStart, tooltipEnd), context);
 vm.runInContext(html.slice(modeStart, modeEnd), context);
 
 context.openProvDistributionForBar('2026-09', 'mensal');
@@ -88,7 +92,9 @@ assert.deepEqual(
   [['acao', 125], ['fii', 63.61]],
 );
 assert.equal(nodes.provDistributionTotal.textContent, 'R$ 188.61');
-assert.match(nodes.provDistributionDetailList.innerHTML, /Recebido \+ a receber/);
+assert.match(nodes.provDistributionDetailList.innerHTML, /Recebido \+ a receber: R\$ 100\.00 \+ R\$ 20\.00 = R\$ 120\.00/);
+assert.match(nodes.provDistributionDetailList.innerHTML, /Recebido: R\$ 63\.61/);
+assert.match(nodes.provDistributionDetailList.innerHTML, /A receber: R\$ 5\.00/);
 assert.match(nodes.provDistributionDetailList.innerHTML, /fake-asset-logo/);
 assert.match(nodes.provDistributionDetailList.innerHTML, /data-type=\"acao\"/);
 assert.match(nodes.provDistributionDetailList.innerHTML, /data-type=\"fii\"/);
@@ -118,6 +124,7 @@ nodes.provAssetFilter.value = 'todos';
 context.openProvDistributionForBar('2026-09', 'mensal');
 
 context.setProvDistributionMode('tipo');
+assert.match(nodes.provDistributionDetailList.innerHTML, /Recebido \+ a receber: R\$ 100\.00 \+ R\$ 25\.00 = R\$ 125\.00/);
 assert.doesNotMatch(nodes.provDistributionDetailList.innerHTML, /fake-asset-logo/);
 assert.deepEqual(Array.from(renderedCharts.at(-1)[2].labels), ['Ações', 'FIIs']);
 assert.deepEqual(Array.from(renderedCharts.at(-1)[2].datasets[0].data), [125, 63.61]);
