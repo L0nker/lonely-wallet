@@ -1,4 +1,4 @@
-# Lonely Wallet Android v7.0.42
+# Lonely Wallet Connected — Android v7.0.42
 
 ## Correção da proporção do ícone
 
