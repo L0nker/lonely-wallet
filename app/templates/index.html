@@ -15088,6 +15088,10 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
 <style id="v7-0-38-responsive-table-layout">
 /* v7.0.38: tabelas comuns viram cartões no celular; tabelas matriciais preservam rolagem própria. */
 @media (max-width: 760px) {
+  .tablewrap:has(> table.data[data-mobile-layout="cards"]) {
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+  }
   .tablewrap[data-mobile-table-layout="cards"] {
     display: block !important;
     width: 100% !important;
