@@ -5639,64 +5639,102 @@ def _pluggy_sync_impl():
             item_id = local_item['item_id']
             item = _pluggy_request('GET', '/items/' + item_id)
             if _pluggy_dashboard_enabled():
-                accounts = _pluggy_results('/accounts', {'itemId':item_id})
-                transactions_by_account = {}
-                for account in accounts:
-                    account_id = str(account.get('id') or '').strip()
-                    if not account_id:
-                        continue
-                    # Pluggy v2 cursors cover up to 12 months and include future pending transactions.
-                    transactions_by_account[account_id] = _pluggy_cursor_results(
-                        '/v2/transactions', {'accountId':account_id}
+                accounts = None
+                try:
+                    accounts = _pluggy_results('/accounts', {'itemId':item_id})
+                except requests.HTTPError as account_exc:
+                    code = account_exc.response.status_code if account_exc.response is not None else 502
+                    if code not in (403, 404):
+                        raise
+                    summary['warnings'].append(
+                        f'Contas bancárias não disponíveis nesta conexão (HTTP {code}); a sincronização de investimentos continuará.'
                     )
-                    summary['account_transactions'] += len(transactions_by_account[account_id])
 
-                # Replace only after every account's cursor has been read successfully.
-                db().execute('DELETE FROM pluggy_transactions WHERE item_id=?', (item_id,))
-                db().execute('DELETE FROM pluggy_accounts WHERE item_id=?', (item_id,))
-                for account in accounts:
-                    account_id = str(account.get('id') or '').strip()
-                    if not account_id:
-                        continue
-                    db().execute(
-                        """INSERT INTO pluggy_accounts(
-                             account_id,item_id,name,account_type,subtype,number,balance,currency_code,raw_json,updated_at
-                           ) VALUES(?,?,?,?,?,?,?,?,?,?)
-                           ON CONFLICT(account_id) DO UPDATE SET
-                             item_id=excluded.item_id,name=excluded.name,account_type=excluded.account_type,
-                             subtype=excluded.subtype,number=excluded.number,balance=excluded.balance,
-                             currency_code=excluded.currency_code,raw_json=excluded.raw_json,updated_at=excluded.updated_at""",
-                        (account_id,item_id,
-                         str(account.get('marketingName') or account.get('name') or 'Conta'),
-                         str(account.get('type') or ''),str(account.get('subtype') or ''),
-                         str(account.get('number') or ''),
-                         float(account.get('balance') or 0),
-                         str(account.get('currencyCode') or 'BRL').upper(),
-                         json.dumps(account,ensure_ascii=False),now_text)
-                    )
-                    summary['accounts'] += 1
-                    for transaction in transactions_by_account.get(account_id, []):
-                        transaction_id = str(transaction.get('id') or '').strip()
-                        if not transaction_id:
+                if accounts is not None:
+                    # Account balances can still be useful even when transaction permission is absent.
+                    db().execute('DELETE FROM pluggy_accounts WHERE item_id=?', (item_id,))
+                    for account in accounts:
+                        account_id = str(account.get('id') or '').strip()
+                        if not account_id:
                             continue
                         db().execute(
-                            """INSERT INTO pluggy_transactions(
-                                 transaction_id,item_id,account_id,transaction_date,description,
-                                 amount,direction,status,raw_json,updated_at
+                            """INSERT INTO pluggy_accounts(
+                                 account_id,item_id,name,account_type,subtype,number,balance,currency_code,raw_json,updated_at
                                ) VALUES(?,?,?,?,?,?,?,?,?,?)
-                               ON CONFLICT(transaction_id) DO UPDATE SET
-                                 item_id=excluded.item_id,account_id=excluded.account_id,
-                                 transaction_date=excluded.transaction_date,description=excluded.description,
-                                 amount=excluded.amount,direction=excluded.direction,status=excluded.status,
-                                 raw_json=excluded.raw_json,updated_at=excluded.updated_at""",
-                            (transaction_id,item_id,account_id,
-                             _pluggy_date(transaction.get('date')),
-                             str(transaction.get('description') or transaction.get('descriptionRaw') or ''),
-                             float(transaction.get('amount') or 0),
-                             str(transaction.get('type') or ''),
-                             str(transaction.get('status') or ''),
-                             json.dumps(transaction,ensure_ascii=False),now_text)
+                               ON CONFLICT(account_id) DO UPDATE SET
+                                 item_id=excluded.item_id,name=excluded.name,account_type=excluded.account_type,
+                                 subtype=excluded.subtype,number=excluded.number,balance=excluded.balance,
+                                 currency_code=excluded.currency_code,raw_json=excluded.raw_json,updated_at=excluded.updated_at""",
+                            (account_id,item_id,
+                             str(account.get('marketingName') or account.get('name') or 'Conta'),
+                             str(account.get('type') or ''),str(account.get('subtype') or ''),
+                             str(account.get('number') or ''),
+                             float(account.get('balance') or 0),
+                             str(account.get('currencyCode') or 'BRL').upper(),
+                             json.dumps(account,ensure_ascii=False),now_text)
                         )
+                        summary['accounts'] += 1
+                    db().commit()
+
+                    transactions_by_account = {}
+                    transactions_complete = True
+                    for account in accounts:
+                        account_id = str(account.get('id') or '').strip()
+                        if not account_id:
+                            continue
+                        try:
+                            # Pluggy v2 cursor pages include historical and pending/future transactions.
+                            transactions_by_account[account_id] = _pluggy_cursor_results(
+                                '/v2/transactions', {'accountId':account_id}
+                            )
+                        except requests.HTTPError as transaction_exc:
+                            code = transaction_exc.response.status_code if transaction_exc.response is not None else 502
+                            if code not in (403, 404):
+                                raise
+                            transactions_complete = False
+                            summary['warnings'].append(
+                                f'Transações bancárias não autorizadas para uma das contas (HTTP {code}); o histórico anterior foi preservado.'
+                            )
+                            break
+                        except (ValueError, RuntimeError) as transaction_exc:
+                            transactions_complete = False
+                            summary['warnings'].append(
+                                'Não foi possível concluir a paginação de transações bancárias; o histórico anterior foi preservado: ' +
+                                safe_error_text(transaction_exc, 100)
+                            )
+                            break
+                        summary['account_transactions'] += len(transactions_by_account[account_id])
+
+                    # Keep the previous transaction snapshot unless every account cursor completed.
+                    if transactions_complete:
+                        db().execute('DELETE FROM pluggy_transactions WHERE item_id=?', (item_id,))
+                        for account in accounts:
+                            account_id = str(account.get('id') or '').strip()
+                            if not account_id:
+                                continue
+                            for transaction in transactions_by_account.get(account_id, []):
+                                transaction_id = str(transaction.get('id') or '').strip()
+                                if not transaction_id:
+                                    continue
+                                db().execute(
+                                    """INSERT INTO pluggy_transactions(
+                                         transaction_id,item_id,account_id,transaction_date,description,
+                                         amount,direction,status,raw_json,updated_at
+                                       ) VALUES(?,?,?,?,?,?,?,?,?,?)
+                                       ON CONFLICT(transaction_id) DO UPDATE SET
+                                         item_id=excluded.item_id,account_id=excluded.account_id,
+                                         transaction_date=excluded.transaction_date,description=excluded.description,
+                                         amount=excluded.amount,direction=excluded.direction,status=excluded.status,
+                                         raw_json=excluded.raw_json,updated_at=excluded.updated_at""",
+                                    (transaction_id,item_id,account_id,
+                                     _pluggy_date(transaction.get('date')),
+                                     str(transaction.get('description') or transaction.get('descriptionRaw') or ''),
+                                     float(transaction.get('amount') or 0),
+                                     str(transaction.get('type') or ''),
+                                     str(transaction.get('status') or ''),
+                                     json.dumps(transaction,ensure_ascii=False),now_text)
+                                )
+                        db().commit()
             investments = _pluggy_results('/investments', {'itemId':item_id})
             summary['items'] += 1
             connector = item.get('connector') or {}
