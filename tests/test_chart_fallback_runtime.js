@@ -147,7 +147,7 @@ const combinedTooltipChart = new window.Chart(combinedTooltipCanvas, {
     plugins: { tooltip: { mode: 'index', sort: (a,b) => b.datasetIndex-a.datasetIndex,
       callbacks: { title: items => items[0].label,
         label: context => Number(context.raw||0)>0 ? `${context.dataset.label}: R$ ${context.raw.toFixed(2)}` : null,
-        footer: items => `Total: R$ ${items.reduce((sum,item)=>sum+Number(item.raw||0),0).toFixed(2)}` } }
+        footer: items => { const received=Number(items.find(item=>item.datasetIndex===0)?.raw||0), upcoming=Number(items.find(item=>item.datasetIndex===1)?.raw||0); return received>0&&upcoming>0 ? `Total: R$ ${(received+upcoming).toFixed(2)}` : ''; } } }
     },
   },
 });
@@ -170,12 +170,12 @@ assert.ok(mixedTooltip.includes('Total: R$ 105.50'), 'mixed tooltip should show 
 const receivedOnlyTooltip = hoverMonthlyTooltip(1, 0);
 assert.ok(receivedOnlyTooltip.includes('Proventos recebidos: R$ 106.55'), 'received-only months should show received income');
 assert.ok(!receivedOnlyTooltip.includes('Proventos a receber:'), 'received-only months should hide the zero upcoming series');
-assert.ok(receivedOnlyTooltip.includes('Total: R$ 106.55'), 'received-only tooltip should keep the correct total');
+assert.ok(!receivedOnlyTooltip.includes('Total:'), 'received-only tooltip should not repeat its value as a total');
 
 const upcomingOnlyTooltip = hoverMonthlyTooltip(2, 1);
 assert.ok(upcomingOnlyTooltip.includes('Proventos a receber: R$ 118.86'), 'upcoming-only months should show upcoming income');
 assert.ok(!upcomingOnlyTooltip.includes('Proventos recebidos:'), 'upcoming-only months should hide the zero received series');
-assert.ok(upcomingOnlyTooltip.includes('Total: R$ 118.86'), 'upcoming-only tooltip should keep the correct total');
+assert.ok(!upcomingOnlyTooltip.includes('Total:'), 'upcoming-only tooltip should not repeat its value as a total');
 assert.strictEqual(combinedTooltipChart._hoverIndex, 2, 'index-mode hover should mark the whole monthly column as active');
 combinedTooltipCanvas._handlers.mouseleave();
 assert.strictEqual(combinedTooltipChart._hoverIndex, undefined, 'leaving the chart should clear whole-column hover state');
