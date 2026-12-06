@@ -15084,4 +15084,228 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  width:14px!important;height:14px!important;
 }
 </style>
+
+<style id="v7-0-38-responsive-table-layout">
+/* v7.0.38: tabelas comuns viram cartões no celular; tabelas matriciais preservam rolagem própria. */
+@media (max-width: 760px) {
+  .tablewrap[data-mobile-table-layout="cards"] {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    border-radius: 0 !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    table-layout: fixed !important;
+    border-collapse: separate !important;
+    border-spacing: 0 !important;
+    white-space: normal !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > thead {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0,0,0,0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) !important;
+    gap: 9px !important;
+    width: 100% !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr {
+    display: grid !important;
+    grid-template-columns: minmax(0,1fr) !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 3px 11px !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 10px !important;
+    background: var(--panel2,var(--panel)) !important;
+    box-shadow: 0 2px 8px #00000012 !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td {
+    display: grid !important;
+    grid-template-columns: minmax(88px,.78fr) minmax(0,1.22fr) !important;
+    align-items: start !important;
+    gap: 10px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 8px 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--line) !important;
+    background: transparent !important;
+    color: var(--text) !important;
+    font-size: 12px !important;
+    line-height: 1.4 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+    text-align: right !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td::before {
+    content: attr(data-label);
+    display: block !important;
+    min-width: 0 !important;
+    color: var(--muted) !important;
+    font-size: 10px !important;
+    font-weight: 650 !important;
+    line-height: 1.35 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    text-align: left !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td[data-mobile-title] {
+    display: block !important;
+    padding: 10px 0 !important;
+    border-bottom: 1px solid var(--line) !important;
+    color: var(--text) !important;
+    font-size: 13px !important;
+    font-weight: 750 !important;
+    line-height: 1.35 !important;
+    text-align: left !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td[data-mobile-title]::before {
+    display: none !important;
+    content: none !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td:last-child {
+    border-bottom: 0 !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td[colspan] {
+    display: block !important;
+    text-align: center !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td[colspan]::before {
+    display: none !important;
+    content: none !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] td button,
+  .tablewrap table.data[data-mobile-layout="cards"] td .ghost,
+  .tablewrap table.data[data-mobile-layout="cards"] td .pillbtn {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    height: auto !important;
+    padding: 6px 8px !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  /* Matrizes anuais e posições com muitas métricas continuam em faixas deslizáveis. */
+  .tablewrap[data-mobile-table-layout="scroll"],
+  .tablewrap:has(> table.data[data-mobile-layout="scroll"]) {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch !important;
+    overscroll-behavior-x: contain !important;
+    scrollbar-width: thin;
+  }
+  .tablewrap table.data[data-mobile-layout="scroll"] {
+    display: table !important;
+    width: max-content !important;
+    min-width: 760px !important;
+    max-width: none !important;
+    table-layout: auto !important;
+    white-space: nowrap !important;
+  }
+  .tablewrap table.data[data-mobile-layout="scroll"] th:first-child,
+  .tablewrap table.data[data-mobile-layout="scroll"] td:first-child {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 2 !important;
+    background: var(--panel) !important;
+    box-shadow: 5px 0 8px -7px #000b !important;
+  }
+  .tablewrap table.data[data-mobile-layout="scroll"] th:first-child { z-index: 3 !important; }
+}
+@media (max-width: 420px) {
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr { padding-left: 9px !important; padding-right: 9px !important; }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td {
+    grid-template-columns: minmax(76px,.72fr) minmax(0,1.28fr) !important;
+    gap: 8px !important;
+    font-size: 11px !important;
+  }
+  .tablewrap table.data[data-mobile-layout="cards"] > tbody > tr > td::before { font-size: 9px !important; }
+}
+</style>
+<script id="v7-0-38-responsive-table-layout">
+(function(){
+ 'use strict';
+ const TABLE_SELECTOR='table.data';
+ let scheduled=false;
+ function cleanHeader(value){
+  return String(value||'').replace(/[▲▼↕⇅]/g,'').replace(/\\s+/g,' ').trim();
+ }
+ function ensureTableWrap(table){
+  let wrap=table.closest('.tablewrap');
+  if(wrap)return wrap;
+  const parent=table.parentElement;
+  if(!parent)return null;
+  wrap=document.createElement('div');
+  wrap.className='tablewrap responsive-table-wrap';
+  parent.insertBefore(wrap,table);
+  wrap.appendChild(table);
+  return wrap;
+ }
+ function decorateTable(table){
+  const wrap=ensureTableWrap(table);
+  if(!wrap)return;
+  const headerRow=table.querySelector('thead tr:last-child');
+  const headers=headerRow?Array.from(headerRow.querySelectorAll('th')).map((th,index)=>cleanHeader(th.textContent)|| (index===0?'Ativo':`Campo ${index+1}`)):[];
+  const bodyRows=Array.from(table.querySelectorAll('tbody tr'));
+  const dataColumnCount=Math.max(headers.length,...bodyRows.map(row=>Array.from(row.querySelectorAll(':scope > td')).reduce((count,cell)=>count+Math.max(1,Number(cell.colSpan)||1),0)),0);
+  const wide=dataColumnCount>=11||table.classList.contains('proportional-assets-table')||table.hasAttribute('data-mobile-table-scroll');
+  const layout=wide?'scroll':'cards';
+  table.setAttribute('data-mobile-layout',layout);
+  wrap.setAttribute('data-mobile-table-layout',layout);
+  bodyRows.forEach(row=>{
+   const cells=Array.from(row.querySelectorAll(':scope > td'));
+   if(!cells.length)return;
+   if(cells.length===1&&cells[0].hasAttribute('colspan'))return;
+   let column=0;
+   cells.forEach((cell,index)=>{
+    const span=Math.max(1,Number(cell.colSpan)||1);
+    if(!cell.hasAttribute('colspan')&&!cell.hasAttribute('data-label')){
+     cell.setAttribute('data-label',headers[column]|| (column===cells.length-1?'Ações':`Campo ${column+1}`));
+    }
+    if(index===0)cell.setAttribute('data-mobile-title','true');
+    column+=span;
+   });
+  });
+ }
+ function decorateAllTables(){
+  scheduled=false;
+  document.querySelectorAll(TABLE_SELECTOR).forEach(decorateTable);
+ }
+ function scheduleDecoration(){
+  if(scheduled)return;
+  scheduled=true;
+  if(typeof window.requestAnimationFrame==='function')window.requestAnimationFrame(decorateAllTables);
+  else window.setTimeout(decorateAllTables,0);
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scheduleDecoration,{once:true});
+ else scheduleDecoration();
+ if(typeof window.MutationObserver==='function'&&document.body){
+  const observer=new window.MutationObserver(scheduleDecoration);
+  observer.observe(document.body,{childList:true,subtree:true});
+ }
+})();
+</script>
 </body></html>
