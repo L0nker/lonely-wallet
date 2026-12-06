@@ -4651,7 +4651,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  <div class="modal profit-positions-modal">
   <div class="modalhead"><h2>Posições no lucro</h2><button class="close" onclick="closeProfitPositionsModal()">×</button></div>
   <div class="opportunity-note">ⓘ <span>Consideramos a rentabilidade total, incluindo proventos. Renda fixa e ativos sem cotação atual são excluídos.</span></div>
-  <div class="profit-filter"><button type="button" id="profitWinnersTab" class="active" onclick="setProfitPositionsFilter('lucro')">No lucro ▲</button><button type="button" id="profitLosersTab" onclick="setProfitPositionsFilter('prejuizo')">No prejuízo ▼</button></div>
+  <div class="profit-filter"><button type="button" id="profitWinnersTab" class="active" onclick="setProfitPositionsFilter('lucro')">No lucro <span class="profit-position-arrow positive" aria-hidden="true">▲</span></button><button type="button" id="profitLosersTab" onclick="setProfitPositionsFilter('prejuizo')">No prejuízo <span class="profit-position-arrow negative" aria-hidden="true">▼</span></button></div>
   <div class="tablewrap"><table class="data profit-positions-table"><thead><tr><th>Ativo</th><th>P/VP</th><th>Valor</th><th>Variação</th><th>Rentabilidade</th></tr></thead><tbody id="profitPositionsRows"></tbody></table></div>
   <div id="profitPositionsPagination" class="opportunity-pagination"></div>
  </div>
@@ -14195,25 +14195,57 @@ body.lw-theme-transition *::after {
 </style>
 
 <style id="v7-0-37-remove-action-red">
-/* Ações destrutivas: todos os controles Remover usam o mesmo vermelho nos dois temas. */
+/* Ações Remover no mesmo tom vinho do botão Excluir instalação e conta Master. */
 html body button.lw-remove-action,
 html body .pluggy-manager-inline .pluggy-manager-dialog button.lw-remove-action,
 html body.light-theme .pluggy-manager-inline .pluggy-manager-dialog button.lw-remove-action {
-  background:#dc2626!important;
-  border-color:#b91c1c!important;
+  background:#852d43!important;
+  border-color:#a7435a!important;
   color:#fff!important;
-  font-weight:650!important;
+  font-weight:700!important;
 }
 html body button.lw-remove-action:hover,
 html body .pluggy-manager-inline .pluggy-manager-dialog button.lw-remove-action:hover,
 html body.light-theme .pluggy-manager-inline .pluggy-manager-dialog button.lw-remove-action:hover {
-  background:#b91c1c!important;
-  border-color:#991b1b!important;
+  background:#9d344d!important;
+  border-color:#a7435a!important;
   color:#fff!important;
 }
 html body button.lw-remove-action:focus-visible {
-  outline:2px solid #fca5a5!important;
+  outline:2px solid #a7435a!important;
   outline-offset:2px!important;
+}
+</style>
+<style id="v7-0-37-security-danger-badge-and-profit-modal-arrows">
+/* Etiqueta de ação irreversível no formato compacto dos status de integração. */
+#page-seguranca .security-delete-zone .danger-badge,
+body.light-theme #page-seguranca .security-delete-zone .danger-badge {
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:4px 8px!important;
+  border:1px solid #a7435a!important;
+  border-radius:999px!important;
+  background:#852d43!important;
+  color:#fff!important;
+  font-size:10px!important;
+  font-weight:650!important;
+  line-height:1.2!important;
+  white-space:nowrap!important;
+  user-select:none!important;
+}
+/* Setas do popup Posições no lucro/prejuízo com cores semânticas. */
+.profit-positions-modal .profit-filter .profit-position-arrow.positive {
+  color:var(--green)!important;
+}
+.profit-positions-modal .profit-filter .profit-position-arrow.negative {
+  color:var(--red)!important;
+}
+.profit-positions-modal .profit-filter .profit-position-arrow {
+  display:inline-block;
+  margin-left:3px;
+  line-height:1;
+  vertical-align:baseline;
 }
 </style>
 
