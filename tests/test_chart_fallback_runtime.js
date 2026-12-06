@@ -138,27 +138,45 @@ assert.strictEqual(tooltipElements.length, 0, 'tooltip should hide when pointer 
 const combinedTooltipCanvas = canvas('combined-tooltip-chart');
 const combinedTooltipChart = new window.Chart(combinedTooltipCanvas, {
   type: 'bar',
-  data: { labels: ['11/2026'], datasets: [
-    { label: 'Proventos recebidos', data: [58.90], backgroundColor: '#477bd0' },
-    { label: 'Proventos a receber', data: [46.60], backgroundColor: '#b9c9e8' },
+  data: { labels: ['10/2026', '11/2026', '12/2026'], datasets: [
+    { label: 'Proventos recebidos', data: [58.90, 106.55, 0], backgroundColor: '#477bd0' },
+    { label: 'Proventos a receber', data: [46.60, 0, 118.86], backgroundColor: '#b9c9e8' },
   ] },
   options: {
     animation: false, interaction: { mode: 'index', intersect: false },
     plugins: { tooltip: { mode: 'index', sort: (a,b) => b.datasetIndex-a.datasetIndex,
       callbacks: { title: items => items[0].label,
-        label: context => `${context.dataset.label}: R$ ${context.raw.toFixed(2)}`,
+        label: context => Number(context.raw||0)>0 ? `${context.dataset.label}: R$ ${context.raw.toFixed(2)}` : null,
         footer: items => `Total: R$ ${items.reduce((sum,item)=>sum+Number(item.raw||0),0).toFixed(2)}` } }
     },
   },
 });
 flushAnimations();
-const receivedSegment = combinedTooltipChart._hits.find(hit => hit.datasetIndex === 0);
-combinedTooltipCanvas._handlers.mousemove({ clientX: receivedSegment.x + 2, clientY: receivedSegment.y + Math.max(2, receivedSegment.height / 2) });
-assert.ok(tooltipElements[0].textContent.includes('11/2026'), 'index-mode tooltip should show the month title');
-assert.ok(tooltipElements[0].textContent.includes('Proventos a receber: R$ 46.60'), 'index-mode tooltip should include the pending stack segment first');
-assert.ok(tooltipElements[0].textContent.includes('Proventos recebidos: R$ 58.90'), 'index-mode tooltip should include received amount');
-assert.ok(tooltipElements[0].textContent.includes('Total: R$ 105.50'), 'index-mode tooltip should show combined monthly total');
-assert.strictEqual(combinedTooltipChart._hoverIndex, 0, 'index-mode hover should mark the whole monthly column as active');
+function hoverMonthlyTooltip(index, datasetIndex) {
+  const segment = combinedTooltipChart._hits.find(hit => hit.index === index && hit.datasetIndex === datasetIndex);
+  assert.ok(segment, `month index ${index} should have a hit target for dataset ${datasetIndex}`);
+  combinedTooltipCanvas._handlers.mousemove({
+    clientX: segment.x + Math.max(2, segment.width / 2),
+    clientY: segment.y + Math.max(2, segment.height / 2),
+  });
+  return tooltipElements[0].textContent;
+}
+const mixedTooltip = hoverMonthlyTooltip(0, 0);
+assert.ok(mixedTooltip.includes('10/2026'), 'index-mode tooltip should show the month title');
+assert.ok(mixedTooltip.includes('Proventos a receber: R$ 46.60'), 'months with both categories should show upcoming income');
+assert.ok(mixedTooltip.includes('Proventos recebidos: R$ 58.90'), 'months with both categories should show received income');
+assert.ok(mixedTooltip.includes('Total: R$ 105.50'), 'mixed tooltip should show the combined monthly total');
+
+const receivedOnlyTooltip = hoverMonthlyTooltip(1, 0);
+assert.ok(receivedOnlyTooltip.includes('Proventos recebidos: R$ 106.55'), 'received-only months should show received income');
+assert.ok(!receivedOnlyTooltip.includes('Proventos a receber:'), 'received-only months should hide the zero upcoming series');
+assert.ok(receivedOnlyTooltip.includes('Total: R$ 106.55'), 'received-only tooltip should keep the correct total');
+
+const upcomingOnlyTooltip = hoverMonthlyTooltip(2, 1);
+assert.ok(upcomingOnlyTooltip.includes('Proventos a receber: R$ 118.86'), 'upcoming-only months should show upcoming income');
+assert.ok(!upcomingOnlyTooltip.includes('Proventos recebidos:'), 'upcoming-only months should hide the zero received series');
+assert.ok(upcomingOnlyTooltip.includes('Total: R$ 118.86'), 'upcoming-only tooltip should keep the correct total');
+assert.strictEqual(combinedTooltipChart._hoverIndex, 2, 'index-mode hover should mark the whole monthly column as active');
 combinedTooltipCanvas._handlers.mouseleave();
 assert.strictEqual(combinedTooltipChart._hoverIndex, undefined, 'leaving the chart should clear whole-column hover state');
 
