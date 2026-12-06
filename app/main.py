@@ -5399,6 +5399,12 @@ def pluggy_dashboard():
             raw = {}
         item = item_map.get(str(row['item_id']), {})
         metadata = raw.get('creditCardMetadata') if isinstance(raw.get('creditCardMetadata'), dict) else {}
+        category_value = raw.get('category') or raw.get('operationType') or 'Sem categoria'
+        if isinstance(category_value, dict):
+            category_value = category_value.get('name') or category_value.get('description') or category_value.get('label') or 'Sem categoria'
+        elif isinstance(category_value, (list, tuple)):
+            category_value = ', '.join(str(value) for value in category_value if value is not None) or 'Sem categoria'
+        category_text = str(category_value)[:120]
         transactions.append({
             'transaction_id': row['transaction_id'],
             'item_id': row['item_id'],
@@ -5413,7 +5419,7 @@ def pluggy_dashboard():
             'amount': float(row['amount'] or 0),
             'direction': row['direction'],
             'status': row['status'],
-            'category': raw.get('category') or raw.get('operationType') or 'Sem categoria',
+            'category': category_text,
             'installment_number': metadata.get('installmentNumber'),
             'total_installments': metadata.get('totalInstallments')
         })
