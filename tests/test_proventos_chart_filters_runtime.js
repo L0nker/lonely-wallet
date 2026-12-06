@@ -68,6 +68,8 @@ assert.equal(context.isFixedIncomeProventoType('Ações'), false);
 
 assert.match(renderer, /const chartRows=filterProventoRowsByAsset\(rows,selectedType,selectedAsset\);/,
   'the evolution chart must derive its rows from the selected type and asset');
+assert.ok(renderer.includes("label:ctx=>Number(ctx.raw||0)>0?`${ctx.dataset.label}: ${brl(ctx.raw)}`:null"),
+  "the evolution chart tooltip must hide zero-value categories and show only positive received/upcoming series");
 assert.match(renderer, /const allChartRows=chartRows\.filter\(x=>\{/,
   'the evolution chart must aggregate the filtered chart rows, not the unfiltered page rows');
 assert.match(renderer, /const typeMap=new Map\(\);\s*rows\.forEach\(x=>\{/,
