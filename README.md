@@ -91,9 +91,9 @@ Formulários passam a uma coluna. Diálogos abrem próximos à parte inferior da
 
 A revisão responsiva não substitui um aplicativo Android/iOS nativo. A interface mobile é a mesma aplicação web, ligada ao mesmo servidor e aos mesmos dados.
 
-## Aplicativo Android com Tailscale integrado
+## Lonely Wallet Connected para Android
 
-O **Lonely Wallet Android v7.0.42** é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
+O **Lonely Wallet Connected v7.0.42** é o cliente Android conectado complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
 
 - **Guia de instalação e configuração:** [android/README.md](android/README.md)
 - Cliente Tailscale `tsnet` integrado ao APK. Não é necessário instalar o app Tailscale separadamente no celular.
@@ -114,6 +114,19 @@ O **Lonely Wallet Android v7.0.42** é um cliente nativo complementar que abre a
 5. No primeiro uso, informe o IP do seu próprio servidor, escolha se deseja ativar a entrada automática e autorize o novo dispositivo no navegador quando solicitado.
 
 O repositório não deve conter IP privado, auth key, senha ou credencial administrativa da Tailnet. Não exponha a porta HTTP 8085 diretamente à internet; use as ACLs/grants da Tailnet para limitar o acesso.
+
+
+## Lonely Wallet Native para Android
+
+A edição **Lonely Wallet Native** é um aplicativo Android independente, separado do Connected. O banco Room/SQLite fica no armazenamento privado do aparelho; não exige servidor Docker, IP, Tailscale ou login remoto para registrar e consultar os dados locais.
+
+- **Projeto-fonte:** [android-native/](android-native/)
+- **Guia e estado do desenvolvimento:** [android-native/README.md](android-native/README.md)
+- **Application ID:** `com.lonelywallet.nativeapp`
+- **Versão inicial em desenvolvimento:** `1.0.0-alpha.1`
+- Ativos, operações, posições e proventos armazenados localmente.
+- Compras, vendas, preço médio, validação de venda e cotações manuais calculados no aparelho.
+- A edição Native ainda está em desenvolvimento e não substitui a Connected até concluir importação B3, backup/restauração, PIN local, cotações opcionais e os demais módulos da carteira.
 
 ## Sobre o projeto
 
