@@ -122,16 +122,16 @@ assert.equal(paidOnly.upcomingValue, 0);
 assert.equal(dueOnly.receivedValue, 0);
 assert.equal(dueOnly.upcomingValue, 20);
 assert.equal(
-  distributionContext.getProvDistributionItemTooltip(paidAndDue, 65),
-  'Recebido + a receber: R$ 10,00 + R$ 5,00 = R$ 15,00 · 23,1%',
+  distributionContext.getProvDistributionItemTooltip(paidAndDue),
+  'Recebido + a receber: R$ 10,00 + R$ 5,00 = R$ 15,00',
 );
 assert.equal(
-  distributionContext.getProvDistributionItemTooltip(paidOnly, 65),
-  'Recebido: R$ 30,00 · 46,2%',
+  distributionContext.getProvDistributionItemTooltip(paidOnly),
+  'Recebido: R$ 30,00',
 );
 assert.equal(
-  distributionContext.getProvDistributionItemTooltip(dueOnly, 65),
-  'A receber: R$ 20,00 · 30,8%',
+  distributionContext.getProvDistributionItemTooltip(dueOnly),
+  'A receber: R$ 20,00',
 );
 const types = distributionContext.provDistributionData.tipo;
 const equities = types.find(item => item.name === 'acao');

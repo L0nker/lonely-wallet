@@ -6752,16 +6752,13 @@ function openProvDistributionModal(){
  back.style.display='flex';setProvDistributionMode(provDistributionMode||'ativo');
 }
 function closeProvDistributionModal(){const back=document.getElementById('provDistributionBack');if(back)back.style.display='none';}
-function getProvDistributionItemTooltip(item,total){
+function getProvDistributionItemTooltip(item){
  const received=Number(item?.receivedValue||0),upcoming=Number(item?.upcomingValue||0);
  const combined=Number((received+upcoming).toFixed(2));
- let description;
- if(received>0&&upcoming>0)description='Recebido + a receber: '+brl(received)+' + '+brl(upcoming)+' = '+brl(combined);
- else if(received>0)description='Recebido: '+brl(received);
- else if(upcoming>0)description='A receber: '+brl(upcoming);
- else description='Total: '+brl(Number(item?.value||0));
- const share=total>0?Number(item?.value||0)/total*100:0;
- return description+' · '+pct(share);
+ if(received>0&&upcoming>0)return 'Recebido + a receber: '+brl(received)+' + '+brl(upcoming)+' = '+brl(combined);
+ if(received>0)return 'Recebido: '+brl(received);
+ if(upcoming>0)return 'A receber: '+brl(upcoming);
+ return 'Total: '+brl(Number(item?.value||0));
 }
 function setProvDistributionMode(mode){
  provDistributionMode=mode==='tipo'?'tipo':'ativo';
@@ -6776,7 +6773,7 @@ function setProvDistributionMode(mode){
   const typeKey=categoryKeyFromName(item.name)||item.name;
   const displayName=provDistributionMode==='tipo'?(labels[typeKey]||item.name):item.name;
   const assetLogo=provDistributionMode==='ativo'?assetLogoMarkup(item.name,item.type||'outros') : '';
-  const tooltipText=getProvDistributionItemTooltip(item,total);
+  const tooltipText=getProvDistributionItemTooltip(item);
   return `<div class="prov-distribution-item" data-hint="${escapeHTML(tooltipText)}" aria-label="${escapeHTML(tooltipText)}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()"><span class="prov-distribution-item-name"><i style="background:${item.color}"></i>${assetLogo}<span class="prov-distribution-label">${escapeHTML(displayName)}</span></span><b>${pct(total?item.value/total*100:0)}</b></div>`;
  }).join(''):`<div class="empty">Nenhum provento ${provDistributionStatus==='A receber'?'previsto':provDistributionStatus==='Consolidado'?'recebido ou previsto':'recebido'} no período.</div>`;
  chart('provDistributionDetailChart','doughnut',{labels:items.map(x=>provDistributionMode==='tipo'?(labels[categoryKeyFromName(x.name)||x.name]||x.name):x.name),datasets:[{data:items.map(x=>Number(x.value||0)),backgroundColor:items.map(x=>x.color),borderWidth:0}]},{cutout:'48%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)} · ${pct(total?(Number(ctx.raw)||0)/total*100:0)}`}}}});
