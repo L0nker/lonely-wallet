@@ -54,3 +54,30 @@ def test_release_version_and_financial_cache_contract_are_consistent():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     assert f'version: "{version}"' in compose
     assert f'v={version}' in compose
+
+
+def test_all_mobile_tables_use_labeled_cards_or_internal_wide_scrollers():
+    style_start = HTML.index('<style id="v7-0-38-responsive-table-layout">')
+    style_end = HTML.index("</style>", style_start)
+    responsive_css = HTML[style_start:style_end]
+
+    assert '.tablewrap[data-mobile-table-layout="cards"]' in responsive_css
+    assert 'td::before' in responsive_css
+    assert 'content: attr(data-label)' in responsive_css
+    assert 'td[data-mobile-title]' in responsive_css
+    assert '.tablewrap[data-mobile-table-layout="scroll"]' in responsive_css
+    assert 'position: sticky !important' in responsive_css
+    assert '@media (max-width: 760px)' in responsive_css
+
+    runtime_start = HTML.index('<script id="v7-0-38-responsive-table-layout">')
+    runtime_end = HTML.index("</script>", runtime_start)
+    runtime = HTML[runtime_start:runtime_end]
+    assert "document.querySelectorAll(TABLE_SELECTOR)" in runtime
+    assert "table.closest('.tablewrap')" in runtime
+    assert "data-mobile-layout',layout" in runtime
+    assert "data-mobile-table-layout',layout" in runtime
+    assert "headers[column]" in runtime
+    assert "MutationObserver" in runtime
+    assert "dataColumnCount>=11" in runtime
+    assert "proportional-assets-table" in runtime
+
