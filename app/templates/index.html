@@ -8063,9 +8063,11 @@ async function loadPluggyAutoSyncSettings(){
   }
   window.pluggyDashboardEnabled=settings.dashboard_enabled===true;
   window.pluggyDashboardSettingsLoaded=true;
+  pluggyAutoSyncSettingsLoaded=true;
  }catch(error){
   window.pluggyDashboardEnabled=false;
   window.pluggyDashboardSettingsLoaded=true;
+  pluggyAutoSyncSettingsLoaded=true;
   console.warn('Não foi possível carregar as configurações salvas da Pluggy:',error);
  }
  if(select)select.value=String(pluggyAutoSyncIntervalMinutes);
@@ -9128,7 +9130,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  if(name==='meu-pluggy'&&requestedMarketTab&&requestedMarketTab!=='overview')canonicalUrl+='&tab='+encodeURIComponent(requestedMarketTab);
  if(historyMode==='push'){
   if(window.location.pathname+window.location.search!==canonicalUrl)window.history.pushState({page:name,tab:requestedMarketTab||'overview'},'',canonicalUrl);
- }else if(requestedName!==name || legacyCalculatorRoute || legacyApiRoute || requestedName==='configuracoes' || legacyMarketPageTabs[requestedName]){
+ }else if(historyMode==='replace' || requestedName!==name || legacyCalculatorRoute || legacyApiRoute || requestedName==='configuracoes' || legacyMarketPageTabs[requestedName]){
   window.history.replaceState({page:name,tab:requestedMarketTab||'overview'},'',canonicalUrl);
  }
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();
