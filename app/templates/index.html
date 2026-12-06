@@ -4433,6 +4433,34 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
  }
 }
 </style>
+<style id="v7-0-49-mobile-pagination-standard">
+.pagination-desktop-controls{display:contents}
+.pagination-mobile-controls{display:none!important}
+@media(max-width:650px){
+ .summary-assets-pagination,.operation-group-pagination,.my-prov-pagination,.opportunity-pagination,.modal-pagination,.prov-group-pagination{
+  display:flex!important;flex-flow:row nowrap!important;align-items:center!important;justify-content:center!important;gap:0!important;
+  width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;
+  padding:8px 4px!important;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+ }
+ .summary-assets-pagination::-webkit-scrollbar,.operation-group-pagination::-webkit-scrollbar,.my-prov-pagination::-webkit-scrollbar,.opportunity-pagination::-webkit-scrollbar,.modal-pagination::-webkit-scrollbar,.prov-group-pagination::-webkit-scrollbar{display:none}
+ .pagination-desktop-controls{display:none!important}
+ .pagination-mobile-controls{display:flex!important;flex:0 0 auto;align-items:center;justify-content:center;gap:3px;width:max-content;min-width:100%;white-space:nowrap;}
+ .pagination-mobile-controls button{
+  display:inline-flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:center!important;
+  min-width:26px!important;min-height:26px!important;height:26px!important;padding:3px 6px!important;
+  border:1px solid var(--line)!important;border-radius:4px!important;background:transparent!important;
+  color:var(--text)!important;font:inherit!important;font-size:10px!important;line-height:1!important;white-space:nowrap;
+ }
+ .pagination-mobile-controls .pagination-prev,.pagination-mobile-controls .pagination-next{
+  min-width:0!important;padding:3px 4px!important;border-color:transparent!important;
+  color:var(--muted)!important;font-size:9px!important;font-weight:500!important;
+ }
+ .pagination-mobile-controls .pagination-page.active{border-color:var(--blue)!important;background:var(--panel2)!important;color:var(--text)!important;font-weight:750!important;}
+ .pagination-mobile-controls button:disabled{opacity:.45!important;cursor:default!important;}
+ .pagination-mobile-controls .page-ellipsis{flex:0 0 auto;margin:0!important;padding:0 1px;color:var(--muted)!important;font-size:10px!important;}
+ .pagination-mobile-controls .page-info{flex:0 0 auto;margin:0 0 0 3px!important;padding:0 0 0 2px;color:var(--muted)!important;font-size:9px!important;line-height:1!important;white-space:nowrap;}
+}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -5529,7 +5557,20 @@ function sortCategoryItems(items,category,totalPortfolio){
   return (Number(av)-Number(bv))*multiplier;
  });
 }
-const summaryCategoryPages={};
+function mobilePaginationControlsMarkup(totalPages,currentPage,buildAction){
+ if(Number(totalPages)<=1)return '';
+ const total=Math.max(1,Math.floor(Number(totalPages)||1));
+ const current=Math.min(total,Math.max(1,Math.floor(Number(currentPage)||1)));
+ const candidates=[...new Set([1,current-1,current,current+1,total].filter(n=>n>=1&&n<=total))].sort((a,b)=>a-b);
+ let previous=0;
+ const pageButtons=candidates.map(n=>{
+  const gap=previous&&n-previous>1?'<span class="page-ellipsis" aria-hidden="true">…</span>':'';
+  previous=n;
+  return gap+'<button type="button" class="pagination-page '+(n===current?'active':'')+'" '+(n===current?'aria-current="page"':'')+' onclick=\''+buildAction(n)+'\'>'+n+'</button>';
+ }).join('');
+ return '<span class="pagination-mobile-controls"><button type="button" class="pagination-prev" '+(current===1?'disabled':'')+' onclick=\''+buildAction(current-1)+'\'>Anterior</button>'+pageButtons+'<button type="button" class="pagination-next" '+(current===total?'disabled':'')+' onclick=\''+buildAction(current+1)+'\'>Próximo</button><span class="page-info">Página '+current+' de '+total+'</span></span>';
+}
+const summaryCategoryPages={}
 const SUMMARY_ASSETS_PAGE_SIZE=20;
 function changeSummaryAssetsPage(category,page){summaryCategoryPages[category]=Math.max(1,Number(page)||1);renderPositionGroups(state.itens||[],'summaryGroups',true);}
 function summaryCategoryPagination(category,totalPages,currentPage){
@@ -5537,7 +5578,7 @@ function summaryCategoryPagination(category,totalPages,currentPage){
  const buttons=[...new Set([1,currentPage-1,currentPage,currentPage+1,totalPages].filter(n=>n>=1&&n<=totalPages))].sort((a,b)=>a-b);
  let previous=0;
  const pageButtons=buttons.map(n=>{const gap=previous&&n-previous>1?'<span>…</span>':'';previous=n;return gap+`<button type="button" class="${n===currentPage?'active':''}" ${n===currentPage?'aria-current="page"':''} onclick='changeSummaryAssetsPage(${jsArg(category)},${n})' >${n}</button>`;}).join('');
- return `<nav class="summary-assets-pagination" role="navigation" aria-label="Paginação de ${escapeHTML(labels[category]||category)}"><button type="button" ${currentPage===1?'disabled':''} onclick='changeSummaryAssetsPage(${jsArg(category)},${currentPage-1})' >Anterior</button>${pageButtons}<button type="button" ${currentPage===totalPages?'disabled':''} onclick='changeSummaryAssetsPage(${jsArg(category)},${currentPage+1})' >Próximo</button><span>Página ${currentPage} de ${totalPages}</span></nav>`;
+ return `<nav class="summary-assets-pagination" role="navigation" aria-label="Paginação de ${escapeHTML(labels[category]||category)}"><span class="pagination-desktop-controls"><button type="button" ${currentPage===1?'disabled':''} onclick='changeSummaryAssetsPage(${jsArg(category)},${currentPage-1})' >Anterior</button>${pageButtons}<button type="button" ${currentPage===totalPages?'disabled':''} onclick='changeSummaryAssetsPage(${jsArg(category)},${currentPage+1})' >Próximo</button><span>Página ${currentPage} de ${totalPages}</span></span>${mobilePaginationControlsMarkup(totalPages,currentPage,page=>'changeSummaryAssetsPage('+jsArg(category)+','+page+')')}</nav>`;
 }
 // Ícone de ativo compartilhado entre cards e tabelas, usando a mesma origem visual de Meus ativos.
 function assetLogoMarkup(ticker,type='outros',size='compact',explicitLogo=''){
@@ -6095,7 +6136,7 @@ async function openAssetTransactions(ticker,page=1){
    <div class="tablewrap"><table class="data transaction-modal-table"><thead><tr><th>Tipo de ordem</th><th>Data do lançamento</th><th>Quantidade</th><th>Preço unitário</th><th>Valor total</th><th>Fonte</th><th>Opções</th></tr></thead><tbody>
    ${visible.length?visible.map(op=>`<tr><td><span class="transaction-side ${op.lado==='compra'?'green':'red'}">${op.lado==='compra'?'↻':mobileSafeArrowSvg('up-right','transaction-arrow')} ${op.lado==='compra'?'Compra':'Venda'}</span></td><td>${dateBR(op.data_execucao||op.data)}</td><td>${Number(op.quantidade).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:4})}</td><td>${money(op.preco)}</td><td>${money(Number(op.quantidade)*Number(op.preco)+Number(op.custos||0))}</td><td><span class="source-tag">Manual</span></td><td><button class="icon-action" title="Editar" onclick="editAssetOperation(${Number(op.id)})">♢</button><button class="icon-action danger" title="Excluir" onclick="deleteAssetOperation(${Number(op.id)})">♜</button></td></tr>`).join(''):'<tr><td colspan="7" class="empty">Nenhum lançamento encontrado para este ativo.</td></tr>'}
    </tbody></table></div>
-   ${totalPages>1?`<div class="modal-pagination"><button ${assetTransactionsPage===1?'disabled':''} onclick='openAssetTransactions(${jsArg(ticker)},${assetTransactionsPage-1})'>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button class="${assetTransactionsPage===i+1?'active':''}" onclick='openAssetTransactions(${jsArg(ticker)},${i+1})'>${i+1}</button>`).join('')}<button ${assetTransactionsPage===totalPages?'disabled':''} onclick='openAssetTransactions(${jsArg(ticker)},${assetTransactionsPage+1})'>Próximo</button></div>`:''}`;
+   ${totalPages>1?`<div class="modal-pagination"><span class="pagination-desktop-controls"><button ${assetTransactionsPage===1?'disabled':''} onclick='openAssetTransactions(${jsArg(ticker)},${assetTransactionsPage-1})'>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button class="${assetTransactionsPage===i+1?'active':''}" onclick='openAssetTransactions(${jsArg(ticker)},${i+1})'>${i+1}</button>`).join('')}<button ${assetTransactionsPage===totalPages?'disabled':''} onclick='openAssetTransactions(${jsArg(ticker)},${assetTransactionsPage+1})'>Próximo</button></span>${mobilePaginationControlsMarkup(totalPages,assetTransactionsPage,page=>'openAssetTransactions('+jsArg(ticker)+','+page+')')}</div>`:''}
  }catch(e){document.getElementById('transactionsModalContent').innerHTML='<div class="empty">Não foi possível carregar os lançamentos.</div>';}
 }
 async function deleteAssetOperation(id){
@@ -6159,7 +6200,7 @@ function renderOpportunityModal(){
    <td>${item.allocationNotConfigured?'Não configurada':pct(item.idealPct)}</td>
   </tr>`).join(''):rowEmpty(6,'Nenhuma oportunidade encontrada.');
  document.getElementById('opportunityPagination').innerHTML=totalPages>1
-  ?`<button type="button" onclick="changeOpportunityPage(${opportunityPage-1})" ${opportunityPage===1?'disabled':''}>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button type="button" class="${opportunityPage===i+1?'active':''}" onclick="changeOpportunityPage(${i+1})">${i+1}</button>`).join('')}<button type="button" onclick="changeOpportunityPage(${opportunityPage+1})" ${opportunityPage===totalPages?'disabled':''}>Próximo</button>`
+  ?`<span class="pagination-desktop-controls"><button type="button" onclick="changeOpportunityPage(${opportunityPage-1})" ${opportunityPage===1?'disabled':''}>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button type="button" class="${opportunityPage===i+1?'active':''}" onclick="changeOpportunityPage(${i+1})">${i+1}</button>`).join('')}<button type="button" onclick="changeOpportunityPage(${opportunityPage+1})" ${opportunityPage===totalPages?'disabled':''}>Próximo</button></span>${mobilePaginationControlsMarkup(totalPages,opportunityPage,page=>'changeOpportunityPage('+page+')')}`
   :'';
 }
 function mergeOpportunityPvpCache(payload){
@@ -6249,7 +6290,7 @@ function renderProfitPositionsModal(){
  document.getElementById('profitWinnersTab').classList.toggle('active',profitPositionsFilter==='lucro');
  document.getElementById('profitLosersTab').classList.toggle('active',profitPositionsFilter==='prejuizo');
  document.getElementById('profitPositionsPagination').innerHTML=totalPages>1
-  ?`<button type="button" onclick="changeProfitPositionsPage(${profitPositionsPage-1})" ${profitPositionsPage===1?'disabled':''}>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button type="button" class="${profitPositionsPage===i+1?'active':''}" onclick="changeProfitPositionsPage(${i+1})">${i+1}</button>`).join('')}<button type="button" onclick="changeProfitPositionsPage(${profitPositionsPage+1})" ${profitPositionsPage===totalPages?'disabled':''}>Próximo</button>`:'';
+  ?`<span class="pagination-desktop-controls"><button type="button" onclick="changeProfitPositionsPage(${profitPositionsPage-1})" ${profitPositionsPage===1?'disabled':''}>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button type="button" class="${profitPositionsPage===i+1?'active':''}" onclick="changeProfitPositionsPage(${i+1})">${i+1}</button>`).join('')}<button type="button" onclick="changeProfitPositionsPage(${profitPositionsPage+1})" ${profitPositionsPage===totalPages?'disabled':''}>Próximo</button></span>${mobilePaginationControlsMarkup(totalPages,profitPositionsPage,page=>'changeProfitPositionsPage('+page+')')}`:'';
 }
 async function loadProfitPositionsPvpForCurrentPage(){
  const visible=getProfitPositionRows().slice((profitPositionsPage-1)*5,profitPositionsPage*5);
@@ -6692,7 +6733,7 @@ function renderProventosDashboard(){
   }).join(''):rowEmpty(8,'Nenhum provento encontrado para os filtros selecionados.');
  }
  if(pagination){
-  if(totalPages<=1)pagination.innerHTML='';
+  if(totalPages<=1)pagination.innerHTML='<span class="pagination-desktop-controls">'+''+'</span>'+mobilePaginationControlsMarkup(totalPages,myProvPage,page=>'setMyProvPage('+page+')');
   else{
    let pages=[];
    if(totalPages<=7)pages=Array.from({length:totalPages},(_,i)=>i+1);
@@ -7585,7 +7626,7 @@ function operationGroupPagination(key,totalPages,currentPage){
   const gap=previous&&n-previous>1?'<span class="page-info">…</span>':'';previous=n;
   return gap+`<button type="button" class="${n===currentPage?'active':''}" ${n===currentPage?'aria-current="page"':''} onclick='setOperationGroupPage(${jsArg(encoded)},${n})' >${n}</button>`;
  }).join('');
- return `<nav class="operation-group-pagination" aria-label="Paginação dos lançamentos de ${escapeHTML(labels[key]||key)}"><button type="button" ${currentPage===1?'disabled':''} onclick='setOperationGroupPage(${jsArg(encoded)},${currentPage-1})' >Anterior</button>${pageButtons}<button type="button" ${currentPage===totalPages?'disabled':''} onclick='setOperationGroupPage(${jsArg(encoded)},${currentPage+1})' >Próximo</button><span class="page-info">${rowsCountLabel(totalPages,currentPage)}</span></nav>`;
+ return `<nav class="operation-group-pagination" aria-label="Paginação dos lançamentos de ${escapeHTML(labels[key]||key)}"><span class="pagination-desktop-controls"><button type="button" ${currentPage===1?'disabled':''} onclick='setOperationGroupPage(${jsArg(encoded)},${currentPage-1})' >Anterior</button>${pageButtons}<button type="button" ${currentPage===totalPages?'disabled':''} onclick='setOperationGroupPage(${jsArg(encoded)},${currentPage+1})' >Próximo</button><span class="page-info">${rowsCountLabel(totalPages,currentPage)}</span></span>${mobilePaginationControlsMarkup(totalPages,currentPage,page=>'setOperationGroupPage('+jsArg(encoded)+','+page+')')}</nav>`;
 }
 function rowsCountLabel(totalPages,currentPage){return `Página ${currentPage} de ${totalPages}`;}
 function renderOperationsByType(allOps){
