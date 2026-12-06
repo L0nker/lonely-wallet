@@ -140,3 +140,56 @@ assert.equal(equities.receivedValue, 40);
 assert.equal(equities.upcomingValue, 5);
 
 console.log('OK: distribution popup legend tooltips split paid and upcoming amounts per asset and type.');
+
+
+// The 12-month summary doughnut must include every asset while the text legend
+// intentionally remains limited to the three largest payers.
+const summaryRows = [
+  { ticker: 'PETR4', tipo_ativo: 'acao', data_pagamento: '2026-01-15', valor_total: 100, tipo_evento: 'DIVIDENDO' },
+  { ticker: 'PETR4', tipo_ativo: 'acao', data_pagamento: '2026-12-06', valor_total: 20, tipo_evento: 'JCP' },
+  { ticker: 'HGLG11', tipo_ativo: 'fii', data_pagamento: '2026-06-01', valor_total: 50, tipo_evento: 'RENDIMENTO' },
+  { ticker: 'MXRF11', tipo_ativo: 'fii', data_pagamento: '2026-07-01', valor_total: 30, tipo_evento: 'RENDIMENTO' },
+  { ticker: 'IVVB11', tipo_ativo: 'etf', data_pagamento: '2026-11-01', valor_total: 15, tipo_evento: 'DIVIDENDO' },
+  { ticker: 'OLD4', tipo_ativo: 'acao', data_pagamento: '2025-12-31', valor_total: 90, tipo_evento: 'DIVIDENDO' },
+  { ticker: 'FUT4', tipo_ativo: 'acao', data_pagamento: '2026-12-07', valor_total: 80, tipo_evento: 'DIVIDENDO' },
+  { ticker: 'PETR4', tipo_ativo: 'acao', data_pagamento: '2026-12-01', valor_total: 70, tipo_evento: 'AMORTIZACAO' },
+  // A current fixed-income classification wins over a conflicting provider label.
+  { ticker: 'CDB123', tipo_ativo: 'acao', data_pagamento: '2026-05-12', valor_total: 60, tipo_evento: 'RENDIMENTO' },
+];
+const summaryDistribution = context.buildReceivedProventosDistribution(
+  summaryRows, 'todos', 'todos', new Date('2026-12-06T12:00:00'),
+);
+assert.deepEqual(Array.from(summaryDistribution.names), ['PETR4', 'HGLG11', 'MXRF11', 'IVVB11']);
+assert.deepEqual(Array.from(summaryDistribution.values), [120, 50, 30, 15]);
+assert.equal(summaryDistribution.total, 215);
+const fiiSummaryDistribution = context.buildReceivedProventosDistribution(
+  summaryRows, 'fii', 'todos', new Date('2026-12-06T12:00:00'),
+);
+assert.deepEqual(Array.from(fiiSummaryDistribution.names), ['HGLG11', 'MXRF11']);
+assert.deepEqual(Array.from(fiiSummaryDistribution.values), [50, 30]);
+assert.match(renderer, /chart\('provDistributionChart','doughnut',\{labels:distNames,datasets:\[\{data:distValues/);
+assert.match(renderer, /provDistributionLegend[\s\S]*?distNames\.slice\(0,3\)\.map/);
+
+// Doughnut headers already display the selected ticker/class. Strip the same
+// label from the body line so it is shown exactly once in every circular chart.
+const stripTooltipStart = html.indexOf('function stripRepeatedDoughnutTooltipLabel(');
+const stripTooltipEnd = html.indexOf('\nfunction renderFloatingDoughnutTooltip(', stripTooltipStart);
+assert.ok(stripTooltipStart >= 0 && stripTooltipEnd > stripTooltipStart,
+  'shared doughnut tooltip label normalizer must exist');
+const stripTooltipContext = {};
+vm.createContext(stripTooltipContext);
+vm.runInContext(html.slice(stripTooltipStart, stripTooltipEnd), stripTooltipContext);
+assert.equal(
+  stripTooltipContext.stripRepeatedDoughnutTooltipLabel(['PETR4'], 'PETR4: R$ 72,24'),
+  'R$ 72,24',
+);
+assert.equal(
+  stripTooltipContext.stripRepeatedDoughnutTooltipLabel(['Ações'], 'Ações: 58,13% · R$ 69,14'),
+  '58,13% · R$ 69,14',
+);
+assert.equal(
+  stripTooltipContext.stripRepeatedDoughnutTooltipLabel(['HGLG11'], 'HGLG11 • R$ 10,00'),
+  'HGLG11 • R$ 10,00',
+);
+
+console.log('OK: 12-month doughnut uses all received assets, top-three legend stays compact, and doughnut tooltips do not repeat labels.');
