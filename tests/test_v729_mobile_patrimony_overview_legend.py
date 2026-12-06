@@ -2,7 +2,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
-STYLE_ID = 'v7-0-29-mobile-patrimony-overview-legend'
+STYLE_ID = 'v7-0-37-mobile-patrimony-overview-inline-bars'
 
 
 def responsive_style() -> str:
@@ -11,14 +11,15 @@ def responsive_style() -> str:
     return HTML[start:end]
 
 
-def test_mobile_patrimony_legend_uses_two_columns_then_full_width_bar():
+def test_mobile_patrimony_legend_keeps_name_value_and_bar_on_one_row():
     css = responsive_style()
     assert "@media (max-width: 760px)" in css
     assert "#allocationList .patrimony-class-row" in css
-    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 145px) !important" in css
-    assert "grid-template-rows: auto auto !important" in css
-    assert "grid-column: 1 / -1 !important" in css
-    assert "grid-row: 2 !important" in css
+    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 145px) minmax(56px, 80px) !important" in css
+    assert "grid-template-rows: auto !important" in css
+    assert "grid-column: 3 !important" in css
+    assert "grid-row: 1 !important" in css
+    assert "grid-template-rows: auto auto" not in css
 
 
 def test_patrimony_legend_value_cannot_overlap_name_or_bar():

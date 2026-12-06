@@ -55,11 +55,12 @@ def test_mobile_category_variation_pill_keeps_the_green_red_badge_size():
     assert ".variation-pill.negative{background:rgba(232,91,121,.18);color:#ff7894}" in HTML
 
 
-def test_mobile_patrimony_legend_fix_remains_in_the_v729_release():
-    assert '<style id="v7-0-29-mobile-patrimony-overview-legend">' in HTML
+def test_mobile_patrimony_legend_fix_uses_the_v7037_inline_bar_layout():
+    assert '<style id="v7-0-37-mobile-patrimony-overview-inline-bars">' in HTML
     assert "#allocationList .patrimony-class-row > .bar" in HTML
-    assert "grid-column: 1 / -1 !important" in HTML
-    assert "grid-row: 2 !important" in HTML
+    assert "grid-column: 3 !important" in HTML
+    assert "grid-row: 1 !important" in HTML
+    assert "grid-template-rows: auto auto" not in HTML[HTML.index('<style id="v7-0-37-mobile-patrimony-overview-inline-bars">'):HTML.index("</style>", HTML.index('<style id="v7-0-37-mobile-patrimony-overview-inline-bars">'))]
 
 
 def test_release_version_remains_729():
