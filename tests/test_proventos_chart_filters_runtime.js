@@ -70,6 +70,8 @@ assert.match(renderer, /const chartRows=filterProventoRowsByAsset\(rows,selected
   'the evolution chart must derive its rows from the selected type and asset');
 assert.ok(renderer.includes("label:ctx=>Number(ctx.raw||0)>0?`${ctx.dataset.label}: ${brl(ctx.raw)}`:null"),
   "the evolution chart tooltip must hide zero-value categories and show only positive received/upcoming series");
+assert.ok(renderer.includes("index===undefined||!(Number(got[index]||0)>0&&Number(due[index]||0)>0))return ''"),
+  "the monthly tooltip total must appear only when received and upcoming values are both positive");
 assert.match(renderer, /const allChartRows=chartRows\.filter\(x=>\{/,
   'the evolution chart must aggregate the filtered chart rows, not the unfiltered page rows');
 assert.match(renderer, /const typeMap=new Map\(\);\s*rows\.forEach\(x=>\{/,
