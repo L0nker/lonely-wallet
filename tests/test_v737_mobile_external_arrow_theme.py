@@ -45,3 +45,35 @@ def test_indices_market_tab_uses_svg_arrow_and_preserves_navigation():
     assert '<svg class="market-hub-tab-icon"' in indices
     assert 'stroke="currentColor"' in indices
     assert "↗" not in indices
+
+def test_profitability_and_navigation_arrows_use_vector_icons_on_legacy_android():
+    helper = block_after(
+        HTML,
+        "function mobileSafeArrowSvg",
+        "function renderPositionInsights",
+    )
+    assert 'stroke="currentColor"' in helper
+    assert "'up-right':" in helper
+    assert "'down-right':" in helper
+    assert "'up':" in helper
+    assert "'down':" in helper
+    assert "'horizontal':" in helper
+
+    # These emoji-capable arrow glyphs caused the blue Android fallback tile.
+    for glyph in ("↗", "↘", "↔", "↪"):
+        assert glyph not in HTML
+
+    assert "const arrow=mobileSafeArrowSvg(positive?'up-right':'down-right')" in HTML
+    assert "mobileSafeArrowSvg(Number(i.lucro_pct)>=0?'up-right':'down-right')" in HTML
+    assert "mobileSafeArrowSvg(profitability>=0?'up-right':'down-right')" in HTML
+    assert "const profitabilityArrow=mobileSafeArrowSvg(" in HTML
+    assert "mobileSafeArrowSvg(twelve>=0?'up-right':'down-right')" in HTML
+    assert "mobileSafeArrowSvg(last>=0?'up-right':'down-right')" in HTML
+    assert "mobileSafeArrowSvg(total>=0?'up-right':'down-right')" in HTML
+    assert "mobileSafeArrowSvg('up','position-move-icon')" in HTML
+    assert "mobileSafeArrowSvg('down','position-move-icon')" in HTML
+
+    assert '<svg class="lw-mobile-arrow logout-arrow"' in HTML
+    assert ".lw-mobile-arrow {" in HTML
+    assert "stroke:currentColor!important" in HTML
+
