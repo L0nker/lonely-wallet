@@ -1,24 +1,21 @@
 from pathlib import Path
 
 
-def test_all_paginations_have_the_same_mobile_control_pattern():
+def test_all_pagination_views_use_the_same_proventos_renderer():
     source = Path('app/templates/index.html').read_text(encoding='utf-8')
-    assert 'function mobilePaginationControlsMarkup(totalPages,currentPage,buildAction)' in source
-    assert source.count('mobilePaginationControlsMarkup(totalPages,') == 6
-    assert '.pagination-mobile-controls{display:none!important}' in source
-    assert '.pagination-mobile-controls .pagination-page.active{border-color:var(--blue)!important' in source
-    for selector in (
-        '.summary-assets-pagination',
-        '.operation-group-pagination',
-        '.my-prov-pagination',
-        '.opportunity-pagination',
-        '.modal-pagination',
-    ):
-        assert selector in source
-
-
-def test_mobile_pagination_uses_compact_first_current_and_last_pages():
-    source = Path('app/templates/index.html').read_text(encoding='utf-8')
-    assert '[1,current-1,current,current+1,total]' in source
+    assert 'function paginationControlsMarkup(totalPages,currentPage,buildAction)' in source
+    assert source.count('paginationControlsMarkup(totalPages,') == 7  # declaration + six consumers
+    assert 'pagination-desktop-controls' not in source
+    assert 'pagination-mobile-controls' not in source
+    assert 'class="pagination-controls"' in source
+    assert "pages=[1,2,'…',total]" in source
     assert "Página '+current+' de '+total" in source
-    assert 'pagination-prev' in source and 'pagination-next' in source
+    assert 'Anterior' in source and 'Próximo' in source
+    assert '.pagination-controls .pagination-page.active{background:var(--panel2);border-color:var(--blue)' in source
+
+
+def test_pagination_renderer_is_used_by_all_paged_sections():
+    source = Path('app/templates/index.html').read_text(encoding='utf-8')
+    for key in ('assetTransactionsPage', 'opportunityPage', 'profitPositionsPage', 'myProvPage'):
+        assert f'paginationControlsMarkup(totalPages,{key},' in source
+    assert source.count('paginationControlsMarkup(totalPages,currentPage,') == 3  # declaration + summary + operations
