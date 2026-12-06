@@ -4541,6 +4541,7 @@ def _pluggy_request(method, path, params=None, force_auth=False):
 
 
 def _pluggy_results(path, params=None):
+    """Read page-number endpoints (accounts, bills and legacy investment endpoints)."""
     params = dict(params or {})
     params.setdefault('pageSize', 500)
     page = 1
@@ -4556,6 +4557,27 @@ def _pluggy_results(path, params=None):
             break
         page += 1
     return output
+
+
+def _pluggy_cursor_results(path, params=None, max_pages=100):
+    """Read v2 cursor endpoints without decoding or reconstructing Pluggy cursors."""
+    output = []
+    request_path = str(path)
+    request_params = dict(params or {})
+    for _page in range(max_pages):
+        data = _pluggy_request('GET', request_path, params=request_params or None)
+        rows = data.get('results') or []
+        if not isinstance(rows, list):
+            raise ValueError('Resposta paginada inválida da Pluggy.')
+        output.extend(rows)
+        next_query = data.get('next')
+        if not next_query:
+            return output
+        if not isinstance(next_query, str) or not next_query.startswith('?'):
+            raise ValueError('Cursor de paginação inválido retornado pela Pluggy.')
+        request_path = str(path) + next_query
+        request_params = {}
+    raise RuntimeError('A paginação da Pluggy excedeu o limite de segurança de páginas.')
 
 
 def _pluggy_date(value):
@@ -5184,43 +5206,75 @@ def _pluggy_sync_interval():
     return value if value in (0, 15, 30, 60, 240, 720, 1440) else 240
 
 
+def _pluggy_dashboard_enabled():
+    row = db().execute("SELECT value FROM app_settings WHERE key='pluggy_dashboard_enabled'").fetchone()
+    return bool(row and str(row['value'] or '').strip().lower() in ('1', 'true', 'yes', 'on'))
+
+
 @app.route('/api/pluggy/settings', methods=['GET', 'POST'])
 def pluggy_settings():
     if request.method == 'GET':
-        response = jsonify(interval_minutes=_pluggy_sync_interval())
+        response = jsonify(
+            ok=True,
+            interval_minutes=_pluggy_sync_interval(),
+            dashboard_enabled=_pluggy_dashboard_enabled()
+        )
         response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
         return response
+
     payload = request.get_json(silent=True) or {}
-    try:
-        
-        if 'interval_minutes' not in payload:
-            return json_error('Informe explicitamente interval_minutes.')
-        interval = int(payload.get('interval_minutes'))
-    except (TypeError, ValueError):
-        return json_error('Intervalo inválido.')
-    if interval not in (0, 15, 30, 60, 240, 720, 1440):
-        return json_error('Escolha um intervalo disponível.')
+    if not isinstance(payload, dict) or not any(key in payload for key in ('interval_minutes', 'dashboard_enabled')):
+        return json_error('Informe interval_minutes ou dashboard_enabled.')
+
+    interval = None
+    dashboard_enabled = None
+    if 'interval_minutes' in payload:
+        try:
+            interval = int(payload.get('interval_minutes'))
+        except (TypeError, ValueError):
+            return json_error('Intervalo inválido.')
+        if interval not in (0, 15, 30, 60, 240, 720, 1440):
+            return json_error('Escolha um intervalo disponível.')
+    if 'dashboard_enabled' in payload:
+        if not isinstance(payload.get('dashboard_enabled'), bool):
+            return json_error('O estado do dashboard Meu Pluggy deve ser booleano.')
+        dashboard_enabled = payload['dashboard_enabled']
+
     connection = db()
     try:
         connection.execute('BEGIN IMMEDIATE')
-        connection.execute(
-            "INSERT INTO app_settings(key,value) VALUES('pluggy_sync_interval',?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (str(interval),)
-        )
+        if interval is not None:
+            connection.execute(
+                "INSERT INTO app_settings(key,value) VALUES('pluggy_sync_interval',?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (str(interval),)
+            )
+        if dashboard_enabled is not None:
+            connection.execute(
+                "INSERT INTO app_settings(key,value) VALUES('pluggy_dashboard_enabled',?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                ('1' if dashboard_enabled else '0',)
+            )
         connection.commit()
-        saved = connection.execute(
-            "SELECT value FROM app_settings WHERE key='pluggy_sync_interval'"
-        ).fetchone()
-        saved_interval = int(saved['value']) if saved else None
+        saved_interval = _pluggy_sync_interval()
+        saved_dashboard_enabled = _pluggy_dashboard_enabled()
     except (sqlite3.Error, TypeError, ValueError) as exc:
-        try: connection.rollback()
-        except sqlite3.Error: pass
-        app.logger.exception('Falha ao salvar a frequência de sincronização Pluggy: %s', exc)
-        return json_error('Não foi possível gravar a frequência de sincronização.')
-    if saved_interval != interval:
+        try:
+            connection.rollback()
+        except sqlite3.Error:
+            pass
+        app.logger.exception('Falha ao salvar as configurações da Pluggy: %s', exc)
+        return json_error('Não foi possível salvar as configurações da Pluggy.')
+
+    if interval is not None and saved_interval != interval:
         return json_error('A frequência não foi confirmada no banco de dados.')
-    response = jsonify(ok=True, interval_minutes=saved_interval)
+    if dashboard_enabled is not None and saved_dashboard_enabled is not dashboard_enabled:
+        return json_error('A ativação do Meu Pluggy não foi confirmada no banco de dados.')
+    response = jsonify(
+        ok=True,
+        interval_minutes=saved_interval,
+        dashboard_enabled=saved_dashboard_enabled
+    )
     response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
     return response
 
@@ -5229,6 +5283,8 @@ def pluggy_settings():
 def pluggy_state():
     items = db().execute(
         """SELECT i.*,
+           (SELECT COUNT(*) FROM pluggy_accounts a WHERE a.item_id=i.item_id) AS accounts_count,
+           (SELECT COUNT(*) FROM pluggy_transactions t WHERE t.item_id=i.item_id) AS transactions_count,
            (SELECT COUNT(*) FROM pluggy_investments v WHERE v.item_id=i.item_id) AS investments_count,
            (SELECT COUNT(*) FROM pluggy_investment_transactions vtx WHERE vtx.item_id=i.item_id) AS investment_transactions_count
            FROM pluggy_items i WHERE i.active=1 ORDER BY i.created_at"""
@@ -5239,6 +5295,139 @@ def pluggy_state():
            FROM pluggy_investments ORDER BY name LIMIT 250"""
     ).fetchall()
     return jsonify(items=[dict(row) for row in items], investments=[dict(row) for row in investments])
+
+
+@app.route('/api/pluggy/dashboard', methods=['GET'])
+def pluggy_dashboard():
+    if not _pluggy_dashboard_enabled():
+        response = jsonify(enabled=False, items=[], accounts=[], investments=[], transactions=[])
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+        return response
+
+    items = db().execute(
+        """SELECT item_id,label,connector_name,status,last_synced_at
+           FROM pluggy_items WHERE active=1 ORDER BY created_at"""
+    ).fetchall()
+    item_map = {str(row['item_id']): dict(row) for row in items}
+
+    account_rows = db().execute(
+        """SELECT a.* FROM pluggy_accounts a
+           INNER JOIN pluggy_items i ON i.item_id=a.item_id
+           WHERE i.active=1 ORDER BY i.created_at,a.name"""
+    ).fetchall()
+    accounts = []
+    for row in account_rows:
+        try:
+            raw = json.loads(row['raw_json'] or '{}')
+        except (TypeError, ValueError):
+            raw = {}
+        item = item_map.get(str(row['item_id']), {})
+        bank_data = raw.get('bankData') if isinstance(raw.get('bankData'), dict) else {}
+        credit_data = raw.get('creditData') if isinstance(raw.get('creditData'), dict) else {}
+        accounts.append({
+            'account_id': row['account_id'],
+            'item_id': row['item_id'],
+            'item_label': item.get('label') or item.get('connector_name') or 'MeuPluggy',
+            'connector_name': item.get('connector_name') or '',
+            'name': row['name'],
+            'account_type': row['account_type'],
+            'subtype': row['subtype'],
+            'number': row['number'],
+            'balance': float(row['balance'] or 0),
+            'currency_code': row['currency_code'] or 'BRL',
+            'bank_data': {
+                'closing_balance': bank_data.get('closingBalance'),
+                'automatically_invested_balance': bank_data.get('automaticallyInvestedBalance'),
+                'overdraft_used_limit': bank_data.get('overdraftUsedLimit')
+            },
+            'credit_data': {
+                'brand': credit_data.get('brand'),
+                'level': credit_data.get('level'),
+                'credit_limit': credit_data.get('creditLimit'),
+                'available_credit_limit': credit_data.get('availableCreditLimit'),
+                'balance_due_date': credit_data.get('balanceDueDate'),
+                'balance_close_date': credit_data.get('balanceCloseDate'),
+                'minimum_payment': credit_data.get('minimumPayment'),
+                'status': credit_data.get('status')
+            },
+            'updated_at': row['updated_at']
+        })
+
+    investment_rows = db().execute(
+        """SELECT v.* FROM pluggy_investments v
+           INNER JOIN pluggy_items i ON i.item_id=v.item_id
+           WHERE i.active=1 ORDER BY v.name LIMIT 5000"""
+    ).fetchall()
+    investments = []
+    for row in investment_rows:
+        try:
+            raw = json.loads(row['raw_json'] or '{}')
+        except (TypeError, ValueError):
+            raw = {}
+        item = item_map.get(str(row['item_id']), {})
+        investments.append({
+            'investment_id': row['investment_id'],
+            'item_id': row['item_id'],
+            'item_label': item.get('label') or item.get('connector_name') or 'MeuPluggy',
+            'code': row['code'],
+            'name': row['name'],
+            'investment_type': row['investment_type'],
+            'subtype': row['subtype'],
+            'quantity': float(row['quantity'] or 0),
+            'amount_original': float(row['amount_original'] or 0),
+            'balance': float(row['balance'] or 0),
+            'unit_value': float(row['unit_value'] or 0),
+            'currency_code': str(raw.get('currencyCode') or raw.get('currency') or 'BRL').upper(),
+            'status': row['status'],
+            'updated_at': row['updated_at']
+        })
+
+    transaction_rows = db().execute(
+        """SELECT t.*,a.name AS account_name,a.account_type,a.subtype AS account_subtype,
+                  a.currency_code AS account_currency
+           FROM pluggy_transactions t
+           INNER JOIN pluggy_accounts a ON a.account_id=t.account_id
+           INNER JOIN pluggy_items i ON i.item_id=t.item_id
+           WHERE i.active=1
+           ORDER BY t.transaction_date DESC,t.updated_at DESC LIMIT 10000"""
+    ).fetchall()
+    transactions = []
+    for row in transaction_rows:
+        try:
+            raw = json.loads(row['raw_json'] or '{}')
+        except (TypeError, ValueError):
+            raw = {}
+        item = item_map.get(str(row['item_id']), {})
+        metadata = raw.get('creditCardMetadata') if isinstance(raw.get('creditCardMetadata'), dict) else {}
+        transactions.append({
+            'transaction_id': row['transaction_id'],
+            'item_id': row['item_id'],
+            'item_label': item.get('label') or item.get('connector_name') or 'MeuPluggy',
+            'account_id': row['account_id'],
+            'account_name': row['account_name'],
+            'account_type': row['account_type'],
+            'account_subtype': row['account_subtype'],
+            'account_currency': row['account_currency'] or 'BRL',
+            'date': row['transaction_date'],
+            'description': row['description'],
+            'amount': float(row['amount'] or 0),
+            'direction': row['direction'],
+            'status': row['status'],
+            'category': raw.get('category') or raw.get('operationType') or 'Sem categoria',
+            'installment_number': metadata.get('installmentNumber'),
+            'total_installments': metadata.get('totalInstallments')
+        })
+
+    response = jsonify(
+        enabled=True,
+        synced_at=max([str(row['last_synced_at'] or '') for row in items] or ['']),
+        items=[dict(row) for row in items],
+        accounts=accounts,
+        investments=investments,
+        transactions=transactions
+    )
+    response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    return response
 
 
 @app.route('/api/pluggy/items', methods=['POST'])
@@ -5425,7 +5614,7 @@ def _pluggy_sync_impl():
     if not items:
         return jsonify(ok=True, skipped_recent=skipped_recent, interval_minutes=sync_interval_minutes,
                        message='Sincronização recente. Nenhuma consulta à Pluggy foi necessária.')
-    summary = {'items':0,'investments':0,
+    summary = {'items':0,'accounts':0,'account_transactions':0,'investments':0,
                'investment_transactions':0,'operations_imported':0,'operations_matched':0,
                'dividends_imported':0,'duplicates_ignored':0,'b3_duplicates_reconciled':0,
                'skipped_recent':skipped_recent,'interval_minutes':sync_interval_minutes,'warnings':[]}
@@ -5443,6 +5632,65 @@ def _pluggy_sync_impl():
         for local_item in items:
             item_id = local_item['item_id']
             item = _pluggy_request('GET', '/items/' + item_id)
+            if _pluggy_dashboard_enabled():
+                accounts = _pluggy_results('/accounts', {'itemId':item_id})
+                transactions_by_account = {}
+                for account in accounts:
+                    account_id = str(account.get('id') or '').strip()
+                    if not account_id:
+                        continue
+                    # Pluggy v2 cursors cover up to 12 months and include future pending transactions.
+                    transactions_by_account[account_id] = _pluggy_cursor_results(
+                        '/v2/transactions', {'accountId':account_id}
+                    )
+                    summary['account_transactions'] += len(transactions_by_account[account_id])
+
+                # Replace only after every account's cursor has been read successfully.
+                db().execute('DELETE FROM pluggy_transactions WHERE item_id=?', (item_id,))
+                db().execute('DELETE FROM pluggy_accounts WHERE item_id=?', (item_id,))
+                for account in accounts:
+                    account_id = str(account.get('id') or '').strip()
+                    if not account_id:
+                        continue
+                    db().execute(
+                        """INSERT INTO pluggy_accounts(
+                             account_id,item_id,name,account_type,subtype,number,balance,currency_code,raw_json,updated_at
+                           ) VALUES(?,?,?,?,?,?,?,?,?,?)
+                           ON CONFLICT(account_id) DO UPDATE SET
+                             item_id=excluded.item_id,name=excluded.name,account_type=excluded.account_type,
+                             subtype=excluded.subtype,number=excluded.number,balance=excluded.balance,
+                             currency_code=excluded.currency_code,raw_json=excluded.raw_json,updated_at=excluded.updated_at""",
+                        (account_id,item_id,
+                         str(account.get('marketingName') or account.get('name') or 'Conta'),
+                         str(account.get('type') or ''),str(account.get('subtype') or ''),
+                         str(account.get('number') or ''),
+                         float(account.get('balance') or 0),
+                         str(account.get('currencyCode') or 'BRL').upper(),
+                         json.dumps(account,ensure_ascii=False),now_text)
+                    )
+                    summary['accounts'] += 1
+                    for transaction in transactions_by_account.get(account_id, []):
+                        transaction_id = str(transaction.get('id') or '').strip()
+                        if not transaction_id:
+                            continue
+                        db().execute(
+                            """INSERT INTO pluggy_transactions(
+                                 transaction_id,item_id,account_id,transaction_date,description,
+                                 amount,direction,status,raw_json,updated_at
+                               ) VALUES(?,?,?,?,?,?,?,?,?,?)
+                               ON CONFLICT(transaction_id) DO UPDATE SET
+                                 item_id=excluded.item_id,account_id=excluded.account_id,
+                                 transaction_date=excluded.transaction_date,description=excluded.description,
+                                 amount=excluded.amount,direction=excluded.direction,status=excluded.status,
+                                 raw_json=excluded.raw_json,updated_at=excluded.updated_at""",
+                            (transaction_id,item_id,account_id,
+                             _pluggy_date(transaction.get('date')),
+                             str(transaction.get('description') or transaction.get('descriptionRaw') or ''),
+                             float(transaction.get('amount') or 0),
+                             str(transaction.get('type') or ''),
+                             str(transaction.get('status') or ''),
+                             json.dumps(transaction,ensure_ascii=False),now_text)
+                        )
             investments = _pluggy_results('/investments', {'itemId':item_id})
             summary['items'] += 1
             connector = item.get('connector') or {}
