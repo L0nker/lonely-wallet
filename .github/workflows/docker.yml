@@ -105,6 +105,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Ler versão da aplicação
+        id: app-version
+        run: echo "version=$(tr -d '\\r\\n' < VERSION)" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -113,4 +116,6 @@ jobs:
         with:
           context: .
           push: true
-          tags: lonker/lonely-wallet:latest
+          tags: |
+            lonker/lonely-wallet:latest
+            lonker/lonely-wallet:${{ steps.app-version.outputs.version }}
