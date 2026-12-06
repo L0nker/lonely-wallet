@@ -4137,9 +4137,8 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 }
 </style>
 
-<style id="v7-0-29-mobile-patrimony-overview-legend">
-/* v7.0.29: no mobile vertical, a legenda da Consolidação do patrimônio
-   separa identificação/valor da barra para impedir que as colunas se sobreponham. */
+<style id="v7-0-37-mobile-patrimony-overview-inline-bars">
+/* v7.0.37: no mobile, nome, valor e barra de participação permanecem alinhados na mesma linha. */
 @media (max-width: 760px) {
   .patrimony-overview,
   #allocationList {
@@ -4149,10 +4148,10 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
   }
   #allocationList .patrimony-class-row {
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 145px) !important;
-    grid-template-rows: auto auto !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 145px) minmax(56px, 80px) !important;
+    grid-template-rows: auto !important;
     align-items: center !important;
-    gap: 7px 10px !important;
+    gap: 7px 8px !important;
     width: 100% !important;
     min-width: 0 !important;
     padding: 12px 4px !important;
@@ -4167,8 +4166,6 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
     min-width: 0 !important;
     max-width: 100% !important;
   }
-  /* O símbolo é texto dentro do quadrado: flex centraliza o glifo,
-     não apenas a caixa do grid, evitando que ele fique preso ao canto superior. */
   #allocationList .patrimony-class-name .patrimony-class-icon {
     display: flex !important;
     align-items: center !important;
@@ -4201,8 +4198,8 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
     font-size: clamp(10px, 2.8vw, 12px) !important;
   }
   #allocationList .patrimony-class-row > .bar {
-    grid-column: 1 / -1 !important;
-    grid-row: 2 !important;
+    grid-column: 3 !important;
+    grid-row: 1 !important;
     display: block !important;
     width: 100% !important;
     min-width: 0 !important;
@@ -4213,8 +4210,8 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 }
 @media (max-width: 360px) {
   #allocationList .patrimony-class-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 132px) !important;
-    column-gap: 7px !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 132px) minmax(48px, 64px) !important;
+    column-gap: 6px !important;
   }
   #allocationList .patrimony-class-row > strong {
     max-width: 132px !important;

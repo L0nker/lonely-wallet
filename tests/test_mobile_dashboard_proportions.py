@@ -62,3 +62,17 @@ def test_fluid_viewport_layer_uses_content_width_to_choose_layout():
     assert 'grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) !important' in HTML
     assert 'clamp(9px, 3vw, 12px)' in HTML
     assert '.position-insights > .insight-card:nth-child(1)' in HTML
+
+
+
+def test_mobile_patrimony_consolidation_keeps_allocation_bars_on_the_same_row():
+    style_start = HTML.index('<style id="v7-0-37-mobile-patrimony-overview-inline-bars">')
+    style_end = HTML.index("</style>", style_start)
+    patrimony_mobile_css = HTML[style_start:style_end]
+
+    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 145px) minmax(56px, 80px)" in patrimony_mobile_css
+    assert "grid-template-rows: auto !important" in patrimony_mobile_css
+    assert "#allocationList .patrimony-class-row > .bar" in patrimony_mobile_css
+    assert "grid-column: 3 !important" in patrimony_mobile_css
+    assert "grid-row: 1 !important" in patrimony_mobile_css
+    assert "grid-template-rows: auto auto" not in patrimony_mobile_css
