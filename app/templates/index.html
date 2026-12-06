@@ -4724,7 +4724,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  </div>
  <div id="pluggyDashboardEmpty" class="panel pluggy-dashboard-empty" hidden>
   <div class="pluggy-empty-icon">▤</div><h2>Conecte suas instituições pelo Pluggy</h2>
-  <p class="mini">Cadastre suas conexões em Configurações → Gerenciar API. Depois sincronize os dados para preencher o Overview e o Fluxo de Caixa.</p>
+  <p class="mini">Abra Configurações → Gerenciar API para cadastrar o itemId das instituições. Depois sincronize os dados para preencher o Overview e o Fluxo de Caixa.</p>
   <button class="primary" type="button" onclick="showPage('seguranca')">Abrir Configurações</button>
  </div>
 </section>
@@ -8076,8 +8076,11 @@ async function loadPluggyAutoSyncSettings(){
  if(window.pendingMeuPluggyRoute){
   window.pendingMeuPluggyRoute=false;
   if(window.pluggyDashboardEnabled){
-   const params=new URLSearchParams(window.location.search);
-   showPage('meu-pluggy','none',params.get('tab')||'overview');
+   const routeTab=window.pendingMeuPluggyTab||'overview';
+   window.pendingMeuPluggyTab='';
+   showPage('meu-pluggy','none',routeTab);
+   const routeUrl='/?page=meu-pluggy'+(routeTab==='overview'?'':'&tab='+encodeURIComponent(routeTab));
+   window.history.replaceState({page:'meu-pluggy',tab:routeTab},'',routeUrl);
   }else{
    showPage('resumo','none');
   }
@@ -8857,7 +8860,7 @@ function renderPluggyOverview(){
  const creditAccounts=accounts.filter(account=>String(account.account_type||'').toUpperCase()==='CREDIT');
  const investmentsTotal=investments.reduce((sum,item)=>sum+Number(item.balance||0),0);
  const bankTotal=bankAccounts.filter(item=>String(item.currency_code||'BRL').toUpperCase()==='BRL').reduce((sum,item)=>sum+Number(item.balance||0),0);
- const creditTotal=creditAccounts.filter(item=>String(item.currency_code||'BRL').toUpperCase()==='BRL').reduce((sum,item)=>sum+Math.max(0,Number(item.balance||0)),0);
+ const creditTotal=creditAccounts.filter(item=>String(item.currency_code||'BRL').toUpperCase()==='BRL').reduce((sum,item)=>sum+Math.abs(Number(item.balance||0)),0);
  const bankTotalNode=document.getElementById('pluggyBankTotal');
  const creditTotalNode=document.getElementById('pluggyCreditTotal');
  const investmentTotalNode=document.getElementById('pluggyInvestmentTotal');
@@ -8879,7 +8882,7 @@ function renderPluggyOverview(){
    const available=Number(credit.available_credit_limit||0);
    const used=limit>0?Math.max(0,Math.min(100,((limit-available)/limit)*100)):0;
    const detail=limit>0?'<div class="pluggy-credit-utilization"><span style="width:'+used.toFixed(1)+'%"></span></div><div class="pluggy-credit-limit"><span>'+used.toFixed(0)+'% utilizado</span><span>Limite: '+pluggyDashboardMoney(limit,account.currency_code)+'</span></div>':'<div class="pluggy-credit-limit"><span>'+pluggyDashboardEscape(credit.brand||account.subtype||'Cartão de crédito')+'</span><span>Limite não informado</span></div>';
-   return '<div class="pluggy-account-row"><div class="pluggy-account-copy"><strong>'+pluggyDashboardEscape(account.name||account.item_label||'Cartão')+'</strong><span class="mini">'+pluggyDashboardEscape((account.item_label||account.connector_name||'Instituição')+(credit.brand?' · '+credit.brand:''))+'</span>'+detail+'</div><strong class="pluggy-account-value">'+pluggyDashboardMoney(account.balance,account.currency_code)+'</strong></div>';
+   return '<div class="pluggy-account-row"><div class="pluggy-account-copy"><strong>'+pluggyDashboardEscape(account.name||account.item_label||'Cartão')+'</strong><span class="mini">'+pluggyDashboardEscape((account.item_label||account.connector_name||'Instituição')+(credit.brand?' · '+credit.brand:''))+'</span>'+detail+'</div><strong class="pluggy-account-value">'+pluggyDashboardMoney(Math.abs(Number(account.balance||0)),account.currency_code)+'</strong></div>';
   }).join(''):'<div class="mini">Nenhum cartão de crédito sincronizado.</div>';
  }
  const groups={};
@@ -9096,6 +9099,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  if(legacyMarketPageTabs[name]){requestedMarketTab=legacyMarketPageTabs[name];name='rankings';}
  if(name==='meu-pluggy'&&!window.pluggyDashboardSettingsLoaded){
   window.pendingMeuPluggyRoute=true;
+  window.pendingMeuPluggyTab=requestedMarketTab||new URLSearchParams(window.location.search).get('tab')||'overview';
   name='resumo';
  }else if(name==='meu-pluggy'&&!window.pluggyDashboardEnabled){
   name='resumo';
@@ -9197,7 +9201,7 @@ window.addEventListener('popstate',event=>{if(window.handleLonelyWalletMobilePop
   const deltaY=touch.clientY-origin.y;
   if(Math.abs(deltaX)<SWIPE_THRESHOLD||Math.abs(deltaX)<Math.abs(deltaY)*1.25)return;
   if(document.body.classList.contains('lw-main-modal-open'))return;
-  const links=Array.from(nav.querySelectorAll('a[data-page]')).filter(link=>document.getElementById('page-'+link.dataset.page));
+  const links=Array.from(nav.querySelectorAll('a[data-page]')).filter(link=>!link.hidden&&document.getElementById('page-'+link.dataset.page));
   const visiblePage=document.querySelector('main > .page:not(.hidden)');
   const currentPage=visiblePage?.id?.replace(/^page-/,'');
   const currentIndex=links.findIndex(link=>link.dataset.page===currentPage);
