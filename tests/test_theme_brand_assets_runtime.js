@@ -18,6 +18,7 @@ function makeElement(attributeName, initialValue) {
 const elements = {
   brand: makeElement('src', '/static/lonely-wallet-logotype.png'),
   brandIcon: makeElement('src', '/static/lonely-wallet-favicon.png'),
+  loading: makeElement('src', '/static/lonely-wallet-logo.png'),
   favicon: makeElement('href', '/static/lonely-wallet-favicon.png'),
   touch: makeElement('href', '/static/lonely-wallet-favicon.png')
 };
@@ -25,6 +26,7 @@ const document = {
   querySelector(selector) {
     if (selector === '.brand-logo') return elements.brand;
     if (selector === '.brand-icon') return elements.brandIcon;
+    if (selector === '#loadingScreen .loading-logo') return elements.loading;
     return null;
   },
   getElementById(id) {
@@ -39,14 +41,15 @@ vm.runInNewContext(match[0], context);
 context.setThemeBrandAssets(true);
 assert.strictEqual(elements.brand.value, '/static/lonely-wallet-logotype-light.png');
 assert.strictEqual(elements.brandIcon.value, '/static/lonely-wallet-favicon-light.png');
+assert.strictEqual(elements.loading.value, '/static/lonely-wallet-logo-light.png');
 assert.strictEqual(elements.favicon.value, '/static/lonely-wallet-favicon-light.png');
 assert.strictEqual(elements.touch.value, '/static/lonely-wallet-favicon-light.png');
 
 context.setThemeBrandAssets(false);
 assert.strictEqual(elements.brand.value, '/static/lonely-wallet-logotype.png');
 assert.strictEqual(elements.brandIcon.value, '/static/lonely-wallet-favicon.png');
+assert.strictEqual(elements.loading.value, '/static/lonely-wallet-logo.png');
 assert.strictEqual(elements.favicon.value, '/static/lonely-wallet-favicon.png');
 assert.strictEqual(elements.touch.value, '/static/lonely-wallet-favicon.png');
 
-assert.ok(!match[0].includes('loading-logo'), 'theme brand switch must not manage a loading-screen logo that is no longer rendered');
-console.log('Theme brand assets runtime: light/dark header brand, favicon and touch icon switches passed.');
+console.log('Theme brand assets runtime: light/dark logo, loading icon, favicon and touch icon switches passed.');

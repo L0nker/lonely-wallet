@@ -129,7 +129,7 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
         self.assertIn('favorites-calculator-shortcut', HTML)
         self.assertNotIn('id="calculatorShortcut"', HTML)
         self.assertIn('Abrir Favoritos e Calculadora', HTML)
-        self.assertIn('onclick="showPage(\'favoritos\')"', HTML)
+        self.assertIn('onclick="closeMobileHeaderMenu();showPage(\'favoritos\')"', HTML)
 
 
 if __name__ == '__main__':

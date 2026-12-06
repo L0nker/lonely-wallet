@@ -29,4 +29,4 @@ def test_modals_menus_and_internal_tabs_receive_lightweight_entry_motion():
 def test_motion_respects_reduced_motion_and_keeps_current_version():
     assert "@media(prefers-reduced-motion:reduce)" in HTML
     assert "animation:none!important" in HTML
-    assert VERSION == "8.0.0"
+    assert VERSION == "7.0.37"

@@ -13,6 +13,7 @@ class LightThemeBrandAssetsTests(unittest.TestCase):
     def test_light_variants_exist_and_are_valid_pngs(self):
         pairs = (
             ("lonely-wallet-logotype.png", "lonely-wallet-logotype-light.png"),
+            ("lonely-wallet-logo.png", "lonely-wallet-logo-light.png"),
             ("lonely-wallet-favicon.png", "lonely-wallet-favicon-light.png"),
         )
         for original, light in pairs:
@@ -29,15 +30,14 @@ class LightThemeBrandAssetsTests(unittest.TestCase):
             original_payload = original_path.read_bytes()
             self.assertEqual(struct.unpack(">II", original_payload[16:24]), (width, height))
 
-    def test_theme_switch_updates_header_brand_and_browser_icons(self):
+    def test_theme_switch_updates_header_loading_logo_and_browser_icons(self):
         self.assertIn('id="appFavicon"', HTML)
         self.assertIn('id="appAppleTouchIcon"', HTML)
         self.assertIn("function setThemeBrandAssets(light)", HTML)
         self.assertIn("/static/lonely-wallet-logotype${suffix}.png", HTML)
-        self.assertNotIn("/static/lonely-wallet-logo${suffix}.png", HTML)
+        self.assertIn("/static/lonely-wallet-logo${suffix}.png", HTML)
         self.assertIn("/static/lonely-wallet-favicon${suffix}.png", HTML)
         self.assertIn("setThemeBrandAssets(!!light);", HTML)
-        self.assertNotIn("loading", HTML[HTML.index("function setThemeBrandAssets(light)"):HTML.index("function applyTheme(light)")].lower())
         self.assertIn("setThemeBrandAssets(document.body.classList.contains('light-theme')", HTML)
 
     def test_release_metadata_and_readme_are_consistent(self):

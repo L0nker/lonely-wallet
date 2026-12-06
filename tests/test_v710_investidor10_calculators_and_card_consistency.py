@@ -183,9 +183,9 @@ def test_all_saved_favorite_cards_share_fixed_dimensions_and_long_names_are_abbr
 def test_release_metadata_for_v710_is_consistent():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '8.0.0'
-    assert 'version: "8.0.0"' in compose
-    assert compose.count('v=8.0.0') == 2
+    assert VERSION == '7.0.37'
+    assert 'version: "7.0.37"' in compose
+    assert compose.count('v=7.0.37') == 2
     assert status['application_version'] == VERSION
 
 

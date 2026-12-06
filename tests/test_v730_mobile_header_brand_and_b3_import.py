@@ -14,9 +14,9 @@ def test_mobile_header_uses_compact_icon_menu_and_settings_shortcut():
     assert 'data-app-tooltip="Configurações"' in header
     assert 'aria-label="Configurações"' in header
     assert header.index('id="favoritesShortcut"') < header.index('id="settingsShortcut"') < header.index('logout-top-btn')
-    assert "onclick=\"showPage('seguranca')\"" in header
-    assert "onclick=\"openModal('op')\"" in header
-    assert 'onclick="securityLogout()"' in header
+    assert "onclick=\"closeMobileHeaderMenu();showPage('seguranca')\"" in header
+    assert "onclick=\"closeMobileHeaderMenu();openModal('op')\"" in header
+    assert 'onclick="closeMobileHeaderMenu();securityLogout()"' in header
     assert 'id="themeToggle"' in header and 'id="privacyToggle"' in header
     assert '.brand-logo{display:none!important}' in HTML
     assert '.brand-icon{display:block!important' in HTML

@@ -1,11 +1,6 @@
-# Lonely Wallet Android — v7.0.42
+# Lonely Wallet Android — v7.0.37
 
 Cliente Android nativo do Lonely Wallet com Tailscale incorporado via `tailscale.com/tsnet`. O app abre a instalação hospedada no ZimaOS/CasaOS; não é um servidor financeiro independente.
-
-**Cliente Android:** v7.0.42  
-**Servidor compatível:** v7.0.37  
-
-A v7.0.42 restaura a arte horizontal oficial do launcher e do splash, sem deformar os triângulos: área visível de 270 × 170 px numa tela de 512 × 512 px, com 121 px de margem nas laterais e 171 px acima e abaixo. As camadas colorida, monocromática e splash compartilham a mesma geometria. O logotipo completo da tela de conexão e o nome **Lonely Wallet** permanecem inalterados.
 
 **Application ID:** `com.lonelywallet.mobile`  
 **Android mínimo:** API 26  
@@ -64,7 +59,7 @@ O script prepara o bridge Go/Tailscale, executa `go mod tidy`, `go mod verify` e
 APK gerado:
 
 ```text
-dist\\LonelyWallet-Android-v7.0.42-debug.apk
+dist\\LonelyWallet-Android-v7.0.37-debug.apk
 ```
 
 Também fica em `app/build/outputs/apk/debug/app-debug.apk`. O APK debug é destinado a instalação e testes. Para distribuição em produção/loja, configure uma assinatura release própria; não coloque chaves privadas no repositório.
@@ -80,7 +75,7 @@ Também fica em `app/build/outputs/apk/debug/app-debug.apk`. O APK debug é dest
    ```powershell
    $adb = "$env:LOCALAPPDATA\\Android\\Sdk\\platform-tools\\adb.exe"
    & $adb devices
-   & $adb install -r ".\\dist\\LonelyWallet-Android-v7.0.42-debug.apk"
+   & $adb install -r ".\\dist\\LonelyWallet-Android-v7.0.37-debug.apk"
    ```
 
 O aparelho deve aparecer como `device`, não `unauthorized`. O parâmetro `-r` atualiza a instalação existente se applicationId e assinatura forem compatíveis.

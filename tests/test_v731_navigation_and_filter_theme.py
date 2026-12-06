@@ -64,16 +64,16 @@ def test_all_select_filters_and_sort_controls_share_theme_tokens():
         assert token in theme or token in HTML
     for select_id in ('commoditiesSort','moedasSort','indicesSort'):
         assert f'id="{select_id}"' in HTML
-    for select_id in ('commoditiesSort','moedasSort','indicesSort'):
-        assert f'<label class="mini" for="{select_id}">Ordenar por</label>' not in HTML
-    assert '.market-overview-toolbar>label[for$="Sort"]' not in HTML
+    assert 'label class="mini" for="commoditiesSort">Ordenar por' in HTML
+    assert 'label class="mini" for="moedasSort">Ordenar por' in HTML
+    assert 'label class="mini" for="indicesSort">Ordenar por' in HTML
 
 
 def test_release_metadata_matches_new_version():
     version = (ROOT/'VERSION').read_text(encoding='utf-8').strip()
     compose = (ROOT/'docker-compose.yml').read_text(encoding='utf-8')
     chart = json.loads((ROOT/'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert version == '8.0.0'
+    assert version == '7.0.37'
     assert f'version: "{version}"' in compose
     assert compose.count(f'v={version}') == 2
     assert chart['application_version'] == version

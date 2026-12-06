@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-br" class="dashboard-wait-lock"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14161d"><style>html,body{background:#14161d;color-scheme:dark}html.light-theme,html.light-theme body{background:#f3f5f8!important;color-scheme:light!important}#loadingScreen .loading-logo{display:none!important;width:0!important;height:0!important;max-width:0!important;max-height:0!important}
+<html lang="pt-br" class="dashboard-wait-lock"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#14161d"><style>html,body{background:#14161d;color-scheme:dark}html.light-theme,html.light-theme body{background:#f3f5f8!important;color-scheme:light!important}
 
 /* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
 .summary-investor10>.patrimony-stat-card>.statdetail:nth-of-type(3),
@@ -4360,206 +4360,18 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
  .top.mobile-header-menu-open .topright{animation:none!important;transform:none!important}
 }
 </style>
-<style id="v7-0-37-android-startup-dashboard-ready-gate">
-/* Mantém a WebView coberta enquanto o primeiro resumo válido ainda está sendo hidratado. */
-#loadingScreen{
- position:fixed!important;
- inset:0!important;
- z-index:5000!important;
- width:100%!important;
- height:auto!important;
- min-height:100vh!important;
- min-height:100dvh!important;
- display:flex!important;
- flex-direction:column!important;
- align-items:center!important;
- justify-content:center!important;
- gap:18px!important;
- padding:calc(24px + env(safe-area-inset-top,0px)) 24px calc(24px + env(safe-area-inset-bottom,0px))!important;
- box-sizing:border-box!important;
- background:var(--bg)!important;
- opacity:1;
- visibility:visible;
- pointer-events:auto;
- transition:opacity .24s ease,visibility .24s ease;
-}
-#loadingScreen::after{
- content:"";
- position:absolute!important;
- top:0!important;
- left:0!important;
- width:34%!important;
- height:3px!important;
- background:linear-gradient(90deg,transparent,var(--blue),var(--gold),transparent)!important;
- animation:loadingBar 1.15s ease-in-out infinite;
-}
-/* O logotipo foi removido do loader para impedir flashes em tamanho intrínseco. */
-#loadingScreen .loading-spinner{
- display:block!important;
- width:30px!important;
- height:30px!important;
- border:3px solid var(--line)!important;
- border-top-color:var(--blue)!important;
- border-right-color:var(--gold)!important;
- border-radius:50%!important;
- animation:spin .8s linear infinite!important;
-}
-#loadingScreen .loading-label{
- display:block!important;
- max-width:280px!important;
- color:var(--muted)!important;
- text-align:center!important;
- font-size:13px!important;
- line-height:1.5!important;
- letter-spacing:.2px!important;
-}
-#loadingScreen.done{
- opacity:0!important;
- visibility:hidden!important;
- pointer-events:none!important;
-}
-@media(prefers-reduced-motion:reduce){
- #loadingScreen,#loadingScreen::after,#loadingScreen .loading-spinner{
-  animation:none!important;
-  transition:none!important;
- }
-}
-</style>
-
-<style id="v8-0-0-pluggy-dashboard">
-#nav a[hidden]{display:none!important}
-.pluggy-dashboard-tabs{margin-top:2px!important}
-.pluggy-dashboard-panel.hidden{display:none!important}
-.pluggy-dashboard-status{margin:0 0 14px;padding:12px 14px;color:var(--muted)}
-.pluggy-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
-.pluggy-overview-card{min-width:0;min-height:210px;padding:16px}
-.pluggy-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
-.pluggy-card-heading>div{display:grid;gap:6px;min-width:0}
-.pluggy-card-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.045em;color:var(--muted);font-weight:700}
-.pluggy-card-heading strong{font-size:23px;line-height:1.2;font-weight:800;letter-spacing:-.4px}
-.pluggy-card-symbol{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:8px;color:var(--blue);background:var(--panel2);font-size:17px}
-.pluggy-account-list,.pluggy-breakdown-list{display:grid;gap:0}
-.pluggy-account-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
-.pluggy-account-copy{display:grid;gap:3px;min-width:0}
-.pluggy-account-copy strong{font-size:12px;overflow-wrap:anywhere}
-.pluggy-account-copy .mini{font-size:10px}
-.pluggy-account-value{font-size:12px;font-weight:750;text-align:right;white-space:nowrap}
-.pluggy-credit-utilization{height:7px;margin-top:5px;border-radius:8px;background:var(--panel2);overflow:hidden}
-.pluggy-credit-utilization span{display:block;height:100%;border-radius:inherit;background:var(--red)}
-.pluggy-credit-limit{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px;margin-top:6px}
-.pluggy-breakdown-row{display:grid;gap:5px;padding:9px 0;border-top:1px solid var(--line)}
-.pluggy-breakdown-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px}
-.pluggy-breakdown-head span:first-child{min-width:0;overflow-wrap:anywhere}
-.pluggy-breakdown-track{height:7px;background:var(--panel2);border-radius:8px;overflow:hidden}
-.pluggy-breakdown-track span{display:block;height:100%;border-radius:inherit;background:var(--blue)}
-.pluggy-flow-panel{padding:15px;margin-bottom:16px}
-.pluggy-monthly-chart{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end;height:190px;padding:12px 4px 0}
-.pluggy-monthly-column{display:grid;grid-template-rows:1fr auto auto;gap:6px;align-items:end;text-align:center;min-width:0;height:100%}
-.pluggy-monthly-column-track{height:100%;display:flex;align-items:end;justify-content:center;gap:3px;border-bottom:1px solid var(--line);min-height:0}
-.pluggy-monthly-bar{display:block;width:min(28px,40%);min-height:2px;border-radius:5px 5px 0 0;background:var(--green)}
-.pluggy-monthly-bar.expense{background:var(--red)}
-.pluggy-monthly-column-label{font-size:10px;color:var(--muted)}
-.pluggy-monthly-column-value{font-size:10px;color:var(--text);font-weight:650;white-space:nowrap}
-.pluggy-dashboard-footnote{margin-top:13px;font-size:11px;color:var(--muted);line-height:1.5}
-.pluggy-cashflow-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
-.pluggy-flow-summary-card{padding:15px;min-width:0}
-.pluggy-flow-summary-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-.pluggy-flow-summary-card>strong{display:block;font-size:23px;line-height:1.2;font-weight:800;margin-bottom:3px}
-.pluggy-negative{color:var(--red)}
-.pluggy-warning{color:var(--gold)}
-.pluggy-category-bars{display:grid;gap:8px;margin-top:13px}
-.pluggy-category-row{display:grid;gap:4px}
-.pluggy-category-head{display:flex;justify-content:space-between;gap:8px;font-size:10px;min-width:0}
-.pluggy-category-head span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pluggy-category-head strong{white-space:nowrap;font-weight:650}
-.pluggy-category-track{height:6px;border-radius:8px;overflow:hidden;background:var(--panel2)}
-.pluggy-category-track span{display:block;height:100%;border-radius:inherit;background:var(--blue)}
-.pluggy-category-row:nth-child(4n+2) .pluggy-category-track span{background:var(--red)}
-.pluggy-category-row:nth-child(4n+3) .pluggy-category-track span{background:var(--gold)}
-.pluggy-category-row:nth-child(4n) .pluggy-category-track span{background:var(--green)}
-.pluggy-cashflow-ledger{overflow:hidden}
-.pluggy-cashflow-monthbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-bottom:1px solid var(--line)}
-.pluggy-month-controls,.pluggy-month-net{display:flex;align-items:center;gap:9px}
-.pluggy-month-controls strong{font-size:13px}
-.pluggy-month-step{width:30px;min-width:30px;height:30px;padding:0!important;font-size:19px!important}
-.pluggy-month-net{font-size:11px;font-weight:700;white-space:nowrap}
-#pluggyCashMonthIncome{color:var(--green)}
-#pluggyCashMonthExpense{color:var(--red)}
-.pluggy-cashflow-filters{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(160px,.8fr) auto;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid var(--line)}
-.pluggy-cash-search{display:flex;align-items:center;gap:8px;min-width:0;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--muted)}
-.pluggy-cash-search input{width:100%;min-width:0;border:0!important;outline:none!important;background:transparent!important;color:var(--text)!important;box-shadow:none!important;padding:0!important}
-.pluggy-cash-direction-filter{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
-.pluggy-cash-direction-filter button{padding:6px 9px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:11px;white-space:nowrap}
-.pluggy-cash-direction-filter button.active{background:var(--panel);color:var(--text);box-shadow:0 1px 3px #0002}
-.pluggy-transaction-groups{min-height:100px}
-.pluggy-transaction-day{padding:0 13px}
-.pluggy-transaction-day-head{display:flex;align-items:center;gap:9px;padding:9px 0;color:var(--muted);font-size:11px;border-bottom:1px solid var(--line)}
-.pluggy-transaction-day-head strong{color:var(--text);font-size:13px}
-.pluggy-transaction-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 2px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
-.pluggy-transaction-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red);font-size:14px}
-.pluggy-transaction-row.income .pluggy-transaction-icon{background:color-mix(in srgb,var(--green) 12%,transparent);color:var(--green)}
-.pluggy-transaction-main{display:grid;gap:3px;min-width:0}
-.pluggy-transaction-main strong{font-size:12px;overflow-wrap:anywhere}
-.pluggy-transaction-main .mini{font-size:10px;overflow-wrap:anywhere}
-.pluggy-transaction-amount{font-size:12px;font-weight:750;white-space:nowrap;color:var(--red);text-align:right}
-.pluggy-transaction-row.income .pluggy-transaction-amount{color:var(--green)}
-.pluggy-transaction-row.pending .pluggy-transaction-amount:after{content:" · pendente";display:block;font-size:9px;font-weight:500;color:var(--gold)}
-.pluggy-cashflow-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;color:var(--muted);font-size:10px;border-top:1px solid var(--line)}
-.pluggy-dashboard-empty{text-align:center;padding:35px 18px;margin-top:14px}
-.pluggy-empty-icon{margin:0 auto 10px;display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--line);border-radius:13px;color:var(--blue);font-size:24px}
-.pluggy-dashboard-empty h2{margin:0 0 6px;font-size:17px}
-.pluggy-dashboard-empty p{max-width:520px;margin:0 auto 16px;line-height:1.6}
-.pluggy-dashboard-empty[hidden]{display:none!important}
-.pluggy-dashboard-enable-section{display:flex;align-items:center;justify-content:space-between;gap:14px}
-.pluggy-dashboard-enable-copy{display:grid;gap:4px}
-.pluggy-dashboard-enable-copy strong{font-size:13px}
-.pluggy-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;flex:0 0 auto}
-.pluggy-switch input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
-.pluggy-switch-track{display:block;width:40px;height:23px;padding:3px;border-radius:20px;background:var(--line);transition:background .18s ease}
-.pluggy-switch-track:after{content:"";display:block;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .18s ease}
-.pluggy-switch input:checked+.pluggy-switch-track{background:var(--green)}
-.pluggy-switch input:checked+.pluggy-switch-track:after{transform:translateX(17px)}
-.pluggy-switch input:focus-visible+.pluggy-switch-track{outline:2px solid var(--blue);outline-offset:3px}
-.pluggy-switch-label{font-size:11px;font-weight:650}
-.pluggy-manager-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
-@media(max-width:900px){.pluggy-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pluggy-investment-card{grid-column:1/-1}}
-@media(max-width:760px){
- .meu-pluggy-pagehead{align-items:stretch;flex-direction:column;gap:10px}
- .meu-pluggy-pagehead .toolbar{width:100%;justify-content:space-between}
- .pluggy-overview-grid{grid-template-columns:minmax(0,1fr);gap:10px}
- .pluggy-investment-card{grid-column:auto}
- .pluggy-cashflow-summary-grid{grid-template-columns:minmax(0,1fr);gap:10px}
- .pluggy-cashflow-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
- .pluggy-cash-search{grid-column:1/-1}
- .pluggy-cash-direction-filter{grid-column:1/-1;justify-content:stretch}
- .pluggy-cash-direction-filter button{flex:1}
- .pluggy-cashflow-monthbar{align-items:flex-start;flex-direction:column}
- .pluggy-month-net{width:100%;justify-content:space-between}
- .pluggy-monthly-chart{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
- .pluggy-monthly-column-value{font-size:9px}
- .pluggy-transaction-row{grid-template-columns:27px minmax(0,1fr) auto;gap:7px}
- .pluggy-transaction-amount{font-size:11px}
- .pluggy-manager-section-head{align-items:flex-start;flex-direction:column}
-}
-@media(max-width:390px){
- .pluggy-cashflow-filters{grid-template-columns:minmax(0,1fr)}
- .pluggy-cash-search,.pluggy-cash-direction-filter{grid-column:1}
- .pluggy-card-heading strong,.pluggy-flow-summary-card>strong{font-size:21px}
- .pluggy-cashflow-footer{align-items:flex-start;flex-direction:column}
-}
-</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="columnsModalBack" onclick="if(event.target===this)closeUtilityModal('columnsModalBack')"><div class="modal utility-modal columns-modal"><div class="modalhead"><div><h2>Editar colunas</h2><div class="sub">Adicione ou remova as colunas que deseja visualizar na tabela.</div></div><button class="close" onclick="closeUtilityModal('columnsModalBack')">×</button></div><div id="columnsModalContent" class="columns-modal-content"></div><div class="columns-modal-footer"><button class="text-button" onclick="restorePositionColumns()">Restaurar padrão</button><button class="primary" onclick="savePositionColumns()">Salvar</button></div></div></div>
 
-<div id="loadingScreen" aria-live="polite" aria-label="Carregando sua carteira"><div class="loading-spinner" aria-hidden="true"></div><div class="loading-label">Carregando sua carteira…</div></div>
-<header class="top"><div class="brand"><div class="brand-identity"><button class="mobile-header-menu-toggle utility-btn" id="mobileHeaderMenuToggle" type="button" aria-label="Abrir menu de ações" aria-controls="topActions" aria-expanded="false" onclick="toggleMobileHeaderMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="5.5" r="1.45"/><path d="M9 5.5h11M9 12h11M9 18.5h11"/><circle cx="4" cy="12" r="1.45"/><circle cx="4" cy="18.5" r="1.45"/></svg></button><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><img src="/static/lonely-wallet-favicon.png" alt="" aria-hidden="true" class="brand-icon"></div><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <svg class="investidor10-link-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9v4H3V5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div><div class="topright" id="topActions"><span id="updated" class="mini">Dados da carteira</span>
+<div id="loadingScreen"><img class="loading-logo" src="/static/lonely-wallet-logo.png" alt="Lonely Wallet"><div class="loading-spinner"></div><div class="loading-label">Carregando sua carteira…</div></div>
+<header class="top"><div class="brand"><div class="brand-identity"><button class="mobile-header-menu-toggle utility-btn" id="mobileHeaderMenuToggle" type="button" aria-label="Abrir menu de ações" aria-controls="topActions" aria-expanded="false" onclick="toggleMobileHeaderMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="5.5" r="1.45"/><path d="M9 5.5h11M9 12h11M9 18.5h11"/><circle cx="4" cy="12" r="1.45"/><circle cx="4" cy="18.5" r="1.45"/></svg></button><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><img src="/static/lonely-wallet-favicon.png" alt="" aria-hidden="true" class="brand-icon"></div><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <span aria-hidden="true">↗</span></a></div><div class="topright" id="topActions"><span id="updated" class="mini">Dados da carteira</span>
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" data-app-tooltip="Visualizar / ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" data-app-tooltip="Tema claro / escuro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
 <button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="utility-btn page-shortcut-btn settings-shortcut-btn" id="settingsShortcut" type="button" aria-label="Configurações" data-app-tooltip="Configurações" onclick="showPage('seguranca')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M 8.881,4.470 L 9.852,3.983 L 10.056,2.446 L 10.675,1.937 L 13.325,1.937 L 13.944,2.446 L 14.148,3.983 L 15.119,4.470 L 16.150,4.812 L 17.381,3.870 L 18.179,3.947 L 20.053,5.821 L 20.130,6.619 L 19.188,7.850 L 19.530,8.881 L 20.017,9.852 L 21.554,10.056 L 22.063,10.675 L 22.063,13.325 L 21.554,13.944 L 20.017,14.148 L 19.530,15.119 L 19.188,16.150 L 20.130,17.381 L 20.053,18.179 L 18.179,20.053 L 17.381,20.130 L 16.150,19.188 L 15.119,19.530 L 14.148,20.017 L 13.944,21.554 L 13.325,22.063 L 10.675,22.063 L 10.056,21.554 L 9.852,20.017 L 8.881,19.530 L 7.850,19.188 L 6.619,20.130 L 5.821,20.053 L 3.947,18.179 L 3.870,17.381 L 4.812,16.150 L 4.470,15.119 L 3.983,14.148 L 2.446,13.944 L 1.937,13.325 L 1.937,10.675 L 2.446,10.056 L 3.983,9.852 L 4.470,8.881 L 4.812,7.850 L 3.870,6.619 L 3.947,5.821 L 5.821,3.947 L 6.619,3.870 L 7.850,4.812 Z"/><circle cx="12" cy="12" r="5.25"/><circle cx="12" cy="12" r="3.85"/></svg></button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a id="navMeuPluggy" href="/?page=meu-pluggy" data-page="meu-pluggy" hidden><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12M4 2.5v11M12 2.5v11" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg> Meu Pluggy</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a></nav>
 <script>
 const MOBILE_HEADER_MENU_STORAGE_KEY='lonelyWalletMobileHeaderMenuOpenV1';
 let mobileHeaderMenuOpenPreference=(()=>{
@@ -4597,7 +4409,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  </div>
 </div>
 <main>
-<section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="ghost summary-refresh-button" type="button" onclick="refresh()">↻ Atualizar</button><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
+<section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="ghost" onclick="refresh()">↻ Atualizar</button><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
 <div class="grid stats summary-investor10" id="stats"></div><div class="grid charts"><div class="panel"><div class="panelhead"><h2>Evolução do patrimônio</h2><div class="toolbar"><select id="aportePeriod" aria-label="Período da evolução" onchange="renderEvolutionChart()"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="all">Todo o período</option></select><select id="aporteType" aria-label="Tipo de ativo da evolução" onchange="renderEvolutionChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div></div><div class="chartbox"><canvas id="aporteChart"></canvas></div><div class="chart-footnote">Patrimônio mensal calculado com histórico de preços dos ativos, incluindo ganhos e prejuízos.</div></div><div class="panel allocation-panel"><div class="panelhead"><h2>Ativos na carteira</h2><select id="allocationType" aria-label="Filtrar ativos na carteira" onchange="renderAllocationChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div><div class="allocation-content"><div class="chartbox small"><canvas id="allocationChart"></canvas></div><div id="allocationLegend" class="allocation-legend"></div></div></div></div>
 <div id="positionInsights" class="position-insights"></div><div class="sectionhead summary-assets-head"><h2>Meus ativos <span class="mini" id="summaryAssetCount">(0)</span></h2></div><div id="summaryGroups" class="position-groups summary-position-groups"></div></section>
 <section id="page-proventos" class="page hidden">
@@ -4668,76 +4480,15 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="panel distribution-comparison section"><div class="panelhead"><div><h2>Distribuição atual x desejada</h2><span class="mini">Compare a participação de cada classe com o percentual definido como meta.</span></div><span class="mini" id="distributionPortfolioTotal"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Classe</th><th>Valor atual</th><th>Atual</th><th>Ideal</th><th>Diferença</th></tr></thead><tbody id="distributionComparisonRows"></tbody></table></div></div>
 <div class="distribution-footer"><span>As metas de distribuição são independentes dos valores atuais da carteira.</span><span id="distributionStatus" class="mini">Alterações ainda não salvas</span></div>
 </section>
-<section id="page-meu-pluggy" class="page hidden">
- <div class="pagehead meu-pluggy-pagehead">
-  <div><h1>Meu Pluggy</h1><div class="sub">Visão consolidada das contas, cartões, investimentos e movimentações sincronizadas pela Pluggy.</div></div>
-  <div class="toolbar"><span class="mini" id="pluggyDashboardSyncStatus" role="status" aria-live="polite">Aguardando dados da Pluggy</span><button class="ghost" type="button" onclick="loadPluggyDashboard(true)">↻ Atualizar dados</button></div>
- </div>
- <div class="market-hub-tabs pluggy-dashboard-tabs" role="tablist" aria-label="Painéis do Meu Pluggy">
-  <button type="button" class="market-hub-tab active" role="tab" aria-selected="true" data-pluggy-dashboard-tab="overview" onclick="selectPluggyDashboardTab('overview')">◉ Overview</button>
-  <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-pluggy-dashboard-tab="cashflow" onclick="selectPluggyDashboardTab('cashflow')">↕ Fluxo de Caixa</button>
- </div>
- <div id="pluggyDashboardOverview" class="pluggy-dashboard-panel" data-pluggy-dashboard-panel="overview">
-  <div class="pluggy-dashboard-status panel mini" id="pluggyOverviewStatus">Carregando dados sincronizados da Pluggy…</div>
-  <div class="pluggy-overview-grid">
-   <article class="panel pluggy-overview-card pluggy-bank-card">
-    <div class="pluggy-card-heading"><div><span class="pluggy-card-kicker">Contas bancárias</span><strong id="pluggyBankTotal">R$ 0,00</strong></div><span class="pluggy-card-symbol">▤</span></div>
-    <div class="pluggy-account-list" id="pluggyBankAccounts"><div class="mini">Nenhuma conta bancária sincronizada.</div></div>
-   </article>
-   <article class="panel pluggy-overview-card pluggy-credit-card">
-    <div class="pluggy-card-heading"><div><span class="pluggy-card-kicker">Cartões de crédito</span><strong id="pluggyCreditTotal">R$ 0,00</strong></div><span class="pluggy-card-symbol">▣</span></div>
-    <div id="pluggyCreditAccounts" class="pluggy-account-list"><div class="mini">Nenhum cartão sincronizado.</div></div>
-   </article>
-   <article class="panel pluggy-overview-card pluggy-investment-card">
-    <div class="pluggy-card-heading"><div><span class="pluggy-card-kicker">Investimentos</span><strong id="pluggyInvestmentTotal">R$ 0,00</strong></div><span class="pluggy-card-symbol">⌁</span></div>
-    <div id="pluggyInvestmentBreakdown" class="pluggy-breakdown-list"><div class="mini">Nenhum investimento sincronizado.</div></div>
-   </article>
-  </div>
-  <article class="panel pluggy-flow-panel">
-   <div class="panelhead"><div><h2>Movimentação líquida</h2><span class="mini">Entradas menos saídas das transações disponíveis na API.</span></div><span class="mini" id="pluggyOverviewPeriod">Últimos 6 meses</span></div>
-   <div id="pluggyMonthlyFlowChart" class="pluggy-monthly-chart" role="img" aria-label="Movimentação líquida mensal"><div class="mini">Não há movimentações suficientes para exibir o gráfico.</div></div>
-   <div class="pluggy-dashboard-footnote">A API disponibiliza transações e saldos atuais das contas. Este gráfico representa a movimentação líquida mensal, não uma série histórica de saldo bancário.</div>
-  </article>
- </div>
- <div id="pluggyDashboardCashflow" class="pluggy-dashboard-panel hidden" data-pluggy-dashboard-panel="cashflow">
-  <div class="pluggy-cashflow-summary-grid">
-   <article class="panel pluggy-flow-summary-card"><div class="pluggy-flow-summary-head"><span class="pluggy-card-kicker">Despesas</span><span class="pluggy-card-symbol">↗</span></div><strong id="pluggyCashExpensesTotal" class="pluggy-negative">R$ 0,00</strong><div class="mini" id="pluggyCashExpensesCount">Transações identificadas</div><div id="pluggyCashExpenseCategories" class="pluggy-category-bars"><div class="mini">Nenhuma despesa no período.</div></div></article>
-   <article class="panel pluggy-flow-summary-card"><div class="pluggy-flow-summary-head"><span class="pluggy-card-kicker">Despesas futuras</span><span class="pluggy-card-symbol">◷</span></div><strong id="pluggyCashFutureTotal" class="pluggy-warning">R$ 0,00</strong><div class="mini" id="pluggyCashFutureCount">Transações pendentes</div><div id="pluggyCashFutureCategories" class="pluggy-category-bars"><div class="mini">Nenhuma despesa futura informada.</div></div></article>
-  </div>
-  <article class="panel pluggy-cashflow-ledger">
-   <div class="pluggy-cashflow-monthbar">
-    <div class="pluggy-month-controls"><button class="ghost pluggy-month-step" type="button" aria-label="Mês anterior" onclick="changePluggyCashflowMonth(-1)">‹</button><strong id="pluggyCashMonthLabel">Mês atual</strong><button class="ghost pluggy-month-step" type="button" aria-label="Próximo mês" onclick="changePluggyCashflowMonth(1)">›</button></div>
-    <div class="pluggy-month-net"><span id="pluggyCashMonthIncome">↘ R$ 0,00</span><span id="pluggyCashMonthExpense">↗ R$ 0,00</span></div>
-   </div>
-   <div class="pluggy-cashflow-filters">
-    <label class="pluggy-cash-search"><span aria-hidden="true">⌕</span><input id="pluggyCashSearch" type="search" placeholder="Buscar transação..." oninput="renderPluggyCashflowTransactions()"></label>
-    <select id="pluggyCashAccountFilter" aria-label="Filtrar conta" onchange="renderPluggyCashflowTransactions()"><option value="">Todas as contas</option></select>
-    <div class="segmented pluggy-cash-direction-filter" role="group" aria-label="Tipo de movimentação">
-     <button type="button" class="active" data-pluggy-cash-direction="all" onclick="setPluggyCashflowDirection('all')">Todos</button>
-     <button type="button" data-pluggy-cash-direction="income" onclick="setPluggyCashflowDirection('income')">Entradas</button>
-     <button type="button" data-pluggy-cash-direction="expense" onclick="setPluggyCashflowDirection('expense')">Saídas</button>
-    </div>
-   </div>
-   <div id="pluggyCashflowTransactions" class="pluggy-transaction-groups"><div class="mini">Nenhuma movimentação encontrada.</div></div>
-   <div class="pluggy-cashflow-footer"><span id="pluggyCashflowCount">0 transações</span><span id="pluggyCashflowBalance">Saldo líquido: R$ 0,00</span></div>
-  </article>
- </div>
- <div id="pluggyDashboardEmpty" class="panel pluggy-dashboard-empty" hidden>
-  <div class="pluggy-empty-icon">▤</div><h2>Conecte suas instituições pelo Pluggy</h2>
-  <p class="mini">Abra Configurações → Gerenciar API para cadastrar o itemId das instituições. Depois sincronize os dados para preencher o Overview e o Fluxo de Caixa.</p>
-  <button class="primary" type="button" onclick="showPage('seguranca')">Abrir Configurações</button>
- </div>
-</section>
 <section id="page-rankings" class="page hidden">
  <div class="market-hub-tabs" role="tablist" aria-label="Áreas de mercado">
   <button type="button" class="market-hub-tab active" role="tab" aria-selected="true" data-market-hub-tab="rankings" onclick="selectMarketHubTab('rankings')"><svg class="market-hub-tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</button>
   <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-market-hub-tab="commodities" onclick="selectMarketHubTab('commodities')">◈ Commodities</button>
   <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-market-hub-tab="moedas" onclick="selectMarketHubTab('moedas')">$ Moedas</button>
-  <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-market-hub-tab="indices" onclick="selectMarketHubTab('indices')"><svg class="market-hub-tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9v4H3V5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Índices</button>
+  <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-market-hub-tab="indices" onclick="selectMarketHubTab('indices')">↗ Índices</button>
  </div>
 <div id="marketHubPanel-rankings" class="market-hub-panel" data-market-hub-panel="rankings">
  <div class="pagehead"><div><h1>Rankings de ativos</h1><div class="sub">Consulte os rankings públicos do Investidor10 por classe de ativo, com os critérios e valores apresentados pela própria fonte.</div></div><button class="ghost" id="assetRankingsRefresh" type="button" onclick="loadAssetRankingsPage(true)">↻ Atualizar rankings</button></div>
- <div class="panel market-overview-note asset-rankings-note"><h2>Sobre os rankings</h2><p>Os critérios, as posições e os valores são obtidos da página pública do Investidor10. Cada painel apresenta até cinco ativos, conforme a disponibilidade publicada pela fonte.</p><p class="mini">Os rankings podem mudar a qualquer momento. A data da consulta e eventuais dados em cache são informados acima; campos ausentes não são estimados pelo Lonely Wallet.</p></div>
  <div class="asset-rankings-toolbar" role="tablist" aria-label="Classe de ativos">
   <button type="button" class="active" role="tab" aria-selected="true" data-ranking-type="acao" onclick="selectAssetRankingType('acao')">Ações</button>
   <button type="button" role="tab" aria-selected="false" data-ranking-type="fii" onclick="selectAssetRankingType('fii')">FIIs</button>
@@ -4746,25 +4497,22 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  </div>
  <div class="asset-rankings-status mini" id="assetRankingsStatus" role="status" aria-live="polite">Consultando os rankings do Investidor10…</div>
  <div class="asset-rankings-grid" id="assetRankingsGrid"><div class="panel mini">Carregando rankings…</div></div>
-
+ <div class="panel market-overview-note asset-rankings-note"><h2>Sobre os rankings</h2><p>Os critérios, as posições e os valores são obtidos da página pública do Investidor10. Cada painel apresenta até cinco ativos, conforme a disponibilidade publicada pela fonte.</p><p class="mini">Os rankings podem mudar a qualquer momento. A data da consulta e eventuais dados em cache são informados acima; campos ausentes não são estimados pelo Lonely Wallet.</p></div>
 </div><div id="page-commodities" class="market-hub-panel hidden" data-market-hub-panel="commodities">
 <div class="pagehead"><div><h1>Commodities</h1><div class="sub">Acompanhe preços e variações de matérias-primas agrícolas, energéticas e metálicas. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="commoditiesRefreshButton" type="button" onclick="loadMarketOverviewPage('commodities',true)">↻ Atualizar commodities</button></div>
-<div class="panel market-overview-note"><h2>Mercado de Commodities</h2><p>Commodities são produtos básicos padronizados, negociados em mercados globais. Entre os principais grupos estão produtos agrícolas, energéticos e metais.</p><p class="mini">Preços e variações são informativos e podem sofrer atrasos. A atualização automática consulta a fonte a cada 60 segundos, sem garantir transmissão tick a tick. O último dado conhecido permanece visível quando uma atualização não estiver disponível.</p></div>
-<div class="market-overview-toolbar"><span class="mini" id="commoditiesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><select id="commoditiesSort" onchange="renderMarketOverviewPage('commodities')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
+<div class="market-overview-toolbar"><span class="mini" id="commoditiesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><label class="mini" for="commoditiesSort">Ordenar por</label><select id="commoditiesSort" onchange="renderMarketOverviewPage('commodities')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="commoditiesCards"><div class="panel mini">Carregando commodities…</div></div>
-
+<div class="panel market-overview-note"><h2>Mercado de Commodities</h2><p>Commodities são produtos básicos padronizados, negociados em mercados globais. Entre os principais grupos estão produtos agrícolas, energéticos e metais.</p><p class="mini">Preços e variações são informativos e podem sofrer atrasos. A atualização automática consulta a fonte a cada 60 segundos, sem garantir transmissão tick a tick. O último dado conhecido permanece visível quando uma atualização não estiver disponível.</p></div>
 </div><div id="page-moedas" class="market-hub-panel hidden" data-market-hub-panel="moedas">
 <div class="pagehead"><div><h1>Moedas</h1><div class="sub">Acompanhe cotações de moedas internacionais em relação ao real e suas variações acumuladas nos últimos 12 meses.</div></div><button class="ghost" id="moedasRefreshButton" type="button" onclick="loadMarketOverviewPage('moedas',true)">↻ Atualizar moedas</button></div>
-<div class="panel market-overview-note"><h2>Cotações de moedas</h2><p>A página apresenta referências cambiais de moedas internacionais em relação ao real brasileiro. A moeda Real Brasileiro é exibida em sentido inverso, com sua equivalência em dólar, conforme a referência da fonte.</p><p class="mini">As consultas são atualizadas automaticamente a cada 60 segundos, respeitando a disponibilidade da fonte. Isso não representa transmissão tick a tick. Quando a fonte estiver indisponível, o último snapshot conhecido permanece visível com indicação de contingência.</p></div>
-<div class="market-overview-toolbar"><span class="mini" id="moedasStatus" role="status" aria-live="polite">Carregando cotações cambiais…</span><select id="moedasSort" onchange="renderMarketOverviewPage('moedas')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
+<div class="market-overview-toolbar"><span class="mini" id="moedasStatus" role="status" aria-live="polite">Carregando cotações cambiais…</span><label class="mini" for="moedasSort">Ordenar por</label><select id="moedasSort" onchange="renderMarketOverviewPage('moedas')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="moedasCards"><div class="panel mini">Carregando moedas…</div></div>
-
+<div class="panel market-overview-note"><h2>Cotações de moedas</h2><p>A página apresenta referências cambiais de moedas internacionais em relação ao real brasileiro. A moeda Real Brasileiro é exibida em sentido inverso, com sua equivalência em dólar, conforme a referência da fonte.</p><p class="mini">As consultas são atualizadas automaticamente a cada 60 segundos, respeitando a disponibilidade da fonte. Isso não representa transmissão tick a tick. Quando a fonte estiver indisponível, o último snapshot conhecido permanece visível com indicação de contingência.</p></div>
 </div><div id="page-indices" class="market-hub-panel hidden" data-market-hub-panel="indices">
 <div class="pagehead"><div><h1>Índices</h1><div class="sub">Acompanhe índices de mercado e indicadores econômicos. Consultas automáticas a cada 60 segundos, respeitando a atualização disponibilizada pela fonte.</div></div><button class="ghost" id="indicesRefreshButton" type="button" onclick="loadMarketOverviewPage('indices',true)">↻ Atualizar índices</button></div>
-<div class="panel market-overview-note"><h2>Índices financeiros</h2><p>Índices e indicadores econômicos ajudam a acompanhar o desempenho dos mercados, a inflação, os juros e diferentes segmentos da bolsa. As informações exibidas dependem das fontes públicas consultadas.</p><p class="mini">A atualização automática consulta a fonte a cada 60 segundos; isso não significa transmissão tick a tick. Quando a fonte estiver indisponível, o Lonely Wallet mantém o último snapshot disponível e identifica sua referência.</p></div>
-<div class="market-overview-toolbar"><span class="mini" id="indicesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><select id="indicesSort" onchange="renderMarketOverviewPage('indices')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
+<div class="market-overview-toolbar"><span class="mini" id="indicesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><label class="mini" for="indicesSort">Ordenar por</label><select id="indicesSort" onchange="renderMarketOverviewPage('indices')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="indicesCards"><div class="panel mini">Carregando índices…</div></div>
-
+<div class="panel market-overview-note"><h2>Índices financeiros</h2><p>Índices e indicadores econômicos ajudam a acompanhar o desempenho dos mercados, a inflação, os juros e diferentes segmentos da bolsa. As informações exibidas dependem das fontes públicas consultadas.</p><p class="mini">A atualização automática consulta a fonte a cada 60 segundos; isso não significa transmissão tick a tick. Quando a fonte estiver indisponível, o Lonely Wallet mantém o último snapshot disponível e identifica sua referência.</p></div>
 </div></section>
 <section id="page-lancamentos" class="page hidden">
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
@@ -4829,7 +4577,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 </div>
 </section>
 
-<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1></div><button class="ghost settings-refresh-button" id="settingsRefreshButton" type="button" onclick="refreshSettingsPage()">↻ Atualizar</button></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
+<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1><div class="sub">Gerencie sua conta, PIN, permissões e usuários conforme seu papel.</div></div><button class="ghost" type="button" onclick="loadSecuritySettings()">↻ Atualizar</button></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div><button class="ghost" type="button" onclick="loadAPIProviders()">↻ Atualizar status</button></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
 <div id="securityUsersPanel" class="security-users-panel" hidden><div class="security-divider"></div><div class="panelhead"><div><h2>Gerenciar usuários</h2></div><button class="ghost" type="button" onclick="loadManagedUsers()">↻ Atualizar</button></div><div id="securityUsersList" class="security-users-list"><div class="mini">Carregando usuários…</div></div><div id="securityUsersMessage" class="mini" role="status" aria-live="polite"></div></div>
 {% endif %}<div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2><span id="securityPinStatus" class="badge ok">Obrigatório</span></div><p class="mini" id="securityPinDescription">O PIN é obrigatório para entrar na sua conta.</p><div id="securityPinActions" class="formgrid" style="max-width:720px"><div class="field"><label for="securityCurrentPin">PIN atual</label><input id="securityCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="Digite seu PIN atual"></div><div class="field"><label for="securityNewPin">Novo PIN (6 a 12 números)</label><input id="securityNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Novo PIN"></div><div class="field"><label for="securityConfirmPin">Confirmar novo PIN</label><input id="securityConfirmPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Repita o novo PIN"></div><div class="toolbar full"><button class="primary" type="button" id="securitySavePin" onclick="saveSecurityPin()">Alterar PIN</button></div></div><div id="securityPinMessage" class="mini" role="status" style="margin-top:12px"></div><div class="notice" style="margin-top:18px"><b>Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN. A sessão é encerrada após 30 minutos sem atividade. Ao reiniciar o Docker, os acessos anteriores são invalidados e será necessário entrar novamente.</div><div class="security-delete-zone" id="securityDeleteAccountPanel"><div class="security-divider"></div><div class="panelhead"><h2 id="securityDeleteAccountTitle">{% if current_user_role == 'master' %}Excluir instalação{% else %}Excluir minha conta{% endif %}</h2><span class="badge danger-badge" id="securityDeleteAccountBadge">{% if current_user_role == 'master' %}Master · Ação irreversível{% else %}Sua conta · Ação irreversível{% endif %}</span></div><p class="mini" id="securityDeleteAccountDescription">{% if current_user_role == 'master' %}Você pode apagar sua própria conta a qualquer momento. Se houver outras contas, a conta mais antiga restante será promovida automaticamente a Master; somente seus dados serão removidos. Se você for o único usuário, a instalação será reiniciada para o primeiro acesso. Backups antigos não são alterados automaticamente.{% else %}Você pode apagar sua própria conta a qualquer momento. Isso exclui somente seu usuário, todas as suas carteiras, dados financeiros, conexões bancárias Pluggy, tokens de API compartilhados entre suas carteiras e caches. Todos os outros usuários e seus dados permanecem preservados. Backups antigos não são alterados automaticamente.{% endif %}</p><button class="danger" type="button" id="securityDeleteAccountButton" onclick="deleteOwnAccount()">Excluir minha conta</button><div class="mini" id="securityDeleteAccountMessage" role="status" aria-live="polite" style="margin-top:10px"></div></div></div></div></section>
 {% if current_user_role in ['master','admin'] %}<div class="modalback" id="managedUserEditorBack" onclick="if(event.target===this)closeManagedUserEditor()"><div class="modal managed-user-modal"><div class="modalhead"><div><h2 id="managedUserEditorTitle">Editar usuário</h2><div class="mini">Confirme sua senha PIN atual para autorizar a alteração.</div></div><button class="close" type="button" onclick="closeManagedUserEditor()">×</button></div><form id="managedUserEditorForm"><input id="managedUserId" type="hidden"><div class="formgrid"><div class="field"><label for="managedUserName">Nome de usuário</label><input id="managedUserName" type="text" minlength="3" maxlength="24" required></div><div class="field" id="managedUserRoleField"><label for="managedUserRole">Permissão</label><select id="managedUserRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div><div class="field"><label for="managedUserNewPin">Novo PIN (opcional)</label><input id="managedUserNewPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password"></div><div class="field"><label for="managedUserConfirmPin">Confirmar novo PIN</label><input id="managedUserConfirmPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password"></div><div class="field" style="grid-column:1/-1"><label for="managedUserActorPin">Seu PIN atual</label><input id="managedUserActorPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" required></div></div><div id="managedUserEditorMessage" class="mini" role="status" style="margin-top:10px"></div><div class="modalactions"><button class="ghost" type="button" onclick="closeManagedUserEditor()">Cancelar</button><button class="primary" id="managedUserEditorSave" type="submit">Salvar alterações</button></div></form></div></div>{% endif %}
@@ -5143,7 +4891,6 @@ async function refreshDashboardInBackground(showWait=true){
    const updated=document.getElementById('updated');
    if(updated)updated.textContent='Atualizado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
    hideDashboardDataWait();
-   finishInitialDashboardLoading();
   }else{
    dashboardFullRefreshQueued=true;
   }
@@ -5167,18 +4914,7 @@ async function refreshDashboardInBackground(showWait=true){
 function showChartEmptyState(id,message){const canvas=document.getElementById(id);if(!canvas)return;if(charts[id]){try{charts[id].destroy()}catch(e){}delete charts[id];}canvas.style.display='none';const host=canvas.parentElement;if(!host)return;let empty=host.querySelector('.chart-empty-state');if(!empty){empty=document.createElement('div');empty.className='chart-empty-state';host.appendChild(empty);}empty.textContent=message||'Nenhum dado disponível para exibir.';}
 function clearChartEmptyState(id){const canvas=document.getElementById(id);if(!canvas)return;canvas.style.display='';const empty=canvas.parentElement?.querySelector('.chart-empty-state');if(empty)empty.remove();}
 function dashboardPayloadReady(payload){return Boolean(payload&&Array.isArray(payload.itens)&&Array.isArray(payload.operacoes)&&payload.resumo&&typeof payload.resumo==='object'&&payload.alocacao&&typeof payload.alocacao==='object');}
-function finishInitialDashboardLoading(){
- const loader=document.getElementById('loadingScreen');
- if(!loader||loader.classList.contains('done')||!dashboardPayloadReady(state))return;
- const reveal=()=>{if(dashboardPayloadReady(state))loader.classList.add('done');};
- if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>requestAnimationFrame(reveal));
- else setTimeout(reveal,80);
-}
-function releaseInitialDashboardLoadingForRecovery(){
- const loader=document.getElementById('loadingScreen');
- if(loader)loader.classList.add('done');
-}
-function showDashboardDataError(message){const overlay=document.getElementById('dashboardDataWait');if(!overlay)return;document.documentElement.classList.add('dashboard-wait-lock');document.body.classList.add('dashboard-wait-lock');const title=document.getElementById('dashboardDataWaitTitle');if(title)title.textContent='Não foi possível carregar os dados da carteira.';const body=document.getElementById('dashboardDataWaitMessage');if(body)body.textContent=message||'A consulta falhou. Verifique a conexão e tente novamente.';const retry=document.getElementById('dashboardDataWaitRetry');if(retry){retry.style.display='inline-flex';retry.textContent='Tentar novamente';retry.onclick=()=>{dashboardInitialRetryAttempt=0;dashboardFullRetryAttempt=0;refresh();};}overlay.classList.add('active');releaseInitialDashboardLoadingForRecovery();}
+function showDashboardDataError(message){const overlay=document.getElementById('dashboardDataWait');if(!overlay)return;document.documentElement.classList.add('dashboard-wait-lock');document.body.classList.add('dashboard-wait-lock');const title=document.getElementById('dashboardDataWaitTitle');if(title)title.textContent='Não foi possível carregar os dados da carteira.';const body=document.getElementById('dashboardDataWaitMessage');if(body)body.textContent=message||'A consulta falhou. Verifique a conexão e tente novamente.';const retry=document.getElementById('dashboardDataWaitRetry');if(retry){retry.style.display='inline-flex';retry.textContent='Tentar novamente';retry.onclick=()=>{dashboardInitialRetryAttempt=0;dashboardFullRetryAttempt=0;refresh();};}overlay.classList.add('active');}
 function chart(id,type,data,options={}){if(!document.getElementById(id))return;clearChartEmptyState(id);if(charts[id])charts[id].destroy();const finalOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#b8c1ce',boxWidth:9,font:{size:11}}}},scales:type==='bar'?{x:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}},y:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}}}:{},...options};if(type==='doughnut'||type==='pie'){finalOptions.plugins={...(finalOptions.plugins||{}),tooltip:{...(finalOptions.plugins?.tooltip||{}),enabled:false,external:renderFloatingDoughnutTooltip}};}charts[id]=new Chart(document.getElementById(id),{type,data,options:finalOptions});applyChartTheme(charts[id]);}
 function stat(label,value,sub='',color=''){return `<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div><div class="mini">${sub}</div></div>`}
 function rowEmpty(cols,msg='Nenhum registro encontrado.'){return `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`}
@@ -5211,14 +4947,12 @@ async function refresh(){
     render();
     applyPositionColumnPrefs();
     hideDashboardDataWait();
-    finishInitialDashboardLoading();
     const updated=document.getElementById('updated');
     const cacheDate=state.cache_info.saved_at?new Date(state.cache_info.saved_at).toLocaleString('pt-BR'):'';
     if(updated)updated.textContent=cacheDate?'Atualizado em '+cacheDate+' · Atualizando…':'Cache local · Atualizando…';
     refreshDashboardInBackground(false);
    }else if(alreadyHasDashboard){
     hideDashboardDataWait();
-    finishInitialDashboardLoading();
     refreshDashboardInBackground(false);
    }else{
     setDashboardDataWait('Aguardando a primeira leitura válida dos dados da carteira…',true);
@@ -5234,6 +4968,10 @@ async function refresh(){
    console.warn('Não foi possível carregar os dados da carteira nesta tentativa:',e);
    scheduleDashboardInitialRetry();
    return null;
+  }
+  finally{
+   const loader=document.getElementById('loadingScreen');
+   if(loader)loader.classList.add('done');
   }
  })();
  try{return await refreshInFlight;}
@@ -7908,22 +7646,15 @@ function renderAPIProviders(){
   ${p.id==='pluggy'?`<div class="mini">Open Finance. As credenciais são usadas exclusivamente no servidor; a vinculação de bancos e corretoras requer o fluxo Pluggy Connect.</div>
   <div class="api-credential-fields"><label class="mini" for="apiClientId_pluggy">Client ID<input type="text" id="apiClientId_pluggy" autocomplete="off" placeholder="${p.client_id_masked?'Cadastrado: '+p.client_id_masked:'Client ID da Pluggy'}"></label><label class="mini" for="apiClientSecret_pluggy">Client Secret<input type="password" id="apiClientSecret_pluggy" autocomplete="new-password" placeholder="${p.configured?'Cadastrado: ••••••••':'Client Secret da Pluggy'}"></label></div>
   <div class="api-provider-actions"><button class="primary" type="button" onclick="savePluggyCredentials()">Salvar credenciais</button><button class="ghost" type="button" onclick="testAPIProvider('pluggy')">Testar conexão</button>${p.configured?`<button class="ghost" type="button" onclick="toggleAPIProvider('pluggy',${!p.enabled})">${p.enabled?'Desativar':'Ativar'}</button><button class="ghost" type="button" onclick="deleteAPIProvider('pluggy')">Remover</button>`:''}</div>
-  <div class="api-status" id="apiStatus_pluggy">\${p.updated_at?'Última alteração: '+new Date(p.updated_at).toLocaleString('pt-BR'):''}</div>
-  <div class="api-provider-actions pluggy-manager-trigger-row"><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
+  <div class="api-status" id="apiStatus_pluggy">${p.updated_at?'Última alteração: '+new Date(p.updated_at).toLocaleString('pt-BR'):''}</div>
+  <div class="divider" style="margin:14px 0"></div><h4>Conexões MeuPluggy</h4>
+  <div class="mini">No plano pessoal, conecte suas instituições no MeuPluggy e cadastre aqui o itemId de cada conexão.</div>
+  <div class="api-credential-fields"><label class="mini">Nome da conexão<input id="pluggyItemLabel" type="text" placeholder="Ex.: Nubank"></label><label class="mini">itemId<input id="pluggyItemId" type="text" placeholder="Cole o itemId copiado do Dashboard"></label></div>
+  <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost" type="button" onclick="syncPluggy()">Sincronizar tudo</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ↗</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
   <div id="pluggyManageModal" class="pluggy-manager-inline" style="display:none">
    <div class="pluggy-manager-dialog" role="region" aria-labelledby="pluggyManagerTitle">
-    <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Conexões bancárias, sincronização e recursos do Meu Pluggy</div></div></div>
+    <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Sincronização automática e exclusão de dados importados</div></div></div>
     <div class="pluggy-manager-content">
-     <section class="pluggy-manager-section pluggy-dashboard-enable-section">
-      <div class="pluggy-dashboard-enable-copy"><strong>Meu Pluggy</strong><span class="mini">Exibir Overview e Fluxo de Caixa na navegação principal.</span></div>
-      <label class="pluggy-switch" for="pluggyDashboardEnabled"><input id="pluggyDashboardEnabled" type="checkbox" onchange="savePluggyDashboardEnabled(this)"><span class="pluggy-switch-track" aria-hidden="true"></span><span class="pluggy-switch-label">Ativar</span></label>
-     </section>
-     <section class="pluggy-manager-section pluggy-connections-section">
-      <div class="pluggy-manager-section-head"><div><h4>Conexões MeuPluggy</h4><div class="mini">Conecte instituições no MeuPluggy e cadastre o itemId de cada conexão.</div></div><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ↗</a></div>
-      <div class="api-credential-fields"><label class="mini">Nome da conexão<input id="pluggyItemLabel" type="text" placeholder="Ex.: Nubank"></label><label class="mini">itemId<input id="pluggyItemId" type="text" placeholder="Cole o itemId copiado do Dashboard"></label></div>
-      <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost" type="button" onclick="syncPluggy()">Sincronizar tudo</button></div>
-      <div id="pluggyState" class="pluggy-state mini">Carregando conexões…</div><div id="pluggyInvestments" class="pluggy-investments"></div>
-     </section>
      <section class="pluggy-manager-section pluggy-sync-section">
       <label class="mini pluggy-auto-sync-control" for="pluggyAutoSyncInterval"><span>Sincronizar automaticamente</span><select id="pluggyAutoSyncInterval" aria-label="Intervalo de sincronização automática" onchange="savePluggyAutoSyncInterval(this)"><option value="0">Desativado</option><option value="15">A cada 15 minutos</option><option value="30">A cada 30 minutos</option><option value="60">A cada hora</option><option value="240" selected>A cada 4 horas</option><option value="720">A cada 12 horas</option><option value="1440">Uma vez ao dia</option></select></label>
      </section>
@@ -7934,6 +7665,7 @@ function renderAPIProviders(){
     </div>
    </div>
   </div>
+  <div id="pluggyState" class="pluggy-state mini">Carregando conexões…</div><div id="pluggyInvestments" class="pluggy-investments"></div>
 `:
   p.auth?`<div class="mini">${p.connected?'Conectada ao motor atual de dados':'Fonte complementar; cobertura depende do provedor e do plano.'}</div><label class="mini" for="apiToken_${p.id}">Token de integração</label><input type="password" id="apiToken_${p.id}" autocomplete="new-password" placeholder="${p.masked?'Cadastrado: '+p.masked:'Cole seu token aqui'}"/><div class="api-provider-actions"><button class="primary" type="button" onclick='saveAPIProvider(${jsArg(p.id)})' >Salvar token</button><button class="ghost" type="button" onclick='testAPIProvider(${jsArg(p.id)})'>Testar conexão</button>${p.configured?`<button class="ghost" type="button" onclick='toggleAPIProvider(${jsArg(p.id)},${!p.enabled})'>${p.enabled?'Desativar':'Ativar'}</button><button class="ghost" type="button" onclick='deleteAPIProvider(${jsArg(p.id)})'>Remover</button>`:''}</div>`:
   `<div class="api-provider-actions"><span class="mini">${p.id==='b3'?'Acesso mediante contrato e licença.':'Não é necessário cadastrar token.'}</span></div>`}
@@ -7941,7 +7673,7 @@ function renderAPIProviders(){
 
   <div class="api-provider-links"><a href="${p.url}" target="_blank" rel="noopener noreferrer">Obter acesso</a><a href="${p.docs}" target="_blank" rel="noopener noreferrer">Documentação</a></div>
  </article>`;
- host.innerHTML=credentialed.map(card).join('');if(pluggyHost){pluggyHost.innerHTML=pluggy.map(card).join('')||'<div class="panel empty">Pluggy indisponível.</div>';const dashboardToggle=document.getElementById('pluggyDashboardEnabled');if(dashboardToggle)dashboardToggle.checked=window.pluggyDashboardEnabled===true;const managerPanel=document.getElementById('pluggyManageModal');if(managerPanel&&window.pluggyManagerShouldOpen){managerPanel.style.display='block';window.pluggyManagerShouldOpen=false;}} 
+ host.innerHTML=credentialed.map(card).join('');if(pluggyHost)pluggyHost.innerHTML=pluggy.map(card).join('')||'<div class="panel empty">Pluggy indisponível.</div>'; 
 }
 
 async function loadPluggyState(){
@@ -7951,7 +7683,7 @@ async function loadPluggyState(){
   window.pluggyConnections=data.items||[];
   const clearSelect=document.getElementById('pluggyClearItemSelect');if(clearSelect){const previous=clearSelect.value;clearSelect.innerHTML='<option value="">Selecione a conexão</option><option value="__all__">Todas as conexões</option>'+window.pluggyConnections.map(item=>`<option value="${escapeHTML(item.item_id)}">${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</option>`).join('');if(previous==='__all__'||window.pluggyConnections.some(item=>item.item_id===previous))clearSelect.value=previous;}
   if(!data.items||!data.items.length){host.innerHTML='Nenhuma conexão cadastrada. Adicione o itemId do MeuPluggy.';return;}
-  host.innerHTML=data.items.map(item=>{const accounts=Number(item.accounts_count||0),transactions=Number(item.transactions_count||0),investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=accounts+transactions+investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${accounts} contas · ${transactions} transações bancárias · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost" type="button" onclick="syncPluggyConnection(this.dataset.itemId,this)" data-item-id="${escapeHTML(item.item_id)}">Sincronizar</button><button class="ghost" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
+  host.innerHTML=data.items.map(item=>{const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost" type="button" onclick="syncPluggyConnection(this.dataset.itemId,this)" data-item-id="${escapeHTML(item.item_id)}">Sincronizar</button><button class="ghost" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
   const invHost=document.getElementById('pluggyInvestments');
   if(invHost){
    const inv=data.investments||[];
@@ -8003,55 +7735,9 @@ let pluggyAutoSyncRunning=false;
 let pluggyAutoSyncIntervalMinutes=240;
 const PLUGGY_SYNC_INTERVAL_KEY='lonelyWalletPluggySyncInterval';
 let pluggyAutoSyncSettingsLoaded=false;
-window.pluggyDashboardEnabled=false;
-window.pluggyDashboardSettingsLoaded=false;
-window.pendingMeuPluggyRoute=false;
-let pluggyDashboardData=null;
-let pluggyCashflowMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
-let pluggyCashflowDirection='all';
-
-function syncPluggyDashboardNavigation(){
- const link=document.getElementById('navMeuPluggy');
- if(!link)return;
- link.hidden=!(window.pluggyDashboardSettingsLoaded&&window.pluggyDashboardEnabled);
-}
-
-async function savePluggyDashboardEnabled(input){
- if(!input)return;
- const previous=Boolean(window.pluggyDashboardEnabled);
- const enabled=Boolean(input.checked);
- input.disabled=true;
- try{
-  const saved=await api('/api/pluggy/settings',{method:'POST',body:JSON.stringify({dashboard_enabled:enabled}),skipAutoRefresh:true});
-  if(!saved||saved.ok!==true||saved.dashboard_enabled!==enabled)throw new Error('O servidor não confirmou a configuração do Meu Pluggy.');
-  window.pluggyDashboardEnabled=enabled;
-  window.pluggyDashboardSettingsLoaded=true;
-  syncPluggyDashboardNavigation();
-  if(enabled){
-   toast('Meu Pluggy ativado na navegação.');
-   if((window.pluggyConnections||[]).length)await syncPluggy(true);
-   if(document.querySelector('#page-meu-pluggy:not(.hidden)'))await loadPluggyDashboard(false);
-  }else{
-   toast('Meu Pluggy desativado. A página foi ocultada; os dados sincronizados foram preservados.');
-   if(document.querySelector('#page-meu-pluggy:not(.hidden)'))showPage('resumo','replace');
-  }
- }catch(error){
-  input.checked=previous;
-  toast(error.message||'Não foi possível salvar a ativação do Meu Pluggy.');
- }finally{
-  input.disabled=false;
- }
-}
-
 async function loadPluggyAutoSyncSettings(){
- // O servidor é a fonte de verdade. O cache local só antecipa o intervalo enquanto a API responde.
- try{
-  const cachedRaw=localStorage.getItem(PLUGGY_SYNC_INTERVAL_KEY);
-  if(cachedRaw!==null){
-   const cached=Number(cachedRaw);
-   if([0,15,30,60,240,720,1440].includes(cached))pluggyAutoSyncIntervalMinutes=cached;
-  }
- }catch(e){}
+ // Exibe imediatamente o último valor confirmado, mas sempre reconcilia com o SQLite.
+ try{const cachedRaw=localStorage.getItem(PLUGGY_SYNC_INTERVAL_KEY);if(cachedRaw!==null){const cached=Number(cachedRaw);if([0,15,30,60,240,720,1440].includes(cached))pluggyAutoSyncIntervalMinutes=cached;}}catch(e){}
  const select=document.getElementById('pluggyAutoSyncInterval');
  if(select)select.value=String(pluggyAutoSyncIntervalMinutes);
  try{
@@ -8061,34 +7747,12 @@ async function loadPluggyAutoSyncSettings(){
    pluggyAutoSyncIntervalMinutes=interval;
    try{localStorage.setItem(PLUGGY_SYNC_INTERVAL_KEY,String(interval));}catch(e){}
   }
-  window.pluggyDashboardEnabled=settings.dashboard_enabled===true;
-  window.pluggyDashboardSettingsLoaded=true;
   pluggyAutoSyncSettingsLoaded=true;
  }catch(error){
-  window.pluggyDashboardEnabled=false;
-  window.pluggyDashboardSettingsLoaded=true;
-  pluggyAutoSyncSettingsLoaded=true;
-  console.warn('Não foi possível carregar as configurações salvas da Pluggy:',error);
+  console.warn('Não foi possível carregar a frequência salva da Pluggy:',error);
  }
  if(select)select.value=String(pluggyAutoSyncIntervalMinutes);
- const dashboardToggle=document.getElementById('pluggyDashboardEnabled');
- if(dashboardToggle)dashboardToggle.checked=window.pluggyDashboardEnabled;
- syncPluggyDashboardNavigation();
  configurePluggyAutoSyncTimer();
- if(window.pendingMeuPluggyRoute){
-  window.pendingMeuPluggyRoute=false;
-  if(window.pluggyDashboardEnabled){
-   const routeTab=window.pendingMeuPluggyTab||'overview';
-   window.pendingMeuPluggyTab='';
-   showPage('meu-pluggy','none',routeTab);
-   const routeUrl='/?page=meu-pluggy'+(routeTab==='overview'?'':'&tab='+encodeURIComponent(routeTab));
-   window.history.replaceState({page:'meu-pluggy',tab:routeTab},'',routeUrl);
-  }else{
-   showPage('resumo','none');
-  }
- }else if(!window.pluggyDashboardEnabled&&document.querySelector('#page-meu-pluggy:not(.hidden)')){
-  showPage('resumo','replace');
- }
  return pluggyAutoSyncIntervalMinutes;
 }
 function configurePluggyAutoSyncTimer(){
@@ -8158,25 +7822,19 @@ async function syncPluggyConnection(itemId,button){
  }
 }
 
-async function syncPluggy(skipConfirmation=false){
- if(!skipConfirmation&&!await appConfirm('Sincronizar Pluggy','A sincronização consultará contas, cartões, investimentos e movimentações disponibilizados pela Pluggy.','Sincronizar agora'))return false;
- const host=document.getElementById('pluggyState');if(host)host.textContent='Sincronizando contas, cartões e investimentos…';
+async function syncPluggy(){
+ if(!await appConfirm('Sincronizar Pluggy','A sincronização consultará somente investimentos e movimentações de investimento para atualizar sua carteira.','Sincronizar agora'))return;
+ const host=document.getElementById('pluggyState');if(host)host.textContent='Sincronizando investimentos e movimentações…';
  try{
   const result=await api('/api/pluggy/sync',{method:'POST',body:JSON.stringify({force:true}),skipAutoRefresh:true,timeoutMs:900000});
   const s=result.summary||{};
   await loadPluggyState();
-  const msg='Sincronização concluída: '+(s.accounts||0)+' contas, '+(s.account_transactions||0)+' transações bancárias, '+(s.investments||0)+' investimentos e '+(s.investment_transactions||0)+' movimentações de investimento. '+(s.operations_imported||0)+' operações novas, '+(s.operations_matched||0)+' conciliadas, '+(s.dividends_imported||0)+' proventos importados e '+(s.duplicates_ignored||0)+' duplicidades ignoradas.';
-  const hasAnyData=Number(s.accounts||0)+Number(s.account_transactions||0)+Number(s.investments||0)+Number(s.investment_transactions||0)>0;
-  if(host)host.textContent=(hasAnyData?'A Pluggy retornou dados. ':'A API respondeu, mas não retornou dados. Confira o itemId e as permissões no MeuPluggy. ')+msg+(s.warnings?.length?' Avisos: '+s.warnings.join(' | '):'');
-  toast(hasAnyData?'Sincronização concluída com dados.':'Sincronização sem dados retornados.');
+  const msg=`Sincronização concluída: ${s.investments||0} investimentos, ${s.investment_transactions||0} movimentações de investimento. ${s.operations_imported||0} operações novas, ${s.operations_matched||0} conciliadas, ${s.dividends_imported||0} proventos importados e ${s.duplicates_ignored||0} duplicidades ignoradas. ${s.fixed_income_positions||0} posições de renda fixa e ${s.market_positions||0} posições variáveis lançadas na carteira. ${s.fixed_income_skipped_missing_data||0} renda(s) fixa(s) ignorada(s) por falta de indexador ou taxa.`;
+  const hasAnyData=Number(s.investments||0)+Number(s.investment_transactions||0)>0;
+  const outcome=hasAnyData?'A Pluggy retornou dados.':'A API respondeu, mas não retornou investimentos ou movimentações de investimento. Confira o itemId, o status da conexão e as permissões no MeuPluggy.';
+  if(host)host.textContent=outcome+' '+msg+(s.warnings?.length?' Avisos: '+s.warnings.join(' | '):'');toast(hasAnyData?'Sincronização concluída com dados.':'Sincronização sem dados retornados.');
   if(typeof refresh==='function')refresh();
-  if(window.pluggyDashboardEnabled&&document.querySelector('#page-meu-pluggy:not(.hidden)')&&!window.pluggyDashboardLoadingFromSync)await loadPluggyDashboard(false);
-  return true;
- }catch(error){
-  if(host)host.textContent=error.message||'Falha na sincronização.';
-  toast(error.message||'Falha na sincronização.');
-  return false;
- }
+ }catch(error){if(host)host.textContent=error.message||'Falha na sincronização.';toast(error.message||'Falha na sincronização.');}
 }
 async function clearPluggyImportedData(){
  const select=document.getElementById('pluggyClearItemSelect'),itemId=select?.value||'';
@@ -8402,7 +8060,7 @@ async function loadFavoriteQuotesProgressively(forceQuotes=false){
    }
   }
   if(favoritePageState.quoteCursor>=favoritePageState.quoteTotal){
-   setFavoriteQuoteProgress('');
+   setFavoriteQuoteProgress(`Consultas concluídas para ${favoritePageState.quoteTotal} ativos. Campos sem fonte confiável permanecem sem valor.`);
   }else if(favoritePageState.quoteCursor>0){
    setFavoriteQuoteProgress(`Consulta pausada em ${favoritePageState.quoteCursor} de ${favoritePageState.quoteTotal} ativos. O restante será carregado ao voltar para esta página.`);
   }
@@ -8769,295 +8427,7 @@ function openFavoriteAssetInCalculator(tipo,ticker,nome){
  });
 }
 
-
-function pluggyDashboardMoney(value,currency){
- const amount=Number(value||0);
- const code=String(currency||'BRL').toUpperCase();
- try{return new Intl.NumberFormat('pt-BR',{style:'currency',currency:code,maximumFractionDigits:2}).format(Number.isFinite(amount)?amount:0);}
- catch(error){return 'R$ '+(Number.isFinite(amount)?amount:0).toFixed(2).replace('.',',');}
-}
-function pluggyDashboardEscape(value){
- return typeof escapeHTML==='function'?escapeHTML(String(value??'')):String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-}
-function pluggyDashboardDate(value){
- const raw=String(value||'').slice(0,10);
- const parts=raw.split('-').map(Number);
- if(parts.length!==3||!parts.every(Number.isFinite))return null;
- const dateValue=new Date(parts[0],parts[1]-1,parts[2],12,0,0);
- return Number.isNaN(dateValue.getTime())?null:dateValue;
-}
-function pluggyDashboardDateKey(value){
- const d=pluggyDashboardDate(value);
- if(!d)return '';
- return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-}
-function pluggyDashboardSignedTransaction(transaction){
- const amount=Number(transaction.amount||0);
- const type=String(transaction.account_type||'').toUpperCase();
- const direction=String(transaction.direction||'').toUpperCase();
- let expense;
- if(type==='CREDIT')expense=amount>=0;
- else if(direction==='DEBIT')expense=true;
- else if(direction==='CREDIT')expense=false;
- else expense=amount<0;
- return {expense,amount:Math.abs(amount),signed:expense?-Math.abs(amount):Math.abs(amount)};
-}
-function pluggyDashboardCategory(transaction){
- return String(transaction.category||transaction.operation_type||'Sem categoria').trim()||'Sem categoria';
-}
-function pluggyDashboardMonthLabel(dateValue){
- return dateValue.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-}
-function pluggyDashboardAccountOptions(){
- const select=document.getElementById('pluggyCashAccountFilter');
- if(!select)return;
- const previous=select.value;
- const accounts=(pluggyDashboardData?.accounts||[]);
- select.innerHTML='<option value="">Todas as contas</option>'+accounts.map(account=>{
-  const label=(account.item_label||account.connector_name||'Instituição')+' · '+(account.name||account.account_type||'Conta');
-  return '<option value="'+pluggyDashboardEscape(account.account_id)+'">'+pluggyDashboardEscape(label)+'</option>';
- }).join('');
- if(accounts.some(account=>account.account_id===previous))select.value=previous;
-}
-async function loadPluggyDashboard(forceSync){
- if(!window.pluggyDashboardSettingsLoaded||!window.pluggyDashboardEnabled)return false;
- const status=document.getElementById('pluggyDashboardSyncStatus');
- const overviewStatus=document.getElementById('pluggyOverviewStatus');
- const empty=document.getElementById('pluggyDashboardEmpty');
- if(status)status.textContent=forceSync?'Atualizando dados da Pluggy…':'Carregando dados sincronizados…';
- if(overviewStatus)overviewStatus.textContent='Consultando os dados disponíveis no servidor…';
- if(forceSync){
-  window.pluggyDashboardLoadingFromSync=true;
-  try{await syncPluggy(true);}finally{window.pluggyDashboardLoadingFromSync=false;}
- }
- try{
-  const data=await api('/api/pluggy/dashboard',{skipAutoRefresh:true,cache:'no-store'});
-  if(data.enabled!==true){
-   if(empty)empty.hidden=false;
-   pluggyDashboardData=null;
-   if(status)status.textContent='Meu Pluggy desativado em Gerenciar API.';
-   return false;
-  }
-  pluggyDashboardData=data;
-  const hasData=(data.accounts||[]).length+(data.investments||[]).length+(data.transactions||[]).length>0;
-  if(empty)empty.hidden=hasData;
-  if(status)status.textContent=data.synced_at?'Última sincronização: '+new Date(data.synced_at).toLocaleString('pt-BR'):'Dados sincronizados pela Pluggy';
-  if(overviewStatus)overviewStatus.textContent=hasData?'Dados recebidos das conexões ativas. Valores e movimentações dependem da cobertura liberada por cada instituição.':'Nenhuma conta ou movimentação foi retornada. Verifique as conexões em Gerenciar API e sincronize novamente.';
-  pluggyDashboardAccountOptions();
-  renderPluggyOverview();
-  renderPluggyCashflow();
-  return true;
- }catch(error){
-  if(status)status.textContent=error.message||'Não foi possível carregar os dados do Meu Pluggy.';
-  if(overviewStatus)overviewStatus.textContent=error.message||'A consulta dos dados Pluggy falhou.';
-  if(empty)empty.hidden=true;
-  return false;
- }
-}
-function renderPluggyOverview(){
- const data=pluggyDashboardData||{};
- const accounts=data.accounts||[];
- const investments=data.investments||[];
- const bankAccounts=accounts.filter(account=>String(account.account_type||'').toUpperCase()==='BANK');
- const creditAccounts=accounts.filter(account=>String(account.account_type||'').toUpperCase()==='CREDIT');
- const investmentsTotal=investments.reduce((sum,item)=>sum+Number(item.balance||0),0);
- const bankTotal=bankAccounts.filter(item=>String(item.currency_code||'BRL').toUpperCase()==='BRL').reduce((sum,item)=>sum+Number(item.balance||0),0);
- const creditTotal=creditAccounts.filter(item=>String(item.currency_code||'BRL').toUpperCase()==='BRL').reduce((sum,item)=>sum+Math.abs(Number(item.balance||0)),0);
- const bankTotalNode=document.getElementById('pluggyBankTotal');
- const creditTotalNode=document.getElementById('pluggyCreditTotal');
- const investmentTotalNode=document.getElementById('pluggyInvestmentTotal');
- if(bankTotalNode)bankTotalNode.textContent=pluggyDashboardMoney(bankTotal);
- if(creditTotalNode)creditTotalNode.textContent=pluggyDashboardMoney(creditTotal);
- if(investmentTotalNode)investmentTotalNode.textContent=pluggyDashboardMoney(investmentsTotal);
- const bankHost=document.getElementById('pluggyBankAccounts');
- if(bankHost){
-  bankHost.innerHTML=bankAccounts.length?bankAccounts.map(account=>{
-   const sub=account.number?'•• '+String(account.number).slice(-4):account.account_type||'Conta bancária';
-   return '<div class="pluggy-account-row"><div class="pluggy-account-copy"><strong>'+pluggyDashboardEscape(account.name||account.item_label||'Conta')+'</strong><span class="mini">'+pluggyDashboardEscape((account.item_label||account.connector_name||'Instituição')+' · '+sub)+'</span></div><strong class="pluggy-account-value">'+pluggyDashboardMoney(account.balance,account.currency_code)+'</strong></div>';
-  }).join(''):'<div class="mini">Nenhuma conta bancária sincronizada.</div>';
- }
- const creditHost=document.getElementById('pluggyCreditAccounts');
- if(creditHost){
-  creditHost.innerHTML=creditAccounts.length?creditAccounts.map(account=>{
-   const credit=account.credit_data||{};
-   const limit=Number(credit.credit_limit||0);
-   const available=Number(credit.available_credit_limit||0);
-   const used=limit>0?Math.max(0,Math.min(100,((limit-available)/limit)*100)):0;
-   const detail=limit>0?'<div class="pluggy-credit-utilization"><span style="width:'+used.toFixed(1)+'%"></span></div><div class="pluggy-credit-limit"><span>'+used.toFixed(0)+'% utilizado</span><span>Limite: '+pluggyDashboardMoney(limit,account.currency_code)+'</span></div>':'<div class="pluggy-credit-limit"><span>'+pluggyDashboardEscape(credit.brand||account.subtype||'Cartão de crédito')+'</span><span>Limite não informado</span></div>';
-   return '<div class="pluggy-account-row"><div class="pluggy-account-copy"><strong>'+pluggyDashboardEscape(account.name||account.item_label||'Cartão')+'</strong><span class="mini">'+pluggyDashboardEscape((account.item_label||account.connector_name||'Instituição')+(credit.brand?' · '+credit.brand:''))+'</span>'+detail+'</div><strong class="pluggy-account-value">'+pluggyDashboardMoney(Math.abs(Number(account.balance||0)),account.currency_code)+'</strong></div>';
-  }).join(''):'<div class="mini">Nenhum cartão de crédito sincronizado.</div>';
- }
- const groups={};
- investments.forEach(item=>{
-  const label=String(item.subtype||item.investment_type||'Outros').replaceAll('_',' ').toLocaleLowerCase('pt-BR');
-  groups[label]=(groups[label]||0)+Number(item.balance||0);
- });
- const groupRows=Object.entries(groups).sort((a,b)=>b[1]-a[1]);
- const groupHost=document.getElementById('pluggyInvestmentBreakdown');
- if(groupHost){
-  const max=Math.max(1,...groupRows.map(row=>row[1]));
-  groupHost.innerHTML=groupRows.length?groupRows.slice(0,8).map(row=>{
-   const pct=Math.max(1,Math.min(100,row[1]/max*100));
-   return '<div class="pluggy-breakdown-row"><div class="pluggy-breakdown-head"><span>'+pluggyDashboardEscape(row[0])+'</span><strong>'+pluggyDashboardMoney(row[1])+'</strong></div><div class="pluggy-breakdown-track"><span style="width:'+pct.toFixed(1)+'%"></span></div></div>';
-  }).join(''):'<div class="mini">Nenhum investimento sincronizado.</div>';
- }
- renderPluggyMonthlyChart(data.transactions||[]);
-}
-function renderPluggyMonthlyChart(transactions){
- const host=document.getElementById('pluggyMonthlyFlowChart');
- if(!host)return;
- const now=new Date();
- const months=[];
- for(let offset=5;offset>=0;offset--){
-  const dateValue=new Date(now.getFullYear(),now.getMonth()-offset,1);
-  months.push({key:dateValue.getFullYear()+'-'+String(dateValue.getMonth()+1).padStart(2,'0'),date:dateValue,income:0,expense:0});
- }
- const index=Object.fromEntries(months.map((month,i)=>[month.key,i]));
- transactions.forEach(transaction=>{
-  const key=String(transaction.date||'').slice(0,7);
-  if(!(key in index))return;
-  const signed=pluggyDashboardSignedTransaction(transaction);
-  if(signed.expense)months[index[key]].expense+=signed.amount;
-  else months[index[key]].income+=signed.amount;
- });
- const max=Math.max(1,...months.flatMap(month=>[month.income,month.expense]));
- host.innerHTML=months.map(month=>{
-  const incomeHeight=month.income?Math.max(3,month.income/max*125):2;
-  const expenseHeight=month.expense?Math.max(3,month.expense/max*125):2;
-  const label=month.date.toLocaleDateString('pt-BR',{month:'short'}).replace('.','');
-  const net=month.income-month.expense;
-  return '<div class="pluggy-monthly-column"><div class="pluggy-monthly-column-track"><span class="pluggy-monthly-bar" style="height:'+incomeHeight.toFixed(1)+'px" title="Entradas: '+pluggyDashboardMoney(month.income)+'"></span><span class="pluggy-monthly-bar expense" style="height:'+expenseHeight.toFixed(1)+'px" title="Saídas: '+pluggyDashboardMoney(month.expense)+'"></span></div><span class="pluggy-monthly-column-label">'+pluggyDashboardEscape(label)+'</span><strong class="pluggy-monthly-column-value" style="color:'+(net>=0?'var(--green)':'var(--red)')+'">'+pluggyDashboardMoney(net)+'</strong></div>';
- }).join('');
-}
-function selectPluggyDashboardTab(tab,historyMode){
- const allowed=['overview','cashflow'];
- if(!allowed.includes(tab))tab='overview';
- document.querySelectorAll('#page-meu-pluggy [data-pluggy-dashboard-tab]').forEach(button=>{
-  const active=button.dataset.pluggyDashboardTab===tab;
-  button.classList.toggle('active',active);
-  button.setAttribute('aria-selected',active?'true':'false');
- });
- document.querySelectorAll('#page-meu-pluggy [data-pluggy-dashboard-panel]').forEach(panel=>panel.classList.toggle('hidden',panel.dataset.pluggyDashboardPanel!==tab));
- if(historyMode==='push'){
-  const url='/?page=meu-pluggy'+(tab==='overview'?'':'&tab='+encodeURIComponent(tab));
-  if(window.location.pathname+window.location.search!==url)window.history.pushState({page:'meu-pluggy',tab},'',url);
- }
- if(tab==='cashflow')renderPluggyCashflow();
-}
-function changePluggyCashflowMonth(delta){
- pluggyCashflowMonth=new Date(pluggyCashflowMonth.getFullYear(),pluggyCashflowMonth.getMonth()+Number(delta||0),1);
- renderPluggyCashflow();
-}
-function setPluggyCashflowDirection(direction){
- pluggyCashflowDirection=['all','income','expense'].includes(direction)?direction:'all';
- document.querySelectorAll('[data-pluggy-cash-direction]').forEach(button=>{
-  const active=button.dataset.pluggyCashDirection===pluggyCashflowDirection;
-  button.classList.toggle('active',active);
-  button.setAttribute('aria-pressed',active?'true':'false');
- });
- renderPluggyCashflowTransactions();
-}
-function pluggyDashboardGroupCategories(transactions){
- const totals={};
- transactions.forEach(transaction=>{
-  const label=pluggyDashboardCategory(transaction);
-  totals[label]=(totals[label]||0)+pluggyDashboardSignedTransaction(transaction).amount;
- });
- return Object.entries(totals).sort((a,b)=>b[1]-a[1]);
-}
-function renderPluggyCategoryBars(hostId,transactions,emptyText){
- const host=document.getElementById(hostId);
- if(!host)return;
- const rows=pluggyDashboardGroupCategories(transactions);
- const max=Math.max(1,...rows.map(row=>row[1]));
- host.innerHTML=rows.length?rows.slice(0,8).map(row=>{
-  const pct=Math.max(2,Math.min(100,row[1]/max*100));
-  return '<div class="pluggy-category-row"><div class="pluggy-category-head"><span>'+pluggyDashboardEscape(row[0])+'</span><strong>'+pluggyDashboardMoney(row[1])+'</strong></div><div class="pluggy-category-track"><span style="width:'+pct.toFixed(1)+'%"></span></div></div>';
- }).join(''):'<div class="mini">'+pluggyDashboardEscape(emptyText)+'</div>';
-}
-function renderPluggyCashflow(){
- if(!pluggyDashboardData)return;
- const transactions=pluggyDashboardData.transactions||[];
- const selectedYear=pluggyCashflowMonth.getFullYear();
- const selectedMonth=pluggyCashflowMonth.getMonth();
- const selectedKey=selectedYear+'-'+String(selectedMonth+1).padStart(2,'0');
- const currentMonth=transactions.filter(transaction=>String(transaction.date||'').slice(0,7)===selectedKey);
- let income=0,expense=0;
- currentMonth.forEach(transaction=>{
-  const signed=pluggyDashboardSignedTransaction(transaction);
-  if(signed.expense)expense+=signed.amount;else income+=signed.amount;
- });
- const today=new Date();
- const pendingFuture=transactions.filter(transaction=>{
-  const dateValue=pluggyDashboardDate(transaction.date);
-  return String(transaction.status||'').toUpperCase()==='PENDING'&&dateValue&&dateValue>new Date(today.getFullYear(),today.getMonth(),today.getDate());
- }).filter(transaction=>pluggyDashboardSignedTransaction(transaction).expense);
- const currentExpenses=currentMonth.filter(transaction=>pluggyDashboardSignedTransaction(transaction).expense);
- const monthLabel=document.getElementById('pluggyCashMonthLabel');
- const incomeNode=document.getElementById('pluggyCashMonthIncome');
- const expenseNode=document.getElementById('pluggyCashMonthExpense');
- const totalExpenseNode=document.getElementById('pluggyCashExpensesTotal');
- const totalFutureNode=document.getElementById('pluggyCashFutureTotal');
- const expenseCountNode=document.getElementById('pluggyCashExpensesCount');
- const futureCountNode=document.getElementById('pluggyCashFutureCount');
- if(monthLabel)monthLabel.textContent=pluggyDashboardMonthLabel(pluggyCashflowMonth);
- if(incomeNode)incomeNode.textContent='↘ '+pluggyDashboardMoney(income);
- if(expenseNode)expenseNode.textContent='↗ '+pluggyDashboardMoney(expense);
- if(totalExpenseNode)totalExpenseNode.textContent=pluggyDashboardMoney(expense);
- if(totalFutureNode)totalFutureNode.textContent=pluggyDashboardMoney(pendingFuture.reduce((sum,t)=>sum+pluggyDashboardSignedTransaction(t).amount,0));
- if(expenseCountNode)expenseCountNode.textContent=currentExpenses.length+' despesas no período';
- if(futureCountNode)futureCountNode.textContent=pendingFuture.length+' transações pendentes futuras';
- renderPluggyCategoryBars('pluggyCashExpenseCategories',currentExpenses,'Nenhuma despesa no período.');
- renderPluggyCategoryBars('pluggyCashFutureCategories',pendingFuture,'Nenhuma despesa futura informada.');
- renderPluggyCashflowTransactions();
-}
-function renderPluggyCashflowTransactions(){
- if(!pluggyDashboardData)return;
- const host=document.getElementById('pluggyCashflowTransactions');
- if(!host)return;
- const year=pluggyCashflowMonth.getFullYear(),month=pluggyCashflowMonth.getMonth();
- const monthKey=year+'-'+String(month+1).padStart(2,'0');
- const query=(document.getElementById('pluggyCashSearch')?.value||'').trim().toLocaleLowerCase('pt-BR');
- const accountId=document.getElementById('pluggyCashAccountFilter')?.value||'';
- const filtered=(pluggyDashboardData.transactions||[]).filter(transaction=>{
-  if(String(transaction.date||'').slice(0,7)!==monthKey)return false;
-  if(accountId&&transaction.account_id!==accountId)return false;
-  const signed=pluggyDashboardSignedTransaction(transaction);
-  if(pluggyCashflowDirection==='income'&&signed.expense)return false;
-  if(pluggyCashflowDirection==='expense'&&!signed.expense)return false;
-  if(query){
-   const haystack=[transaction.description,transaction.category,transaction.item_label,transaction.account_name].join(' ').toLocaleLowerCase('pt-BR');
-   if(!haystack.includes(query))return false;
-  }
-  return true;
- }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
- const groups={};
- filtered.forEach(transaction=>{
-  const key=pluggyDashboardDateKey(transaction.date)||'sem-data';
-  (groups[key]||(groups[key]=[])).push(transaction);
- });
- const keys=Object.keys(groups).sort((a,b)=>b.localeCompare(a));
- if(!keys.length)host.innerHTML='<div class="panel mini">Nenhuma movimentação corresponde aos filtros selecionados.</div>';
- else host.innerHTML=keys.map(key=>{
-  const dateValue=pluggyDashboardDate(key);
-  const dayLabel=dateValue?dateValue.toLocaleDateString('pt-BR',{weekday:'long'}):'Data não informada';
-  const dateLabel=dateValue?dateValue.toLocaleDateString('pt-BR',{day:'numeric'}):'—';
-  const rows=groups[key].map(transaction=>{
-   const signed=pluggyDashboardSignedTransaction(transaction);
-   const pending=String(transaction.status||'').toUpperCase()==='PENDING';
-   const info=(transaction.item_label||'Instituição')+' · '+(transaction.account_name||'Conta')+' · '+pluggyDashboardCategory(transaction);
-   return '<div class="pluggy-transaction-row '+(signed.expense?'expense':'income')+(pending?' pending':'')+'"><span class="pluggy-transaction-icon" aria-hidden="true">'+(signed.expense?'↗':'↘')+'</span><div class="pluggy-transaction-main"><strong>'+pluggyDashboardEscape(transaction.description||'Movimentação')+'</strong><span class="mini">'+pluggyDashboardEscape(info)+'</span></div><strong class="pluggy-transaction-amount">'+(signed.expense?'−':'+')+pluggyDashboardMoney(signed.amount,transaction.account_currency)+'</strong></div>';
-  }).join('');
-  return '<section class="pluggy-transaction-day"><div class="pluggy-transaction-day-head"><strong>'+pluggyDashboardEscape(dateLabel)+'</strong><span>'+pluggyDashboardEscape(dayLabel)+'</span></div>'+rows+'</section>';
- }).join('');
- const count=document.getElementById('pluggyCashflowCount');
- const balance=document.getElementById('pluggyCashflowBalance');
- const net=filtered.reduce((sum,transaction)=>sum+pluggyDashboardSignedTransaction(transaction).signed,0);
- if(count)count.textContent=filtered.length+' transações';
- if(balance)balance.textContent='Saldo líquido: '+pluggyDashboardMoney(net);
-}
-
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição','meu-pluggy':'Meu Pluggy',rankings:'Rankings',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 const legacyMarketPageTabs={commodities:'commodities',moedas:'moedas',indices:'indices'};
 function playLwEntryMotion(element,className,duration=260){
@@ -9099,16 +8469,8 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  const legacyApiRoute=name==='apis';if(legacyApiRoute)name='seguranca';
  if(name==='configuracoes')name='seguranca';
  if(legacyMarketPageTabs[name]){requestedMarketTab=legacyMarketPageTabs[name];name='rankings';}
- if(name==='meu-pluggy'&&!window.pluggyDashboardSettingsLoaded){
-  window.pendingMeuPluggyRoute=true;
-  window.pendingMeuPluggyTab=requestedMarketTab||new URLSearchParams(window.location.search).get('tab')||'overview';
-  name='resumo';
- }else if(name==='meu-pluggy'&&!window.pluggyDashboardEnabled){
-  name='resumo';
- }
  if(!document.getElementById('page-'+name))name='resumo';
  if(name==='rankings'&&!requestedMarketTab)requestedMarketTab='rankings';
- if(name==='meu-pluggy'&&!requestedMarketTab)requestedMarketTab='overview';
  const previousPage=document.querySelector('main > .page:not(.hidden)');
  const targetPage=document.getElementById('page-'+name);
  let pageMotion='forward';
@@ -9127,16 +8489,14 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  const settingsShortcut=document.getElementById('settingsShortcut');if(settingsShortcut){const active=name==='seguranca';settingsShortcut.classList.toggle('active',active);settingsShortcut.setAttribute('aria-label',active?'Configurações (página atual)':'Configurações');}
  let canonicalUrl='/?page='+encodeURIComponent(name);
  if(name==='rankings'&&requestedMarketTab&&requestedMarketTab!=='rankings')canonicalUrl+='&tab='+encodeURIComponent(requestedMarketTab);
- if(name==='meu-pluggy'&&requestedMarketTab&&requestedMarketTab!=='overview')canonicalUrl+='&tab='+encodeURIComponent(requestedMarketTab);
  if(historyMode==='push'){
-  if(window.location.pathname+window.location.search!==canonicalUrl)window.history.pushState({page:name,tab:requestedMarketTab||'overview'},'',canonicalUrl);
- }else if(historyMode==='replace' || requestedName!==name || legacyCalculatorRoute || legacyApiRoute || requestedName==='configuracoes' || legacyMarketPageTabs[requestedName]){
-  window.history.replaceState({page:name,tab:requestedMarketTab||'overview'},'',canonicalUrl);
+  if(window.location.pathname+window.location.search!==canonicalUrl)window.history.pushState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
+ }else if(requestedName!==name || legacyCalculatorRoute || legacyApiRoute || requestedName==='configuracoes' || legacyMarketPageTabs[requestedName]){
+  window.history.replaceState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
  }
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();
  if(name==='distribuicao')loadDistribution();
  if(name==='rankings')selectMarketHubTab(requestedMarketTab||'rankings','none');
- if(name==='meu-pluggy'){selectPluggyDashboardTab(requestedMarketTab||'overview','none');loadPluggyDashboard(false);}
  if(name==='favoritos')loadFavoritesPage();
  if(name==='seguranca'){loadAPIProviders();loadSecuritySettings();}
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups');if(name==='rankings')document.querySelectorAll('#page-rankings .lw-select-wrap').forEach(w=>w.style.maxWidth='100%');},100);
@@ -9203,7 +8563,7 @@ window.addEventListener('popstate',event=>{if(window.handleLonelyWalletMobilePop
   const deltaY=touch.clientY-origin.y;
   if(Math.abs(deltaX)<SWIPE_THRESHOLD||Math.abs(deltaX)<Math.abs(deltaY)*1.25)return;
   if(document.body.classList.contains('lw-main-modal-open'))return;
-  const links=Array.from(nav.querySelectorAll('a[data-page]')).filter(link=>!link.hidden&&document.getElementById('page-'+link.dataset.page));
+  const links=Array.from(nav.querySelectorAll('a[data-page]')).filter(link=>document.getElementById('page-'+link.dataset.page));
   const visiblePage=document.querySelector('main > .page:not(.hidden)');
   const currentPage=visiblePage?.id?.replace(/^page-/,'');
   const currentIndex=links.findIndex(link=>link.dataset.page===currentPage);
@@ -9941,14 +9301,17 @@ function setThemeBrandAssets(light){
  const suffix=light?'-light':'';
  const paths={
   brand:`/static/lonely-wallet-logotype${suffix}.png`,
+  loading:`/static/lonely-wallet-logo${suffix}.png`,
   icon:`/static/lonely-wallet-favicon${suffix}.png`
  };
  const brand=document.querySelector('.brand-logo');
  const brandIcon=document.querySelector('.brand-icon');
+ const loading=document.querySelector('#loadingScreen .loading-logo');
  const favicon=document.getElementById('appFavicon');
  const touchIcon=document.getElementById('appAppleTouchIcon');
  if(brand && brand.getAttribute('src')!==paths.brand)brand.setAttribute('src',paths.brand);
  if(brandIcon && brandIcon.getAttribute('src')!==paths.icon)brandIcon.setAttribute('src',paths.icon);
+ if(loading && loading.getAttribute('src')!==paths.loading)loading.setAttribute('src',paths.loading);
  if(favicon && favicon.getAttribute('href')!==paths.icon)favicon.setAttribute('href',paths.icon);
  if(touchIcon && touchIcon.getAttribute('href')!==paths.icon)touchIcon.setAttribute('href',paths.icon);
 }
@@ -10385,16 +9748,6 @@ startPluggyAutoSync();</script>
   throw new Error(data.error||fallbackMessage+suffix);
  }
  return data;
-}
-async function refreshSettingsPage(){
- const button=document.getElementById('settingsRefreshButton');
- const original=button?.textContent||'↻ Atualizar';
- if(button){button.disabled=true;button.textContent='Atualizando…';}
- try{
-  await Promise.allSettled([loadSecuritySettings(),loadAPIProviders()]);
- }finally{
-  if(button&&button.isConnected){button.disabled=false;button.textContent=original;}
- }
 }
 async function loadSecuritySettings(){
  const status=document.getElementById('securityPinStatus'),desc=document.getElementById('securityPinDescription'),save=document.getElementById('securitySavePin'),message=document.getElementById('securityPinMessage');
@@ -10857,7 +10210,7 @@ const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional',
 
 <style id="v6-1-30-investidor10-shortcut">
 .investidor10-link{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;margin-left:9px;padding:6px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font-size:13px;font-weight:750;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
-.investidor10-link-icon{display:inline-block;vertical-align:middle;width:14px;height:14px;flex:0 0 14px;overflow:visible;color:var(--gold)}
+.investidor10-link span{color:var(--gold);font-size:14px;line-height:1}
 .investidor10-link:hover{background:var(--panel);border-color:var(--gold);color:var(--text)}
 .investidor10-link:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media(max-width:760px){.brand{gap:6px!important;flex-wrap:nowrap}.wallet-picker{margin-left:4px;max-width:clamp(96px,31vw,138px)}.investidor10-link{margin-left:2px;min-height:34px;padding:6px 8px;font-size:11px;gap:4px}}
@@ -10947,7 +10300,7 @@ const VARIABLE_ASSET_TYPES_FRONTEND=new Set(['acao','fii','etf','internacional',
 /* v6.1.31 — atalho Investidor10 acompanha o seletor de carteira no tema claro, sem tooltip nativo. */
 body.light-theme .investidor10-link,html.light-theme .investidor10-link{background:var(--panel)!important;border-color:var(--line)!important;color:var(--text)!important;box-shadow:none!important;}
 body.light-theme .investidor10-link:hover,html.light-theme .investidor10-link:hover{background:var(--panel2)!important;border-color:var(--line)!important;color:var(--text)!important;}
-body.light-theme .investidor10-link-icon,html.light-theme .investidor10-link-icon{color:inherit!important;opacity:.72;}
+body.light-theme .investidor10-link span,html.light-theme .investidor10-link span{color:inherit!important;opacity:.72;}
 
 
 /* v6.1.43 — alinhamento simétrico das colunas esquerda/direita nos cards do resumo. */
@@ -14601,19 +13954,22 @@ body.light-theme .prov-total-menu button.active{
   margin:0!important;fill:none!important;stroke:currentColor!important;stroke-width:1.2!important;
   stroke-linecap:round!important;stroke-linejoin:round!important;
 }
-/* Status à esquerda e seletor à direita, compartilhando a mesma linha no mobile. */
+/* O status permanece à esquerda; o rótulo e o seletor ficam juntos no extremo direito. */
 .market-overview-toolbar{
-  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(150px,190px)!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto minmax(150px,190px)!important;
   align-items:center!important;justify-content:stretch!important;gap:10px!important;width:100%!important;
 }
-.market-overview-toolbar>span:not(.lw-select-wrap){
+.market-overview-toolbar>span{
   grid-column:1!important;min-width:0!important;width:auto!important;margin:0!important;
 }
+.market-overview-toolbar>label[for$="Sort"]{
+  grid-column:2!important;justify-self:end!important;margin:0!important;white-space:nowrap!important;
+}
 .market-overview-toolbar>.lw-select-wrap{
-  grid-column:2!important;justify-self:end!important;width:150px!important;min-width:150px!important;max-width:190px!important;
+  grid-column:3!important;justify-self:end!important;width:150px!important;min-width:150px!important;max-width:190px!important;
 }
 .market-overview-toolbar>select{
-  grid-column:2!important;justify-self:end!important;width:150px!important;min-width:150px!important;max-width:190px!important;
+  grid-column:3!important;justify-self:end!important;width:150px!important;min-width:150px!important;max-width:190px!important;
 }
 @media(max-width:760px){
   .market-hub-tabs{flex-wrap:wrap!important;overflow:visible!important;padding:8px 3px 12px!important;gap:6px!important}
@@ -14624,7 +13980,8 @@ body.light-theme .prov-total-menu button.active{
     grid-template-columns:minmax(0,1fr) minmax(130px,190px)!important;
     align-items:center!important;gap:8px!important;
   }
-  .market-overview-toolbar>span:not(.lw-select-wrap){grid-column:1!important;width:100%!important;min-width:0!important;max-width:100%!important}
+  .market-overview-toolbar>span{grid-column:1/-1!important;width:100%!important}
+  .market-overview-toolbar>label[for$="Sort"]{grid-column:1!important;justify-self:end!important}
   .market-overview-toolbar>.lw-select-wrap,
   .market-overview-toolbar>select{
     grid-column:2!important;width:min(190px,48vw)!important;min-width:0!important;max-width:100%!important;justify-self:end!important;
@@ -14641,41 +13998,41 @@ body.light-theme .prov-total-menu button.active{
 
 
 <style id="v7-0-34-mobile-landscape-actions-grid">
-/* Celulares em paisagem: quatro atalhos compactos e ações principais na mesma faixa. */
-@media (min-width:761px) and (max-width:1200px) and (orientation:landscape) and (pointer:coarse){
+/* Celular em paisagem: distribui os quatro atalhos utilitários em uma única linha. */
+@media (min-width:761px) and (max-width:900px) and (orientation:landscape) and (pointer:coarse){
   .top.mobile-header-menu-open .topright{
-    display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-    grid-auto-flow:row!important;align-items:stretch!important;justify-content:stretch!important;
-    gap:7px!important;width:100%!important;min-width:0!important;
+    display:grid!important;
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    grid-auto-flow:row!important;
+    align-items:stretch!important;
+    justify-content:stretch!important;
+    gap:8px!important;
+    width:100%!important;
   }
   .top.mobile-header-menu-open .topright #updated{
-    grid-column:1/-1!important;grid-row:1!important;width:100%!important;
-    max-width:100%!important;min-width:0!important;text-align:right!important;line-height:1.25!important;
-    margin:0!important;padding:0 2px!important;
+    grid-column:1/-1!important;grid-row:1!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;
+    text-align:right!important;line-height:1.3!important;
   }
   .top.mobile-header-menu-open .topright #privacyToggle{grid-column:1!important;grid-row:2!important}
   .top.mobile-header-menu-open .topright #themeToggle{grid-column:2!important;grid-row:2!important}
   .top.mobile-header-menu-open .topright #favoritesShortcut{grid-column:3!important;grid-row:2!important}
   .top.mobile-header-menu-open .topright #settingsShortcut{grid-column:4!important;grid-row:2!important}
+  /* Sobrescreve a largura fixa de 36px do cabeçalho tablet: cada botão ocupa sua coluna. */
   .top.mobile-header-menu-open .topright>button.utility-btn{
     display:inline-flex!important;align-items:center!important;justify-content:center!important;
-    justify-self:stretch!important;box-sizing:border-box!important;
-    width:100%!important;min-width:0!important;max-width:100%!important;
-    height:40px!important;min-height:40px!important;padding:7px!important;
+    justify-self:stretch!important;width:100%!important;min-width:0!important;max-width:100%!important;
+    height:46px!important;min-height:46px!important;padding:8px!important;
   }
   .top.mobile-header-menu-open .topright>.primary{
-    grid-column:1/span 3!important;grid-row:3!important;
-    justify-self:stretch!important;box-sizing:border-box!important;
-    width:100%!important;min-width:0!important;max-width:100%!important;
-    height:42px!important;min-height:42px!important;padding:8px 12px!important;
-    font-size:12px!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+    grid-column:1/-1!important;grid-row:3!important;
+    width:100%!important;min-width:0!important;min-height:44px!important;
+    justify-self:stretch!important;white-space:nowrap!important;
   }
   .top.mobile-header-menu-open .topright>.logout-top-btn{
-    grid-column:4!important;grid-row:3!important;
-    justify-self:stretch!important;box-sizing:border-box!important;
-    width:100%!important;min-width:0!important;max-width:100%!important;
-    height:42px!important;min-height:42px!important;padding:8px 10px!important;
-    font-size:12px!important;white-space:nowrap!important;
+    grid-column:1/-1!important;grid-row:4!important;
+    width:100%!important;min-width:0!important;min-height:44px!important;
+    justify-self:stretch!important;
   }
 }
 </style>
@@ -14836,581 +14193,4 @@ body.lw-theme-transition *::after {
  }
 }
 </style>
-
-
-
-
-<style id="v7-0-37-mobile-market-sort-toolbar-row">
-/* Mantém o status e a ordenação lado a lado no celular, inclusive após o select virar dropdown customizado. */
-@media(max-width:620px){
- .market-overview-toolbar{
-  display:flex!important;
-  flex-direction:row!important;
-  flex-wrap:nowrap!important;
-  align-items:center!important;
-  justify-content:space-between!important;
-  gap:8px!important;
-  width:100%!important;
-  min-width:0!important;
- }
- .market-overview-toolbar>span:not(.lw-select-wrap){
-  display:block!important;
-  flex:1 1 0!important;
-  width:auto!important;
-  min-width:0!important;
-  max-width:none!important;
-  margin:0!important;
-  white-space:nowrap!important;
-  overflow:hidden!important;
-  text-overflow:ellipsis!important;
- }
- .market-overview-toolbar>.lw-select-wrap,
- .market-overview-toolbar>select{
-  flex:0 0 clamp(128px,42vw,148px)!important;
-  width:clamp(128px,42vw,148px)!important;
-  min-width:0!important;
-  max-width:148px!important;
-  margin:0!important;
-  align-self:center!important;
-  justify-self:auto!important;
- }
- .market-overview-toolbar>.lw-select-wrap{display:inline-flex!important}
- .market-overview-toolbar>select{display:block!important}
- .market-overview-toolbar>.lw-select-wrap .lw-select-button{
-  width:100%!important;
-  min-width:0!important;
-  box-sizing:border-box!important;
- }
-}
-</style>
-
-
-<style id="v7-0-37-desktop-market-sort-align-right">
-/* Desktop: alinha a borda direita do filtro com a borda direita da grade de cards. */
-@media(min-width:621px){
- .market-overview-toolbar{
-  display:flex!important;
-  flex-direction:row!important;
-  flex-wrap:nowrap!important;
-  align-items:center!important;
-  justify-content:space-between!important;
-  width:100%!important;
-  min-width:0!important;
-  margin-right:0!important;
-  padding-right:0!important;
-  box-sizing:border-box!important;
- }
- .market-overview-toolbar>span:not(.lw-select-wrap){
-  flex:1 1 auto!important;
-  min-width:0!important;
-  width:auto!important;
-  margin:0!important;
- }
- .market-overview-toolbar>.lw-select-wrap,
- .market-overview-toolbar>select{
-  flex:0 0 150px!important;
-  width:150px!important;
-  min-width:150px!important;
-  max-width:190px!important;
-  margin:0 0 0 auto!important;
-  align-self:center!important;
-  justify-self:auto!important;
- }
- .market-overview-toolbar>.lw-select-wrap{display:inline-flex!important}
- .market-overview-toolbar>select{display:block!important}
-}
-</style>
-
-
-<style id="v7-0-37-market-hub-standard-button-theme">
-/* As quatro abas de mercado seguem o mesmo padrão visual dos botões padrão do app. */
-.market-hub-tab{
- min-height:40px!important;
- padding:9px 13px!important;
- border:1px solid var(--line)!important;
- border-radius:8px!important;
- background:#222631!important;
- color:var(--text)!important;
- font-size:13px!important;
- font-weight:500!important;
-}
-.market-hub-tab.active{
- background:#2478d4!important;
- border-color:#2478d4!important;
- color:#fff!important;
- font-weight:600!important;
-}
-.market-hub-tab:hover:not(.active){
- background:#292f3b!important;
- border-color:var(--blue)!important;
- color:var(--text)!important;
-}
-body.light-theme .market-hub-tab{
- background:#f5f7fa!important;
- color:#26364d!important;
- border-color:#cbd5e1!important;
-}
-body.light-theme .market-hub-tab.active{
- background:#2478d4!important;
- border-color:#2478d4!important;
- color:#fff!important;
-}
-body.light-theme .market-hub-tab:hover:not(.active){
- background:#edf2f7!important;
- border-color:var(--blue)!important;
- color:#26364d!important;
-}
-</style>
-
-
-<style id="v7-0-37-favorites-list-ranking-card-theme">
-/* Minha lista recebe o acabamento dos cards de ranking, sem alterar dados ou ações dos ativos. */
-.favorites-list-panel{
- box-sizing:border-box!important;
- padding:0!important;
- overflow:hidden!important;
- background:var(--panel)!important;
- border:1px solid var(--line)!important;
- border-radius:12px!important;
- box-shadow:0 2px 8px rgba(0,0,0,.06)!important;
-}
-.favorites-list-panel>.favorites-list-head{
- display:flex!important;
- flex-direction:column!important;
- align-items:center!important;
- justify-content:center!important;
- gap:4px!important;
- box-sizing:border-box!important;
- min-height:72px!important;
- margin:0!important;
- padding:12px 16px!important;
- background:var(--panel2)!important;
- border-bottom:1px solid var(--line)!important;
- text-align:center!important;
-}
-.favorites-list-panel>.favorites-list-head h2{
- display:flex!important;
- align-items:baseline!important;
- justify-content:center!important;
- gap:7px!important;
- margin:0!important;
- font-size:14px!important;
- line-height:1.35!important;
-}
-.favorites-list-panel>.favorites-list-head>.mini{
- color:var(--muted)!important;
- font-size:10px!important;
- line-height:1.3!important;
-}
-.favorites-list-panel>.favorite-quotes-progress{
- box-sizing:border-box!important;
- min-height:0!important;
- margin:0!important;
- padding:10px 16px 0!important;
-}
-.favorites-list-panel>.favorites-asset-groups{
- display:grid!important;
- grid-template-columns:minmax(0,1fr)!important;
- gap:0!important;
- margin:0!important;
- padding:0!important;
-}
-.favorites-list-panel .favorites-class-group{
- box-sizing:border-box!important;
- min-width:0!important;
- margin:0!important;
- padding:0!important;
- overflow:hidden!important;
- background:transparent!important;
- border:0!important;
- border-radius:0!important;
- box-shadow:none!important;
-}
-.favorites-list-panel .favorites-class-group+.favorites-class-group{
- border-top:1px solid var(--line)!important;
-}
-.favorites-list-panel .favorites-class-heading{
- display:flex!important;
- align-items:center!important;
- justify-content:space-between!important;
- gap:10px!important;
- margin:0!important;
- padding:11px 16px!important;
- background:var(--panel2)!important;
- border:0!important;
- border-bottom:1px solid var(--line)!important;
-}
-.favorites-list-panel .favorites-class-heading h3{
- margin:0!important;
- font-size:12px!important;
- line-height:1.3!important;
- font-weight:700!important;
-}
-.favorites-list-panel .favorites-class-count{
- font-size:10px!important;
-}
-.favorites-list-panel .favorites-asset-list{
- display:grid!important;
- gap:0!important;
-}
-.favorites-list-panel .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card){
- background:transparent!important;
- border:0!important;
- border-bottom:1px solid var(--line)!important;
- border-radius:0!important;
- box-shadow:none!important;
-}
-.favorites-list-panel .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card):last-child{
- border-bottom:0!important;
-}
-.favorites-list-panel .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card):hover{
- background:var(--panel2)!important;
-}
-body.light-theme .favorites-list-panel{
- background:#fff!important;
- border-color:#dfe5ed!important;
- box-shadow:0 2px 8px rgba(24,36,54,.06)!important;
-}
-body.light-theme .favorites-list-panel>.favorites-list-head,
-body.light-theme .favorites-list-panel .favorites-class-heading{
- background:#f3f5f8!important;
-}
-body.light-theme .favorites-list-panel .favorites-asset-list>.favorite-asset-card:not(.favorite-result-card):hover{
- background:#f3f5f8!important;
-}
-@media(max-width:760px){
- .favorites-list-panel{padding:0!important}
- .favorites-list-panel>.favorites-list-head{min-height:68px!important;padding:11px 12px!important}
- .favorites-list-panel .favorites-class-heading{padding:10px 12px!important}
- .favorites-list-panel>.favorite-quotes-progress{padding:9px 12px 0!important}
-}
-</style>
-
-
-<style id="v7-0-37-ranking-category-and-full-ranking-button-theme">
-/* Filtros de classe de ativo usam o mesmo padrão das abas do menu de mercado. */
-.asset-rankings-toolbar button{
- min-height:40px!important;
- padding:9px 13px!important;
- border:1px solid var(--line)!important;
- border-radius:8px!important;
- background:#222631!important;
- color:var(--text)!important;
- font-size:13px!important;
- font-weight:500!important;
- line-height:1.2!important;
- transition:background-color .15s ease,border-color .15s ease,color .15s ease!important;
-}
-.asset-rankings-toolbar button.active{
- background:#2478d4!important;
- border-color:#2478d4!important;
- color:#fff!important;
- font-weight:600!important;
-}
-.asset-rankings-toolbar button:hover:not(.active){
- background:#292f3b!important;
- border-color:var(--blue)!important;
- color:var(--text)!important;
-}
-.asset-rankings-toolbar button:focus-visible,
-.asset-ranking-footer a:focus-visible{
- outline:2px solid var(--blue)!important;
- outline-offset:2px!important;
-}
-.asset-ranking-footer a{
- display:inline-flex!important;
- align-items:center!important;
- justify-content:center!important;
- box-sizing:border-box!important;
- width:100%!important;
- min-height:38px!important;
- padding:9px 13px!important;
- border:1px solid #2478d4!important;
- border-radius:8px!important;
- background:#2478d4!important;
- color:#fff!important;
- font-size:13px!important;
- font-weight:600!important;
- line-height:1.2!important;
- text-decoration:none!important;
- transition:background-color .15s ease,border-color .15s ease!important;
-}
-.asset-ranking-footer a:hover{
- background:#1f69b8!important;
- border-color:#1f69b8!important;
- color:#fff!important;
-}
-body.light-theme .asset-rankings-toolbar button{
- background:#f5f7fa!important;
- color:#26364d!important;
- border-color:#cbd5e1!important;
-}
-body.light-theme .asset-rankings-toolbar button.active{
- background:#2478d4!important;
- border-color:#2478d4!important;
- color:#fff!important;
-}
-body.light-theme .asset-rankings-toolbar button:hover:not(.active){
- background:#edf2f7!important;
- border-color:var(--blue)!important;
- color:#26364d!important;
-}
-body.light-theme .asset-ranking-footer a,
-body.light-theme .asset-ranking-footer a:hover{
- background:#2478d4!important;
- border-color:#2478d4!important;
- color:#fff!important;
-}
-</style>
-
-
-<style id="v7-0-37-hide-favorites-quote-progress-caption">
-/* Oculta o texto de progresso de cotações dentro do card Minha lista. */
-#favoriteQuotesProgress{display:none!important}
-</style>
-
-
-<style id="v7-0-37-selected-tabs-blue-outline">
-/* Estado selecionado das abas de mercado e filtros do Ranking: contorno azul, fundo escuro e texto azul. */
-.market-hub-tab.active,
-.asset-rankings-toolbar button.active{
- background:#222631!important;
- border-color:var(--blue)!important;
- color:var(--blue)!important;
- box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 28%,transparent)!important;
-}
-.market-hub-tab.active .market-hub-tab-icon{
- color:var(--blue)!important;
- stroke:currentColor!important;
-}
-body.light-theme .market-hub-tab.active,
-body.light-theme .asset-rankings-toolbar button.active{
- background:#f5f7fa!important;
- border-color:#2478d4!important;
- color:#2478d4!important;
- box-shadow:0 0 0 1px rgba(36,120,212,.16)!important;
-}
-body.light-theme .market-hub-tab.active .market-hub-tab-icon{
- color:#2478d4!important;
- stroke:currentColor!important;
-}
-</style>
-
-
-<style id="v7-0-37-ranking-footer-neutral-button-theme">
-/* Ver ranking completo usa o botão secundário padrão do projeto, não o azul primário. */
-.asset-ranking-footer a,
-body.light-theme .asset-ranking-footer a,
-body.light-theme .asset-ranking-footer a:hover{
- background:#222631!important;
- border:1px solid var(--line)!important;
- color:var(--text)!important;
-}
-.asset-ranking-footer a:hover{
- background:#292f3b!important;
- border-color:var(--blue)!important;
- color:var(--text)!important;
-}
-body.light-theme .asset-ranking-footer a,
-body.light-theme .asset-ranking-footer a:hover{
- background:#f5f7fa!important;
- border-color:#cbd5e1!important;
- color:#26364d!important;
-}
-body.light-theme .asset-ranking-footer a:hover{
- background:#edf2f7!important;
- border-color:var(--blue)!important;
- color:#26364d!important;
-}
-</style>
-
-
-<style id="v7-0-37-ranking-note-button-spacing">
-/* Separa o painel Sobre os rankings dos filtros de classe de ativo abaixo dele. */
-#marketHubPanel-rankings .asset-rankings-note{
- margin-bottom:16px!important;
-}
-</style>
-
-
-<style id="v7-0-37-global-hover-accent-pages-and-popups">
-/* Contorno azul em botões das páginas, exceto nos cabeçalhos de Meus ativos no Resumo. */
-:where(
- #page-proventos,
- #page-patrimonio,
- #page-lancamentos,
- #page-distribuicao,
- #page-rankings,
- #page-favoritos,
- #page-seguranca,
- .modalback,
- .utility-modal-back,
- .modal,
- .pluggy-manager-overlay,
- .pluggy-manager-dialog,
- .pluggy-manager-inline,
- .asset-action-menu,
- .wallet-picker-menu
-) button:hover:not(:disabled),
-:where(
- #page-proventos,
- #page-patrimonio,
- #page-lancamentos,
- #page-distribuicao,
- #page-rankings,
- #page-favoritos,
- #page-seguranca,
- .modalback,
- .utility-modal-back,
- .modal,
- .pluggy-manager-overlay,
- .pluggy-manager-dialog,
- .pluggy-manager-inline
-) input[type="button"]:hover:not(:disabled),
-:where(
- #page-proventos,
- #page-patrimonio,
- #page-lancamentos,
- #page-distribuicao,
- #page-rankings,
- #page-favoritos,
- #page-seguranca,
- .modalback,
- .utility-modal-back,
- .modal,
- .pluggy-manager-overlay,
- .pluggy-manager-dialog,
- .pluggy-manager-inline
-) input[type="submit"]:hover:not(:disabled){
- border-color:var(--blue)!important;
- box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
-}
-/* Os filtros do Resumo continuam com o destaque; somente os cabeçalhos de Meus ativos ficam fora dele. */
-:where(
- #page-proventos,
- #page-patrimonio,
- #page-lancamentos,
- #page-distribuicao,
- #page-rankings,
- #page-favoritos,
- #page-resumo,
- #page-seguranca,
- .modalback,
- .utility-modal-back,
- .modal,
- .pluggy-manager-overlay,
- .pluggy-manager-dialog,
- .pluggy-manager-inline
-) .lw-select-button:hover,
-:where(
- #page-proventos,
- #page-patrimonio,
- #page-lancamentos,
- #page-distribuicao,
- #page-rankings,
- #page-favoritos,
- #page-resumo,
- #page-seguranca,
- .modalback,
- .utility-modal-back,
- .modal,
- .pluggy-manager-overlay,
- .pluggy-manager-dialog,
- .pluggy-manager-inline
-) select:hover:not(:disabled){
- border-color:var(--blue)!important;
- box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
-}
-/* Filtros especiais de Histórico mensal e Meus proventos precisam do hover explícito. */
-#page-proventos .earnings-history-toolbar .prov-history-trigger:hover,
-#page-proventos .my-provents-toolbar .prov-history-trigger:hover,
-#page-proventos .prov-chart-period-trigger:hover{
- border-color:var(--blue)!important;
- box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
-}
-/* Em Meus ativos, preserva o hover antigo dos cards e aplica o novo contorno apenas às setas de mover. */
-#page-resumo .asset-category-head:hover,
-#page-resumo .summary-category-toggle:hover{
- box-shadow:none!important;
-}
-#page-resumo .position-category-arrow:hover{
- border-color:var(--blue)!important;
- box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
-}
-/* Efeito também nos botões e atalhos da faixa superior. */
-.top .topright button:hover:not(:disabled),
-.top .wallet-picker-trigger:hover,
-.top .investidor10-link:hover{
- border-color:var(--blue)!important;
- box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
-}
-</style>
-
-<style id="v7-0-37-mobile-summary-refresh-button-feedback">
-/* Feedback tátil do Atualizar no Resumo. O estado animado também cobre toques rápidos no WebView. */
-#page-resumo .summary-refresh-button{
-  -webkit-tap-highlight-color:transparent;
-  touch-action:manipulation;
-  transition:transform .14s ease,filter .14s ease,background-color .14s ease,border-color .14s ease,box-shadow .14s ease;
-}
-@keyframes summary-refresh-button-feedback{
-  0%{transform:translateY(0) scale(1);filter:brightness(1)}
-  35%{transform:translateY(1px) scale(.97);filter:brightness(1.12);border-color:var(--blue);box-shadow:inset 0 1px 3px rgba(0,0,0,.2)}
-  100%{transform:translateY(0) scale(1);filter:brightness(1)}
-}
-@media(max-width:760px){
-  #page-resumo .summary-refresh-button:active:not(:disabled){
-    transform:translateY(1px) scale(.97)!important;
-    filter:brightness(1.1)!important;
-    background:color-mix(in srgb,var(--blue) 16%,var(--panel2))!important;
-    border-color:var(--blue)!important;
-    box-shadow:inset 0 1px 3px rgba(0,0,0,.2)!important;
-  }
-  #page-resumo .summary-refresh-button.is-press-feedback{
-    animation:summary-refresh-button-feedback .26s ease-out both;
-  }
-  body.light-theme #page-resumo .summary-refresh-button:active:not(:disabled){
-    background:color-mix(in srgb,var(--blue) 10%,#fff)!important;
-    box-shadow:inset 0 1px 3px rgba(31,41,55,.12)!important;
-  }
-  body.light-theme #page-resumo .summary-refresh-button.is-press-feedback{
-    animation:summary-refresh-button-feedback-light .26s ease-out both;
-  }
-}
-@keyframes summary-refresh-button-feedback-light{
-  0%{transform:translateY(0) scale(1);filter:brightness(1)}
-  35%{transform:translateY(1px) scale(.97);filter:brightness(.96);border-color:var(--blue);box-shadow:inset 0 1px 3px rgba(31,41,55,.12)}
-  100%{transform:translateY(0) scale(1);filter:brightness(1)}
-}
-@media(prefers-reduced-motion:reduce){
-  #page-resumo .summary-refresh-button{transition:none!important}
-  #page-resumo .summary-refresh-button.is-press-feedback{animation:none!important}
-}
-</style>
-
-<script id="v7-0-37-mobile-summary-refresh-button-feedback-events">
-(()=> {
-  const bindSummaryRefreshFeedback=()=>{
-    const button=document.querySelector('#page-resumo .summary-refresh-button');
-    if(!button||button.dataset.pressFeedbackBound==='1')return;
-    button.dataset.pressFeedbackBound='1';
-    button.addEventListener('pointerdown',event=>{
-      if(button.disabled||event.pointerType==='mouse')return;
-      button.classList.remove('is-press-feedback');
-      void button.offsetWidth;
-      button.classList.add('is-press-feedback');
-    },{passive:true});
-    button.addEventListener('animationend',event=>{
-      if(event.target===button&&event.animationName.startsWith('summary-refresh-button-feedback')){
-        button.classList.remove('is-press-feedback');
-      }
-    });
-  };
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',bindSummaryRefreshFeedback,{once:true});
-  }else{
-    bindSummaryRefreshFeedback();
-  }
-})();
-</script>
 </body></html>

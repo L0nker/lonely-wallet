@@ -27,7 +27,7 @@ def test_mobile_hides_only_duplicate_summary_add_operation_button():
     # Header action and summary refresh control remain present.
     header = HTML[HTML.index('<header class="top"'):HTML.index('</header>')]
     summary = HTML[HTML.index('<section id="page-resumo"'):HTML.index('<section id="page-proventos"')]
-    assert 'onclick="openModal(\'op\')"' in header
+    assert 'onclick="closeMobileHeaderMenu();openModal(\'op\')"' in header
     assert 'onclick="refresh()"' in summary
 
 

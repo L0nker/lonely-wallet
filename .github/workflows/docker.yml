@@ -1,113 +1,14 @@
-name: Testar e publicar imagem
-
-concurrency:
-  group: lonely-wallet-main-validation-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  actions: write
-  contents: read
+name: Publicar imagem
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 jobs:
-  cancel-stale:
-    name: Cancelar execuções antigas da validação
-    runs-on: ubuntu-latest
-    steps:
-      - name: Encerrar apenas execuções anteriores deste workflow na main
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const workflowId = 418504959;
-            const runs = await github.paginate(
-              github.rest.actions.listWorkflowRuns,
-              {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                workflow_id: workflowId,
-                branch: "main",
-                per_page: 100
-              }
-            );
-            for (const run of runs) {
-              if (run.id === context.runId || run.status === "completed") continue;
-              core.info(`Cancelando execução supersedida #${run.run_number} (${run.id})`);
-              try {
-                await github.rest.actions.cancelWorkflowRun({
-                  owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  run_id: run.id
-                });
-              } catch (error) {
-                if ([404, 409, 422].includes(error.status)) {
-                  core.info(`Execução ${run.id} já terminou ou não está mais cancelável; seguindo.`);
-                  continue;
-                }
-                throw error;
-              }
-            }
-
-  test:
-    needs: cancel-stale
-    name: Testes Python, Jinja e JavaScript
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      TZ: America/Sao_Paulo
-      DATA_DIR: /tmp/lonely-wallet-ci
-      DB_PATH: /tmp/lonely-wallet-ci/carteira.db
-      ASSETS_DB_PATH: /tmp/lonely-wallet-ci/ativos.db
-      TOKEN_DB_PATH: /tmp/lonely-wallet-ci/tokens.db
-      SESSION_SECRET_FILE: /tmp/lonely-wallet-ci/.session.key
-      API_KEYS_KEY_FILE: /tmp/lonely-wallet-ci/.api.key
-    steps:
-      - uses: actions/checkout@v4
-      - name: Preparar Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements.txt
-      - name: Preparar Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Instalar dependências de execução e testes
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt pytest pytest-timeout
-          mkdir -p "$DATA_DIR"
-          python -m pip check
-      - name: Compilar fontes Python
-        run: python -m compileall -q app scripts tests
-      - name: Executar suíte Python e validar templates Jinja
-        run: python -m pytest -vv --timeout=90 --durations=20
-      - name: Executar testes JavaScript de runtime
-        shell: bash
-        run: |
-          set -euo pipefail
-          count=0
-          for test_file in tests/*.js; do
-            echo "::group::${test_file}"
-            node "$test_file"
-            echo "::endgroup::"
-            count=$((count + 1))
-          done
-          echo "Testes JavaScript executados: $count"
-          test "$count" -gt 0
-
   build:
-    name: Construir e publicar imagem Docker
-    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Ler versão da aplicação
-        id: app-version
-        run: echo "version=$(tr -d '\\r\\n' < VERSION)" >> "$GITHUB_OUTPUT"
       - uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -116,6 +17,4 @@ jobs:
         with:
           context: .
           push: true
-          tags: |
-            lonker/lonely-wallet:latest
-            lonker/lonely-wallet:${{ steps.app-version.outputs.version }}
+          tags: lonker/lonely-wallet:latest

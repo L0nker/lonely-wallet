@@ -66,7 +66,7 @@ Algumas tabelas possuem mais colunas do que cabem em um celular. Para manter os 
 
 ### Rankings e mercado
 
-A página Rankings reúne quatro abas, nesta ordem: Rankings, Commodities, Moedas e Índices. Use as abas internas para alternar entre rankings de ativos e consultas de mercado. As abas preservam a área superior de hover e foco, usam o mesmo ícone de troféu da navegação principal e não cortam o realce. Nas abas Commodities, Moedas e Índices, o seletor de ordenação fica no canto superior direito, imediatamente acima dos cards, sem a legenda redundante “Ordenar por”, inclusive em telas estreitas.
+A página Rankings reúne quatro abas, nesta ordem: Rankings, Commodities, Moedas e Índices. Use as abas internas para alternar entre rankings de ativos e consultas de mercado. As abas preservam a área superior de hover e foco, usam o mesmo ícone de troféu da navegação principal e não cortam o realce. Nas abas Commodities, Moedas e Índices, o rótulo e o seletor **Ordenar por** ficam alinhados à direita, inclusive em telas estreitas.
 
 ### Configurações e APIs
 
@@ -93,7 +93,7 @@ A revisão responsiva não substitui um aplicativo Android/iOS nativo. A interfa
 
 ## Aplicativo Android com Tailscale integrado
 
-O **Lonely Wallet Android v7.0.42** é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
+O **Lonely Wallet Android v7.0.37** é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
 
 - **Guia de instalação e configuração:** [android/README.md](android/README.md)
 - Cliente Tailscale `tsnet` integrado ao APK. Não é necessário instalar o app Tailscale separadamente no celular.
@@ -102,7 +102,6 @@ O **Lonely Wallet Android v7.0.42** é um cliente nativo complementar que abre a
 - **Entrar automaticamente:** desligado por padrão e opcional. Quando ativado, a primeira autenticação continua sendo feita com usuário e PIN; após um login aceito pelo servidor, o app armazena as credenciais cifradas no armazenamento privado do Android e tenta reutilizá-las quando a sessão web expira.
 - **Proteção do cache:** as credenciais de entrada automática são cifradas com AES-GCM, e a chave é protegida pelo Android Keystore. Desativar a entrada automática remove o cache e a chave locais.
 - Interface nativa no tema escuro do Lonely Wallet, com área segura para relógio, câmera/notch e navegação por gestos.
-- Identidade visual nativa atualizada na v7.0.42: arte horizontal oficial no launcher e splash, proporção original preservada, margens superiores e inferiores maiores e logotipo completo preservado na tela de conexão.
 - Preferências de IP e entrada automática, além dos estados de cards do WebView, são preservadas no aparelho.
 
 ### Configuração resumida
@@ -142,10 +141,9 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 | **Lançamentos** | Cadastro, edição, exclusão e exportação de compras e vendas. |
 | **Importação B3** | Prévia, importação e gerenciamento de lotes de planilhas `.xlsx` exportadas pela B3. |
 | **Distribuição** | Definição de percentuais-alvo e comparação com a composição atual. |
-| **Meu Pluggy** | Overview de contas bancárias, cartões e investimentos, além de Fluxo de Caixa por período, instituição, entradas, saídas e despesas futuras. A página fica oculta até ser ativada em Gerenciar API. |
 | **Favoritos** | Consulta de ativos favoritos e calculadoras automáticas Bazin e Graham, sem formulários de cálculo manual. |
 | **Rankings** | Classificação de ativos e abas de consulta de Commodities, Moedas e Índices. |
-| **Configurações** | Integrações e APIs, credenciais, conexões bancárias Pluggy em Gerenciar API, usuários, PIN e controles da conta. |
+| **Configurações** | Integrações e APIs, credenciais, conexões Pluggy, usuários, PIN e controles da conta. |
 | **Atalho Investidor10** | Acesso direto ao site oficial do Investidor10 em nova aba, ao lado do seletor Minha Carteira. |
 | **Segurança** | Usuários com username + PIN, cadastro controlado de contas, alteração de usuário/PIN e bloqueio da sessão. |
 | **Carteiras personalizadas** | Até três carteiras por usuário, com dados financeiros e conexões bancárias Pluggy independentes; credenciais de API compartilhadas entre carteiras do mesmo usuário. |
@@ -162,7 +160,7 @@ O aplicativo combina dados informados pelo usuário com informações fornecidas
 
 1. **Lançamentos manuais:** compras e vendas registradas pelo usuário.
 2. **Planilha B3:** operações e proventos identificados em uma planilha de movimentações exportada pelo investidor.
-3. **Pluggy:** contas bancárias, cartões de crédito, transações, posições e movimentações de investimento retornadas pelas conexões autorizadas. O Meu Pluggy apresenta os dados de contas e transações sincronizados pela API; a página pode ser ativada ou ocultada em Gerenciar API. Conexões e movimentações permanecem isoladas por carteira.
+3. **Pluggy:** posições e movimentações de investimento retornadas pelas conexões autorizadas.
 4. **Provedores de mercado:** cotações, séries históricas, eventos anunciados e indicadores, conforme a cobertura de cada serviço.
 5. **Fontes públicas:** séries econômicas oficiais e dados abertos utilizados pelos cálculos que possuem integração implementada.
 
@@ -941,7 +939,6 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 
 ```text
 .
-├── .gitignore                  # Segredos, bancos locais e arquivos gerados
 ├── app/
 │   ├── main.py                  # Backend Flask, autenticação, carteiras, cálculos e integrações
 │   ├── stock_data.py            # Normalização e validação dos dados de mercado
@@ -951,6 +948,7 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 │   │   └── auth.html            # Login username + PIN e configuração inicial
 │   └── static/
 │       ├── lonely-wallet-logo.png
+│       ├── lonely-wallet-logo-light.png
 │       ├── lonely-wallet-logotype.png
 │       ├── lonely-wallet-logotype-light.png
 │       ├── lonely-wallet-favicon.png
@@ -970,8 +968,6 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 ├── VERSION
 └── README.md
 ```
-
-- No modo mobile em paisagem, o menu de ações mantém quatro atalhos em uma linha e posiciona “Adicionar lançamento” e “Sair” lado a lado, reduzindo a altura do cabeçalho.
 
 ### Tecnologias
 
