@@ -29,7 +29,7 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: ''
+          packages: 'platforms;android-35 build-tools;35.0.0'
 
       - name: Configurar Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
