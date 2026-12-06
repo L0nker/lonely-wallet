@@ -81,7 +81,9 @@ class DashboardInsightCardFormattingTests(unittest.TestCase):
 
     def test_highlight_pills_follow_the_actual_return_sign(self):
         self.assertIn("const signClass=positive?'positive':'negative';", HTML)
-        self.assertIn("const arrow=positive?'↗':'↘';", HTML)
+        self.assertIn("const arrow=mobileSafeArrowSvg(positive?'up-right':'down-right');", HTML)
+        self.assertIn("function mobileSafeArrowSvg(direction='up-right',extraClass='')", HTML)
+        self.assertIn('stroke="currentColor"', HTML)
         self.assertIn(".position-insights .insight-ranking-item .insight-highlight-pill", HTML)
 
     def test_highlight_tooltips_use_themed_floating_tooltip_not_native_title(self):
