@@ -4720,7 +4720,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  <div class="modal profit-positions-modal">
   <div class="modalhead"><h2>Posições no lucro</h2><button class="close" onclick="closeProfitPositionsModal()">×</button></div>
   <div class="opportunity-note">ⓘ <span>Consideramos a rentabilidade total, incluindo proventos. Renda fixa e ativos sem cotação atual são excluídos.</span></div>
-  <div class="profit-filter"><button type="button" id="profitWinnersTab" class="active" onclick="setProfitPositionsFilter('lucro')">No lucro ▲</button><button type="button" id="profitLosersTab" onclick="setProfitPositionsFilter('prejuizo')">No prejuízo ▼</button></div>
+  <div class="profit-filter"><button type="button" id="profitWinnersTab" class="active" onclick="setProfitPositionsFilter('lucro')">No lucro <span class="profit-position-arrow positive" aria-hidden="true">▲</span></button><button type="button" id="profitLosersTab" onclick="setProfitPositionsFilter('prejuizo')">No prejuízo <span class="profit-position-arrow negative" aria-hidden="true">▼</span></button></div>
   <div class="tablewrap"><table class="data profit-positions-table"><thead><tr><th>Ativo</th><th>P/VP</th><th>Valor</th><th>Variação</th><th>Rentabilidade</th></tr></thead><tbody id="profitPositionsRows"></tbody></table></div>
   <div id="profitPositionsPagination" class="opportunity-pagination"></div>
  </div>
@@ -6888,6 +6888,7 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
   // explícito de ganho de capital da carteira, nunca lucro total ou proventos.
   const applied=visibleHistory.map(row=>row.mes===currentMonthKey&&currentApplied>0?currentApplied:Number(row.aplicado||0));
   const gains=visibleHistory.map(row=>row.mes===currentMonthKey?currentCapitalGain:Number(row.ganho||0));
+  const gainColors=gains.map(value=>Number(value)<0?'#f17898':'#9be8c3');
   const patrimony=applied.map((value,index)=>Number((value+gains[index]).toFixed(2)));
   const note=document.querySelector(`#${canvasId}`)?.closest('.panel')?.querySelector('.chart-footnote');
   if(note){
@@ -6898,7 +6899,7 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
   }
   chart(canvasId,'bar',{labels,datasets:[
    {label:'Valor aplicado',data:applied,backgroundColor:'#28b579',borderRadius:3,stack:'patrimonio'},
-   {label:'Ganho de Capital',data:gains,backgroundColor:'#9be8c3',borderRadius:3,stack:'patrimonio'}
+   {label:'Ganho de Capital',data:gains,backgroundColor:gainColors,borderColor:gainColors,borderWidth:0,borderRadius:3,stack:'patrimonio'}
   ]},{interaction:{mode:'index',intersect:false},plugins:{legend:{display:true,labels:{color:'#b8c1ce'}},tooltip:{
    mode:'index',intersect:false,
    backgroundColor:'#11151d',titleColor:'#f4f6fa',bodyColor:'#d7deea',
@@ -6917,12 +6918,13 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
   const selectedItems=(state.itens||[]).filter(item=>selectedType==='todos'||item.tipo===selectedType);
   const gain=sumAssetCapitalGain(selectedItems);
   const gains=monthKeys.map((_,index)=>index===monthKeys.length-1?Number(gain.toFixed(2)):0);
+  const gainColors=gains.map(value=>Number(value)<0?'#f17898':'#9be8c3');
   const fallbackPatrimony=cumulative.map((value,index)=>Number((value+gains[index]).toFixed(2)));
   const note=document.querySelector(`#${canvasId}`)?.closest('.panel')?.querySelector('.chart-footnote');
   if(note)note.textContent='Sem histórico mensal disponível para os ativos selecionados. Exibindo aportes registrados e somente a valorização ou o prejuízo atual dos ativos, sem proventos.';
   chart(canvasId,'bar',{labels:monthKeys.map(m=>m.slice(5,7)+'/'+m.slice(0,4)),datasets:[
    {label:'Valor aplicado',data:cumulative,backgroundColor:'#28b579',borderRadius:3,stack:'patrimonio'},
-   {label:'Ganho de Capital',data:gains,backgroundColor:'#9be8c3',borderRadius:3,stack:'patrimonio'}
+   {label:'Ganho de Capital',data:gains,backgroundColor:gainColors,borderColor:gainColors,borderWidth:0,borderRadius:3,stack:'patrimonio'}
   ]},{plugins:{legend:{labels:{color:'#b8c1ce'}},tooltip:{callbacks:{beforeBody:items=>{const index=items?.[0]?.dataIndex;if(index===undefined||index===null)return [];return [`Patrimônio: ${brl(fallbackPatrimony[index]||0)}`];},label:ctx=>`${ctx.dataset.label}: ${brl(ctx.raw||0)}`}}},scales:{x:{stacked:true,ticks:{color:'#8f99a8'},grid:{display:false}},y:{stacked:true,beginAtZero:true,ticks:{color:'#8f99a8',callback:v=>'R$ '+Number(v).toLocaleString('pt-BR')},grid:{color:'#303541'}}}});
   return;
  }
@@ -7724,12 +7726,12 @@ function renderAPIProviders(){
   <div class="api-provider-desc">${escapeHTML(p.description||'')}</div>
   ${p.id==='pluggy'?`<div class="mini">Open Finance. As credenciais são usadas exclusivamente no servidor; a vinculação de bancos e corretoras requer o fluxo Pluggy Connect.</div>
   <div class="api-credential-fields"><label class="mini" for="apiClientId_pluggy">Client ID<input type="text" id="apiClientId_pluggy" autocomplete="off" placeholder="${p.client_id_masked?'Cadastrado: '+p.client_id_masked:'Client ID da Pluggy'}"></label><label class="mini" for="apiClientSecret_pluggy">Client Secret<input type="password" id="apiClientSecret_pluggy" autocomplete="new-password" placeholder="${p.configured?'Cadastrado: ••••••••':'Client Secret da Pluggy'}"></label></div>
-  <div class="api-provider-actions"><button class="primary" type="button" onclick="savePluggyCredentials()">Salvar credenciais</button><button class="ghost" type="button" onclick="testAPIProvider('pluggy')">Testar conexão</button>${p.configured?`<button class="ghost" type="button" onclick="toggleAPIProvider('pluggy',${!p.enabled})">${p.enabled?'Desativar':'Ativar'}</button><button class="ghost" type="button" onclick="deleteAPIProvider('pluggy')">Remover</button>`:''}</div>
+  <div class="api-provider-actions"><button class="primary" type="button" onclick="savePluggyCredentials()">Salvar credenciais</button><button class="ghost" type="button" onclick="testAPIProvider('pluggy')">Testar conexão</button>${p.configured?`<button class="ghost ${p.enabled?'':'api-action-positive'}" type="button" onclick="toggleAPIProvider('pluggy',${!p.enabled})">${p.enabled?'Desativar':'Ativar'}</button><button class="ghost lw-remove-action" type="button" onclick="deleteAPIProvider('pluggy')">Remover</button>`:''}</div>
   <div class="api-status" id="apiStatus_pluggy">${p.updated_at?'Última alteração: '+new Date(p.updated_at).toLocaleString('pt-BR'):''}</div>
   <div class="divider" style="margin:14px 0"></div><h4>Conexões MeuPluggy</h4>
   <div class="mini">No plano pessoal, conecte suas instituições no MeuPluggy e cadastre aqui o itemId de cada conexão.</div>
   <div class="api-credential-fields"><label class="mini">Nome da conexão<input id="pluggyItemLabel" type="text" placeholder="Ex.: Nubank"></label><label class="mini">itemId<input id="pluggyItemId" type="text" placeholder="Cole o itemId copiado do Dashboard"></label></div>
-  <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost" type="button" onclick="syncPluggy()">Sincronizar tudo</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ↗</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
+  <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost api-action-positive" type="button" onclick="syncPluggy()">Sincronizar tudo</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ↗</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
   <div id="pluggyManageModal" class="pluggy-manager-inline" style="display:none">
    <div class="pluggy-manager-dialog" role="region" aria-labelledby="pluggyManagerTitle">
     <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Sincronização automática e exclusão de dados importados</div></div></div>
@@ -7746,7 +7748,7 @@ function renderAPIProviders(){
   </div>
   <div id="pluggyState" class="pluggy-state mini">Carregando conexões…</div><div id="pluggyInvestments" class="pluggy-investments"></div>
 `:
-  p.auth?`<div class="mini">${p.connected?'Conectada ao motor atual de dados':'Fonte complementar; cobertura depende do provedor e do plano.'}</div><label class="mini" for="apiToken_${p.id}">Token de integração</label><input type="password" id="apiToken_${p.id}" autocomplete="new-password" placeholder="${p.masked?'Cadastrado: '+p.masked:'Cole seu token aqui'}"/><div class="api-provider-actions"><button class="primary" type="button" onclick='saveAPIProvider(${jsArg(p.id)})' >Salvar token</button><button class="ghost" type="button" onclick='testAPIProvider(${jsArg(p.id)})'>Testar conexão</button>${p.configured?`<button class="ghost" type="button" onclick='toggleAPIProvider(${jsArg(p.id)},${!p.enabled})'>${p.enabled?'Desativar':'Ativar'}</button><button class="ghost" type="button" onclick='deleteAPIProvider(${jsArg(p.id)})'>Remover</button>`:''}</div>`:
+  p.auth?`<div class="mini">${p.connected?'Conectada ao motor atual de dados':'Fonte complementar; cobertura depende do provedor e do plano.'}</div><label class="mini" for="apiToken_${p.id}">Token de integração</label><input type="password" id="apiToken_${p.id}" autocomplete="new-password" placeholder="${p.masked?'Cadastrado: '+p.masked:'Cole seu token aqui'}"/><div class="api-provider-actions"><button class="primary" type="button" onclick='saveAPIProvider(${jsArg(p.id)})' >Salvar token</button><button class="ghost" type="button" onclick='testAPIProvider(${jsArg(p.id)})'>Testar conexão</button>${p.configured?`<button class="ghost ${p.enabled?'':'api-action-positive'}" type="button" onclick='toggleAPIProvider(${jsArg(p.id)},${!p.enabled})'>${p.enabled?'Desativar':'Ativar'}</button><button class="ghost lw-remove-action" type="button" onclick='deleteAPIProvider(${jsArg(p.id)})'>Remover</button>`:''}</div>`:
   `<div class="api-provider-actions"><span class="mini">${p.id==='b3'?'Acesso mediante contrato e licença.':'Não é necessário cadastrar token.'}</span></div>`}
   <div class="api-status" id="apiStatus_${p.id}">${p.auth&&p.updated_at?'Última alteração: '+new Date(p.updated_at).toLocaleString('pt-BR'):''}</div>
 
@@ -7762,7 +7764,7 @@ async function loadPluggyState(){
   window.pluggyConnections=data.items||[];
   const clearSelect=document.getElementById('pluggyClearItemSelect');if(clearSelect){const previous=clearSelect.value;clearSelect.innerHTML='<option value="">Selecione a conexão</option><option value="__all__">Todas as conexões</option>'+window.pluggyConnections.map(item=>`<option value="${escapeHTML(item.item_id)}">${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</option>`).join('');if(previous==='__all__'||window.pluggyConnections.some(item=>item.item_id===previous))clearSelect.value=previous;}
   if(!data.items||!data.items.length){host.innerHTML='Nenhuma conexão cadastrada. Adicione o itemId do MeuPluggy.';return;}
-  host.innerHTML=data.items.map(item=>{const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost" type="button" onclick="syncPluggyConnection(this.dataset.itemId,this)" data-item-id="${escapeHTML(item.item_id)}">Sincronizar</button><button class="ghost" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
+  host.innerHTML=data.items.map(item=>{const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost" type="button" onclick="syncPluggyConnection(this.dataset.itemId,this)" data-item-id="${escapeHTML(item.item_id)}">Sincronizar</button><button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
   const invHost=document.getElementById('pluggyInvestments');
   if(invHost){
    const inv=data.investments||[];
@@ -8092,7 +8094,7 @@ function renderFavoriteGroups(){
    const supportsCalculator=favoriteAssetSupportsAutomaticCalculator(key);
    const calculatorLabel=`Abrir calculadoras automáticas para ${item.ticker}`;
    const calculatorButton=supportsCalculator?`<button class="utility-btn favorite-calculator-button" type="button" aria-label="${escapeHTML(calculatorLabel)}" title="${escapeHTML(calculatorLabel)}" onclick='openFavoriteAssetInCalculator(${jsArg(key)},${jsArg(item.ticker)},${jsArg(item.nome||item.ticker)})'><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8.5 11h1m5 0h1M8.5 15h1m5 0h1M8.5 18h1m5 0h1"/></svg></button>`:'';
-   return `<article class="favorite-asset-card${supportsCalculator?'':' favorite-no-calculator'}"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${calculatorButton}${favoriteMetricsMarkup(item,quote)}${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
+   return `<article class="favorite-asset-card${supportsCalculator?'':' favorite-no-calculator'}"><div class="favorite-asset-main">${assetLogoMarkup(item.ticker,key,'standard',item.logo||'')}<div class="favorite-asset-identity">${favoriteInvestidor10NameMarkup(item,key)}<span class="favorite-asset-ticker">${escapeHTML(item.ticker)}</span></div></div>${calculatorButton}${favoriteMetricsMarkup(item,quote)}${favoritePriceMarkup(item,quote,false)}<div class="favorite-asset-actions"><button class="ghost favorite-remove-button lw-remove-action" type="button" onclick='removeFavoriteAsset(${jsArg(item.ticker)},${jsArg(key)})'>Remover</button></div></article>`;
   }).join('')}</div></section>`;
  }).join('');
  host.innerHTML=sections||'<div class="panel favorite-empty">Nenhum favorito encontrado.</div>';
@@ -9236,7 +9238,7 @@ function renderDistribution(){
   <button type="button" aria-label="Diminuir ${escapeHTML(item.nome)}" onclick="adjustDistribution(${i},-1)" ${item.percentual<=0?'disabled':''}>−</button>
   <div class="distribution-value">${Number(item.percentual).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</div>
   <button type="button" aria-label="Aumentar ${escapeHTML(item.nome)}" onclick="adjustDistribution(${i},1)" ${item.percentual>=100?'disabled':''}>＋</button>
-  <button type="button" class="distribution-remove" aria-label="Remover ${escapeHTML(item.nome)}" onclick="removeDistributionClass(${i})">×</button>
+  <button type="button" class="distribution-remove lw-remove-action" aria-label="Remover ${escapeHTML(item.nome)}" onclick="removeDistributionClass(${i})">×</button>
  </div>`).join('')||'<div class="empty">Adicione uma classe para começar.</div>';
  chart('targetAllocationChart','doughnut',{
   labels:distributionItems.map(x=>x.nome),
@@ -14852,4 +14854,151 @@ body.light-theme .asset-ranking-footer a:hover{
   }
 })();
 </script>
+<style id="v7-0-37-semantic-colors-and-remove-actions">
+/* Setas do modal Posições no lucro: mesma semântica do card. */
+.profit-positions-modal .profit-filter .profit-position-arrow.positive {
+  color:var(--green)!important;
+}
+.profit-positions-modal .profit-filter .profit-position-arrow.negative {
+  color:var(--red)!important;
+}
+.profit-positions-modal .profit-filter .profit-position-arrow {
+  display:inline-block;
+  margin-left:3px;
+  line-height:1;
+  vertical-align:baseline;
+}
+
+/* Etiqueta Master: formato de cápsula idêntico aos status de integração,
+   mas no vinho usado no botão Excluir instalação e conta Master. */
+#page-seguranca .security-delete-zone .danger-badge,
+body.light-theme #page-seguranca .security-delete-zone .danger-badge {
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  padding:4px 8px!important;
+  border:1px solid #a7435a!important;
+  border-radius:999px!important;
+  background:#852d43!important;
+  color:#fff!important;
+  font-size:10px!important;
+  font-weight:650!important;
+  line-height:1.2!important;
+  white-space:nowrap!important;
+  user-select:none!important;
+}
+
+/* Todas as ações Remover seguem o mesmo tom vinho nos temas claro e escuro. */
+html body button.lw-remove-action,
+html body.light-theme button.lw-remove-action,
+html.light-theme body button.lw-remove-action,
+body.light-theme button.lw-remove-action {
+  -webkit-appearance:none!important;
+  appearance:none!important;
+  background:#852d43!important;
+  background-color:#852d43!important;
+  background-image:none!important;
+  border:1px solid #a7435a!important;
+  color:#fff!important;
+  opacity:1!important;
+  font-weight:700!important;
+}
+html body button.lw-remove-action:hover,
+html body.light-theme button.lw-remove-action:hover,
+html.light-theme body button.lw-remove-action:hover,
+body.light-theme button.lw-remove-action:hover {
+  background:#9d344d!important;
+  background-color:#9d344d!important;
+  border-color:#a7435a!important;
+  color:#fff!important;
+}
+html body button.lw-remove-action:focus-visible {
+  outline:2px solid #a7435a!important;
+  outline-offset:2px!important;
+}
+
+/* No tema claro, mantém vermelho/verde nos textos semânticos, mesmo em tabelas. */
+body.light-theme .red:not(button),
+html.light-theme body .red:not(button) {
+  color:var(--red)!important;
+}
+body.light-theme .green:not(button),
+html.light-theme body .green:not(button) {
+  color:var(--green)!important;
+}
+body.light-theme .data tbody td.red,
+body.light-theme .tablewrap tbody td.red,
+body.light-theme .opportunity-table tbody td.red,
+body.light-theme .operation-records-table tbody td.red,
+html.light-theme body .data tbody td.red,
+html.light-theme body .tablewrap tbody td.red {
+  color:var(--red)!important;
+}
+body.light-theme .data tbody td.green,
+body.light-theme .tablewrap tbody td.green,
+body.light-theme .operation-records-table tbody td.green,
+html.light-theme body .data tbody td.green,
+html.light-theme body .tablewrap tbody td.green {
+  color:var(--green)!important;
+}
+
+/* Indicadores de desempenho permanecem legíveis e coloridos no tema claro. */
+body.light-theme .variation-pill.positive,
+body.light-theme .value-pill.positive,
+body.light-theme .insight-highlight-pill.positive {
+  background:color-mix(in srgb,var(--green) 14%,var(--panel))!important;
+  color:var(--green)!important;
+  border-color:color-mix(in srgb,var(--green) 36%,var(--line))!important;
+}
+body.light-theme .variation-pill.negative,
+body.light-theme .value-pill.negative,
+body.light-theme .insight-highlight-pill.negative {
+  background:color-mix(in srgb,var(--red) 14%,var(--panel))!important;
+  color:var(--red)!important;
+  border-color:color-mix(in srgb,var(--red) 36%,var(--line))!important;
+}
+body.light-theme .position-insights .insight-profit-links .profit-position-arrow.positive,
+body.light-theme .profit-positions-modal .profit-filter .profit-position-arrow.positive {
+  color:var(--green)!important;
+}
+body.light-theme .position-insights .insight-profit-links .profit-position-arrow.negative,
+body.light-theme .profit-positions-modal .profit-filter .profit-position-arrow.negative {
+  color:var(--red)!important;
+}
+
+/* Ações de API positivas: Ativar e Sincronizar tudo. Testar e Desativar ficam neutros. */
+.api-provider-actions button.api-action-positive {
+  background:#123c32!important;
+  border:1px solid #246a58!important;
+  color:#31d5a0!important;
+  font-weight:650!important;
+}
+.api-provider-actions button.api-action-positive:hover {
+  background:#174c3e!important;
+  border-color:#2d8c70!important;
+  color:#70e3bc!important;
+}
+body.light-theme .api-provider-actions button.api-action-positive {
+  background:#dff5eb!important;
+  border-color:#a6dfc5!important;
+  color:#08764f!important;
+}
+body.light-theme .api-provider-actions button.api-action-positive:hover {
+  background:#c9eddd!important;
+  border-color:#7bcba7!important;
+  color:#075e40!important;
+}
+
+/* O botão de exclusão da instalação usa exatamente o mesmo vinho dos demais Remover. */
+body.light-theme #page-seguranca .security-delete-zone button.danger {
+  background:#852d43!important;
+  border-color:#a7435a!important;
+  color:#fff!important;
+}
+body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
+  background:#9d344d!important;
+  border-color:#a7435a!important;
+  color:#fff!important;
+}
+</style>
 </body></html>
