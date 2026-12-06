@@ -30,7 +30,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DarkColorScheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,7 +76,7 @@ private val WalletMint = Color(0xFF29C98A)
 private val WalletMuted = Color(0xFF9AA5B5)
 private val WalletRed = Color(0xFFFF7188)
 
-private val WalletColors: DarkColorScheme = darkColorScheme(
+private val WalletColors: ColorScheme = darkColorScheme(
     primary = WalletMint,
     onPrimary = Color(0xFF082318),
     secondary = Color(0xFF8CB9FF),
