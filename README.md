@@ -142,9 +142,10 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 | **Lançamentos** | Cadastro, edição, exclusão e exportação de compras e vendas. |
 | **Importação B3** | Prévia, importação e gerenciamento de lotes de planilhas `.xlsx` exportadas pela B3. |
 | **Distribuição** | Definição de percentuais-alvo e comparação com a composição atual. |
+| **Meu Pluggy** | Overview de contas bancárias, cartões e investimentos, além de Fluxo de Caixa por período, instituição, entradas, saídas e despesas futuras. A página fica oculta até ser ativada em Gerenciar API. |
 | **Favoritos** | Consulta de ativos favoritos e calculadoras automáticas Bazin e Graham, sem formulários de cálculo manual. |
 | **Rankings** | Classificação de ativos e abas de consulta de Commodities, Moedas e Índices. |
-| **Configurações** | Integrações e APIs, credenciais, conexões Pluggy, usuários, PIN e controles da conta. |
+| **Configurações** | Integrações e APIs, credenciais, conexões bancárias Pluggy em Gerenciar API, usuários, PIN e controles da conta. |
 | **Atalho Investidor10** | Acesso direto ao site oficial do Investidor10 em nova aba, ao lado do seletor Minha Carteira. |
 | **Segurança** | Usuários com username + PIN, cadastro controlado de contas, alteração de usuário/PIN e bloqueio da sessão. |
 | **Carteiras personalizadas** | Até três carteiras por usuário, com dados financeiros e conexões bancárias Pluggy independentes; credenciais de API compartilhadas entre carteiras do mesmo usuário. |
@@ -161,7 +162,7 @@ O aplicativo combina dados informados pelo usuário com informações fornecidas
 
 1. **Lançamentos manuais:** compras e vendas registradas pelo usuário.
 2. **Planilha B3:** operações e proventos identificados em uma planilha de movimentações exportada pelo investidor.
-3. **Pluggy:** posições e movimentações de investimento retornadas pelas conexões autorizadas.
+3. **Pluggy:** contas bancárias, cartões de crédito, transações, posições e movimentações de investimento retornadas pelas conexões autorizadas. O Meu Pluggy apresenta os dados de contas e transações sincronizados pela API; a página pode ser ativada ou ocultada em Gerenciar API. Conexões e movimentações permanecem isoladas por carteira.
 4. **Provedores de mercado:** cotações, séries históricas, eventos anunciados e indicadores, conforme a cobertura de cada serviço.
 5. **Fontes públicas:** séries econômicas oficiais e dados abertos utilizados pelos cálculos que possuem integração implementada.
 
