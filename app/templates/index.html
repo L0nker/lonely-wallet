@@ -4425,6 +4425,129 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
  }
 }
 </style>
+
+<style id="v8-0-0-pluggy-dashboard">
+#nav a[hidden]{display:none!important}
+.pluggy-dashboard-tabs{margin-top:2px!important}
+.pluggy-dashboard-panel.hidden{display:none!important}
+.pluggy-dashboard-status{margin:0 0 14px;padding:12px 14px;color:var(--muted)}
+.pluggy-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.pluggy-overview-card{min-width:0;min-height:210px;padding:16px}
+.pluggy-card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+.pluggy-card-heading>div{display:grid;gap:6px;min-width:0}
+.pluggy-card-kicker{font-size:11px;text-transform:uppercase;letter-spacing:.045em;color:var(--muted);font-weight:700}
+.pluggy-card-heading strong{font-size:23px;line-height:1.2;font-weight:800;letter-spacing:-.4px}
+.pluggy-card-symbol{display:grid;place-items:center;width:30px;height:30px;flex:0 0 30px;border:1px solid var(--line);border-radius:8px;color:var(--blue);background:var(--panel2);font-size:17px}
+.pluggy-account-list,.pluggy-breakdown-list{display:grid;gap:0}
+.pluggy-account-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);min-width:0}
+.pluggy-account-copy{display:grid;gap:3px;min-width:0}
+.pluggy-account-copy strong{font-size:12px;overflow-wrap:anywhere}
+.pluggy-account-copy .mini{font-size:10px}
+.pluggy-account-value{font-size:12px;font-weight:750;text-align:right;white-space:nowrap}
+.pluggy-credit-utilization{height:7px;margin-top:5px;border-radius:8px;background:var(--panel2);overflow:hidden}
+.pluggy-credit-utilization span{display:block;height:100%;border-radius:inherit;background:var(--red)}
+.pluggy-credit-limit{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px;margin-top:6px}
+.pluggy-breakdown-row{display:grid;gap:5px;padding:9px 0;border-top:1px solid var(--line)}
+.pluggy-breakdown-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px}
+.pluggy-breakdown-head span:first-child{min-width:0;overflow-wrap:anywhere}
+.pluggy-breakdown-track{height:7px;background:var(--panel2);border-radius:8px;overflow:hidden}
+.pluggy-breakdown-track span{display:block;height:100%;border-radius:inherit;background:var(--blue)}
+.pluggy-flow-panel{padding:15px;margin-bottom:16px}
+.pluggy-monthly-chart{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end;height:190px;padding:12px 4px 0}
+.pluggy-monthly-column{display:grid;grid-template-rows:1fr auto auto;gap:6px;align-items:end;text-align:center;min-width:0;height:100%}
+.pluggy-monthly-column-track{height:100%;display:flex;align-items:end;justify-content:center;gap:3px;border-bottom:1px solid var(--line);min-height:0}
+.pluggy-monthly-bar{display:block;width:min(28px,40%);min-height:2px;border-radius:5px 5px 0 0;background:var(--green)}
+.pluggy-monthly-bar.expense{background:var(--red)}
+.pluggy-monthly-column-label{font-size:10px;color:var(--muted)}
+.pluggy-monthly-column-value{font-size:10px;color:var(--text);font-weight:650;white-space:nowrap}
+.pluggy-dashboard-footnote{margin-top:13px;font-size:11px;color:var(--muted);line-height:1.5}
+.pluggy-cashflow-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.pluggy-flow-summary-card{padding:15px;min-width:0}
+.pluggy-flow-summary-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.pluggy-flow-summary-card>strong{display:block;font-size:23px;line-height:1.2;font-weight:800;margin-bottom:3px}
+.pluggy-negative{color:var(--red)}
+.pluggy-warning{color:var(--gold)}
+.pluggy-category-bars{display:grid;gap:8px;margin-top:13px}
+.pluggy-category-row{display:grid;gap:4px}
+.pluggy-category-head{display:flex;justify-content:space-between;gap:8px;font-size:10px;min-width:0}
+.pluggy-category-head span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pluggy-category-head strong{white-space:nowrap;font-weight:650}
+.pluggy-category-track{height:6px;border-radius:8px;overflow:hidden;background:var(--panel2)}
+.pluggy-category-track span{display:block;height:100%;border-radius:inherit;background:var(--blue)}
+.pluggy-category-row:nth-child(4n+2) .pluggy-category-track span{background:var(--red)}
+.pluggy-category-row:nth-child(4n+3) .pluggy-category-track span{background:var(--gold)}
+.pluggy-category-row:nth-child(4n) .pluggy-category-track span{background:var(--green)}
+.pluggy-cashflow-ledger{overflow:hidden}
+.pluggy-cashflow-monthbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 15px;border-bottom:1px solid var(--line)}
+.pluggy-month-controls,.pluggy-month-net{display:flex;align-items:center;gap:9px}
+.pluggy-month-controls strong{font-size:13px}
+.pluggy-month-step{width:30px;min-width:30px;height:30px;padding:0!important;font-size:19px!important}
+.pluggy-month-net{font-size:11px;font-weight:700;white-space:nowrap}
+#pluggyCashMonthIncome{color:var(--green)}
+#pluggyCashMonthExpense{color:var(--red)}
+.pluggy-cashflow-filters{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(160px,.8fr) auto;align-items:center;gap:9px;padding:11px 14px;border-bottom:1px solid var(--line)}
+.pluggy-cash-search{display:flex;align-items:center;gap:8px;min-width:0;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--muted)}
+.pluggy-cash-search input{width:100%;min-width:0;border:0!important;outline:none!important;background:transparent!important;color:var(--text)!important;box-shadow:none!important;padding:0!important}
+.pluggy-cash-direction-filter{display:flex;gap:3px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.pluggy-cash-direction-filter button{padding:6px 9px;border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:11px;white-space:nowrap}
+.pluggy-cash-direction-filter button.active{background:var(--panel);color:var(--text);box-shadow:0 1px 3px #0002}
+.pluggy-transaction-groups{min-height:100px}
+.pluggy-transaction-day{padding:0 13px}
+.pluggy-transaction-day-head{display:flex;align-items:center;gap:9px;padding:9px 0;color:var(--muted);font-size:11px;border-bottom:1px solid var(--line)}
+.pluggy-transaction-day-head strong{color:var(--text);font-size:13px}
+.pluggy-transaction-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;padding:10px 2px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.pluggy-transaction-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:color-mix(in srgb,var(--red) 12%,transparent);color:var(--red);font-size:14px}
+.pluggy-transaction-row.income .pluggy-transaction-icon{background:color-mix(in srgb,var(--green) 12%,transparent);color:var(--green)}
+.pluggy-transaction-main{display:grid;gap:3px;min-width:0}
+.pluggy-transaction-main strong{font-size:12px;overflow-wrap:anywhere}
+.pluggy-transaction-main .mini{font-size:10px;overflow-wrap:anywhere}
+.pluggy-transaction-amount{font-size:12px;font-weight:750;white-space:nowrap;color:var(--red);text-align:right}
+.pluggy-transaction-row.income .pluggy-transaction-amount{color:var(--green)}
+.pluggy-transaction-row.pending .pluggy-transaction-amount:after{content:" · pendente";display:block;font-size:9px;font-weight:500;color:var(--gold)}
+.pluggy-cashflow-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;color:var(--muted);font-size:10px;border-top:1px solid var(--line)}
+.pluggy-dashboard-empty{text-align:center;padding:35px 18px;margin-top:14px}
+.pluggy-empty-icon{margin:0 auto 10px;display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--line);border-radius:13px;color:var(--blue);font-size:24px}
+.pluggy-dashboard-empty h2{margin:0 0 6px;font-size:17px}
+.pluggy-dashboard-empty p{max-width:520px;margin:0 auto 16px;line-height:1.6}
+.pluggy-dashboard-empty[hidden]{display:none!important}
+.pluggy-dashboard-enable-section{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.pluggy-dashboard-enable-copy{display:grid;gap:4px}
+.pluggy-dashboard-enable-copy strong{font-size:13px}
+.pluggy-switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;flex:0 0 auto}
+.pluggy-switch input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.pluggy-switch-track{display:block;width:40px;height:23px;padding:3px;border-radius:20px;background:var(--line);transition:background .18s ease}
+.pluggy-switch-track:after{content:"";display:block;width:17px;height:17px;border-radius:50%;background:#fff;transition:transform .18s ease}
+.pluggy-switch input:checked+.pluggy-switch-track{background:var(--green)}
+.pluggy-switch input:checked+.pluggy-switch-track:after{transform:translateX(17px)}
+.pluggy-switch input:focus-visible+.pluggy-switch-track{outline:2px solid var(--blue);outline-offset:3px}
+.pluggy-switch-label{font-size:11px;font-weight:650}
+.pluggy-manager-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+@media(max-width:900px){.pluggy-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.pluggy-investment-card{grid-column:1/-1}}
+@media(max-width:760px){
+ .meu-pluggy-pagehead{align-items:stretch;flex-direction:column;gap:10px}
+ .meu-pluggy-pagehead .toolbar{width:100%;justify-content:space-between}
+ .pluggy-overview-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ .pluggy-investment-card{grid-column:auto}
+ .pluggy-cashflow-summary-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ .pluggy-cashflow-filters{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .pluggy-cash-search{grid-column:1/-1}
+ .pluggy-cash-direction-filter{grid-column:1/-1;justify-content:stretch}
+ .pluggy-cash-direction-filter button{flex:1}
+ .pluggy-cashflow-monthbar{align-items:flex-start;flex-direction:column}
+ .pluggy-month-net{width:100%;justify-content:space-between}
+ .pluggy-monthly-chart{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+ .pluggy-monthly-column-value{font-size:9px}
+ .pluggy-transaction-row{grid-template-columns:27px minmax(0,1fr) auto;gap:7px}
+ .pluggy-transaction-amount{font-size:11px}
+ .pluggy-manager-section-head{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:390px){
+ .pluggy-cashflow-filters{grid-template-columns:minmax(0,1fr)}
+ .pluggy-cash-search,.pluggy-cash-direction-filter{grid-column:1}
+ .pluggy-card-heading strong,.pluggy-flow-summary-card>strong{font-size:21px}
+ .pluggy-cashflow-footer{align-items:flex-start;flex-direction:column}
+}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -4436,7 +4559,7 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" data-app-tooltip="Tema claro / escuro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
 <button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="utility-btn page-shortcut-btn settings-shortcut-btn" id="settingsShortcut" type="button" aria-label="Configurações" data-app-tooltip="Configurações" onclick="showPage('seguranca')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M 8.881,4.470 L 9.852,3.983 L 10.056,2.446 L 10.675,1.937 L 13.325,1.937 L 13.944,2.446 L 14.148,3.983 L 15.119,4.470 L 16.150,4.812 L 17.381,3.870 L 18.179,3.947 L 20.053,5.821 L 20.130,6.619 L 19.188,7.850 L 19.530,8.881 L 20.017,9.852 L 21.554,10.056 L 22.063,10.675 L 22.063,13.325 L 21.554,13.944 L 20.017,14.148 L 19.530,15.119 L 19.188,16.150 L 20.130,17.381 L 20.053,18.179 L 18.179,20.053 L 17.381,20.130 L 16.150,19.188 L 15.119,19.530 L 14.148,20.017 L 13.944,21.554 L 13.325,22.063 L 10.675,22.063 L 10.056,21.554 L 9.852,20.017 L 8.881,19.530 L 7.850,19.188 L 6.619,20.130 L 5.821,20.053 L 3.947,18.179 L 3.870,17.381 L 4.812,16.150 L 4.470,15.119 L 3.983,14.148 L 2.446,13.944 L 1.937,13.325 L 1.937,10.675 L 2.446,10.056 L 3.983,9.852 L 4.470,8.881 L 4.812,7.850 L 3.870,6.619 L 3.947,5.821 L 5.821,3.947 L 6.619,3.870 L 7.850,4.812 Z"/><circle cx="12" cy="12" r="5.25"/><circle cx="12" cy="12" r="3.85"/></svg></button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair">↪ Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a id="navMeuPluggy" href="/?page=meu-pluggy" data-page="meu-pluggy" hidden><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h12M2 8h12M2 11.5h12M4 2.5v11M12 2.5v11" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round"/></svg> Meu Pluggy</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a></nav>
 <script>
 const MOBILE_HEADER_MENU_STORAGE_KEY='lonelyWalletMobileHeaderMenuOpenV1';
 let mobileHeaderMenuOpenPreference=(()=>{
@@ -4544,6 +4667,66 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 </div>
 <div class="panel distribution-comparison section"><div class="panelhead"><div><h2>Distribuição atual x desejada</h2><span class="mini">Compare a participação de cada classe com o percentual definido como meta.</span></div><span class="mini" id="distributionPortfolioTotal"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Classe</th><th>Valor atual</th><th>Atual</th><th>Ideal</th><th>Diferença</th></tr></thead><tbody id="distributionComparisonRows"></tbody></table></div></div>
 <div class="distribution-footer"><span>As metas de distribuição são independentes dos valores atuais da carteira.</span><span id="distributionStatus" class="mini">Alterações ainda não salvas</span></div>
+</section>
+<section id="page-meu-pluggy" class="page hidden">
+ <div class="pagehead meu-pluggy-pagehead">
+  <div><h1>Meu Pluggy</h1><div class="sub">Visão consolidada das contas, cartões, investimentos e movimentações sincronizadas pela Pluggy.</div></div>
+  <div class="toolbar"><span class="mini" id="pluggyDashboardSyncStatus" role="status" aria-live="polite">Aguardando dados da Pluggy</span><button class="ghost" type="button" onclick="loadPluggyDashboard(true)">↻ Atualizar dados</button></div>
+ </div>
+ <div class="market-hub-tabs pluggy-dashboard-tabs" role="tablist" aria-label="Painéis do Meu Pluggy">
+  <button type="button" class="market-hub-tab active" role="tab" aria-selected="true" data-pluggy-dashboard-tab="overview" onclick="selectPluggyDashboardTab('overview')">◉ Overview</button>
+  <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-pluggy-dashboard-tab="cashflow" onclick="selectPluggyDashboardTab('cashflow')">↕ Fluxo de Caixa</button>
+ </div>
+ <div id="pluggyDashboardOverview" class="pluggy-dashboard-panel" data-pluggy-dashboard-panel="overview">
+  <div class="pluggy-dashboard-status panel mini" id="pluggyOverviewStatus">Carregando dados sincronizados da Pluggy…</div>
+  <div class="pluggy-overview-grid">
+   <article class="panel pluggy-overview-card pluggy-bank-card">
+    <div class="pluggy-card-heading"><div><span class="pluggy-card-kicker">Contas bancárias</span><strong id="pluggyBankTotal">R$ 0,00</strong></div><span class="pluggy-card-symbol">▤</span></div>
+    <div class="pluggy-account-list" id="pluggyBankAccounts"><div class="mini">Nenhuma conta bancária sincronizada.</div></div>
+   </article>
+   <article class="panel pluggy-overview-card pluggy-credit-card">
+    <div class="pluggy-card-heading"><div><span class="pluggy-card-kicker">Cartões de crédito</span><strong id="pluggyCreditTotal">R$ 0,00</strong></div><span class="pluggy-card-symbol">▣</span></div>
+    <div id="pluggyCreditAccounts" class="pluggy-account-list"><div class="mini">Nenhum cartão sincronizado.</div></div>
+   </article>
+   <article class="panel pluggy-overview-card pluggy-investment-card">
+    <div class="pluggy-card-heading"><div><span class="pluggy-card-kicker">Investimentos</span><strong id="pluggyInvestmentTotal">R$ 0,00</strong></div><span class="pluggy-card-symbol">⌁</span></div>
+    <div id="pluggyInvestmentBreakdown" class="pluggy-breakdown-list"><div class="mini">Nenhum investimento sincronizado.</div></div>
+   </article>
+  </div>
+  <article class="panel pluggy-flow-panel">
+   <div class="panelhead"><div><h2>Movimentação líquida</h2><span class="mini">Entradas menos saídas das transações disponíveis na API.</span></div><span class="mini" id="pluggyOverviewPeriod">Últimos 6 meses</span></div>
+   <div id="pluggyMonthlyFlowChart" class="pluggy-monthly-chart" role="img" aria-label="Movimentação líquida mensal"><div class="mini">Não há movimentações suficientes para exibir o gráfico.</div></div>
+   <div class="pluggy-dashboard-footnote">A API disponibiliza transações e saldos atuais das contas. Este gráfico representa a movimentação líquida mensal, não uma série histórica de saldo bancário.</div>
+  </article>
+ </div>
+ <div id="pluggyDashboardCashflow" class="pluggy-dashboard-panel hidden" data-pluggy-dashboard-panel="cashflow">
+  <div class="pluggy-cashflow-summary-grid">
+   <article class="panel pluggy-flow-summary-card"><div class="pluggy-flow-summary-head"><span class="pluggy-card-kicker">Despesas</span><span class="pluggy-card-symbol">↗</span></div><strong id="pluggyCashExpensesTotal" class="pluggy-negative">R$ 0,00</strong><div class="mini" id="pluggyCashExpensesCount">Transações identificadas</div><div id="pluggyCashExpenseCategories" class="pluggy-category-bars"><div class="mini">Nenhuma despesa no período.</div></div></article>
+   <article class="panel pluggy-flow-summary-card"><div class="pluggy-flow-summary-head"><span class="pluggy-card-kicker">Despesas futuras</span><span class="pluggy-card-symbol">◷</span></div><strong id="pluggyCashFutureTotal" class="pluggy-warning">R$ 0,00</strong><div class="mini" id="pluggyCashFutureCount">Transações pendentes</div><div id="pluggyCashFutureCategories" class="pluggy-category-bars"><div class="mini">Nenhuma despesa futura informada.</div></div></article>
+  </div>
+  <article class="panel pluggy-cashflow-ledger">
+   <div class="pluggy-cashflow-monthbar">
+    <div class="pluggy-month-controls"><button class="ghost pluggy-month-step" type="button" aria-label="Mês anterior" onclick="changePluggyCashflowMonth(-1)">‹</button><strong id="pluggyCashMonthLabel">Mês atual</strong><button class="ghost pluggy-month-step" type="button" aria-label="Próximo mês" onclick="changePluggyCashflowMonth(1)">›</button></div>
+    <div class="pluggy-month-net"><span id="pluggyCashMonthIncome">↘ R$ 0,00</span><span id="pluggyCashMonthExpense">↗ R$ 0,00</span></div>
+   </div>
+   <div class="pluggy-cashflow-filters">
+    <label class="pluggy-cash-search"><span aria-hidden="true">⌕</span><input id="pluggyCashSearch" type="search" placeholder="Buscar transação..." oninput="renderPluggyCashflowTransactions()"></label>
+    <select id="pluggyCashAccountFilter" aria-label="Filtrar conta" onchange="renderPluggyCashflowTransactions()"><option value="">Todas as contas</option></select>
+    <div class="segmented pluggy-cash-direction-filter" role="group" aria-label="Tipo de movimentação">
+     <button type="button" class="active" data-pluggy-cash-direction="all" onclick="setPluggyCashflowDirection('all')">Todos</button>
+     <button type="button" data-pluggy-cash-direction="income" onclick="setPluggyCashflowDirection('income')">Entradas</button>
+     <button type="button" data-pluggy-cash-direction="expense" onclick="setPluggyCashflowDirection('expense')">Saídas</button>
+    </div>
+   </div>
+   <div id="pluggyCashflowTransactions" class="pluggy-transaction-groups"><div class="mini">Nenhuma movimentação encontrada.</div></div>
+   <div class="pluggy-cashflow-footer"><span id="pluggyCashflowCount">0 transações</span><span id="pluggyCashflowBalance">Saldo líquido: R$ 0,00</span></div>
+  </article>
+ </div>
+ <div id="pluggyDashboardEmpty" class="panel pluggy-dashboard-empty" hidden>
+  <div class="pluggy-empty-icon">▤</div><h2>Conecte suas instituições pelo Pluggy</h2>
+  <p class="mini">Cadastre suas conexões em Configurações → Gerenciar API. Depois sincronize os dados para preencher o Overview e o Fluxo de Caixa.</p>
+  <button class="primary" type="button" onclick="showPage('seguranca')">Abrir Configurações</button>
+ </div>
 </section>
 <section id="page-rankings" class="page hidden">
  <div class="market-hub-tabs" role="tablist" aria-label="Áreas de mercado">
@@ -7725,15 +7908,22 @@ function renderAPIProviders(){
   ${p.id==='pluggy'?`<div class="mini">Open Finance. As credenciais são usadas exclusivamente no servidor; a vinculação de bancos e corretoras requer o fluxo Pluggy Connect.</div>
   <div class="api-credential-fields"><label class="mini" for="apiClientId_pluggy">Client ID<input type="text" id="apiClientId_pluggy" autocomplete="off" placeholder="${p.client_id_masked?'Cadastrado: '+p.client_id_masked:'Client ID da Pluggy'}"></label><label class="mini" for="apiClientSecret_pluggy">Client Secret<input type="password" id="apiClientSecret_pluggy" autocomplete="new-password" placeholder="${p.configured?'Cadastrado: ••••••••':'Client Secret da Pluggy'}"></label></div>
   <div class="api-provider-actions"><button class="primary" type="button" onclick="savePluggyCredentials()">Salvar credenciais</button><button class="ghost" type="button" onclick="testAPIProvider('pluggy')">Testar conexão</button>${p.configured?`<button class="ghost" type="button" onclick="toggleAPIProvider('pluggy',${!p.enabled})">${p.enabled?'Desativar':'Ativar'}</button><button class="ghost" type="button" onclick="deleteAPIProvider('pluggy')">Remover</button>`:''}</div>
-  <div class="api-status" id="apiStatus_pluggy">${p.updated_at?'Última alteração: '+new Date(p.updated_at).toLocaleString('pt-BR'):''}</div>
-  <div class="divider" style="margin:14px 0"></div><h4>Conexões MeuPluggy</h4>
-  <div class="mini">No plano pessoal, conecte suas instituições no MeuPluggy e cadastre aqui o itemId de cada conexão.</div>
-  <div class="api-credential-fields"><label class="mini">Nome da conexão<input id="pluggyItemLabel" type="text" placeholder="Ex.: Nubank"></label><label class="mini">itemId<input id="pluggyItemId" type="text" placeholder="Cole o itemId copiado do Dashboard"></label></div>
-  <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost" type="button" onclick="syncPluggy()">Sincronizar tudo</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ↗</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
+  <div class="api-status" id="apiStatus_pluggy">\${p.updated_at?'Última alteração: '+new Date(p.updated_at).toLocaleString('pt-BR'):''}</div>
+  <div class="api-provider-actions pluggy-manager-trigger-row"><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
   <div id="pluggyManageModal" class="pluggy-manager-inline" style="display:none">
    <div class="pluggy-manager-dialog" role="region" aria-labelledby="pluggyManagerTitle">
-    <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Sincronização automática e exclusão de dados importados</div></div></div>
+    <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Conexões bancárias, sincronização e recursos do Meu Pluggy</div></div></div>
     <div class="pluggy-manager-content">
+     <section class="pluggy-manager-section pluggy-dashboard-enable-section">
+      <div class="pluggy-dashboard-enable-copy"><strong>Meu Pluggy</strong><span class="mini">Exibir Overview e Fluxo de Caixa na navegação principal.</span></div>
+      <label class="pluggy-switch" for="pluggyDashboardEnabled"><input id="pluggyDashboardEnabled" type="checkbox" onchange="savePluggyDashboardEnabled(this)"><span class="pluggy-switch-track" aria-hidden="true"></span><span class="pluggy-switch-label">Ativar</span></label>
+     </section>
+     <section class="pluggy-manager-section pluggy-connections-section">
+      <div class="pluggy-manager-section-head"><div><h4>Conexões MeuPluggy</h4><div class="mini">Conecte instituições no MeuPluggy e cadastre o itemId de cada conexão.</div></div><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ↗</a></div>
+      <div class="api-credential-fields"><label class="mini">Nome da conexão<input id="pluggyItemLabel" type="text" placeholder="Ex.: Nubank"></label><label class="mini">itemId<input id="pluggyItemId" type="text" placeholder="Cole o itemId copiado do Dashboard"></label></div>
+      <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost" type="button" onclick="syncPluggy()">Sincronizar tudo</button></div>
+      <div id="pluggyState" class="pluggy-state mini">Carregando conexões…</div><div id="pluggyInvestments" class="pluggy-investments"></div>
+     </section>
      <section class="pluggy-manager-section pluggy-sync-section">
       <label class="mini pluggy-auto-sync-control" for="pluggyAutoSyncInterval"><span>Sincronizar automaticamente</span><select id="pluggyAutoSyncInterval" aria-label="Intervalo de sincronização automática" onchange="savePluggyAutoSyncInterval(this)"><option value="0">Desativado</option><option value="15">A cada 15 minutos</option><option value="30">A cada 30 minutos</option><option value="60">A cada hora</option><option value="240" selected>A cada 4 horas</option><option value="720">A cada 12 horas</option><option value="1440">Uma vez ao dia</option></select></label>
      </section>
@@ -7744,7 +7934,6 @@ function renderAPIProviders(){
     </div>
    </div>
   </div>
-  <div id="pluggyState" class="pluggy-state mini">Carregando conexões…</div><div id="pluggyInvestments" class="pluggy-investments"></div>
 `:
   p.auth?`<div class="mini">${p.connected?'Conectada ao motor atual de dados':'Fonte complementar; cobertura depende do provedor e do plano.'}</div><label class="mini" for="apiToken_${p.id}">Token de integração</label><input type="password" id="apiToken_${p.id}" autocomplete="new-password" placeholder="${p.masked?'Cadastrado: '+p.masked:'Cole seu token aqui'}"/><div class="api-provider-actions"><button class="primary" type="button" onclick='saveAPIProvider(${jsArg(p.id)})' >Salvar token</button><button class="ghost" type="button" onclick='testAPIProvider(${jsArg(p.id)})'>Testar conexão</button>${p.configured?`<button class="ghost" type="button" onclick='toggleAPIProvider(${jsArg(p.id)},${!p.enabled})'>${p.enabled?'Desativar':'Ativar'}</button><button class="ghost" type="button" onclick='deleteAPIProvider(${jsArg(p.id)})'>Remover</button>`:''}</div>`:
   `<div class="api-provider-actions"><span class="mini">${p.id==='b3'?'Acesso mediante contrato e licença.':'Não é necessário cadastrar token.'}</span></div>`}
