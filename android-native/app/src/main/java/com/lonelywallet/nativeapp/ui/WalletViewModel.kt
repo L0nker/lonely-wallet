@@ -115,9 +115,9 @@ class WalletViewModel(application: Application) : AndroidViewModel(application) 
                         operationDate = date.toString(),
                         status = status
                     )
-                    val ledger = (oldOps + candidate).map {
+                    val ledger = oldOps.map {
                         LedgerOperation(it.id, it.side, it.quantity, it.unitPrice, it.operationDate, it.status)
-                    }
+                    } + LedgerOperation(Long.MAX_VALUE, side, quantity, price, date.toString(), status)
                     PortfolioCalculator.calculate(ledger, includeScheduled = true)
                     dao.insertOperation(candidate)
                 }
