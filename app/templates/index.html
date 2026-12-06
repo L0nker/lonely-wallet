@@ -6746,7 +6746,7 @@ function openProvDistributionModal(){
   const date=String(x.data_pagamento||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;
   const dt=new Date(date+'T12:00:00');
   return dt>=cutoff&&dt<=new Date(now.getFullYear(),now.getMonth()+1,0,23,59,59);
- });.map(x=>({...x,_distributionPaymentState:'received'}));
+ }).map(x=>({...x,_distributionPaymentState:'received'}));
  provDistributionStatus='Pago';
  buildProvDistribution(records,'Distribuição de proventos recebidos em 12 meses');
  back.style.display='flex';setProvDistributionMode(provDistributionMode||'ativo');
@@ -6756,12 +6756,12 @@ function getProvDistributionItemTooltip(item,total){
  const received=Number(item?.receivedValue||0),upcoming=Number(item?.upcomingValue||0);
  const combined=Number((received+upcoming).toFixed(2));
  let description;
- if(received>0&&upcoming>0)description=\`Recebido + a receber: \${brl(received)} + \${brl(upcoming)} = \${brl(combined)}\`;
- else if(received>0)description=\`Recebido: \${brl(received)}\`;
- else if(upcoming>0)description=\`A receber: \${brl(upcoming)}\`;
- else description=\`Total: \${brl(Number(item?.value||0))}\`;
+ if(received>0&&upcoming>0)description='Recebido + a receber: '+brl(received)+' + '+brl(upcoming)+' = '+brl(combined);
+ else if(received>0)description='Recebido: '+brl(received);
+ else if(upcoming>0)description='A receber: '+brl(upcoming);
+ else description='Total: '+brl(Number(item?.value||0));
  const share=total>0?Number(item?.value||0)/total*100:0;
- return \`\${description} · \${pct(share)}\`;
+ return description+' · '+pct(share);
 }
 function setProvDistributionMode(mode){
  provDistributionMode=mode==='tipo'?'tipo':'ativo';

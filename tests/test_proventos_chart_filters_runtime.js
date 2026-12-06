@@ -97,9 +97,9 @@ const distributionContext = {
   document: { getElementById: () => null },
   getProventoAssetType: row => row.tipo_ativo || 'acao',
   isFixedIncomeProventoType: () => false,
-  buildProvPalette: count => Array.from({ length: count }, (_, i) => \`color-\${i}\`),
-  brl: value => \`R$ \${Number(value).toFixed(2).replace('.', ',')}\`,
-  pct: value => \`\${Number(value).toFixed(1).replace('.', ',')}%\`,
+  buildProvPalette: count => Array.from({ length: count }, (_, i) => 'color-' + i),
+  brl: value => 'R$ ' + Number(value).toFixed(2).replace('.', ','),
+  pct: value => Number(value).toFixed(1).replace('.', ',') + '%',
 };
 vm.createContext(distributionContext);
 vm.runInContext(distributionBuilder, distributionContext);
