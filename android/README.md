@@ -1,6 +1,6 @@
-# Lonely Wallet Android — v7.0.42
+# Lonely Wallet Connected — Android v7.0.42
 
-Cliente Android nativo do Lonely Wallet com Tailscale incorporado via `tailscale.com/tsnet`. O app abre a instalação hospedada no ZimaOS/CasaOS; não é um servidor financeiro independente.
+Cliente Android **Connected** do Lonely Wallet, com Tailscale incorporado via `tailscale.com/tsnet`. O app abre a instalação hospedada no ZimaOS/CasaOS; não é um servidor financeiro independente.
 
 **Cliente Android:** v7.0.42  
 **Servidor compatível:** v7.0.37  
