@@ -4274,6 +4274,17 @@ body.light-theme .lw-chart-floating-tooltip{box-shadow:0 10px 28px #26344a26}
 </style>
 <script id="v7-0-29-floating-doughnut-tooltip-runtime">
 let lwChartFloatingTooltip=null;
+function stripRepeatedDoughnutTooltipLabel(titleLines,line){
+ const candidates=(Array.isArray(titleLines)?titleLines:[titleLines])
+  .filter(value=>value!==null&&value!==undefined&&String(value).trim())
+  .map(value=>String(value).trim());
+ const value=String(line??'');
+ const repeated=candidates.find(title=>
+  value.slice(0,title.length).toLowerCase()===title.toLowerCase()&&
+  (value.charAt(title.length)===':'||value.charAt(title.length)==='：')
+ );
+ return repeated?value.slice(repeated.length+1).trim():value;
+}
 function renderFloatingDoughnutTooltip(context){
  const chartInstance=context?.chart,model=context?.tooltip;
  if(!chartInstance||!model)return;
@@ -4305,7 +4316,7 @@ function renderFloatingDoughnutTooltip(context){
     row.appendChild(swatch);
    }
    const content=document.createElement('span');content.className='lw-chart-tooltip-line';
-   content.textContent=String(line??'');row.appendChild(content);node.appendChild(row);
+   content.textContent=stripRepeatedDoughnutTooltipLabel(titleLines,line);row.appendChild(content);node.appendChild(row);
   });
  });
  node.hidden=false;
@@ -6320,6 +6331,32 @@ function filterProventoRowsByAsset(rows,selectedType='todos',selectedAsset='todo
    (selectedAsset==='todos'||String(row?.ticker||'')===selectedAsset);
  });
 }
+function buildReceivedProventosDistribution(rows,selectedType='todos',selectedAsset='todos',asOf=new Date()){
+ const now=asOf instanceof Date?asOf:new Date(asOf);
+ if(!Number.isFinite(now.getTime()))return {names:[],values:[],total:0};
+ const firstMonth=new Date(now.getFullYear(),now.getMonth()-11,1);
+ const firstMonthISO=`${firstMonth.getFullYear()}-${String(firstMonth.getMonth()+1).padStart(2,'0')}-01`;
+ const todayISO=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+ const totals=new Map();
+ (Array.isArray(rows)?rows:[]).forEach(row=>{
+  const kind=getProventoAssetType(row)||'outros';
+  const ticker=String(row?.ticker||'Outros').trim().toUpperCase()||'Outros';
+  if(isFixedIncomeProventoType(kind))return;
+  if(selectedType!=='todos'&&kind!==selectedType)return;
+  if(selectedAsset!=='todos'&&ticker!==String(selectedAsset).trim().toUpperCase())return;
+  if(String(row?.tipo_evento||row?.tipo||'').toUpperCase().includes('AMORTIZA'))return;
+  const paymentDate=String(row?.data_pagamento||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)||paymentDate<firstMonthISO||paymentDate>todayISO)return;
+  const amount=Number(row?.valor_total||0);
+  if(!Number.isFinite(amount)||amount<=0)return;
+  totals.set(ticker,(totals.get(ticker)||0)+amount);
+ });
+ const entries=[...totals.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+ const names=entries.map(([name])=>name);
+ const values=entries.map(([,amount])=>Number(amount.toFixed(2)));
+ const total=Number(values.reduce((sum,value)=>sum+value,0).toFixed(2));
+ return {names,values,total};
+}
 function buildProvPalette(count){
  const hues=[];let step=137.508,index=0;
  while(hues.length<Math.max(1,count)&&index<720){
@@ -6552,19 +6589,15 @@ function renderProventosDashboard(){
   .sort((a,b)=>String(b.data_pagamento).localeCompare(String(a.data_pagamento)));
  const chartRows=filterProventoRowsByAsset(rows,selectedType,selectedAsset);
 
- // A distribuição considera apenas renda recebida nos últimos 12 meses;
- // amortizações são listadas, mas não entram como rendimento.
- const distributionNow=new Date(),firstDistribution=new Date(distributionNow.getFullYear(),distributionNow.getMonth()-11,1);
- const distribution={};
- receivedRows.filter(x=>{const dt=new Date(String(x.data_pagamento||'')+'T12:00:00');return (selectedType==='todos'||eventType(x)===selectedType)&&(selectedAsset==='todos'||x.ticker===selectedAsset)&&!String(x.tipo_evento||x.tipo||'').toUpperCase().includes('AMORTIZA')&&Number.isFinite(dt.getTime())&&dt>=firstDistribution;}).forEach(x=>distribution[x.ticker]=(distribution[x.ticker]||0)+Number(x.valor_total||0));
- const distNames=Object.keys(distribution).sort((a,b)=>distribution[b]-distribution[a]);
- const distValues=distNames.map(k=>distribution[k]);
- const distTotal=distValues.reduce((a,b)=>a+b,0);
+ // A distribuição usa todos os recebimentos confirmados do período móvel de 12 meses.
+ // A rosca representa todos os ativos; a legenda continua destacando somente os três maiores.
+ const distributionSummary=buildReceivedProventosDistribution(receivedRows,selectedType,selectedAsset,new Date());
+ const distNames=distributionSummary.names,distValues=distributionSummary.values,distTotal=distributionSummary.total;
  const typeDistribution={};
- distNames.forEach(ticker=>{const sample=receivedRows.find(x=>x.ticker===ticker);const kind=sample?eventType(sample):'outros';typeDistribution[kind]=(typeDistribution[kind]||0)+distribution[ticker];});
+ distNames.forEach((ticker,index)=>{const sample=receivedRows.find(x=>String(x.ticker||'').trim().toUpperCase()===ticker);const kind=sample?eventType(sample):'outros';typeDistribution[kind]=(typeDistribution[kind]||0)+Number(distValues[index]||0);});
  const palette=buildProvPalette(Math.max(distNames.length,Object.keys(typeDistribution).length));
  provDistributionData={ativo:distNames.map((name,i)=>({name,value:distValues[i],color:palette[i%palette.length]})),tipo:Object.keys(typeDistribution).sort((a,b)=>typeDistribution[b]-typeDistribution[a]).map((name,i)=>({name:labels[name]||name,value:typeDistribution[name],color:palette[i%palette.length]}))};
- chart('provDistributionChart','doughnut',{labels:distNames.slice(0,3),datasets:[{data:distValues.slice(0,3),backgroundColor:distNames.slice(0,3).map((_,i)=>palette[i%palette.length]),borderWidth:0}]},{cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)}`}}}});
+ chart('provDistributionChart','doughnut',{labels:distNames,datasets:[{data:distValues,backgroundColor:distNames.map((_,i)=>palette[i%palette.length]),borderWidth:0}]},{cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)}`}}}});
  const legend=document.getElementById('provDistributionLegend');
  if(legend)legend.innerHTML=distNames.length?distNames.slice(0,3).map((name,i)=>{const sum=distValues[i],share=distTotal?sum/distTotal*100:0;return `<div class="earnings-legend-row" title="${brl(sum)}"><span><i style="background:${palette[i%palette.length]}"></i>${escapeHTML(name)}</span><b>${pct(share)}</b></div>`}).join(''):'<div class="mini">Nenhum provento recebido.</div>';
  // Use actual event dates and values for the dashboard. No synthetic historical values are created.
