@@ -24,7 +24,7 @@ def test_launch_monthly_consolidation_is_paginated_in_twelve_rows():
 
 def test_existing_operations_and_new_cards_share_the_same_pagination_renderer():
     source = Path('app/templates/index.html').read_text(encoding='utf-8')
-    assert 'function standardTablePagination(className,ariaLabel,totalPages,currentPage,actionForPage)' in source
+    assert 'function standardTablePagination(className,ariaLabel,totalPages,currentPage,actionForPage,alwaysShow=false)' in source
     assert "return standardTablePagination('operation-group-pagination'" in source
     assert source.count('standardTablePagination(') == 4
     assert 'id="provMonthlyHistoryPagination" class="operation-group-pagination"' in source
