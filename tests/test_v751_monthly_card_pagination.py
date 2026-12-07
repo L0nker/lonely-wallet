@@ -29,3 +29,10 @@ def test_existing_operations_and_new_cards_share_the_same_pagination_renderer():
     assert source.count('standardTablePagination(') == 4
     assert 'id="provMonthlyHistoryPagination" class="operation-group-pagination"' in source
     assert 'id="launchConsolidationPagination" class="operation-group-pagination"' in source
+
+def test_monthly_card_footers_remain_visible_when_only_one_page_exists():
+    source = Path('app/templates/index.html').read_text(encoding='utf-8')
+    assert 'function standardTablePagination(className,ariaLabel,totalPages,currentPage,actionForPage,alwaysShow=false)' in source
+    assert "page=>'setProvHistoryPage('+page+')',true)" in source
+    assert "page=>'setLaunchConsolidationPage('+page+')',true)" in source
+    assert 'if(totalPages<=1&&!alwaysShow)return' in source
