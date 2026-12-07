@@ -75,7 +75,7 @@ def test_opportunities_modal_rows_include_asset_icons():
 
 
 def test_my_proventos_rows_include_asset_icons():
-    proventos = block_after("const myRows=filterMyProvents(rows,eventType);", "\n if(pagination){")
+    proventos = block_after("const myRows=filterMyProvents(rows,eventType);", "\n if(pagination)pagination.innerHTML=myProvPaginationMarkup")
     assert "assetLogoMarkup(ticker,assetType)" in proventos
     assert "class=\"asset-inline-label\"" in proventos
 
