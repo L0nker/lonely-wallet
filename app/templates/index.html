@@ -4526,7 +4526,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="prov-history-filter" id="provHistoryStatusWrap"><button type="button" class="prov-history-trigger" onclick="toggleProvHistoryMenu('status')" aria-haspopup="true" aria-expanded="false"><span id="provHistoryStatusLabel">Todos os status</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu hidden" id="provHistoryStatusMenu"></div></div>
 <div class="prov-history-filter" id="provHistoryTypeWrap"><button type="button" class="prov-history-trigger" onclick="toggleProvHistoryMenu('type')" aria-haspopup="true" aria-expanded="false"><span>Tipo de ativo</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu hidden" id="provHistoryTypeMenu"></div></div>
 <div class="prov-history-filter" id="provHistoryAssetWrap"><button type="button" class="prov-history-trigger" onclick="toggleProvHistoryMenu('asset')" aria-haspopup="true" aria-expanded="false"><span>Ativos</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu hidden prov-history-asset-menu" id="provHistoryAssetMenu"></div></div>
-</div></div><div class="tablewrap"><table class="data"><thead><tr><th>Ano</th><th>Jan</th><th>Fev</th><th>Mar</th><th>Abr</th><th>Mai</th><th>Jun</th><th>Jul</th><th>Ago</th><th>Set</th><th>Out</th><th>Nov</th><th>Dez</th><th>Total</th></tr></thead><tbody id="provMonthlyRows"></tbody></table></div><div id="provMonthlyHistoryPagination" class="operation-group-pagination" aria-label="Paginação do histórico mensal"></div></div>
+</div></div><div class="tablewrap"><table class="data"><thead><tr><th>Ano</th><th>Jan</th><th>Fev</th><th>Mar</th><th>Abr</th><th>Mai</th><th>Jun</th><th>Jul</th><th>Ago</th><th>Set</th><th>Out</th><th>Nov</th><th>Dez</th><th>Total</th></tr></thead><tbody id="provMonthlyRows"></tbody></table></div><div id="provMonthlyHistoryPagination" class="my-prov-pagination" aria-label="Paginação do histórico mensal"></div></div>
 <div class="panel section"><div class="panelhead earnings-history-head"><h2>Meus proventos</h2><div class="toolbar my-provents-toolbar">
 <strong id="myProvTotal" class="green">Total R$ 0,00</strong>
 <div class="prov-history-filter my-prov-filter" id="myProvPeriodWrap"><button type="button" class="prov-history-trigger" onclick="toggleMyProvMenu('period')" aria-haspopup="true" aria-expanded="false"><span id="myProvPeriodLabel">Ano atual</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu my-prov-period-menu hidden" id="myProvPeriodMenu"></div></div>
@@ -4594,7 +4594,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <section id="page-lancamentos" class="page hidden">
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
-<div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div><div id="launchConsolidationPagination" class="operation-group-pagination" aria-label="Paginação da consolidação mensal"></div></div>
+<div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div><div id="launchConsolidationPagination" class="my-prov-pagination" aria-label="Paginação da consolidação mensal"></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 </section>
 
@@ -6678,7 +6678,7 @@ function renderProventosDashboard(){
  const history=document.getElementById('provMonthlyRows');
  if(history)history.innerHTML=years.length?visibleYears.map(year=>{const vals=byYear[year],sum=vals.reduce((a,b)=>a+b,0);return `<tr><td class="ticker">${year}</td>${vals.map(v=>`<td>${brl(v)}</td>`).join('')}<td class="green">${brl(sum)}</td></tr>`}).join(''):`<tr><td colspan="14" class="empty">Nenhum provento encontrado para os filtros selecionados.</td></tr>`;
  const historyPagination=document.getElementById('provMonthlyHistoryPagination');
- if(historyPagination)historyPagination.innerHTML=years.length?standardTablePagination('operation-group-pagination','Paginação do histórico mensal',historyPages,provHistoryPage,page=>'setProvHistoryPage('+page+')',true):'';
+ if(historyPagination)historyPagination.innerHTML=years.length?myProvPaginationMarkup(historyPages,provHistoryPage,page=>'setProvHistoryPage('+page+')',true):'';
  const myRows=filterMyProvents(rows,eventType);
  const myTotal=myRows.reduce((sum,x)=>sum+Number(x.valor_total||0),0);
  const myTotalEl=document.getElementById('myProvTotal');if(myTotalEl)myTotalEl.textContent=`Total ${brl(myTotal)}`;
@@ -6698,17 +6698,7 @@ function renderProventosDashboard(){
    return `<tr><td class="ticker"><span class="asset-inline-label">${assetIcon}<span>${tickerHtml}</span></span>${x.remarks?`<div class="mini">${escapeHTML(x.remarks)}</div>`:''}</td><td>${escapeHTML(x.tipo||'Provento')}</td><td><span class="prov-status ${statusClass}">${escapeHTML(statusText)}</span></td><td>${x.data_com?new Date(x.data_com+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.quantidade??'—'}</td><td>${x.valor_por_ativo!==null&&x.valor_por_ativo!==undefined?brl(x.valor_por_ativo):'—'}</td><td class="${valueClass}">${brl(x.valor_total)}</td></tr>`;
   }).join(''):rowEmpty(8,'Nenhum provento encontrado para os filtros selecionados.');
  }
- if(pagination){
-  if(totalPages<=1)pagination.innerHTML='';
-  else{
-   let pages=[];
-   if(totalPages<=7)pages=Array.from({length:totalPages},(_,i)=>i+1);
-   else if(myProvPage<=4)pages=[1,2,3,4,5,'…',totalPages];
-   else if(myProvPage>=totalPages-3)pages=[1,'…',totalPages-4,totalPages-3,totalPages-2,totalPages-1,totalPages];
-   else pages=[1,'…',myProvPage-1,myProvPage,myProvPage+1,'…',totalPages];
-   pagination.innerHTML=`<button type="button" ${myProvPage===1?'disabled':''} onclick="setMyProvPage(${myProvPage-1})">Anterior</button>`+pages.map(page=>page==='…'?'<span class="page-ellipsis">…</span>':`<button type="button" class="${myProvPage===page?'active':''}" aria-current="${myProvPage===page?'page':'false'}" onclick="setMyProvPage(${page})">${page}</button>`).join('')+`<button type="button" ${myProvPage===totalPages?'disabled':''} onclick="setMyProvPage(${myProvPage+1})">Próximo</button><span class="page-info">Página ${myProvPage} de ${totalPages}</span>`;
-  }
- }
+ if(pagination)pagination.innerHTML=myProvPaginationMarkup(totalPages,myProvPage,page=>'setMyProvPage('+page+')');
 }
 
 let myProvPeriod='ano_atual',myProvMonthYear=new Date().getFullYear(),myProvTypes=[],myProvAssets=[],myProvPage=1;
@@ -7237,7 +7227,7 @@ function renderLaunchConsolidation(){
  const visibleKeys=orderedKeys.slice((launchConsolidationPage-1)*LAUNCH_CONSOLIDATION_PAGE_SIZE,launchConsolidationPage*LAUNCH_CONSOLIDATION_PAGE_SIZE);
  if(tbody)tbody.innerHTML=keys.length?visibleKeys.map(k=>`<tr><td>${fmt(k)}</td><td class="green">${brl(buckets[k].compras)}</td><td class="red">${brl(buckets[k].vendas)}</td><td class="${buckets[k].compras-buckets[k].vendas>=0?'green':'red'}">${brl(buckets[k].compras-buckets[k].vendas)}</td></tr>`).join(''):rowEmpty(4,'Não há lançamentos executados no período selecionado.');
  const pagination=document.getElementById('launchConsolidationPagination');
- if(pagination)pagination.innerHTML=orderedKeys.length?standardTablePagination('operation-group-pagination','Paginação da consolidação mensal',totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')',true):'';
+ if(pagination)pagination.innerHTML=orderedKeys.length?myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')',true):'';
 }
 function renderPatrimonyDashboard(){
  const items=(state.itens||[]).filter(item=>String(item.ticker||'').trim());
@@ -7597,6 +7587,15 @@ function operationGroupPagination(key,totalPages,currentPage){
  return standardTablePagination('operation-group-pagination',`Paginação dos lançamentos de ${labels[key]||key}`,totalPages,currentPage,page=>`setOperationGroupPage(${jsArg(encoded)},${page})`);
 }
 function rowsCountLabel(totalPages,currentPage){return `Página ${currentPage} de ${totalPages}`;}
+function myProvPaginationMarkup(totalPages,currentPage,actionForPage,alwaysShow=false){
+ if(totalPages<=1&&!alwaysShow)return '';
+ let pages=[];
+ if(totalPages<=7)pages=Array.from({length:totalPages},(_,i)=>i+1);
+ else if(currentPage<=4)pages=[1,2,3,4,5,'…',totalPages];
+ else if(currentPage>=totalPages-3)pages=[1,'…',totalPages-4,totalPages-3,totalPages-2,totalPages-1,totalPages];
+ else pages=[1,'…',currentPage-1,currentPage,currentPage+1,'…',totalPages];
+ return `<button type="button" ${currentPage===1?'disabled':''} onclick="${actionForPage(currentPage-1)}">Anterior</button>`+pages.map(page=>page==='…'?'<span class="page-ellipsis">…</span>':`<button type="button" class="${currentPage===page?'active':''}" aria-current="${currentPage===page?'page':'false'}" onclick="${actionForPage(page)}">${page}</button>`).join('')+`<button type="button" ${currentPage===totalPages?'disabled':''} onclick="${actionForPage(currentPage+1)}">Próximo</button><span class="page-info">Página ${currentPage} de ${totalPages}</span>`;
+}
 function standardTablePagination(className,ariaLabel,totalPages,currentPage,actionForPage,alwaysShow=false){
  if(totalPages<=1&&!alwaysShow)return '';
  const pages=new Set([1,totalPages]);
