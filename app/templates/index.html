@@ -15120,4 +15120,45 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  width:14px!important;height:14px!important;
 }
 </style>
+<style id="v7-0-38-desktop-vertical-scrollbar">
+/* No desktop, a barra nativa da página fica visível e utilizável sem a rodinha do mouse. */
+@media (min-width:701px) {
+  html {
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    scrollbar-width:thin!important;
+    scrollbar-color:#657184 #20232c!important;
+  }
+  html::-webkit-scrollbar {
+    display:block!important;
+    width:12px!important;
+    height:12px!important;
+  }
+  html::-webkit-scrollbar-track {
+    background:#20232c!important;
+  }
+  html::-webkit-scrollbar-thumb {
+    background:#657184!important;
+    border:3px solid #20232c!important;
+    border-radius:999px!important;
+    min-height:32px!important;
+  }
+  html::-webkit-scrollbar-thumb:hover {
+    background:#91a0b5!important;
+  }
+  html.light-theme {
+    scrollbar-color:#aeb8c6 #f3f5f8!important;
+  }
+  html.light-theme::-webkit-scrollbar-track {
+    background:#f3f5f8!important;
+  }
+  html.light-theme::-webkit-scrollbar-thumb {
+    background:#aeb8c6!important;
+    border-color:#f3f5f8!important;
+  }
+  html.light-theme::-webkit-scrollbar-thumb:hover {
+    background:#8291a5!important;
+  }
+}
+</style>
 </body></html>
