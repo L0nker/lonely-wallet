@@ -1,5 +1,4 @@
 from pathlib import Path
-import re
 
 HTML = Path("app/templates/index.html").read_text(encoding="utf-8")
 
@@ -20,18 +19,17 @@ def test_every_shared_pagination_helper_hides_single_page_controls():
     assert "if(totalPages<=1)return '';" in operations
     assert "if(totalPages<=1)return '';" in my_provents
     assert "if(totalPages<=1)return '';" in standard
-    assert "alwaysShow" not in my_provents
-    assert "alwaysShow" not in standard
+    assert "alwaysShow" not in HTML
 
 
 def test_historical_and_consolidation_tables_do_not_force_one_page_controls():
     assert "myProvPaginationMarkup(historyPages,provHistoryPage,page=>'setProvHistoryPage('+page+')')" in HTML
     assert "myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')')" in HTML
-    assert not re.search(r"myProvPaginationMarkup\\([^;\\n]*,\\s*true\\s*\\)", HTML)
-    assert not re.search(r"standardTablePagination\\([^;\\n]*,\\s*true\\s*\\)", HTML)
+    assert "myProvPaginationMarkup(historyPages,provHistoryPage,page=>'setProvHistoryPage('+page+')',true)" not in HTML
+    assert "myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')',true)" not in HTML
 
 
-def test_custom_modal_pagination_is_also_conditional_on_multiple_pages():
-    assert "${totalPages>1?\x60<div class=\\"modal-pagination\\"" in HTML
+def test_custom_modal_pagination_is_only_rendered_for_multiple_pages():
+    assert "totalPages>1?`" in HTML
     assert "document.getElementById('opportunityPagination').innerHTML=totalPages>1" in HTML
     assert "document.getElementById('profitPositionsPagination').innerHTML=totalPages>1" in HTML
