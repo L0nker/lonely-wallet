@@ -1985,6 +1985,10 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 
  .summary-assets-pagination,.operation-group-pagination,.my-prov-pagination,.opportunity-pagination,.modal-pagination{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap}
 .summary-assets-pagination{margin:16px 0 4px}
+@media(min-width:651px){
+ #summaryGroups .asset-category,
+ #operationGroups .operation-group{scroll-margin-top:88px}
+}
 .summary-assets-pagination button,.operation-group-pagination button,.my-prov-pagination button,.opportunity-pagination button,.modal-pagination button{min-width:32px;padding:6px 10px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--text);font:inherit;font-size:11px;cursor:pointer}
 .summary-assets-pagination button.active,.operation-group-pagination button.active,.my-prov-pagination button.active,.opportunity-pagination button.active,.modal-pagination button.active{background:var(--panel2);border-color:var(--blue);color:var(--text);font-weight:750}
 .summary-assets-pagination button:disabled,.operation-group-pagination button:disabled,.my-prov-pagination button:disabled,.opportunity-pagination button:disabled,.modal-pagination button:disabled{opacity:.35;cursor:default}
@@ -5531,7 +5535,19 @@ function sortCategoryItems(items,category,totalPortfolio){
 }
 const summaryCategoryPages={};
 const SUMMARY_ASSETS_PAGE_SIZE=20;
-function changeSummaryAssetsPage(category,page){summaryCategoryPages[category]=Math.max(1,Number(page)||1);renderPositionGroups(state.itens||[],'summaryGroups',true);}
+function scrollPaginatedCardIntoView(selector,keyAttribute,key){
+ requestAnimationFrame(()=>{
+  const target=Array.from(document.querySelectorAll(selector)).find(node=>node.dataset?.[keyAttribute]===String(key));
+  if(!target)return;
+  const reduceMotion=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView({block:'start',behavior:reduceMotion?'auto':'smooth'});
+ });
+}
+function changeSummaryAssetsPage(category,page){
+ summaryCategoryPages[category]=Math.max(1,Number(page)||1);
+ renderPositionGroups(state.itens||[],'summaryGroups',true);
+ scrollPaginatedCardIntoView('#summaryGroups .asset-category[data-category-key]','categoryKey',category);
+}
 function summaryCategoryPagination(category,totalPages,currentPage){
  if(totalPages<=1)return '';
  const buttons=[...new Set([1,currentPage-1,currentPage,currentPage+1,totalPages].filter(n=>n>=1&&n<=totalPages))].sort((a,b)=>a-b);
@@ -5719,7 +5735,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const header=summaryMode
    ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
    : `<div class="position-category-head">${moveControls}<button type="button" class="asset-category-head position-group-toggle" onclick='toggleAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`;
-  return `<section class="asset-category ${expanded?'':'collapsed'} ${summaryMode?'summary-draggable-category':''}" ${summaryMode?`data-category-key="${cat.key}"`:!summaryMode?`data-category-key="${cat.key}"`:``}>${header}<div class="asset-category-body">${body}${summaryMode?summaryCategoryPagination(cat.key,categoryPages,categoryPage):''}</div></section>`;
+  return `<section class="asset-category ${expanded?'':'collapsed'} ${summaryMode?'summary-draggable-category':''}" ${summaryMode?`data-category-key="${cat.key}"`:!summaryMode?`data-category-key="${cat.key}"`:``}>${header}<div class="asset-category-body">${body}${summaryMode&&expanded?summaryCategoryPagination(cat.key,categoryPages,categoryPage):''}</div></section>`;
  }).join('');
  applyPositionColumnPrefs();
  requestAnimationFrame(()=>alignCategoryMoveControls(hostId));
@@ -7580,6 +7596,7 @@ function setOperationGroupPage(encodedKey,page){
  const totalPages=Math.max(1,Math.ceil(rows.length/OPERATION_GROUP_PAGE_SIZE));
  operationGroupPages[key]=Math.min(Math.max(1,Number(page)||1),totalPages);
  renderOperationsByType(operationGroupsData);
+ scrollPaginatedCardIntoView('#operationGroups .operation-group[data-operation-group-key]','operationGroupKey',key);
 }
 function operationGroupPagination(key,totalPages,currentPage){
  if(totalPages<=1)return '';
@@ -7631,7 +7648,7 @@ function renderOperationsByType(allOps){
   const currentPage=Math.min(Math.max(1,Number(operationGroupPages[key])||1),totalPages);
   operationGroupPages[key]=currentPage;
   const visibleRows=rows.slice((currentPage-1)*OPERATION_GROUP_PAGE_SIZE,currentPage*OPERATION_GROUP_PAGE_SIZE);
-  return `<section class="operation-group"><div class="operation-group-head"><div><div class="operation-group-title">${escapeHTML(labels[key]||key)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
+  return `<section class="operation-group" data-operation-group-key="${escapeHTML(key)}"><div class="operation-group-head"><div><div class="operation-group-title">${escapeHTML(labels[key]||key)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
    const when=dateBR(o.data_execucao||o.data);
    const metadata=(()=>{try{return typeof o.detalhes==='string'?JSON.parse(o.detalhes||'{}'):(o.detalhes||{})}catch{return {}}})();
    const details=metadata.descricao||metadata.observacoes||'';
