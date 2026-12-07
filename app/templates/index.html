@@ -1984,7 +1984,7 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
 .operation-manager-filters{margin:8px 0 14px}.operation-manager-filters .field select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:11px}.operationManagerBack .modal{overflow:hidden}#operationManagerBack .utility-modal{max-height:calc(100vh - 36px);display:flex;flex-direction:column}#operationManagerBack #operationManagerRows{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:9px}.utility-modal#operationManagerBack .modalactions{flex:none}.modalactions button.danger{background:rgba(239,83,103,.12);border:1px solid rgba(239,83,103,.38);color:var(--red);border-radius:8px;padding:9px 12px;font-weight:600}.modalactions button.danger:hover{background:rgba(239,83,103,.2)}#appConfirmBack{z-index:120}#appConfirmBack .modal{border-color:var(--line);background:var(--panel)}#appConfirmMessage{white-space:pre-line}
 
  .summary-assets-pagination,.operation-group-pagination,.my-prov-pagination,.opportunity-pagination,.modal-pagination{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap}
-.summary-assets-pagination{margin:16px 0 4px}
+.summary-assets-pagination{width:100%;box-sizing:border-box;margin:0;padding:12px 10px;border-top:1px solid var(--line);background:var(--panel)}
 .summary-assets-pagination button,.operation-group-pagination button,.my-prov-pagination button,.opportunity-pagination button,.modal-pagination button{min-width:32px;padding:6px 10px;border:1px solid var(--line);border-radius:5px;background:transparent;color:var(--text);font:inherit;font-size:11px;cursor:pointer}
 .summary-assets-pagination button.active,.operation-group-pagination button.active,.my-prov-pagination button.active,.opportunity-pagination button.active,.modal-pagination button.active{background:var(--panel2);border-color:var(--blue);color:var(--text);font-weight:750}
 .summary-assets-pagination button:disabled,.operation-group-pagination button:disabled,.my-prov-pagination button:disabled,.opportunity-pagination button:disabled,.modal-pagination button:disabled{opacity:.35;cursor:default}
@@ -5532,8 +5532,8 @@ function sortCategoryItems(items,category,totalPortfolio){
 const summaryCategoryPages={};
 const SUMMARY_ASSETS_PAGE_SIZE=20;
 function changeSummaryAssetsPage(category,page){summaryCategoryPages[category]=Math.max(1,Number(page)||1);renderPositionGroups(state.itens||[],'summaryGroups',true);}
-function summaryCategoryPagination(category,totalPages,currentPage){
- if(totalPages<=1)return '';
+function summaryCategoryPagination(category,totalPages,currentPage,expanded){
+ if(!expanded||totalPages<=1)return '';
  const buttons=[...new Set([1,currentPage-1,currentPage,currentPage+1,totalPages].filter(n=>n>=1&&n<=totalPages))].sort((a,b)=>a-b);
  let previous=0;
  const pageButtons=buttons.map(n=>{const gap=previous&&n-previous>1?'<span>…</span>':'';previous=n;return gap+`<button type="button" class="${n===currentPage?'active':''}" ${n===currentPage?'aria-current="page"':''} onclick='changeSummaryAssetsPage(${jsArg(category)},${n})' >${n}</button>`;}).join('');
@@ -5719,7 +5719,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const header=summaryMode
    ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
    : `<div class="position-category-head">${moveControls}<button type="button" class="asset-category-head position-group-toggle" onclick='toggleAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`;
-  return `<section class="asset-category ${expanded?'':'collapsed'} ${summaryMode?'summary-draggable-category':''}" ${summaryMode?`data-category-key="${cat.key}"`:!summaryMode?`data-category-key="${cat.key}"`:``}>${header}<div class="asset-category-body">${body}${summaryMode?summaryCategoryPagination(cat.key,categoryPages,categoryPage):''}</div></section>`;
+  return `<section class="asset-category ${expanded?'':'collapsed'} ${summaryMode?'summary-draggable-category':''}" ${summaryMode?`data-category-key="${cat.key}"`:!summaryMode?`data-category-key="${cat.key}"`:``}>${header}<div class="asset-category-body">${body}${summaryMode?summaryCategoryPagination(cat.key,categoryPages,categoryPage,expanded):''}</div></section>`;
  }).join('');
  applyPositionColumnPrefs();
  requestAnimationFrame(()=>alignCategoryMoveControls(hostId));
