@@ -15283,4 +15283,51 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  }
 }
 </style>
+<style id="global-scrollbar-policy">
+/* Apenas a rolagem da página mantém a barra visível. Barras internas ficam ocultas,
+   sem desativar a rolagem por toque, roda do mouse, trackpad ou teclado. */
+html{
+ overflow-y:scroll!important;
+ scrollbar-width:thin!important;
+ scrollbar-color:#69778b #171a22!important;
+}
+html::-webkit-scrollbar,
+body::-webkit-scrollbar{
+ display:block!important;
+ width:12px!important;
+ height:12px!important;
+}
+html::-webkit-scrollbar-track,
+body::-webkit-scrollbar-track{background:#171a22!important;}
+html::-webkit-scrollbar-thumb,
+body::-webkit-scrollbar-thumb{
+ background:#69778b!important;
+ border:3px solid #171a22!important;
+ border-radius:10px!important;
+}
+html::-webkit-scrollbar-thumb:hover,
+body::-webkit-scrollbar-thumb:hover{background:#8c9bb0!important;}
+html.light-theme{scrollbar-color:#9aa6b5 #edf1f5!important;}
+html.light-theme::-webkit-scrollbar-track,
+html.light-theme body::-webkit-scrollbar-track{background:#edf1f5!important;}
+html.light-theme::-webkit-scrollbar-thumb,
+html.light-theme body::-webkit-scrollbar-thumb{
+ background:#9aa6b5!important;
+ border-color:#edf1f5!important;
+}
+*:not(html):not(body){
+ scrollbar-width:none!important;
+ -ms-overflow-style:none!important;
+}
+*:not(html):not(body)::-webkit-scrollbar{
+ display:none!important;
+ width:0!important;
+ height:0!important;
+ background:transparent!important;
+}
+@media(max-width:760px){
+ html::-webkit-scrollbar,
+ body::-webkit-scrollbar{width:7px!important;height:7px!important;}
+}
+</style>
 </body></html>
