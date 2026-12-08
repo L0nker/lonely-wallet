@@ -4541,7 +4541,19 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <section id="page-patrimonio" class="page hidden">
 <div class="pagehead"><div><h1>Patrimônio</h1><div class="sub">Acompanhe a evolução dos aportes e a composição atual de cada classe.</div></div></div>
 <div class="panel section"><div class="panelhead"><h2>Evolução do patrimônio</h2><div class="toolbar"><select id="patrimonyPeriod" onchange="renderEvolutionChart('patrimonyEvolutionChart','patrimonyPeriod','patrimonyType')"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="all">Todo o período</option></select><select id="patrimonyType" onchange="renderEvolutionChart('patrimonyEvolutionChart','patrimonyPeriod','patrimonyType')"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox"><canvas id="patrimonyEvolutionChart"></canvas></div></div>
-<div class="panel section"><div class="panelhead"><h2>Consolidação do patrimônio</h2><span class="mini">Participação de cada classe no patrimônio atual</span></div><div class="patrimony-overview"><div class="chartbox patrimony-overview-chart"><canvas id="patrimonyChart"></canvas></div><div id="allocationList" class="patrimony-overview-list"></div></div></div>
+<div class="panel section patrimony-overview-panel">
+ <div class="panelhead patrimony-overview-head">
+  <div><h2>Consolidação do patrimônio</h2><span class="mini">Participação atual e posição ideal da carteira</span></div>
+  <div id="patrimonyOverviewFilters" class="patrimony-overview-filters"></div>
+ </div>
+ <div class="patrimony-overview">
+  <div id="patrimonyOverviewCharts" class="patrimony-overview-charts">
+   <div class="patrimony-overview-chart-panel"><span class="patrimony-chart-caption">Posição atual</span><div class="chartbox patrimony-overview-chart"><canvas id="patrimonyChart"></canvas></div></div>
+   <div id="patrimonyIdealOverviewPanel" class="patrimony-overview-chart-panel" hidden><span class="patrimony-chart-caption">Posição ideal</span><div class="chartbox patrimony-overview-chart"><canvas id="patrimonyIdealChart"></canvas></div></div>
+  </div>
+  <div id="allocationList" class="patrimony-overview-list"></div>
+ </div>
+</div>
 <div id="patrimonyCategoryBreakdown" class="patrimony-category-list"></div>
 <div class="notice">A evolução representa os aportes líquidos registrados. Como o sistema ainda não armazena cotações históricas diárias, ela não deve ser interpretada como uma série histórica completa de valorização de mercado.</div>
 </section>
@@ -7245,7 +7257,278 @@ function renderLaunchConsolidation(){
  const pagination=document.getElementById('launchConsolidationPagination');
  if(pagination)pagination.innerHTML=orderedKeys.length?myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')'):'';
 }
+let patrimonyOverviewMode='tipo';
+let patrimonyOverviewShowIdeal=false;
+let patrimonyCategoryViews={acao:'consolidado',fii:'consolidado'};
+let patrimonyCategoryShowIdeal={acao:false,fii:false};
+let patrimonyClassifications={};
+let patrimonyClassificationsSignature='';
+let patrimonyClassificationsPromise=null;
+let patrimonyClassificationsRetryAt=0;
+const PATRIMONY_CLASSIFICATION_STORAGE_KEY='lonelyWalletPatrimonyClassificationsV1';
+const PATRIMONY_CLASSIFICATION_CACHE_MS=12*60*60*1000;
+
+function patrimonySafeType(item){
+ return categoryKeyFromName(item?.tipo||item?.classe)||String(item?.tipo||item?.classe||'outros').trim().toLowerCase()||'outros';
+}
+function patrimonyClassification(item){
+ const ticker=String(item?.ticker||'').trim().toUpperCase();
+ const kind=patrimonySafeType(item);
+ const remote=patrimonyClassifications[kind+':'+ticker]||patrimonyClassifications[ticker]||{};
+ return {
+  setor:String(remote.setor||item?.setor||item?.sector||'').trim(),
+  segmento:String(remote.segmento||item?.segmento||item?.segment||item?.subsetor||item?.subsector||'').trim(),
+  tipo_fii:String(remote.tipo_fii||item?.tipo_fii||item?.fund_type||item?.fundType||'').trim()
+ };
+}
+function patrimonyIsInternational(item){
+ const kind=patrimonySafeType(item);
+ return ['internacional','stocks','reit','bdr'].includes(kind)
+  || String(item?.exposicao_exterior||item?.country||'').toLowerCase().includes('internacional')
+  || String(item?.moeda||item?.currency||'').toUpperCase()==='USD';
+}
+function patrimonyIdealValue(item){
+ const value=idealPercentForAsset(item);
+ return value===null||value===undefined||value===''?0:(Number.isFinite(Number(value))?Math.max(0,Number(value)):0);
+}
+function patrimonyOverviewGroups(items,mode){
+ const grouped=new Map();
+ (items||[]).forEach(item=>{
+  const kind=patrimonySafeType(item);
+  let key='',label='';
+  if(mode==='ativos'){
+   key=kind+':'+String(item.ticker||item.nome||'Ativo').trim().toUpperCase();
+   label=String(item.ticker||item.nome||'Ativo').trim().toUpperCase();
+  }else if(mode==='exterior'){
+   key=patrimonyIsInternational(item)?'internacional':'nacional';
+   label=key==='internacional'?'Internacional':'Nacional';
+  }else{
+   key=kind;
+   label=labels[kind]||labels[item.tipo]||String(item.tipo||'Outros');
+  }
+  const entry=grouped.get(key)||{key:key,label:label,value:0,ideal:0,items:[]};
+  const actual=Number(item.valor_atual??item.investido??0);
+  if(Number.isFinite(actual)&&actual>0)entry.value+=actual;
+  entry.ideal+=patrimonyIdealValue(item);
+  entry.items.push(item);
+  grouped.set(key,entry);
+ });
+ return [...grouped.values()].sort((a,b)=>b.value-a.value);
+}
+function patrimonyCategoryGroups(items,assetClass,mode){
+ const grouped=new Map();
+ (items||[]).forEach(item=>{
+  const classification=patrimonyClassification(item);
+  let key='';
+  if(mode==='consolidado')key=String(item.ticker||item.nome||'Ativo').trim().toUpperCase();
+  else if(assetClass==='acao')key=mode==='setor'?classification.setor:classification.segmento;
+  else if(assetClass==='fii')key=mode==='tipo'?classification.tipo_fii:classification.segmento;
+  if(!key)key='Não informado';
+  const actual=Number(item.valor_atual??item.investido??0);
+  const entry=grouped.get(key)||{label:key,value:0,ideal:0,items:[]};
+  if(Number.isFinite(actual)&&actual>0)entry.value+=actual;
+  entry.ideal+=patrimonyIdealValue(item);
+  entry.items.push(item);
+  grouped.set(key,entry);
+ });
+ return [...grouped.values()].sort((a,b)=>b.value-a.value);
+}
+function patrimonyDoughnut(canvasId,rows,valueKey){
+ const selectedKey=valueKey||'value';
+ const usable=(rows||[]).filter(row=>Number(row[selectedKey]||0)>0);
+ if(!usable.length){
+  showChartEmptyState(canvasId,selectedKey==='ideal'?'Configure as metas e as notas dos ativos para calcular a posição ideal.':'Nenhum valor disponível para esta visualização.');
+  return;
+ }
+ const values=usable.map(row=>Number(row[selectedKey]||0));
+ const isIdeal=selectedKey==='ideal';
+ const data={
+  labels:usable.map(row=>row.label),
+  datasets:[{data:values,backgroundColor:getDistinctChartColors(usable.length),borderWidth:0,hoverOffset:5}]
+ };
+ const options={
+  cutout:'64%',
+  plugins:{
+   legend:{display:false},
+   tooltip:{callbacks:{label:ctx=>ctx.label+': '+(isIdeal?pct(Number(ctx.raw||0)):brl(Number(ctx.raw||0)))}}
+  }
+ };
+ if(canvasId==='patrimonyChart')chart('patrimonyChart','doughnut',data,options);
+ else chart(canvasId,'doughnut',data,options);
+}
+function patrimonyOverviewFilterMarkup(){
+ const options=[['tipo','Tipo de ativos'],['ativos','Ativos'],['exterior','Exposição ao exterior']];
+ const buttons=options.map(([value,label])=>'<button type="button" class="'+(patrimonyOverviewMode===value?'active':'')+'" aria-pressed="'+(patrimonyOverviewMode===value)+'" onclick="setPatrimonyOverviewMode(\''+value+'\')">'+label+'</button>').join('');
+ return '<div class="patrimony-filter-group" role="group" aria-label="Visualização da consolidação">'+buttons+'</div><button type="button" class="patrimony-ideal-toggle '+(patrimonyOverviewShowIdeal?'active':'')+'" role="switch" aria-checked="'+patrimonyOverviewShowIdeal+'" title="Compara a posição atual com as metas de distribuição e as notas dos ativos." onclick="setPatrimonyOverviewIdeal('+( !patrimonyOverviewShowIdeal )+')"><span class="patrimony-toggle-track"></span><span>Exibir posição ideal</span></button>';
+}
+function patrimonyCategoryFilterMarkup(assetClass){
+ const options=assetClass==='acao'?[['consolidado','Consolidado'],['setor','Por setor'],['segmento','Por segmento']]:[['consolidado','Consolidado'],['tipo','Por tipo'],['segmento','Por segmento']];
+ const selected=patrimonyCategoryViews[assetClass]||'consolidado';
+ const ideal=Boolean(patrimonyCategoryShowIdeal[assetClass]);
+ const buttons=options.map(([value,label])=>'<button type="button" class="'+(selected===value?'active':'')+'" aria-pressed="'+(selected===value)+'" onclick="setPatrimonyCategoryView(\''+assetClass+'\',\''+value+'\')">'+label+'</button>').join('');
+ return '<div class="patrimony-category-toolbar"><div class="patrimony-filter-group" role="group" aria-label="Visualização de '+(assetClass==='acao'?'Ações':'FIIs')+'">'+buttons+'</div><button type="button" class="patrimony-ideal-toggle '+(ideal?'active':'')+'" role="switch" aria-checked="'+ideal+'" title="Compara a posição atual com as metas de distribuição e as notas dos ativos." onclick="setPatrimonyCategoryIdeal(\''+assetClass+'\','+(!ideal)+')"><span class="patrimony-toggle-track"></span><span>Exibir posição ideal</span></button></div>';
+}
+function patrimonyOverviewLegendMarkup(rows,mode){
+ const colors=getDistinctChartColors(rows.length);
+ const total=rows.reduce((sum,row)=>sum+row.value,0);
+ return rows.map((row,index)=>{
+  const first=row.items?.[0]||{};
+  const identity=mode==='tipo'?assetClassIconMarkup(patrimonySafeType(first)):mode==='ativos'?assetLogoMarkup(first.ticker,first.tipo):'<i class="patrimony-group-dot" style="background:'+colors[index]+'"></i>';
+  const share=total?row.value/total*100:0;
+  const idealText=patrimonyOverviewShowIdeal?'<small class="patrimony-ideal-row-value">Ideal '+pct(row.ideal)+'</small>':'';
+  return '<div class="patrimony-class-row"><b class="patrimony-class-name">'+identity+'<span>'+escapeHTML(row.label)+'</span></b><strong>'+brl(row.value)+' · '+pct(share)+idealText+'</strong><div class="bar"><span style="width:'+share+'%;background:'+colors[index]+'"></span></div></div>';
+ }).join('');
+}
+function patrimonyCategoryLegendMarkup(rows,assetClass,mode,total,logoRenderer){
+ const colors=getDistinctChartColors(rows.length);
+ const denominator=Number(total)||rows.reduce((sum,row)=>sum+row.value,0);
+ return rows.map((row,index)=>{
+  const item=row.items?.[0]||{};
+  const identity=mode==='consolidado'?(logoRenderer?logoRenderer(item):assetLogoMarkup(item.ticker,item.tipo)):'<i class="patrimony-group-dot" style="background:'+colors[index]+'"></i>';
+  const share=denominator?row.value/denominator*100:0;
+  const idealText=patrimonyCategoryShowIdeal[assetClass]?'<small class="patrimony-ideal-row-value">Ideal '+pct(row.ideal)+'</small>':'';
+  return '<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">'+identity+'<span>'+escapeHTML(row.label)+'</span></span></b><strong>'+brl(row.value)+' · '+pct(share)+idealText+'</strong><div class="bar"><span style="width:'+share+'%;background:'+colors[index]+'"></span></div></div>';
+ }).join('');
+}
+function setPatrimonyOverviewMode(mode){
+ if(!['tipo','ativos','exterior'].includes(mode))return;
+ patrimonyOverviewMode=mode;renderPatrimonyDashboard();
+}
+function setPatrimonyOverviewIdeal(enabled){
+ patrimonyOverviewShowIdeal=Boolean(enabled);renderPatrimonyDashboard();
+}
+function setPatrimonyCategoryView(assetClass,mode){
+ const allowed=assetClass==='acao'?['consolidado','setor','segmento']:assetClass==='fii'?['consolidado','tipo','segmento']:[];
+ if(!allowed.includes(mode))return;
+ patrimonyCategoryViews[assetClass]=mode;renderPatrimonyDashboard();
+}
+function setPatrimonyCategoryIdeal(assetClass,enabled){
+ if(!['acao','fii'].includes(assetClass))return;
+ patrimonyCategoryShowIdeal[assetClass]=Boolean(enabled);renderPatrimonyDashboard();
+}
+function patrimonyClassificationSignature(assets){
+ return assets.map(item=>patrimonySafeType(item)+':'+String(item.ticker||'').trim().toUpperCase()).sort().join('|');
+}
+function patrimonyPageIsVisible(){
+ const page=document.getElementById('page-patrimonio');
+ return Boolean(page&&!page.classList.contains('hidden'));
+}
+async function ensurePatrimonyClassificationsLoaded(items){
+ const assets=(items||[]).filter(item=>['acao','fii'].includes(patrimonySafeType(item))&&String(item.ticker||'').trim()).map(item=>({
+  ticker:String(item.ticker).trim().toUpperCase(),
+  tipo:patrimonySafeType(item),
+  setor:String(item.setor||item.sector||''),
+  segmento:String(item.segmento||item.segment||item.subsetor||item.subsector||''),
+  tipo_fii:String(item.tipo_fii||item.fund_type||item.fundType||'')
+ }));
+ const signature=patrimonyClassificationSignature(assets);
+ if(!signature||signature===patrimonyClassificationsSignature||patrimonyClassificationsPromise||Date.now()<patrimonyClassificationsRetryAt)return;
+
+ let cached=null;
+ try{cached=JSON.parse(localStorage.getItem(PATRIMONY_CLASSIFICATION_STORAGE_KEY)||'null');}catch(e){}
+ if(cached&&cached.signature===signature&&Number(cached.saved_at)>0&&Date.now()-Number(cached.saved_at)<PATRIMONY_CLASSIFICATION_CACHE_MS&&cached.items&&typeof cached.items==='object'){
+  patrimonyClassifications={...patrimonyClassifications,...cached.items};
+  patrimonyClassificationsSignature=signature;
+  if(patrimonyPageIsVisible())renderPatrimonyDashboard();
+  return;
+ }
+
+ const missing=assets.some(item=>item.tipo==='acao'?(!item.setor||!item.segmento):(!item.segmento||!item.tipo_fii));
+ if(!missing){
+  assets.forEach(item=>{
+   patrimonyClassifications[item.tipo+':'+item.ticker]={setor:item.setor,segmento:item.segmento,tipo_fii:item.tipo_fii,fonte:'carteira'};
+  });
+  patrimonyClassificationsSignature=signature;
+  return;
+ }
+
+ patrimonyClassificationsPromise=api('/api/patrimonio/classificacoes',{
+  method:'POST',body:JSON.stringify({assets}),skipAutoRefresh:true,timeoutMs:60000,cache:'no-store'
+ }).then(data=>{
+  const records=data&&data.itens&&typeof data.itens==='object'?data.itens:{};
+  patrimonyClassifications={...patrimonyClassifications,...records};
+  patrimonyClassificationsSignature=signature;
+  try{localStorage.setItem(PATRIMONY_CLASSIFICATION_STORAGE_KEY,JSON.stringify({signature:signature,saved_at:Date.now(),items:records}));}catch(e){}
+  if(patrimonyPageIsVisible())renderPatrimonyDashboard();
+ }).catch(error=>{
+  console.warn('Classificações patrimoniais indisponíveis:',error);
+  patrimonyClassificationsRetryAt=Date.now()+60000;
+ }).finally(()=>{patrimonyClassificationsPromise=null;});
+}
 function renderPatrimonyDashboard(){
+ const items=(state.itens||[]).filter(item=>String(item.ticker||'').trim());
+ const byType={};
+ items.forEach(item=>{
+  const key=patrimonySafeType(item);
+  (byType[key]??=[]).push(item);
+ });
+ const classes=Object.keys(byType);
+
+ const filterHost=document.getElementById('patrimonyOverviewFilters');
+ if(filterHost)filterHost.innerHTML=patrimonyOverviewFilterMarkup();
+ const overviewCharts=document.getElementById('patrimonyOverviewCharts');
+ const idealOverview=document.getElementById('patrimonyIdealOverviewPanel');
+ if(overviewCharts)overviewCharts.classList.toggle('has-ideal',patrimonyOverviewShowIdeal);
+ if(idealOverview)idealOverview.hidden=!patrimonyOverviewShowIdeal;
+
+ const overviewRows=patrimonyOverviewGroups(items,patrimonyOverviewMode);
+ if(!items.length){
+  showChartEmptyState('patrimonyChart','Nenhum ativo cadastrado para consolidar o patrimônio.');
+ }else{
+  chart('patrimonyChart','doughnut',{
+   labels:overviewRows.map(row=>row.label),
+   datasets:[{data:overviewRows.map(row=>row.value),backgroundColor:getDistinctChartColors(overviewRows.length),borderWidth:0,hoverOffset:5}]
+  },{cutout:'64%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>ctx.label+': '+brl(Number(ctx.raw||0))}}}});
+ }
+ if(patrimonyOverviewShowIdeal){
+  const idealRows=overviewRows.filter(row=>row.ideal>0);
+  if(idealRows.length)patrimonyDoughnut('patrimonyIdealChart',idealRows,'ideal');
+  else showChartEmptyState('patrimonyIdealChart','Configure as metas de distribuição e as notas dos ativos para visualizar a posição ideal.');
+ }
+ const list=document.getElementById('allocationList');
+ if(list)list.innerHTML=overviewRows.length?patrimonyOverviewLegendMarkup(overviewRows,patrimonyOverviewMode):'<div class="empty">Sem posições cadastradas.</div>';
+
+ const host=document.getElementById('patrimonyCategoryBreakdown');
+ if(!host)return;
+ if(!classes.length){
+  host.innerHTML='<div class="empty">Nenhum ativo cadastrado para consolidar o patrimônio.</div>';
+  return;
+ }
+
+ host.innerHTML=classes.map(key=>{
+  const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
+  const groupTotal=group.reduce((sum,item)=>sum+Number(item.valor_atual||item.investido||0),0);
+  const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
+  const idealCanvasId=canvasId+'_ideal';
+  const filtered=key==='acao'||key==='fii';
+  const mode=filtered?(patrimonyCategoryViews[key]||'consolidado'):'consolidado';
+  const showIdeal=filtered&&Boolean(patrimonyCategoryShowIdeal[key]);
+  const categoryRows=patrimonyCategoryGroups(group,key,mode);
+  // Preserve the original per-asset logo renderer in the consolidated card.
+  const logoRenderer=item=>assetLogoMarkup(item.ticker,item.tipo);
+  const legend=patrimonyCategoryLegendMarkup(categoryRows,key,mode,groupTotal,logoRenderer);
+  const categoryToolbar=filtered?patrimonyCategoryFilterMarkup(key):'';
+  // Template equivalent of the category mark: ${assetClassIconMarkup(key)}
+  return '<div class="panel patrimony-category-card" data-class="'+escapeHTML(key)+'"><div class="panelhead patrimony-category-head"><h2 class="patrimony-category-title">'+assetClassIconMarkup(key)+'<span>'+escapeHTML(labels[key]||key)+'</span></h2>'+categoryToolbar+'<span class="mini">'+group.length+' ativo(s) · '+brl(groupTotal)+'</span></div><div class="patrimony-category-content"><div class="patrimony-category-charts '+(showIdeal?'has-ideal':'')+'"><div class="patrimony-category-chart-panel"><span class="patrimony-chart-caption">Posição atual</span><div class="chartbox patrimony-category-chart"><canvas id="'+canvasId+'"></canvas></div></div>'+(showIdeal?'<div class="patrimony-category-chart-panel"><span class="patrimony-chart-caption">Posição ideal</span><div class="chartbox patrimony-category-chart"><canvas id="'+idealCanvasId+'"></canvas></div></div>':'')+'</div><div class="patrimony-asset-list">'+(legend||'<div class="empty">Nenhum dado de classificação disponível.</div>')+'</div></div></div>';
+ }).join('');
+
+ classes.forEach(key=>{
+  const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
+  const filtered=key==='acao'||key==='fii';
+  const mode=filtered?(patrimonyCategoryViews[key]||'consolidado'):'consolidado';
+  const showIdeal=filtered&&Boolean(patrimonyCategoryShowIdeal[key]);
+  const categoryRows=patrimonyCategoryGroups(group,key,mode).filter(row=>row.value>0);
+  const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
+  patrimonyDoughnut(canvasId,categoryRows,'value');
+  if(showIdeal){
+   const idealRows=patrimonyCategoryGroups(group,key,mode).filter(row=>row.ideal>0);
+   if(idealRows.length)patrimonyDoughnut(canvasId+'_ideal',idealRows,'ideal');
+   else showChartEmptyState(canvasId+'_ideal','Defina metas de distribuição e notas dos ativos para calcular a posição ideal.');
+  }
+ });
+ ensurePatrimonyClassificationsLoaded(items);
+}
+
  const items=(state.itens||[]).filter(item=>String(item.ticker||'').trim());
  const byType={};
  items.forEach(item=>{const key=item.tipo||'outros';(byType[key]??=[]).push(item);});
@@ -15136,6 +15419,58 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
     height: clamp(330px, 32vw, 430px) !important;
     margin: 0 auto !important;
   }
+}
+</style>
+<style id="v7-0-38-patrimony-large-donuts-and-filters">
+.patrimony-overview-head,.patrimony-category-head{align-items:center;gap:14px;flex-wrap:wrap}
+.patrimony-overview-filters,.patrimony-category-toolbar{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap;min-width:0}
+.patrimony-filter-group{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);max-width:100%;overflow-x:auto}
+.patrimony-filter-group button{border:0;background:transparent;color:var(--muted);padding:7px 11px;border-radius:7px;font-size:11px;font-weight:650;white-space:nowrap;cursor:pointer}
+.patrimony-filter-group button.active{background:#303744;color:var(--text);box-shadow:0 1px 4px #0002}
+body.light-theme .patrimony-filter-group button.active{background:#fff;color:#202938}
+.patrimony-ideal-toggle{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--muted);padding:7px 10px;font-size:11px;font-weight:650;white-space:nowrap;cursor:pointer}
+.patrimony-ideal-toggle.active{color:var(--text);border-color:var(--blue)}
+.patrimony-toggle-track{position:relative;display:inline-block;flex:0 0 28px;width:28px;height:16px;border-radius:99px;background:#4a5260;transition:background .18s ease}
+.patrimony-toggle-track:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .18s ease}
+.patrimony-ideal-toggle.active .patrimony-toggle-track{background:var(--blue)}
+.patrimony-ideal-toggle.active .patrimony-toggle-track:after{transform:translateX(12px)}
+.patrimony-overview{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(300px,1fr);gap:22px;align-items:center}
+.patrimony-overview-charts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;align-items:center}
+.patrimony-overview-charts.has-ideal{grid-template-columns:repeat(2,minmax(0,1fr))}
+.patrimony-overview-chart-panel,.patrimony-category-chart-panel{min-width:0;display:grid;align-content:start;gap:7px}
+.patrimony-chart-caption{display:block;text-align:center;color:var(--muted);font-size:11px;font-weight:650}
+.patrimony-overview-chart{height:310px;max-width:none;width:100%;margin:auto}
+.patrimony-overview-list{display:grid;gap:0;min-width:0}
+.patrimony-class-row{grid-template-columns:minmax(100px,1fr) auto minmax(70px,130px);gap:10px}
+.patrimony-ideal-row-value{display:block;color:var(--muted);font-size:10px;font-weight:500;margin-top:3px}
+.patrimony-category-head .patrimony-category-title{flex:0 0 auto}
+.patrimony-category-toolbar{flex:1 1 620px}
+.patrimony-category-content{display:grid;grid-template-columns:minmax(400px,1.25fr) minmax(300px,1fr);gap:26px;align-items:center}
+.patrimony-category-card[data-class="acao"] .patrimony-category-content,.patrimony-category-card[data-class="fii"] .patrimony-category-content{grid-template-columns:minmax(400px,1.25fr) minmax(300px,1fr)}
+.patrimony-category-charts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;align-items:center}
+.patrimony-category-charts.has-ideal{grid-template-columns:repeat(2,minmax(0,1fr))}
+.patrimony-category-chart{height:245px;max-width:360px;width:100%;margin:auto}
+.patrimony-category-card[data-class="acao"] .patrimony-category-chart,.patrimony-category-card[data-class="fii"] .patrimony-category-chart{height:410px;max-width:none;width:100%;margin:auto}
+.patrimony-category-card[data-class="acao"],.patrimony-category-card[data-class="fii"]{padding:19px}
+.patrimony-asset-list{display:grid;gap:0;min-width:0;max-height:440px;overflow:auto}
+.patrimony-asset-row{grid-template-columns:minmax(110px,1fr) auto minmax(70px,110px);gap:10px}
+.patrimony-group-dot{display:inline-block;flex:0 0 12px;width:12px;height:12px;border-radius:3px}
+.patrimony-asset-row strong{white-space:nowrap;text-align:right}
+@media(max-width:1050px){
+ .patrimony-overview,.patrimony-category-content,.patrimony-category-card[data-class="acao"] .patrimony-category-content,.patrimony-category-card[data-class="fii"] .patrimony-category-content{grid-template-columns:minmax(0,1fr)}
+ .patrimony-overview-charts.has-ideal,.patrimony-category-charts.has-ideal{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .patrimony-category-card[data-class="acao"] .patrimony-category-chart,.patrimony-category-card[data-class="fii"] .patrimony-category-chart{height:360px}
+}
+@media(max-width:700px){
+ .patrimony-overview-head,.patrimony-category-head{align-items:flex-start}
+ .patrimony-overview-filters,.patrimony-category-toolbar{width:100%;justify-content:flex-start;flex:1 1 100%}
+ .patrimony-overview-filters .patrimony-filter-group,.patrimony-category-toolbar .patrimony-filter-group{width:100%;overflow-x:auto}
+ .patrimony-filter-group button{flex:1 0 auto}
+ .patrimony-overview-charts.has-ideal,.patrimony-category-charts.has-ideal{grid-template-columns:minmax(0,1fr)}
+ .patrimony-overview-chart{height:270px}
+ .patrimony-category-card[data-class="acao"] .patrimony-category-chart,.patrimony-category-card[data-class="fii"] .patrimony-category-chart{height:295px}
+ .patrimony-category-card[data-class="acao"],.patrimony-category-card[data-class="fii"]{padding:12px}
+ .patrimony-asset-list{max-height:330px}
 }
 </style>
 </body></html>
