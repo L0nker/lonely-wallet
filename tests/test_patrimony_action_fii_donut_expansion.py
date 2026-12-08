@@ -28,3 +28,26 @@ def test_patrimony_mobile_chart_layout_is_not_overridden_by_desktop_expansion():
     styles = HTML[styles_start:styles_end]
 
     assert "@media (min-width: 761px)" in styles
+
+
+def test_every_patrimony_doughnut_uses_the_same_expanded_size():
+    styles_start = HTML.index('<style id="patrimony-action-fii-donut-expansion">')
+    styles_end = HTML.index("</style>", styles_start)
+    styles = HTML[styles_start:styles_end]
+
+    assert "#patrimonyCategoryBreakdown .patrimony-category-card .patrimony-category-content" in styles
+    assert "#patrimonyCategoryBreakdown .patrimony-category-card .patrimony-category-chart" in styles
+    assert ".patrimony-overview {" in styles
+    assert ".patrimony-overview-chart," in styles
+    assert "height: clamp(330px, 32vw, 430px) !important" in styles
+    assert "max-width: none !important" in styles
+
+
+def test_all_patrimony_doughnuts_keep_one_shared_mobile_height():
+    mobile_start = HTML.index("@media(max-width:760px)")
+    mobile_end = HTML.index("\n}", mobile_start) + 2
+    mobile_styles = HTML[mobile_start:mobile_end]
+
+    assert ".patrimony-overview-chart" in mobile_styles
+    assert ".patrimony-category-chart" in mobile_styles
+    assert "height: 230px !important" in mobile_styles
