@@ -5762,7 +5762,7 @@ def api_integrations_list():
                 packed = _api_fernet().decrypt(row['token_encrypted'].encode()).decode()
                 pluggy_credentials = json.loads(packed)
             except Exception: pluggy_credentials = {}
-        providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'updated_at':row['updated_at'] if row else None})
+        providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'webhook_secret_configured':bool(pluggy_credentials.get('webhook_secret')), 'updated_at':row['updated_at'] if row else None})
     return jsonify({'providers':providers})
 
 
@@ -5788,16 +5788,38 @@ def api_integrations_save(provider):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True,'enabled':bool(enabled),'configured':bool(token_db().execute('SELECT 1 FROM api_credentials WHERE provider=?',(provider,)).fetchone())})
     if provider == 'pluggy':
+        existing_credentials = _get_pluggy_credentials()
+        if 'webhook_secret' in payload and not any(key in payload for key in ('client_id','client_secret')):
+            webhook_secret = str(payload.get('webhook_secret') or '').strip()
+            if not re.fullmatch(r'whsec_[0-9a-fA-F]{64}', webhook_secret):
+                return jsonify({'error':'Informe o Signing Secret completo da Pluggy (whsec_ seguido de 64 caracteres hexadecimais).'}), 400
+            if not existing_credentials.get('client_id') or not existing_credentials.get('client_secret'):
+                return jsonify({'error':'Salve primeiro o Client ID e o Client Secret da Pluggy.'}), 400
+            existing_credentials['webhook_secret'] = webhook_secret
+            packed = json.dumps(existing_credentials, separators=(',',':'))
+            encrypted = _api_fernet().encrypt(packed.encode()).decode()
+            token_db().execute(
+                'UPDATE api_credentials SET token_encrypted=?,updated_at=? WHERE provider=?',
+                (encrypted, datetime.now(TZ).isoformat(timespec='seconds'), 'pluggy')
+            )
+            token_db().commit()
+            return jsonify({'ok':True,'webhook_secret_configured':True})
         client_id = str(payload.get('client_id') or '').strip()
         client_secret = str(payload.get('client_secret') or '').strip()
         if not client_id or not client_secret:
             return jsonify({'error':'Informe Client ID e Client Secret.'}), 400
-        packed = json.dumps({'client_id':client_id,'client_secret':client_secret}, separators=(',',':'))
+        packed_data = {
+            'client_id':client_id,
+            'client_secret':client_secret,
+        }
+        if existing_credentials.get('webhook_secret'):
+            packed_data['webhook_secret'] = existing_credentials['webhook_secret']
+        packed = json.dumps(packed_data, separators=(',',':'))
         encrypted = _api_fernet().encrypt(packed.encode()).decode()
         token_db().execute('INSERT INTO api_credentials(provider,token_encrypted,enabled,updated_at) VALUES(?,?,?,?) ON CONFLICT(provider) DO UPDATE SET token_encrypted=excluded.token_encrypted,enabled=excluded.enabled,updated_at=excluded.updated_at', ('pluggy',encrypted,1,datetime.now(TZ).isoformat(timespec='seconds')))
         token_db().commit()
         _pluggy_auth_cache().update(api_key='', expires_at=0)
-        return jsonify({'ok':True,'configured':True})
+        return jsonify({'ok':True,'configured':True,'webhook_secret_configured':bool(packed_data.get('webhook_secret'))})
     token = str(payload.get('token') or '').strip()
     enabled = bool(payload.get('enabled', True))
     if token:
