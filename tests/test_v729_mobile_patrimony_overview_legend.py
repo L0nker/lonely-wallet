@@ -87,3 +87,8 @@ def test_mobile_overview_asset_labels_keep_icon_and_ticker_inline():
     assert "#allocationList .patrimony-class-name > span {" not in css
     assert ".asset-inline-label{display:inline-flex;align-items:center" in HTML
 
+def test_mobile_overview_class_icon_is_not_overridden_by_label_truncation_rule():
+    css = responsive_style()
+    assert "#allocationList .patrimony-class-name .patrimony-class-icon" in css
+    assert "#allocationList .patrimony-class-name > span:not(.asset-inline-label):not(.patrimony-class-icon)" in css
+
