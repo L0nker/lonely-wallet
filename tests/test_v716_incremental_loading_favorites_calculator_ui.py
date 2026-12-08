@@ -47,8 +47,10 @@ class V716IncrementalLoadingAndLayoutTests(unittest.TestCase):
         self.assertIn("localStorage.setItem(DASHBOARD_BOOT_STORAGE_KEY,dashboardRuntimeBootId)", HTML)
         self.assertNotIn("schedulePluggySyncAfterDashboardIdle();", HTML)
         self.assertNotIn("autoSyncPluggyOnPageLoad", HTML)
-        self.assertIn("async function savePluggyWebhookSecret()", HTML)
-        self.assertIn("/api/pluggy/webhook", HTML)
+        self.assertNotIn("savePluggyWebhookSecret", HTML)
+        self.assertNotIn("/api/pluggy/webhook", HTML)
+        self.assertIn("a cada 5 minutos", HTML)
+        self.assertIn("PLUGGY_POLL_INTERVAL_SECONDS = 300", MAIN)
 
     def test_runtime_endpoint_returns_process_boot_identifier(self):
         self.assertIn("@app.route('/api/runtime')", MAIN)
