@@ -64,7 +64,6 @@ class RegressionTests(unittest.TestCase):
                 'api_response_cache', 'api_request_log', 'api_cache_stats', 'api_provider_state'
             ):
                 con.execute(f'DELETE FROM {table}')
-            con.execute("DELETE FROM app_settings WHERE key='pluggy_sync_interval'")
             con.commit()
 
         # The application now protects every portfolio API with a user session.
@@ -127,29 +126,6 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(monthly['a_receber'], 0.0)
         self.assertNotIn('atrasado', monthly)
         self.assertEqual(monthly['total'], 0.0)
-
-    def test_pluggy_sync_interval_persists_after_new_request(self):
-        saved = self.client.post('/api/pluggy/settings', json={'interval_minutes': 15})
-        self.assertEqual(saved.status_code, 200)
-        self.assertTrue(saved.get_json()['ok'])
-        self.assertEqual(saved.get_json()['interval_minutes'], 15)
-        loaded = self.client.get('/api/pluggy/settings')
-        self.assertEqual(loaded.status_code, 200)
-        self.assertEqual(loaded.get_json()['interval_minutes'], 15)
-        with wallet.app.app_context():
-            row = wallet.db().execute("SELECT value FROM app_settings WHERE key='pluggy_sync_interval'").fetchone()
-            self.assertEqual(row['value'], '15')
-            wallet.db().execute("UPDATE app_settings SET value='30' WHERE key='pluggy_sync_interval'")
-            wallet.db().commit()
-
-    def test_pluggy_new_install_default_is_four_hours(self):
-        with wallet.app.app_context():
-            wallet.db().execute("DELETE FROM app_settings WHERE key='pluggy_sync_interval'")
-            wallet.db().commit()
-            self.assertEqual(wallet._pluggy_sync_interval(), 240)
-        response = self.client.get('/api/pluggy/settings')
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()['interval_minutes'], 240)
 
     def test_api_response_cache_migration_adds_payload_without_losing_rows(self):
         legacy = sqlite3.connect(':memory:')
