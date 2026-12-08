@@ -12,7 +12,7 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
-from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_investidor10_asset_rankings
+from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_investidor10_asset_rankings, parse_investidor10_patrimony_classification
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
@@ -876,7 +876,7 @@ def _api_cache_record_hit(provider, stale=False):
 
 def _provider_wait_for_gap(provider):
     # Persiste o intervalo entre chamadas para evitar rajadas após reinícios.
-    gap = BRAPI_REQUEST_GAP_SECONDS if provider == 'brapi' else (PLUGGY_REQUEST_GAP_SECONDS if provider == 'pluggy' else 0.0)
+    gap = BRAPI_REQUEST_GAP_SECONDS if provider == 'brapi' else (PLUGGY_REQUEST_GAP_SECONDS if provider == 'pluggy' else (0.35 if provider == 'investidor10' else 0.0))
     if gap <= 0 and provider not in ('brapi', 'pluggy'):
         return
     connection = None
@@ -8664,6 +8664,58 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
     allocation={}
     for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
     return jsonify(itens=itens,resumo={'investido':round(invested,2),'atual':round(actual,2),'lucro':round(actual-invested,2),'lucro_pct':round((actual/invested-1)*100,2) if invested else 0,'proventos':round(received,2),'ativos':len(itens)},alocacao=allocation)
+
+
+@app.route('/api/patrimonio/classificacoes')
+def patrimonio_classificacoes():
+    """Return cached public Investidor10 classifications for the selected portfolio."""
+    portfolio_response = carteira(use_cached_quotes=True)
+    portfolio = portfolio_response.get_json(silent=True) if hasattr(portfolio_response, 'get_json') else {}
+    items = (portfolio or {}).get('itens') or []
+    headers = {
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml',
+        'Accept-Language': 'pt-BR,pt;q=0.9',
+    }
+    classifications = {}
+    unavailable = []
+    for item in items:
+        kind = str(item.get('tipo') or '').strip().lower()
+        if kind not in ('acao', 'fii'):
+            continue
+        ticker = str(item.get('ticker') or '').strip().upper()
+        if not re.fullmatch(r'[A-Z0-9.\\-]{2,16}', ticker):
+            continue
+        category_path = 'acoes' if kind == 'acao' else 'fiis'
+        url = f'https://investidor10.com.br/{category_path}/{ticker}/'
+        try:
+            response = _provider_get(
+                'investidor10', url, headers=headers, timeout=20,
+                cache_ttl=12 * 3600, stale_ttl=30 * 86400
+            )
+            if int(getattr(response, 'status_code', 0) or 0) != 200:
+                unavailable.append(ticker)
+                continue
+            parsed = parse_investidor10_patrimony_classification(
+                response.text or '', kind, ticker=ticker
+            )
+            if parsed:
+                parsed['desatualizado'] = response.headers.get('X-LonelyWallet-Cache') == 'stale'
+                classifications[ticker] = parsed
+            else:
+                unavailable.append(ticker)
+        except (requests.RequestException, ValueError, TypeError) as exc:
+            app.logger.info(
+                'Classificação pública do Investidor10 indisponível para %s: %s',
+                ticker, safe_error_text(exc, 120)
+            )
+            unavailable.append(ticker)
+    return jsonify(
+        ok=True,
+        fonte='Investidor10',
+        classificacoes=classifications,
+        nao_classificados=unavailable,
+    )
 
 
 def position_quantity_on_date_details(ticker, reference_date):

@@ -658,3 +658,93 @@ def parse_investidor10_asset_rankings(html, tipo):
         if len(result) >= 3:
             break
     return result
+
+
+def parse_investidor10_patrimony_classification(html, kind, ticker=''):
+    """Read public Investidor10 sector/segment labels for a stock or FII page.
+
+    The parser deliberately reads only the asset's information block and does
+    not substitute exchange/provider metadata when Investidor10 omits a field.
+    """
+    kind = str(kind or '').strip().lower()
+    if kind not in ('acao', 'fii'):
+        return {}
+
+    parser = _VisibleTextParser()
+    try:
+        parser.feed(html or '')
+        parser.close()
+    except (ValueError, TypeError):
+        return {}
+
+    text = ' '.join(''.join(parser.parts).replace('\xa0', ' ').split())
+    if not text:
+        return {}
+
+    import unicodedata
+    normalized = unicodedata.normalize('NFKD', text)
+    normalized = ''.join(ch for ch in normalized if not unicodedata.combining(ch))
+    normalized = re.sub(r'\s+', ' ', normalized).casefold()
+
+    if kind == 'acao':
+        start = normalized.find('informacoes sobre a empresa')
+        if start < 0:
+            return {}
+        section = normalized[start:]
+        match = re.search(
+            r'\bsetor\b\s*:?\s*(?P<setor>.+?)\s+\bsegmento\b\s*:?\s*(?P<segmento>.+)',
+            section,
+            flags=re.IGNORECASE,
+        )
+        if not match:
+            return {}
+        sector = match.group('setor')
+        segment = match.group('segmento')
+        stop_markers = (
+            ' regioes onde ', ' negocios que geram receita', ' producao media diaria',
+            ' posicao acionaria', ' comunicados da empresa', ' historico de dividendos',
+            ' indicadores fundamentalistas', ' sobre a empresa',
+        )
+        for marker in stop_markers:
+            position = segment.find(marker)
+            if position >= 0:
+                segment = segment[:position]
+        sector = re.sub(r'^[\s?:|]+|[\s?:|]+$', '', sector).strip()
+        segment = re.sub(r'^[\s?:|]+|[\s?:|]+$', '', segment).strip()
+        if len(segment) > 120:
+            segment = segment[:120].rsplit(' ', 1)[0].strip()
+        result = {}
+        if sector and len(sector) <= 120:
+            result['setor'] = sector
+        if segment and len(segment) <= 120:
+            result['segmento'] = segment
+
+    else:
+        symbol = re.sub(r'[^a-z0-9.-]', '', str(ticker or '').casefold())
+        start = normalized.find('informacoes sobre ' + symbol) if symbol else -1
+        if start < 0:
+            generic = re.search(r'informacoes sobre\s+[a-z0-9.-]+', normalized)
+            start = generic.start() if generic else -1
+        if start < 0:
+            return {}
+        section = normalized[start:]
+        match = re.search(
+            r'\bsegmento\b\s*:?\s*(?P<segmento>.+?)\s+'
+            r'\btipo de fundo\b\s*:?\s*(?P<tipo>.+?)\s+'
+            r'\bprazo de duracao\b',
+            section,
+            flags=re.IGNORECASE,
+        )
+        if not match:
+            return {}
+        segment = re.sub(r'^[\s?:|]+|[\s?:|]+$', '', match.group('segmento')).strip()
+        fund_type = re.sub(r'^[\s?:|]+|[\s?:|]+$', '', match.group('tipo')).strip()
+        result = {}
+        if segment and len(segment) <= 120:
+            result['segmento'] = segment
+        if fund_type and len(fund_type) <= 80:
+            result['tipo_fundo'] = fund_type
+
+    if result:
+        result['fonte'] = 'Investidor10'
+    return result

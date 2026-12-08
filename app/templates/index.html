@@ -4557,7 +4557,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <section id="page-patrimonio" class="page hidden">
 <div class="pagehead"><div><h1>Patrimônio</h1><div class="sub">Acompanhe a evolução dos aportes e a composição atual de cada classe.</div></div></div>
 <div class="panel section"><div class="panelhead"><h2>Evolução do patrimônio</h2><div class="toolbar"><select id="patrimonyPeriod" onchange="renderEvolutionChart('patrimonyEvolutionChart','patrimonyPeriod','patrimonyType')"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="all">Todo o período</option></select><select id="patrimonyType" onchange="renderEvolutionChart('patrimonyEvolutionChart','patrimonyPeriod','patrimonyType')"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox"><canvas id="patrimonyEvolutionChart"></canvas></div></div>
-<div class="panel section"><div class="panelhead"><h2>Consolidação do patrimônio</h2><span class="mini">Participação de cada classe no patrimônio atual</span></div><div class="patrimony-overview"><div class="chartbox patrimony-overview-chart"><canvas id="patrimonyChart"></canvas></div><div id="allocationList" class="patrimony-overview-list"></div></div></div>
+<div class="panel section"><div class="panelhead patrimony-overview-head"><div class="patrimony-overview-heading"><h2>Consolidação do patrimônio</h2><span class="mini">Composição e exposição do patrimônio atual</span></div><div id="patrimonyOverviewFilters" class="patrimony-filter-switch" role="group" aria-label="Visualização da consolidação do patrimônio"></div></div><div class="patrimony-overview"><div class="chartbox patrimony-overview-chart"><canvas id="patrimonyChart"></canvas></div><div id="allocationList" class="patrimony-overview-list"></div></div></div>
 <div id="patrimonyCategoryBreakdown" class="patrimony-category-list"></div>
 <div class="notice">A evolução representa os aportes líquidos registrados. Como o sistema ainda não armazena cotações históricas diárias, ela não deve ser interpretada como uma série histórica completa de valorização de mercado.</div>
 </section>
@@ -7261,37 +7261,171 @@ function renderLaunchConsolidation(){
  const pagination=document.getElementById('launchConsolidationPagination');
  if(pagination)pagination.innerHTML=orderedKeys.length?myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')'):'';
 }
+let patrimonyOverviewMode='tipos';
+let patrimonyCategoryModes={acao:'consolidado',fii:'consolidado'};
+let patrimonyClassifications={};
+let patrimonyClassificationSignature='';
+let patrimonyClassificationLoadingSignature='';
+let patrimonyClassificationLastAttempt={signature:'',at:0};
+let patrimonyClassificationLoadedAt=0;
+
+function patrimonyValue(item){
+ const value=Number(item?.valor_atual||item?.investido||0);
+ return Number.isFinite(value)&&value>0?value:0;
+}
+function patrimonyAggregate(items,labelFor){
+ const groups=new Map();
+ items.forEach(item=>{
+  const label=String(labelFor(item)||'Não classificado').trim()||'Não classificado';
+  if(!groups.has(label))groups.set(label,{label,value:0,items:[],tipo:item.tipo||'outros'});
+  const group=groups.get(label);
+  group.value+=patrimonyValue(item);
+  group.items.push(item);
+ });
+ return Array.from(groups.values()).sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,'pt-BR'));
+}
+function patrimonyFilterSwitchMarkup(scope,active,options){
+ return '<div class="patrimony-filter-switch" role="group" aria-label="Filtros do gráfico">'+options.map(option=>{
+  const selected=active===option.key;
+  const action=scope==='overview'
+   ? 'setPatrimonyOverviewMode(\''+option.key+'\')'
+   : 'setPatrimonyCategoryMode(\''+scope+'\',\''+option.key+'\')';
+  return '<button type="button" class="patrimony-filter-button'+(selected?' active':'')+'" aria-pressed="'+(selected?'true':'false')+'" onclick="'+action+'">'+escapeHTML(option.label)+'</button>';
+ }).join('')+'</div>';
+}
+function setPatrimonyOverviewMode(mode){
+ if(!['tipos','ativos','exterior'].includes(mode))return;
+ patrimonyOverviewMode=mode;
+ renderPatrimonyDashboard();
+}
+function setPatrimonyCategoryMode(kind,mode){
+ const allowed=kind==='acao'?['consolidado','setor','segmento']:kind==='fii'?['consolidado','tipo','segmento']:[];
+ if(!allowed.includes(mode))return;
+ patrimonyCategoryModes[kind]=mode;
+ renderPatrimonyDashboard();
+}
+function loadPatrimonyClassifications(items){
+ const eligible=(items||[]).filter(item=>['acao','fii'].includes(String(item.tipo||'').toLowerCase()));
+ const signature=eligible.map(item=>String(item.ticker||'').toUpperCase()+':'+String(item.tipo||'').toLowerCase()).sort().join('|');
+ if(!signature)return;
+ const freshInBrowser=patrimonyClassificationSignature===signature&&Date.now()-patrimonyClassificationLoadedAt<6*60*60*1000;
+ if(freshInBrowser||patrimonyClassificationLoadingSignature===signature)return;
+ if(patrimonyClassificationLastAttempt.signature===signature&&Date.now()-patrimonyClassificationLastAttempt.at<5*60*1000)return;
+ patrimonyClassificationLoadingSignature=signature;
+ patrimonyClassificationLastAttempt={signature,at:Date.now()};
+ api('/api/patrimonio/classificacoes',{timeoutMs:180000,skipAutoRefresh:true}).then(result=>{
+  if(patrimonyClassificationLoadingSignature!==signature)return;
+  patrimonyClassifications=result.classificacoes&&typeof result.classificacoes==='object'?result.classificacoes:{};
+  patrimonyClassificationSignature=signature;
+  patrimonyClassificationLoadedAt=Date.now();
+  patrimonyClassificationLoadingSignature='';
+  const page=document.getElementById('page-patrimonio');
+  if(page&&!page.classList.contains('hidden'))renderPatrimonyDashboard();
+ }).catch(error=>{
+  patrimonyClassificationLoadingSignature='';
+  console.warn('Não foi possível consultar as classificações públicas do Investidor10:',error?.message||error);
+ });
+}
+
 function renderPatrimonyDashboard(){
  const items=(state.itens||[]).filter(item=>String(item.ticker||'').trim());
  const byType={};
  items.forEach(item=>{const key=item.tipo||'outros';(byType[key]??=[]).push(item);});
  const classes=Object.keys(byType);
- const classValues=classes.map(k=>byType[k].reduce((s,item)=>s+Number(item.valor_atual||item.investido||0),0));
- const total=classValues.reduce((a,b)=>a+b,0);
- const names=classes.map(k=>labels[k]||k);
- const classColors=getDistinctChartColors(classes.length);
- if(!classes.length){showChartEmptyState('patrimonyChart','Nenhum ativo cadastrado para consolidar o patrimônio.');}
- else chart('patrimonyChart','doughnut',{labels:names,datasets:[{data:classValues,backgroundColor:classColors,borderWidth:0,hoverOffset:4}]},{cutout:'66%',plugins:{legend:{display:false}}});
+ const total=items.reduce((sum,item)=>sum+patrimonyValue(item),0);
+ const overviewOptions=[
+  {key:'tipos',label:'Tipo de ativos'},
+  {key:'ativos',label:'Ativos'},
+  {key:'exterior',label:'Exposição ao exterior'},
+ ];
+ const filterHost=document.getElementById('patrimonyOverviewFilters');
+ if(filterHost)filterHost.innerHTML=patrimonyFilterSwitchMarkup('overview',patrimonyOverviewMode,overviewOptions);
+
+ let overviewRows=[];
+ if(patrimonyOverviewMode==='tipos'){
+  overviewRows=patrimonyAggregate(items,item=>labels[item.tipo]||item.tipo).map(row=>({...row,kind:'tipo'}));
+ }else if(patrimonyOverviewMode==='ativos'){
+  overviewRows=items.map(item=>({label:String(item.ticker||''),value:patrimonyValue(item),items:[item],tipo:item.tipo||'outros',kind:'ativo'}))
+   .sort((a,b)=>b.value-a.value||a.label.localeCompare(b.label,'pt-BR'));
+ }else{
+  const internationalTypes=new Set(['internacional','stocks','reit','bdr','cripto']);
+  overviewRows=patrimonyAggregate(items,item=>internationalTypes.has(String(item.tipo||'').toLowerCase())?'Exterior':'Nacional')
+   .map(row=>({...row,kind:'exposicao'}));
+ }
+ const overviewTotal=overviewRows.reduce((sum,row)=>sum+row.value,0);
+ const overviewNames=overviewRows.map(row=>row.label);
+ const overviewValues=overviewRows.map(row=>row.value);
+ const overviewColors=getDistinctChartColors(overviewRows.length);
+ if(!overviewRows.length)showChartEmptyState('patrimonyChart','Nenhum ativo cadastrado para consolidar o patrimônio.');
+ else chart('patrimonyChart','doughnut',{labels:overviewNames,datasets:[{data:overviewValues,backgroundColor:overviewColors,borderWidth:0,hoverOffset:4}]},{cutout:'66%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)}`}}}});
  const list=document.getElementById('allocationList');
- if(list)list.innerHTML=classes.length?classes.map((key,i)=>{const share=total?classValues[i]/total*100:0;return `<div class="patrimony-class-row"><b class="patrimony-class-name">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></b><strong>${brl(classValues[i])} · ${pct(share)}</strong><div class="bar"><span style="width:${share}%;background:${classColors[i]}"></span></div></div>`}).join(''):'<div class="empty">Sem posições cadastradas.</div>';
+ if(list)list.innerHTML=overviewRows.length?overviewRows.map((row,index)=>{
+  const share=overviewTotal?row.value/overviewTotal*100:0;
+  let labelMarkup=escapeHTML(row.label);
+  if(row.kind==='tipo')labelMarkup=assetClassIconMarkup(row.tipo)+'<span>'+escapeHTML(row.label)+'</span>';
+  else if(row.kind==='ativo'&&row.items[0])labelMarkup='<span class="asset-inline-label">'+assetLogoMarkup(row.items[0].ticker,row.items[0].tipo)+'<span>'+escapeHTML(row.label)+'</span></span>';
+  return '<div class="patrimony-class-row"><b class="patrimony-class-name">'+labelMarkup+'</b><strong>'+brl(row.value)+' · '+pct(share)+'</strong><div class="bar"><span style="width:'+share+'%;background:'+overviewColors[index]+'"></span></div></div>';
+ }).join(''):'<div class="empty">Sem posições cadastradas.</div>';
+
  const host=document.getElementById('patrimonyCategoryBreakdown');
  if(!host)return;
  if(!classes.length){host.innerHTML='<div class="empty">Nenhum ativo cadastrado para consolidar o patrimônio.</div>';return;}
- host.innerHTML=classes.map((key,index)=>{
-  const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
-  const groupTotal=group.reduce((s,item)=>s+Number(item.valor_atual||item.investido||0),0);
+ host.innerHTML=classes.map(key=>{
+  const group=byType[key].slice().sort((a,b)=>patrimonyValue(b)-patrimonyValue(a));
+  const groupTotal=group.reduce((sum,item)=>sum+patrimonyValue(item),0);
   const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
-  const assetColors=getDistinctChartColors(group.length);
-  const legend=group.map((item,itemIndex)=>{const value=Number(item.valor_atual||item.investido||0),share=groupTotal?value/groupTotal*100:0;return `<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></b><strong>${brl(value)}</strong><div class="bar"><span style="width:${share}%;background:${assetColors[itemIndex]}"></span></div></div>`}).join('');
-  return `<div class="panel patrimony-category-card" data-class="${escapeHTML(key)}"><div class="panelhead"><h2 class="patrimony-category-title">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></h2><span class="mini">${group.length} ativo(s) · ${brl(groupTotal)}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend}</div></div></div>`;
+  const isStocks=key==='acao';
+  const isFii=key==='fii';
+  const mode=isStocks||isFii?(patrimonyCategoryModes[key]||'consolidado'):'consolidado';
+  const options=isStocks
+   ? [{key:'consolidado',label:'Consolidado'},{key:'setor',label:'Por setor'},{key:'segmento',label:'Por segmento'}]
+   : isFii
+    ? [{key:'consolidado',label:'Consolidado'},{key:'tipo',label:'Por tipo'},{key:'segmento',label:'Por segmento'}]
+    : [];
+  const filterMarkup=options.length?patrimonyFilterSwitchMarkup(key,mode,options):'';
+  let displayRows;
+  if(mode==='consolidado'){
+   displayRows=group.map(item=>({label:item.ticker,value:patrimonyValue(item),items:[item],kind:'ativo',tipo:item.tipo||key}));
+  }else{
+   const field=mode==='setor'?'setor':mode==='tipo'?'tipo_fundo':'segmento';
+   displayRows=patrimonyAggregate(group,item=>patrimonyClassifications[String(item.ticker||'').toUpperCase()]?.[field]||'Não classificado')
+    .map(row=>({...row,kind:'classificacao'}));
+  }
+  const rowsTotal=displayRows.reduce((sum,row)=>sum+row.value,0);
+  const assetColors=getDistinctChartColors(displayRows.length);
+  const legend=displayRows.map((row,index)=>{
+   const share=rowsTotal?row.value/rowsTotal*100:0;
+   let labelMarkup=escapeHTML(row.label);
+   if(row.kind==='ativo'&&row.items[0])labelMarkup='<span class="asset-inline-label">'+assetLogoMarkup(row.items[0].ticker,row.items[0].tipo)+'<span>'+escapeHTML(row.label)+'</span></span>';
+   const title=row.kind==='classificacao'&&row.label==='Não classificado'?' title="Classificação indisponível na página pública do Investidor10"':'';
+   return '<div class="patrimony-asset-row"><b class="patrimony-asset-name"'+title+'>'+labelMarkup+'</b><strong>'+brl(row.value)+' · '+pct(share)+'</strong><div class="bar"><span style="width:'+share+'%;background:'+assetColors[index]+'"></span></div></div>';
+  }).join('');
+  const meta=mode==='consolidado'
+   ? group.length+' ativo(s) · '+brl(groupTotal)
+   : displayRows.length+' grupo(s) · '+brl(groupTotal);
+  const sourceNote=mode==='consolidado'?'': '<span class="patrimony-classification-source">Fonte: Investidor10</span>';
+  const title=assetClassIconMarkup(key)+'<span>'+escapeHTML(labels[key]||key)+'</span>';
+  return '<div class="panel patrimony-category-card" data-class="'+escapeHTML(key)+'"><div class="panelhead patrimony-category-head"><h2 class="patrimony-category-title">'+title+'</h2>'+filterMarkup+'<span class="mini patrimony-category-meta">'+escapeHTML(meta)+sourceNote+'</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="'+canvasId+'"></canvas></div><div class="patrimony-asset-list">'+(legend||'<div class="empty">Sem dados para exibir.</div>')+'</div></div></div>';
  }).join('');
- classes.forEach((key,index)=>{
-  const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
+
+ classes.forEach(key=>{
+  const group=byType[key].slice();
+  const mode=(key==='acao'||key==='fii')?(patrimonyCategoryModes[key]||'consolidado'):'consolidado';
+  let displayRows;
+  if(mode==='consolidado'){
+   displayRows=group.map(item=>({label:item.ticker,value:patrimonyValue(item)}))
+    .sort((a,b)=>b.value-a.value);
+  }else{
+   const field=mode==='setor'?'setor':mode==='tipo'?'tipo_fundo':'segmento';
+   displayRows=patrimonyAggregate(group,item=>patrimonyClassifications[String(item.ticker||'').toUpperCase()]?.[field]||'Não classificado');
+  }
   const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
-  const assetColors=getDistinctChartColors(group.length);
-  chart(canvasId,'doughnut',{labels:group.map(item=>item.ticker),datasets:[{data:group.map(item=>Number(item.valor_atual||item.investido||0)),backgroundColor:assetColors,borderWidth:0,hoverOffset:4}]},{cutout:'64%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)}`}}}});
+  const assetColors=getDistinctChartColors(displayRows.length);
+  chart(canvasId,'doughnut',{labels:displayRows.map(row=>row.label),datasets:[{data:displayRows.map(row=>row.value),backgroundColor:assetColors,borderWidth:0,hoverOffset:4}]},{cutout:'64%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)}`}}}});
  });
+ if(!document.getElementById('page-patrimonio')?.classList.contains('hidden'))loadPatrimonyClassifications(items);
 }
+
 let returnPageInitialized=false;
 function getReturnPerformance(){
  const selected=document.getElementById('returnTypeFilter')?.value||'todos';
@@ -8624,6 +8758,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
   window.history.replaceState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
  }
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();
+ if(name==='patrimonio')renderPatrimonyDashboard();
  if(name==='distribuicao')loadDistribution();
  if(name==='rankings')selectMarketHubTab(requestedMarketTab||'rankings','none');
  if(name==='favoritos')loadFavoritesPage();
@@ -15053,6 +15188,27 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
     height: clamp(330px, 32vw, 430px) !important;
     margin: 0 auto !important;
   }
+}
+</style>
+<style id="patrimony-investidor10-filters">
+.patrimony-overview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.patrimony-overview-heading{display:flex;flex-direction:column;gap:3px;min-width:170px}
+.patrimony-filter-switch{display:inline-flex;align-items:center;justify-content:center;gap:3px;max-width:100%;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);flex-wrap:wrap}
+.patrimony-filter-button{appearance:none;border:0!important;outline:0;background:transparent!important;color:var(--muted)!important;border-radius:7px!important;padding:7px 11px!important;font-size:11px!important;line-height:1.2!important;white-space:nowrap;cursor:pointer}
+.patrimony-filter-button:hover{color:var(--text)!important;background:rgba(128,145,170,.09)!important}
+.patrimony-filter-button.active{background:var(--panel)!important;color:var(--text)!important;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.patrimony-category-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.patrimony-category-head .patrimony-category-title{flex:0 0 auto}
+.patrimony-category-head .patrimony-filter-switch{margin-left:auto}
+.patrimony-category-meta{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.patrimony-classification-source{color:var(--muted);font-size:10px;font-weight:500}
+@media(max-width:760px){
+ .patrimony-overview-head{align-items:flex-start}
+ .patrimony-overview-head .patrimony-filter-switch{width:100%;justify-content:flex-start}
+ .patrimony-category-head{align-items:flex-start}
+ .patrimony-category-head .patrimony-filter-switch{order:3;margin-left:0;width:100%;justify-content:flex-start}
+ .patrimony-category-meta{margin-left:auto;white-space:normal;text-align:right}
+ .patrimony-filter-button{padding:7px 9px!important;font-size:10px!important}
 }
 </style>
 </body></html>
