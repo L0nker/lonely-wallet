@@ -28,7 +28,7 @@ def test_automatic_local_pluggy_polling_remains_enabled():
 
 def test_readme_explains_automatic_sync_without_manual_buttons():
     assert "Sincronizar tudo" not in README
-    assert "Não é necessário iniciar a sincronização pela interface" in README
+    assert "As conexões Pluggy são verificadas automaticamente a cada 5 minutos, mesmo com o navegador fechado." in README
     assert "agendador local automático" in README
 
 
