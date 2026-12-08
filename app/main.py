@@ -2142,18 +2142,6 @@ def init_db():
       error TEXT DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS idx_pluggy_sync_runs_item_started ON pluggy_sync_runs(item_id,started_at);
-    CREATE TABLE IF NOT EXISTS pluggy_webhook_events (
-      event_id TEXT PRIMARY KEY,
-      item_id TEXT NOT NULL DEFAULT '',
-      event_type TEXT NOT NULL DEFAULT '',
-      payload_json TEXT NOT NULL DEFAULT '{}',
-      status TEXT NOT NULL DEFAULT 'queued',
-      received_at TEXT NOT NULL,
-      processed_at TEXT DEFAULT '',
-      error TEXT DEFAULT ''
-    );
-    CREATE INDEX IF NOT EXISTS idx_pluggy_webhook_events_status_received
-      ON pluggy_webhook_events(status,received_at);
     CREATE TABLE IF NOT EXISTS pluggy_transactions (
       transaction_id TEXT PRIMARY KEY,
       item_id TEXT NOT NULL,
@@ -3381,9 +3369,9 @@ prepare_registered_wallet_databases()
 
 @app.before_request
 def require_user_authentication():
-    if request.endpoint != 'pluggy_webhook' and request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and not _origin_is_same_host():
+    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and not _origin_is_same_host():
         return jsonify(ok=False, error='Origem da requisição não autorizada.'), 403
-    public_endpoints = {'auth_status', 'auth_setup', 'auth_login', 'health', 'static', 'pluggy_webhook'}
+    public_endpoints = {'auth_status', 'auth_setup', 'auth_login', 'health', 'static'}
     if request.endpoint in public_endpoints or request.path.startswith('/static/'):
         # Authentication/setup and health remain readable during normal operation.
         # A full Master deletion blocks setup until the process restarts, ensuring
@@ -4314,7 +4302,6 @@ def _get_pluggy_credentials():
         return {
             'client_id':str(value.get('client_id') or ''),
             'client_secret':str(value.get('client_secret') or ''),
-            'webhook_secret':str(value.get('webhook_secret') or ''),
         }
     except (ValueError, TypeError):
         return {}
@@ -5332,181 +5319,6 @@ def pluggy_sync():
         PLUGGY_SYNC_LOCK.release()
 
 
-def _pluggy_verify_webhook_signature(raw_body, signature_header, secret, now=None):
-    """Verify Pluggy's HMAC-SHA256 signature using the exact raw request bytes."""
-    if not raw_body or not signature_header or not secret:
-        return False
-    try:
-        parts = {}
-        for component in str(signature_header).split(','):
-            key, separator, value = component.partition('=')
-            if separator:
-                parts[key.strip()] = value.strip()
-        timestamp = parts.get('t', '')
-        received = parts.get('v1', '')
-        if not re.fullmatch(r'[0-9]{1,12}', timestamp):
-            return False
-        if not re.fullmatch(r'[0-9a-f]{64}', received):
-            return False
-        current_time = int(time.time() if now is None else now)
-        if abs(current_time - int(timestamp)) > 300:
-            return False
-        signed_payload = timestamp.encode('ascii') + b'.' + bytes(raw_body)
-        expected = hmac.new(str(secret).encode('utf-8'), signed_payload, hashlib.sha256).hexdigest()
-        return hmac.compare_digest(expected, received)
-    except (TypeError, ValueError, OverflowError):
-        return False
-
-
-PLUGGY_WEBHOOK_EVENTS_TO_SYNC = frozenset({'item/created', 'item/updated'})
-PLUGGY_WEBHOOK_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='pluggy-webhook')
-
-
-def _pluggy_process_webhook_event(event_id, item_id, event_type):
-    """Re-fetch current investment data after an authenticated Pluggy event."""
-    with app.app_context():
-        row = db().execute(
-            'SELECT status FROM pluggy_webhook_events WHERE event_id=?',
-            (str(event_id),)
-        ).fetchone()
-        if not row or row['status'] == 'processed':
-            return
-        if event_type not in PLUGGY_WEBHOOK_EVENTS_TO_SYNC:
-            db().execute(
-                "UPDATE pluggy_webhook_events SET status='ignored',processed_at=?,error='' WHERE event_id=?",
-                (datetime.now(TZ).isoformat(timespec='seconds'), str(event_id))
-            )
-            db().commit()
-            return
-        db().execute(
-            "UPDATE pluggy_webhook_events SET status='processing',error='' WHERE event_id=?",
-            (str(event_id),)
-        )
-        db().commit()
-        last_error = ''
-        for attempt in range(3):
-            try:
-                # Wait for any manual sync already in progress; the single-worker
-                # executor also serializes webhook-triggered syncs across wallets.
-                with PLUGGY_SYNC_LOCK:
-                    with app.test_request_context(
-                        '/api/pluggy/sync', method='POST',
-                        json={'item_id':str(item_id), 'force':True}
-                    ):
-                        result = _pluggy_sync_impl()
-                response = result[0] if isinstance(result, tuple) and result else result
-                status_code = result[1] if isinstance(result, tuple) and len(result) > 1 else getattr(response, 'status_code', 200)
-                response_data = response.get_json(silent=True) if hasattr(response, 'get_json') else {}
-                if status_code < 400 and not (isinstance(response_data, dict) and response_data.get('ok') is False):
-                    db().execute(
-                        "UPDATE pluggy_webhook_events SET status='processed',processed_at=?,error='' WHERE event_id=?",
-                        (datetime.now(TZ).isoformat(timespec='seconds'), str(event_id))
-                    )
-                    db().commit()
-                    return
-                message = (response_data or {}).get('erro') or (response_data or {}).get('error') or f'HTTP {status_code}'
-                last_error = safe_error_text(message, 180)
-                if status_code not in (429, 503) or attempt >= 2:
-                    break
-                retry_header = getattr(response, 'headers', {}).get('Retry-After')
-                delay = _retry_after_seconds(retry_header, default=60 if status_code == 429 else 30, minimum=1, maximum=300)
-                time.sleep(delay)
-            except Exception as exc:
-                last_error = safe_error_text(exc, 180)
-                if attempt >= 2:
-                    break
-                time.sleep(min(30 * (attempt + 1), 60))
-        db().execute(
-            "UPDATE pluggy_webhook_events SET status='failed',processed_at=?,error=? WHERE event_id=?",
-            (datetime.now(TZ).isoformat(timespec='seconds'), last_error or 'Falha ao importar atualizações recebidas por webhook.', str(event_id))
-        )
-        db().commit()
-
-
-@app.route('/api/pluggy/webhook', methods=['POST'])
-def pluggy_webhook():
-    """Authenticate, persist and enqueue Pluggy notifications; respond before importing."""
-    raw_body = request.get_data(cache=True, as_text=False)
-    signature = request.headers.get('X-Pluggy-Signature', '')
-    try:
-        payload = json.loads(raw_body.decode('utf-8'))
-    except (UnicodeDecodeError, ValueError, TypeError):
-        return jsonify(ok=False, error='Payload JSON inválido.'), 400
-    if not isinstance(payload, dict):
-        return jsonify(ok=False, error='Payload JSON inválido.'), 400
-    event_id = str(payload.get('eventId') or '').strip()
-    client_id = str(payload.get('clientId') or '').strip()
-    item_id = str(payload.get('itemId') or '').strip()
-    event_type = str(payload.get('event') or '').strip()
-    if not event_id or not client_id:
-        return jsonify(ok=False, error='Webhook sem eventId ou clientId.'), 400
-
-    matched_context = None
-    valid_client_signature = False
-    context_lookup_failed = False
-    for wallet_context in _all_wallet_contexts():
-        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
-        try:
-            with app.app_context():
-                credentials = _get_pluggy_credentials()
-                if credentials.get('client_id') != client_id:
-                    continue
-                if not _pluggy_verify_webhook_signature(
-                    raw_body, signature, credentials.get('webhook_secret')
-                ):
-                    continue
-                valid_client_signature = True
-                if item_id:
-                    local_item = db().execute(
-                        'SELECT 1 FROM pluggy_items WHERE item_id=? AND active=1 LIMIT 1',
-                        (item_id,)
-                    ).fetchone()
-                    if local_item:
-                        matched_context = wallet_context
-                        break
-        except Exception:
-            context_lookup_failed = True
-            app.logger.exception('Falha ao validar o contexto da notificação Pluggy.')
-        finally:
-            ACTIVE_WALLET_CONTEXT.reset(context_token)
-
-    if context_lookup_failed and not matched_context:
-        # Do not acknowledge an authentic event if local storage could not be checked.
-        return jsonify(ok=False, error='Não foi possível localizar a carteira para este webhook.'), 503
-    if not valid_client_signature:
-        return jsonify(ok=False, error='Assinatura ou Client ID do webhook inválido.'), 401
-    if not matched_context:
-        # A notificação é autêntica, mas pertence a um Item que não está cadastrado
-        # nesta instalação/carteira. Acknowledge it to avoid pointless redelivery.
-        return jsonify(ok=True, ignored=True, reason='Item não cadastrado nesta carteira.'), 200
-
-    context_token = ACTIVE_WALLET_CONTEXT.set(matched_context)
-    try:
-        with app.app_context():
-            now_text = datetime.now(TZ).isoformat(timespec='seconds')
-            cursor = db().execute(
-                '''INSERT INTO pluggy_webhook_events(
-                       event_id,item_id,event_type,payload_json,status,received_at
-                   ) VALUES(?,?,?,?, 'queued', ?)
-                   ON CONFLICT(event_id) DO UPDATE SET
-                       status='queued',received_at=excluded.received_at,error=''
-                   WHERE pluggy_webhook_events.status='failed''',
-                (event_id, item_id, event_type, json.dumps(payload, ensure_ascii=False), now_text)
-            )
-            db().commit()
-            inserted = cursor.rowcount > 0
-        if inserted:
-            _submit_with_wallet_context(
-                PLUGGY_WEBHOOK_EXECUTOR,
-                _pluggy_process_webhook_event,
-                event_id, item_id, event_type
-            )
-    finally:
-        ACTIVE_WALLET_CONTEXT.reset(context_token)
-    # The actual Pluggy API reads/imports happen on the background worker.
-    return jsonify(ok=True, received=True, duplicate=not inserted), 200
-
-
 def _pluggy_retry_error(message, status=503, retry_after=30):
     try:
         delay = max(1, int(retry_after))
@@ -5547,7 +5359,7 @@ def _pluggy_sync_impl():
         all_items = db().execute('SELECT * FROM pluggy_items WHERE active=1 ORDER BY created_at').fetchall()
     if not all_items:
         return json_error('Adicione ao menos um itemId do MeuPluggy antes de sincronizar.')
-    # O sincronizador é acionado sob demanda ou por eventos webhook.
+    # A sincronização é acionada pelo verificador local periódico ou manualmente.
     items = list(all_items)
     summary = {'items':0,'investments':0,
                'investment_transactions':0,'operations_imported':0,'operations_matched':0,
@@ -5718,37 +5530,109 @@ def _pluggy_sync_impl():
     return jsonify(ok=True, summary=summary, synced_at=now_text)
 
 
-def _queue_pending_pluggy_webhook_events():
-    """Recover accepted webhook jobs after a process restart; no external polling."""
+# Local-only polling: the ZimaOS container initiates HTTPS requests to Pluggy.
+# No public callback, domain, reverse proxy, or browser session is required.
+PLUGGY_POLL_INTERVAL_SECONDS = 300
+PLUGGY_SCHEDULER_CHECK_SECONDS = 60
+PLUGGY_SCHEDULER_STOP = threading.Event()
+PLUGGY_SCHEDULER_THREAD_LOCK = threading.Lock()
+PLUGGY_SCHEDULER_THREAD = None
+
+
+def _pluggy_sync_is_due(last_synced_at, now=None, interval_seconds=PLUGGY_POLL_INTERVAL_SECONDS):
+    """Return whether an Item needs its next local server-side poll."""
+    if not str(last_synced_at or '').strip():
+        return True
+    try:
+        synced_at = datetime.fromisoformat(str(last_synced_at).strip().replace('Z', '+00:00'))
+        current = now or datetime.now(TZ)
+        if synced_at.tzinfo is None:
+            synced_at = synced_at.replace(tzinfo=TZ)
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=TZ)
+        return (current - synced_at).total_seconds() >= max(1, int(interval_seconds))
+    except (TypeError, ValueError, OverflowError):
+        return True
+
+
+def _pluggy_local_poll_cycle(now=None):
+    """Check all wallets and sync only Items whose last successful poll is stale."""
+    cycle_now = now or datetime.now(TZ)
     for wallet_context in _all_wallet_contexts():
         context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
         try:
             with app.app_context():
-                rows = db().execute(
-                    """SELECT event_id,item_id,event_type FROM pluggy_webhook_events
-                       WHERE status IN ('queued','processing') ORDER BY received_at"""
+                if not _pluggy_is_configured():
+                    continue
+                active_items = db().execute(
+                    'SELECT item_id,last_synced_at FROM pluggy_items WHERE active=1 ORDER BY created_at'
                 ).fetchall()
-                if rows:
-                    db().execute(
-                        "UPDATE pluggy_webhook_events SET status='queued' WHERE status='processing'"
-                    )
-                    db().commit()
-                for row in rows:
-                    _submit_with_wallet_context(
-                        PLUGGY_WEBHOOK_EXECUTOR,
-                        _pluggy_process_webhook_event,
-                        str(row['event_id']), str(row['item_id']), str(row['event_type'])
-                    )
+                for local_item in active_items:
+                    item_id = str(local_item['item_id'] or '').strip()
+                    if not item_id or not _pluggy_sync_is_due(local_item['last_synced_at'], cycle_now):
+                        continue
+                    # Manual and automatic syncs share the same lock, preventing concurrent imports.
+                    if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
+                        app.logger.debug('Verificação Pluggy local adiada: já existe uma sincronização em andamento.')
+                        break
+                    try:
+                        with app.test_request_context(
+                            '/api/pluggy/sync', method='POST',
+                            json={'item_id':item_id, 'source':'local_scheduler'}
+                        ):
+                            result = _pluggy_sync_impl()
+                        response = result[0] if isinstance(result, tuple) and result else result
+                        status_code = result[1] if isinstance(result, tuple) and len(result) > 1 else getattr(response, 'status_code', 200)
+                        response_data = response.get_json(silent=True) if hasattr(response, 'get_json') else {}
+                        if status_code >= 400 or (isinstance(response_data, dict) and response_data.get('ok') is False):
+                            message = (response_data or {}).get('erro') or (response_data or {}).get('error') or f'HTTP {status_code}'
+                            app.logger.warning('Verificação local Pluggy não concluída para uma conexão: %s', safe_error_text(message, 160))
+                        else:
+                            summary = (response_data or {}).get('summary') or {}
+                            app.logger.info(
+                                'Verificação local Pluggy concluída: %s investimento(s), %s movimentação(ões), %s compra(s)/venda(s) e %s provento(s) importado(s).',
+                                int(summary.get('investments') or 0),
+                                int(summary.get('investment_transactions') or 0),
+                                int(summary.get('operations_imported') or 0),
+                                int(summary.get('dividends_imported') or 0)
+                            )
+                    except Exception:
+                        app.logger.exception('Falha inesperada durante a verificação local da Pluggy.')
+                    finally:
+                        PLUGGY_SYNC_LOCK.release()
         except Exception:
-            app.logger.exception('Falha ao recuperar notificações Pluggy pendentes.')
+            app.logger.exception('Não foi possível verificar as conexões Pluggy de uma carteira.')
         finally:
             ACTIVE_WALLET_CONTEXT.reset(context_token)
 
 
-# Process accepted webhook events sequentially. There is deliberately no periodic
-# Pluggy polling thread: the API is called only after a verified notification or
-# an explicit manual synchronization action.
-_queue_pending_pluggy_webhook_events()
+def _pluggy_local_scheduler_loop():
+    """Run once immediately and re-check due Items in the background every minute."""
+    while not PLUGGY_SCHEDULER_STOP.is_set():
+        try:
+            _pluggy_local_poll_cycle()
+        except Exception:
+            app.logger.exception('Falha no agendador local da Pluggy.')
+        if PLUGGY_SCHEDULER_STOP.wait(PLUGGY_SCHEDULER_CHECK_SECONDS):
+            break
+
+
+def _start_pluggy_local_scheduler():
+    """Start one daemon poller in the supported single-worker Docker deployment."""
+    global PLUGGY_SCHEDULER_THREAD
+    with PLUGGY_SCHEDULER_THREAD_LOCK:
+        if PLUGGY_SCHEDULER_THREAD is not None and PLUGGY_SCHEDULER_THREAD.is_alive():
+            return
+        PLUGGY_SCHEDULER_STOP.clear()
+        PLUGGY_SCHEDULER_THREAD = threading.Thread(
+            target=_pluggy_local_scheduler_loop,
+            name='pluggy-local-polling',
+            daemon=True
+        )
+        PLUGGY_SCHEDULER_THREAD.start()
+
+
+_start_pluggy_local_scheduler()
 
 
 @app.route('/api/integracoes', methods=['GET'])
@@ -5768,7 +5652,7 @@ def api_integrations_list():
                 packed = _api_fernet().decrypt(row['token_encrypted'].encode()).decode()
                 pluggy_credentials = json.loads(packed)
             except Exception: pluggy_credentials = {}
-        providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'webhook_secret_configured':bool(pluggy_credentials.get('webhook_secret')), 'updated_at':row['updated_at'] if row else None})
+        providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'updated_at':row['updated_at'] if row else None})
     return jsonify({'providers':providers})
 
 
@@ -5794,38 +5678,16 @@ def api_integrations_save(provider):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True,'enabled':bool(enabled),'configured':bool(token_db().execute('SELECT 1 FROM api_credentials WHERE provider=?',(provider,)).fetchone())})
     if provider == 'pluggy':
-        existing_credentials = _get_pluggy_credentials()
-        if 'webhook_secret' in payload and not any(key in payload for key in ('client_id','client_secret')):
-            webhook_secret = str(payload.get('webhook_secret') or '').strip()
-            if not re.fullmatch(r'whsec_[0-9a-fA-F]{64}', webhook_secret):
-                return jsonify({'error':'Informe o Signing Secret completo da Pluggy (whsec_ seguido de 64 caracteres hexadecimais).'}), 400
-            if not existing_credentials.get('client_id') or not existing_credentials.get('client_secret'):
-                return jsonify({'error':'Salve primeiro o Client ID e o Client Secret da Pluggy.'}), 400
-            existing_credentials['webhook_secret'] = webhook_secret
-            packed = json.dumps(existing_credentials, separators=(',',':'))
-            encrypted = _api_fernet().encrypt(packed.encode()).decode()
-            token_db().execute(
-                'UPDATE api_credentials SET token_encrypted=?,updated_at=? WHERE provider=?',
-                (encrypted, datetime.now(TZ).isoformat(timespec='seconds'), 'pluggy')
-            )
-            token_db().commit()
-            return jsonify({'ok':True,'webhook_secret_configured':True})
         client_id = str(payload.get('client_id') or '').strip()
         client_secret = str(payload.get('client_secret') or '').strip()
         if not client_id or not client_secret:
             return jsonify({'error':'Informe Client ID e Client Secret.'}), 400
-        packed_data = {
-            'client_id':client_id,
-            'client_secret':client_secret,
-        }
-        if existing_credentials.get('webhook_secret'):
-            packed_data['webhook_secret'] = existing_credentials['webhook_secret']
-        packed = json.dumps(packed_data, separators=(',',':'))
+        packed = json.dumps({'client_id':client_id,'client_secret':client_secret}, separators=(',',':'))
         encrypted = _api_fernet().encrypt(packed.encode()).decode()
         token_db().execute('INSERT INTO api_credentials(provider,token_encrypted,enabled,updated_at) VALUES(?,?,?,?) ON CONFLICT(provider) DO UPDATE SET token_encrypted=excluded.token_encrypted,enabled=excluded.enabled,updated_at=excluded.updated_at', ('pluggy',encrypted,1,datetime.now(TZ).isoformat(timespec='seconds')))
         token_db().commit()
         _pluggy_auth_cache().update(api_key='', expires_at=0)
-        return jsonify({'ok':True,'configured':True,'webhook_secret_configured':bool(packed_data.get('webhook_secret'))})
+        return jsonify({'ok':True,'configured':True})
     token = str(payload.get('token') or '').strip()
     enabled = bool(payload.get('enabled', True))
     if token:

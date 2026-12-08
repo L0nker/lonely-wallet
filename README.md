@@ -568,45 +568,22 @@ A Pluggy é a integração Open Finance principal do Lonely Wallet. O fluxo atua
 
 A disponibilidade de contas, posições, movimentações e histórico depende da instituição, do conector, das permissões concedidas, do produto Open Finance e do conteúdo efetivamente retornado pela Pluggy.
 
-### Sincronização automática
+### Verificação automática local
 
-No botão **Gerenciar API**, escolha a frequência:
+O Lonely Wallet executa a verificação da Pluggy dentro do próprio container Docker no ZimaOS. Não utiliza webhook, URL pública, domínio, Cloudflare Tunnel ou conexão de entrada.
 
-| Opção | Comportamento |
-|---:|---|
-| `0` | Desativada |
-| `15` | A cada 15 minutos |
-| `30` | A cada 30 minutos |
-| `60` | A cada hora |
-| `240` | A cada 4 horas (padrão) |
-| `720` | A cada 12 horas |
-| `1440` | Uma vez ao dia |
+- O primeiro ciclo é iniciado quando o servidor sobe.
+- Cada Item ativo é consultado novamente quando sua última sincronização bem-sucedida completa 5 minutos.
+- A verificação continua no servidor mesmo com o navegador fechado ou o usuário desconectado.
+- O botão **Sincronizar tudo** e a sincronização individual continuam disponíveis para conferência manual.
+- O worker percorre todas as carteiras cadastradas e suas conexões Pluggy ativas, respeitando a separação de dados por usuário/carteira.
+- As chamadas externas são iniciadas pelo ZimaOS via HTTPS e respeitam o controle de intervalo, cooldown e cabeçalho `Retry-After` da Pluggy.
 
-A frequência fica gravada no SQLite e é executada no servidor; não depende de manter a página do navegador aberta. Sincronizações manuais podem ser iniciadas pelo botão **Sincronizar tudo** ou pelo botão individual de cada conexão.
+### Importação e proteção contra duplicidades
 
-### Importante: a Pluggy não atualiza os dados em tempo real
+A cada verificação, o servidor consulta os investimentos e as movimentações de investimento disponibilizados pela Pluggy. Compras, vendas e proventos elegíveis passam pelo importador já existente. O identificador externo da transação é a chave de deduplicação; movimentações já importadas ou conciliadas não geram um segundo lançamento. Atualizações de movimentações existentes continuam sendo reconciliadas pelo mesmo fluxo.
 
-A integração do Lonely Wallet usa **webhooks como gatilho de sincronização**, sem polling periódico da API:
-
-1. **Instituição financeira → Pluggy:** o banco ou a corretora precisa disponibilizar os dados e a Pluggy precisa concluir a atualização do Item. A Pluggy informa que transações de conectores Open Finance regulados podem levar até **24 horas** para ficarem disponíveis, conforme a instituição e o conector ([FAQ oficial](https://v2.docs.pluggy.ai/pt/docs/get-started/faq)).
-2. **Pluggy → Lonely Wallet:** ao concluir a atualização, a Pluggy envia o evento `item/updated` para o endpoint HTTPS configurado. O aplicativo valida a assinatura, registra o `eventId` e coloca a carteira correspondente na fila de sincronização.
-3. **Importação:** o worker consulta novamente investimentos e movimentações do Item, importa compras, vendas e proventos e usa os IDs externos já registrados para evitar duplicidades. O mesmo `eventId` não é processado duas vezes.
-
-**Configuração obrigatória do webhook**
-
-1. Publique o Lonely Wallet em um endereço HTTPS público, sem redirecionamento, que encaminhe para o container.
-2. No Dashboard da Pluggy, abra **Aplicações → Configurar → Webhooks** e crie uma assinatura para o evento `item/updated`. Para novos Itens, também pode cadastrar `item/created`.
-3. Use a URL pública terminada em `/api/pluggy/webhook`.
-4. No Dashboard da Pluggy, gere o **Signing Secret** da aplicação. Copie o valor completo `whsec_...` e salve-o no cartão Pluggy da página Configurações, no campo **Secret de assinatura do webhook**.
-5. Mantenha o Client ID e o Signing Secret da mesma aplicação. O segredo é armazenado criptografado no cofre de credenciais.
-
-O endpoint responde rapidamente e processa a sincronização em segundo plano. A fila registra os eventos recebidos, deduplica por `eventId` e recupera eventos pendentes após reinicializações. Notificações sem assinatura válida ou com `clientId` diferente são rejeitadas. O evento é apenas um aviso: o servidor consulta a API Pluggy com as próprias credenciais antes de importar os dados.
-
-A referência de eventos é a [documentação oficial de Webhooks](https://docs.pluggy.ai/pt/reference/webhooks) e a verificação HMAC segue a [documentação de Segurança do Webhook](https://docs.pluggy.ai/pt/docs/developer-tools/webhook-security). A Pluggy exige URL HTTPS pública, resposta 2xx em até 10 segundos, validação do cabeçalho `X-Pluggy-Signature`, conferência do `clientId` e deduplicação por `eventId`.
-
-**O que muda em relação à sincronização anterior:** não existe mais seletor de intervalo, cronômetro no navegador ou agendador que consulta a Pluggy a cada período fixo. A sincronização ocorre quando chega o evento `item/updated` ou quando o usuário solicita uma sincronização manual. O botão manual continua disponível para conferência imediata dos dados que já estão disponíveis na Pluggy.
-
-**Limite de disponibilidade:** webhook não faz o banco atualizar mais rápido. Se a instituição ainda não entregou a movimentação à Pluggy, nenhum evento de atualização com esse lançamento será recebido. Acompanhe o status e a última atualização do Item no MeuPluggy/Dashboard da Pluggy.
+**Limite de disponibilidade:** a consulta local não força o banco a enviar dados novos à Pluggy. O Lonely Wallet importa uma movimentação depois que a instituição financeira e a Pluggy a disponibilizam. O tempo de atualização depende da instituição, do conector e do produto Open Finance. Consulte o status e a última atualização do Item no MeuPluggy/Dashboard da Pluggy.
 
 ### 7. Proventos não aparecem ou não são marcados como recebidos
 
@@ -671,7 +648,6 @@ O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são re
 | `/api/pluggy/state` | GET | Consultar conexões e dados Pluggy. |
 | `/api/pluggy/items` | POST | Cadastrar `itemId`. |
 | `/api/pluggy/sync` | POST | Sincronizar dados Pluggy. |
-| `/api/pluggy/webhook` | POST | Receber eventos assinados da Pluggy e enfileirar sincronização de uma carteira. |
 | `/api/integracoes` | GET | Listar provedores e estado das credenciais. |
 | `/api/integracoes/<provider>` | POST, DELETE | Salvar ou remover credencial de provedor. |
 | `/api/integracoes/<provider>/test` | POST | Testar credencial/conexão quando implementado. |
