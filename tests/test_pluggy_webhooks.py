@@ -110,3 +110,16 @@ def test_event_triggered_sync_keeps_existing_external_transaction_id_deduplicati
     assert "'imported_operation','imported_provento','matched_existing','provento_duplicado_ignorado'" in SOURCE
     assert "pluggy_webhook_events" in SOURCE
     assert "ThreadPoolExecutor(max_workers=1, thread_name_prefix='pluggy-webhook')" in SOURCE
+
+
+def test_public_webhook_bypasses_browser_origin_guard_but_keeps_signature_validation():
+    auth_start = SOURCE.index("def require_user_authentication():")
+    auth_end = SOURCE.index("@app.route('/api/auth/status')", auth_start)
+    auth = SOURCE[auth_start:auth_end]
+    assert "request.endpoint != 'pluggy_webhook'" in auth
+    assert "public_endpoints = {'auth_status', 'auth_setup', 'auth_login', 'health', 'static', 'pluggy_webhook'}" in auth
+    route_start = SOURCE.index("@app.route('/api/pluggy/webhook', methods=['POST'])")
+    route_end = SOURCE.index("\ndef _pluggy_retry_error", route_start)
+    route = SOURCE[route_start:route_end]
+    assert "_pluggy_verify_webhook_signature(" in route
+    assert "credentials.get('client_id') != client_id" in route
