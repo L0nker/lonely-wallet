@@ -163,13 +163,14 @@ class StockDataNormalizationTests(unittest.TestCase):
             "symbol": "HGLG11", "name": "Patria Log", "price": 146.7,
             "priceToNav": 0.89, "dividendYield12m": 0.0921,
             "navPerShare": 165.02, "totalInvestors": 633787,
-            "segmentType": "Logística", "administratorName": "Administrador",
+            "segmentType": "Logística", "fundType": "Tijolo", "administratorName": "Administrador",
         }]})
         self.assertEqual(rows[0]["ticker"], "HGLG11")
         self.assertEqual(rows[0]["preco"], 146.7)
         self.assertEqual(rows[0]["pvp"], 0.89)
         self.assertEqual(rows[0]["cotistas"], 633787.0)
         self.assertEqual(rows[0]["segmento"], "Logística")
+        self.assertEqual(rows[0]["tipo_fii"], "Tijolo")
 
     def test_fii_properties_keep_summary_and_nested_property_rows(self):
         payload = {"data": {"symbol": "HGLG11", "referenceDate": "2026-09-30",
