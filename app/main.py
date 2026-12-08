@@ -2142,6 +2142,18 @@ def init_db():
       error TEXT DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS idx_pluggy_sync_runs_item_started ON pluggy_sync_runs(item_id,started_at);
+    CREATE TABLE IF NOT EXISTS pluggy_webhook_events (
+      event_id TEXT PRIMARY KEY,
+      item_id TEXT NOT NULL DEFAULT '',
+      event_type TEXT NOT NULL DEFAULT '',
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'queued',
+      received_at TEXT NOT NULL,
+      processed_at TEXT DEFAULT '',
+      error TEXT DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_pluggy_webhook_events_status_received
+      ON pluggy_webhook_events(status,received_at);
     CREATE TABLE IF NOT EXISTS pluggy_transactions (
       transaction_id TEXT PRIMARY KEY,
       item_id TEXT NOT NULL,
@@ -3371,7 +3383,7 @@ prepare_registered_wallet_databases()
 def require_user_authentication():
     if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and not _origin_is_same_host():
         return jsonify(ok=False, error='Origem da requisição não autorizada.'), 403
-    public_endpoints = {'auth_status', 'auth_setup', 'auth_login', 'health', 'static'}
+    public_endpoints = {'auth_status', 'auth_setup', 'auth_login', 'health', 'static', 'pluggy_webhook'}
     if request.endpoint in public_endpoints or request.path.startswith('/static/'):
         # Authentication/setup and health remain readable during normal operation.
         # A full Master deletion blocks setup until the process restarts, ensuring
@@ -4299,7 +4311,11 @@ def _get_pluggy_credentials():
         return {}
     try:
         value = json.loads(raw)
-        return {'client_id':str(value.get('client_id') or ''),'client_secret':str(value.get('client_secret') or '')}
+        return {
+            'client_id':str(value.get('client_id') or ''),
+            'client_secret':str(value.get('client_secret') or ''),
+            'webhook_secret':str(value.get('webhook_secret') or ''),
+        }
     except (ValueError, TypeError):
         return {}
 
@@ -5175,55 +5191,6 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
 
 
 
-def _pluggy_sync_interval():
-    row = db().execute("SELECT value FROM app_settings WHERE key='pluggy_sync_interval'").fetchone()
-    try:
-        value = int(row['value']) if row else 240
-    except (TypeError, ValueError):
-        value = 30
-    return value if value in (0, 15, 30, 60, 240, 720, 1440) else 240
-
-
-@app.route('/api/pluggy/settings', methods=['GET', 'POST'])
-def pluggy_settings():
-    if request.method == 'GET':
-        response = jsonify(interval_minutes=_pluggy_sync_interval())
-        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
-        return response
-    payload = request.get_json(silent=True) or {}
-    try:
-        
-        if 'interval_minutes' not in payload:
-            return json_error('Informe explicitamente interval_minutes.')
-        interval = int(payload.get('interval_minutes'))
-    except (TypeError, ValueError):
-        return json_error('Intervalo inválido.')
-    if interval not in (0, 15, 30, 60, 240, 720, 1440):
-        return json_error('Escolha um intervalo disponível.')
-    connection = db()
-    try:
-        connection.execute('BEGIN IMMEDIATE')
-        connection.execute(
-            "INSERT INTO app_settings(key,value) VALUES('pluggy_sync_interval',?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (str(interval),)
-        )
-        connection.commit()
-        saved = connection.execute(
-            "SELECT value FROM app_settings WHERE key='pluggy_sync_interval'"
-        ).fetchone()
-        saved_interval = int(saved['value']) if saved else None
-    except (sqlite3.Error, TypeError, ValueError) as exc:
-        try: connection.rollback()
-        except sqlite3.Error: pass
-        app.logger.exception('Falha ao salvar a frequência de sincronização Pluggy: %s', exc)
-        return json_error('Não foi possível gravar a frequência de sincronização.')
-    if saved_interval != interval:
-        return json_error('A frequência não foi confirmada no banco de dados.')
-    response = jsonify(ok=True, interval_minutes=saved_interval)
-    response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
-    return response
-
 
 @app.route('/api/pluggy/state', methods=['GET'])
 def pluggy_state():
@@ -5365,6 +5332,175 @@ def pluggy_sync():
         PLUGGY_SYNC_LOCK.release()
 
 
+def _pluggy_verify_webhook_signature(raw_body, signature_header, secret, now=None):
+    """Verify Pluggy's HMAC-SHA256 signature using the exact raw request bytes."""
+    if not raw_body or not signature_header or not secret:
+        return False
+    try:
+        parts = {}
+        for component in str(signature_header).split(','):
+            key, separator, value = component.partition('=')
+            if separator:
+                parts[key.strip()] = value.strip()
+        timestamp = parts.get('t', '')
+        received = parts.get('v1', '')
+        if not re.fullmatch(r'[0-9]{1,12}', timestamp):
+            return False
+        if not re.fullmatch(r'[0-9a-f]{64}', received):
+            return False
+        current_time = int(time.time() if now is None else now)
+        if abs(current_time - int(timestamp)) > 300:
+            return False
+        signed_payload = timestamp.encode('ascii') + b'.' + bytes(raw_body)
+        expected = hmac.new(str(secret).encode('utf-8'), signed_payload, hashlib.sha256).hexdigest()
+        return hmac.compare_digest(expected, received)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+PLUGGY_WEBHOOK_EVENTS_TO_SYNC = frozenset({
+    'item/created', 'item/updated', 'transactions/created', 'transactions/updated'
+})
+PLUGGY_WEBHOOK_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='pluggy-webhook')
+
+
+def _pluggy_process_webhook_event(event_id, item_id, event_type):
+    """Re-fetch current investment data after an authenticated Pluggy event."""
+    with app.app_context():
+        row = db().execute(
+            'SELECT status FROM pluggy_webhook_events WHERE event_id=?',
+            (str(event_id),)
+        ).fetchone()
+        if not row or row['status'] == 'processed':
+            return
+        if event_type not in PLUGGY_WEBHOOK_EVENTS_TO_SYNC:
+            db().execute(
+                "UPDATE pluggy_webhook_events SET status='ignored',processed_at=?,error='' WHERE event_id=?",
+                (datetime.now(TZ).isoformat(timespec='seconds'), str(event_id))
+            )
+            db().commit()
+            return
+        db().execute(
+            "UPDATE pluggy_webhook_events SET status='processing',error='' WHERE event_id=?",
+            (str(event_id),)
+        )
+        db().commit()
+        last_error = ''
+        for attempt in range(3):
+            try:
+                # Wait for any manual sync already in progress; the single-worker
+                # executor also serializes webhook-triggered syncs across wallets.
+                with PLUGGY_SYNC_LOCK:
+                    with app.test_request_context(
+                        '/api/pluggy/sync', method='POST',
+                        json={'item_id':str(item_id), 'force':True}
+                    ):
+                        result = _pluggy_sync_impl()
+                response = result[0] if isinstance(result, tuple) and result else result
+                status_code = result[1] if isinstance(result, tuple) and len(result) > 1 else getattr(response, 'status_code', 200)
+                response_data = response.get_json(silent=True) if hasattr(response, 'get_json') else {}
+                if status_code < 400 and not (isinstance(response_data, dict) and response_data.get('ok') is False):
+                    db().execute(
+                        "UPDATE pluggy_webhook_events SET status='processed',processed_at=?,error='' WHERE event_id=?",
+                        (datetime.now(TZ).isoformat(timespec='seconds'), str(event_id))
+                    )
+                    db().commit()
+                    return
+                message = (response_data or {}).get('erro') or (response_data or {}).get('error') or f'HTTP {status_code}'
+                last_error = safe_error_text(message, 180)
+                if status_code not in (429, 503) or attempt >= 2:
+                    break
+                retry_header = getattr(response, 'headers', {}).get('Retry-After')
+                delay = _retry_after_seconds(retry_header, default=60 if status_code == 429 else 30, minimum=1, maximum=300)
+                time.sleep(delay)
+            except Exception as exc:
+                last_error = safe_error_text(exc, 180)
+                if attempt >= 2:
+                    break
+                time.sleep(min(30 * (attempt + 1), 60))
+        db().execute(
+            "UPDATE pluggy_webhook_events SET status='failed',processed_at=?,error=? WHERE event_id=?",
+            (datetime.now(TZ).isoformat(timespec='seconds'), last_error or 'Falha ao importar atualizações recebidas por webhook.', str(event_id))
+        )
+        db().commit()
+
+
+@app.route('/api/pluggy/webhook', methods=['POST'])
+def pluggy_webhook():
+    """Authenticate, persist and enqueue Pluggy notifications; respond before importing."""
+    raw_body = request.get_data(cache=True, as_text=False)
+    signature = request.headers.get('X-Pluggy-Signature', '')
+    try:
+        payload = json.loads(raw_body.decode('utf-8'))
+    except (UnicodeDecodeError, ValueError, TypeError):
+        return jsonify(ok=False, error='Payload JSON inválido.'), 400
+    if not isinstance(payload, dict):
+        return jsonify(ok=False, error='Payload JSON inválido.'), 400
+    event_id = str(payload.get('eventId') or '').strip()
+    client_id = str(payload.get('clientId') or '').strip()
+    item_id = str(payload.get('itemId') or '').strip()
+    event_type = str(payload.get('event') or '').strip()
+    if not event_id or not client_id:
+        return jsonify(ok=False, error='Webhook sem eventId ou clientId.'), 400
+
+    matched_context = None
+    valid_client_signature = False
+    for wallet_context in _all_wallet_contexts():
+        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+        try:
+            with app.app_context():
+                credentials = _get_pluggy_credentials()
+                if credentials.get('client_id') != client_id:
+                    continue
+                if not _pluggy_verify_webhook_signature(
+                    raw_body, signature, credentials.get('webhook_secret')
+                ):
+                    continue
+                valid_client_signature = True
+                if item_id:
+                    local_item = db().execute(
+                        'SELECT 1 FROM pluggy_items WHERE item_id=? AND active=1 LIMIT 1',
+                        (item_id,)
+                    ).fetchone()
+                    if local_item:
+                        matched_context = wallet_context
+                        break
+        except Exception:
+            app.logger.exception('Falha ao validar o contexto da notificação Pluggy.')
+        finally:
+            ACTIVE_WALLET_CONTEXT.reset(context_token)
+
+    if not valid_client_signature:
+        return jsonify(ok=False, error='Assinatura ou Client ID do webhook inválido.'), 401
+    if not matched_context:
+        # A notificação é autêntica, mas pertence a um Item que não está cadastrado
+        # nesta instalação/carteira. Acknowledge it to avoid pointless redelivery.
+        return jsonify(ok=True, ignored=True, reason='Item não cadastrado nesta carteira.'), 200
+
+    context_token = ACTIVE_WALLET_CONTEXT.set(matched_context)
+    try:
+        with app.app_context():
+            now_text = datetime.now(TZ).isoformat(timespec='seconds')
+            cursor = db().execute(
+                '''INSERT OR IGNORE INTO pluggy_webhook_events(
+                       event_id,item_id,event_type,payload_json,status,received_at
+                   ) VALUES(?,?,?,?, 'queued', ?)''',
+                (event_id, item_id, event_type, json.dumps(payload, ensure_ascii=False), now_text)
+            )
+            db().commit()
+            inserted = cursor.rowcount > 0
+        if inserted:
+            _submit_with_wallet_context(
+                PLUGGY_WEBHOOK_EXECUTOR,
+                _pluggy_process_webhook_event,
+                event_id, item_id, event_type
+            )
+    finally:
+        ACTIVE_WALLET_CONTEXT.reset(context_token)
+    # The actual Pluggy API reads/imports happen on the background worker.
+    return jsonify(ok=True, received=True, duplicate=not inserted), 200
+
+
 def _pluggy_retry_error(message, status=503, retry_after=30):
     try:
         delay = max(1, int(retry_after))
@@ -5405,30 +5541,12 @@ def _pluggy_sync_impl():
         all_items = db().execute('SELECT * FROM pluggy_items WHERE active=1 ORDER BY created_at').fetchall()
     if not all_items:
         return json_error('Adicione ao menos um itemId do MeuPluggy antes de sincronizar.')
-    force_sync = bool(payload.get('force'))
-    sync_interval_minutes = _pluggy_sync_interval()
-    now = datetime.now(TZ)
-    items = []
-    skipped_recent = 0
-    for local_item in all_items:
-        last_text = str(local_item['last_synced_at'] or '').strip()
-        try:
-            last_sync = datetime.fromisoformat(last_text) if last_text else None
-            if last_sync and last_sync.tzinfo is None:
-                last_sync = last_sync.replace(tzinfo=TZ)
-        except (TypeError, ValueError):
-            last_sync = None
-        if not force_sync and last_sync and (now - last_sync).total_seconds() < sync_interval_minutes * 60:
-            skipped_recent += 1
-            continue
-        items.append(local_item)
-    if not items:
-        return jsonify(ok=True, skipped_recent=skipped_recent, interval_minutes=sync_interval_minutes,
-                       message='Sincronização recente. Nenhuma consulta à Pluggy foi necessária.')
+    # O sincronizador é acionado sob demanda ou por eventos webhook.
+    items = list(all_items)
     summary = {'items':0,'investments':0,
                'investment_transactions':0,'operations_imported':0,'operations_matched':0,
                'dividends_imported':0,'duplicates_ignored':0,'b3_duplicates_reconciled':0,
-               'skipped_recent':skipped_recent,'interval_minutes':sync_interval_minutes,'warnings':[]}
+               'warnings':[]}
     now_text = datetime.now(TZ).isoformat(timespec='seconds')
     sync_run_id = uuid.uuid4().hex
     try:
@@ -5594,70 +5712,37 @@ def _pluggy_sync_impl():
     return jsonify(ok=True, summary=summary, synced_at=now_text)
 
 
-PLUGGY_SCHEDULER_STOP = threading.Event()
+def _queue_pending_pluggy_webhook_events():
+    """Recover accepted webhook jobs after a process restart; no external polling."""
+    for wallet_context in _all_wallet_contexts():
+        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+        try:
+            with app.app_context():
+                rows = db().execute(
+                    """SELECT event_id,item_id,event_type FROM pluggy_webhook_events
+                       WHERE status IN ('queued','processing') ORDER BY received_at"""
+                ).fetchall()
+                if rows:
+                    db().execute(
+                        "UPDATE pluggy_webhook_events SET status='queued' WHERE status='processing'"
+                    )
+                    db().commit()
+                for row in rows:
+                    _submit_with_wallet_context(
+                        PLUGGY_WEBHOOK_EXECUTOR,
+                        _pluggy_process_webhook_event,
+                        str(row['event_id']), str(row['item_id']), str(row['event_type'])
+                    )
+        except Exception:
+            app.logger.exception('Falha ao recuperar notificações Pluggy pendentes.')
+        finally:
+            ACTIVE_WALLET_CONTEXT.reset(context_token)
 
 
-def pluggy_server_scheduler_loop():
-    """Run automatic Pluggy sync independently for every user's wallets."""
-    if PLUGGY_SCHEDULER_STOP.wait(60):
-        return
-    while not PLUGGY_SCHEDULER_STOP.is_set():
-        for wallet_context in _all_wallet_contexts():
-            context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
-            try:
-                with app.app_context():
-                    active_count = db().execute('SELECT COUNT(*) FROM pluggy_items WHERE active=1').fetchone()[0]
-                    interval = _pluggy_sync_interval()
-                    retry_row = db().execute("SELECT value FROM app_settings WHERE key='pluggy_scheduler_retry_at'").fetchone()
-                    retry_at = None
-                    if retry_row and retry_row['value']:
-                        try:
-                            retry_at = datetime.fromisoformat(str(retry_row['value']))
-                            if retry_at.tzinfo is None:
-                                retry_at = retry_at.replace(tzinfo=TZ)
-                        except (TypeError, ValueError):
-                            retry_at = None
-                    retry_blocked = bool(retry_at and datetime.now(TZ) < retry_at)
-                if active_count and interval > 0 and not retry_blocked:
-                    with app.test_request_context('/api/pluggy/sync', method='POST', json={}):
-                        result = pluggy_sync()
-                        status = result[1] if isinstance(result, tuple) and len(result) > 1 else getattr(result, 'status_code', 200)
-                    with app.app_context():
-                        if status == 409:
-                            app.logger.info('Agendador Pluggy ignorou o ciclo porque já existe uma sincronização em andamento.')
-                        elif status >= 400:
-                            response_obj = result[0] if isinstance(result, tuple) and result else result
-                            retry_header = getattr(response_obj, 'headers', {}).get('Retry-After')
-                            if status in (429, 503):
-                                retry_seconds = _retry_after_seconds(
-                                    retry_header, default=60 if status == 429 else 30,
-                                    minimum=1, maximum=2_147_483_647
-                                )
-                            else:
-                                retry_seconds = 300
-                            retry_at_value = (datetime.now(TZ) + timedelta(seconds=retry_seconds)).isoformat(timespec='seconds')
-                            db().execute("INSERT INTO app_settings(key,value) VALUES('pluggy_scheduler_retry_at',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (retry_at_value,))
-                            db().commit()
-                            if status in (429, 503):
-                                app.logger.warning('Agendador Pluggy registrou indisponibilidade temporária (HTTP %s); nova tentativa em %s segundos.', status, retry_seconds)
-                            else:
-                                app.logger.warning('Agendador Pluggy não concluiu a execução (HTTP %s); nova tentativa em 5 minutos.', status)
-                        else:
-                            db().execute("DELETE FROM app_settings WHERE key='pluggy_scheduler_retry_at'")
-                            db().commit()
-            except Exception:
-                app.logger.exception('Falha no agendador Pluggy para uma carteira isolada')
-            finally:
-                ACTIVE_WALLET_CONTEXT.reset(context_token)
-            if PLUGGY_SCHEDULER_STOP.is_set():
-                break
-        PLUGGY_SCHEDULER_STOP.wait(60)
-
-
-# Gunicorn uses one worker in the supported compose file. The lock protects
-# manual and scheduled requests within that process.
-if not any(t.name == 'pluggy-server-scheduler' and t.is_alive() for t in threading.enumerate()):
-    threading.Thread(target=pluggy_server_scheduler_loop, daemon=True, name='pluggy-server-scheduler').start()
+# Process accepted webhook events sequentially. There is deliberately no periodic
+# Pluggy polling thread: the API is called only after a verified notification or
+# an explicit manual synchronization action.
+_queue_pending_pluggy_webhook_events()
 
 
 @app.route('/api/integracoes', methods=['GET'])
