@@ -7436,7 +7436,7 @@ function renderPatrimonyDashboard(){
   const legend=mode==='consolidado'
    ?group.map((item,itemIndex)=>{
      const value=Number(item.valor_atual||item.investido||0),share=groupTotal?value/groupTotal*100:0;
-     return '<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">'+assetLogoMarkup(item.ticker,item.tipo)+'<span>'+escapeHTML(item.ticker)+'</span></span></b><strong>'+brl(value)+'</strong><div class="bar"><span style="width:'+share+'%;background:'+getDistinctChartColors(group.length)[itemIndex]+'"></span></div></div>';
+     return `<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></b><strong>${brl(value)}</strong><div class="bar"><span style="width:${share}%;background:${getDistinctChartColors(group.length)[itemIndex]}"></span></div></div>`;
     }).join('')
    :patrimonyCategoryLegendMarkup(chartItems,mode);
   const categoryToolbar=filtered?patrimonyCategoryFilterMarkup(key):'';
