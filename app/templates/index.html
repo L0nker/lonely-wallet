@@ -7362,8 +7362,11 @@ function renderPatrimonyDashboard(){
  if(list)list.innerHTML=overviewRows.length?overviewRows.map((row,index)=>{
   const share=overviewTotal?row.value/overviewTotal*100:0;
   let labelMarkup=escapeHTML(row.label);
-  if(row.kind==='tipo')labelMarkup=assetClassIconMarkup(row.tipo)+'<span>'+escapeHTML(row.label)+'</span>';
-  else if(row.kind==='ativo'&&row.items[0])labelMarkup='<span class="asset-inline-label">'+assetLogoMarkup(row.items[0].ticker,row.items[0].tipo)+'<span>'+escapeHTML(row.label)+'</span></span>';
+  if(row.kind==='tipo')labelMarkup=`${assetClassIconMarkup(row.tipo)}<span>${escapeHTML(row.label)}</span>`;
+  else if(row.kind==='ativo'&&row.items[0]){
+   const item=row.items[0];
+   labelMarkup=`<span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(row.label)}</span></span>`;
+  }
   return '<div class="patrimony-class-row"><b class="patrimony-class-name">'+labelMarkup+'</b><strong>'+brl(row.value)+' · '+pct(share)+'</strong><div class="bar"><span style="width:'+share+'%;background:'+overviewColors[index]+'"></span></div></div>';
  }).join(''):'<div class="empty">Sem posições cadastradas.</div>';
 
@@ -7404,8 +7407,8 @@ function renderPatrimonyDashboard(){
    ? group.length+' ativo(s) · '+brl(groupTotal)
    : displayRows.length+' grupo(s) · '+brl(groupTotal);
   const sourceNote=mode==='consolidado'?'': '<span class="patrimony-classification-source">Fonte: Investidor10</span>';
-  const title=assetClassIconMarkup(key)+'<span>'+escapeHTML(labels[key]||key)+'</span>';
-  return '<div class="panel patrimony-category-card" data-class="'+escapeHTML(key)+'"><div class="panelhead patrimony-category-head"><h2 class="patrimony-category-title">'+title+'</h2>'+filterMarkup+'<span class="mini patrimony-category-meta">'+escapeHTML(meta)+sourceNote+'</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="'+canvasId+'"></canvas></div><div class="patrimony-asset-list">'+(legend||'<div class="empty">Sem dados para exibir.</div>')+'</div></div></div>';
+  const title=`${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span>`;
+  return `<div class="panel patrimony-category-card" data-class="${escapeHTML(key)}"><div class="panelhead patrimony-category-head"><h2 class="patrimony-category-title">${title}</h2>${filterMarkup}<span class="mini patrimony-category-meta">${escapeHTML(meta)}${sourceNote}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend||'<div class="empty">Sem dados para exibir.</div>'}</div></div></div>`;
  }).join('');
 
  classes.forEach(key=>{
