@@ -70,12 +70,12 @@ def test_mobile_patrimony_consolidation_keeps_allocation_bars_on_the_same_row():
     style_end = HTML.index("</style>", style_start)
     patrimony_mobile_css = HTML[style_start:style_end]
 
-    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 145px) minmax(56px, 80px)" in patrimony_mobile_css
-    assert "grid-template-rows: auto !important" in patrimony_mobile_css
+    assert "grid-template-columns: minmax(0, 1fr) auto !important" in patrimony_mobile_css
+    assert "grid-template-rows: auto auto !important" in patrimony_mobile_css
     assert "#allocationList .patrimony-class-row > .bar" in patrimony_mobile_css
-    assert "grid-column: 3 !important" in patrimony_mobile_css
-    assert "grid-row: 1 !important" in patrimony_mobile_css
-    assert "grid-template-rows: auto auto" not in patrimony_mobile_css
+    assert "grid-column: 1 / -1 !important" in patrimony_mobile_css
+    assert "grid-row: 2 !important" in patrimony_mobile_css
+    assert "white-space: nowrap !important" in patrimony_mobile_css
 
 
 
@@ -86,6 +86,6 @@ def test_mobile_patrimony_consolidation_keeps_inline_bar_on_narrow_phones():
     compact_start = patrimony_mobile_css.index("@media (max-width: 360px)")
     compact_css = patrimony_mobile_css[compact_start:]
 
-    assert "minmax(48px, 64px)" in compact_css
-    assert "grid-template-rows: auto !important" not in compact_css
-    assert "grid-template-rows: auto auto" not in compact_css
+    assert "grid-template-columns: minmax(0, 1fr) auto !important" in compact_css
+    assert "column-gap: 6px !important" in compact_css
+    assert "font-size: 10px !important" in compact_css

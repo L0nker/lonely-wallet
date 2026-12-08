@@ -11,32 +11,33 @@ def responsive_style() -> str:
     return HTML[start:end]
 
 
-def test_mobile_patrimony_legend_keeps_name_value_and_bar_on_one_row():
+def test_mobile_patrimony_legend_aligns_name_value_and_full_width_bar():
     css = responsive_style()
     assert "@media (max-width: 760px)" in css
     assert "#allocationList .patrimony-class-row" in css
-    assert "grid-template-columns: minmax(0, 1fr) minmax(0, 145px) minmax(56px, 80px) !important" in css
-    assert "grid-template-rows: auto !important" in css
-    assert "grid-column: 3 !important" in css
-    assert "grid-row: 1 !important" in css
-    assert "grid-template-rows: auto auto" not in css
+    assert "grid-template-columns: minmax(0, 1fr) auto !important" in css
+    assert "grid-template-rows: auto auto !important" in css
+    assert "grid-column: 1 / -1 !important" in css
+    assert "grid-row: 2 !important" in css
+    assert "white-space: nowrap !important" in css
 
 
 def test_patrimony_legend_value_cannot_overlap_name_or_bar():
     css = responsive_style()
     assert "grid-column: 2 !important" in css
     assert "grid-row: 1 !important" in css
-    assert "white-space: normal !important" in css
-    assert "overflow-wrap: anywhere !important" in css
-    assert "max-width: 145px !important" in css
+    assert "white-space: nowrap !important" in css
+    assert "overflow-wrap: normal !important" in css
+    assert "justify-self: end !important" in css
+    assert "max-width: 100% !important" in css
     assert "width: 100% !important" in css
 
 
 def test_very_narrow_mobile_has_a_compact_value_column():
     css = responsive_style()
     narrow = css[css.index("@media (max-width: 360px)"):]
-    assert "minmax(0, 132px)" in narrow
-    assert "max-width: 132px !important" in narrow
+    assert "grid-template-columns: minmax(0, 1fr) auto !important" in narrow
+    assert "column-gap: 6px !important" in narrow
     assert "font-size: 10px !important" in narrow
 
 

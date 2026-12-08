@@ -4158,7 +4158,7 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
 </style>
 
 <style id="v7-0-37-mobile-patrimony-overview-inline-bars">
-/* v7.0.37: no mobile, nome, valor e barra de participação permanecem alinhados na mesma linha. */
+/* No mobile, cada legenda alinha nome e valor na primeira linha e a barra abaixo. */
 @media (max-width: 760px) {
   .patrimony-overview,
   #allocationList {
@@ -4168,13 +4168,13 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
   }
   #allocationList .patrimony-class-row {
     display: grid !important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 145px) minmax(56px, 80px) !important;
-    grid-template-rows: auto !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-rows: auto auto !important;
     align-items: center !important;
-    gap: 7px 8px !important;
+    gap: 6px 10px !important;
     width: 100% !important;
     min-width: 0 !important;
-    padding: 12px 4px !important;
+    padding: 11px 4px !important;
   }
   #allocationList .patrimony-class-name {
     grid-column: 1 !important;
@@ -4210,31 +4210,32 @@ body.light-theme .market-overview-card--currency .market-overview-currency-tile>
     display: block !important;
     justify-self: end !important;
     min-width: 0 !important;
-    max-width: 145px !important;
+    max-width: 100% !important;
     text-align: right !important;
-    white-space: normal !important;
-    overflow-wrap: anywhere !important;
+    white-space: nowrap !important;
+    overflow-wrap: normal !important;
     line-height: 1.3 !important;
     font-size: clamp(10px, 2.8vw, 12px) !important;
   }
   #allocationList .patrimony-class-row > .bar {
-    grid-column: 3 !important;
-    grid-row: 1 !important;
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
     display: block !important;
     width: 100% !important;
     min-width: 0 !important;
     max-width: 100% !important;
+    height: 7px !important;
     margin: 0 !important;
     align-self: center !important;
   }
 }
 @media (max-width: 360px) {
   #allocationList .patrimony-class-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 132px) minmax(48px, 64px) !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
     column-gap: 6px !important;
   }
   #allocationList .patrimony-class-row > strong {
-    max-width: 132px !important;
+    max-width: 100% !important;
     font-size: 10px !important;
   }
 }
