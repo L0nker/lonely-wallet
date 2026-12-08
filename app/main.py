@@ -5480,9 +5480,12 @@ def pluggy_webhook():
         with app.app_context():
             now_text = datetime.now(TZ).isoformat(timespec='seconds')
             cursor = db().execute(
-                '''INSERT OR IGNORE INTO pluggy_webhook_events(
+                '''INSERT INTO pluggy_webhook_events(
                        event_id,item_id,event_type,payload_json,status,received_at
-                   ) VALUES(?,?,?,?, 'queued', ?)''',
+                   ) VALUES(?,?,?,?, 'queued', ?)
+                   ON CONFLICT(event_id) DO UPDATE SET
+                       status='queued',received_at=excluded.received_at,error=''
+                   WHERE pluggy_webhook_events.status='failed''',
                 (event_id, item_id, event_type, json.dumps(payload, ensure_ascii=False), now_text)
             )
             db().commit()
