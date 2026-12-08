@@ -5443,6 +5443,7 @@ def pluggy_webhook():
 
     matched_context = None
     valid_client_signature = False
+    context_lookup_failed = False
     for wallet_context in _all_wallet_contexts():
         context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
         try:
@@ -5464,10 +5465,14 @@ def pluggy_webhook():
                         matched_context = wallet_context
                         break
         except Exception:
+            context_lookup_failed = True
             app.logger.exception('Falha ao validar o contexto da notificação Pluggy.')
         finally:
             ACTIVE_WALLET_CONTEXT.reset(context_token)
 
+    if context_lookup_failed and not matched_context:
+        # Do not acknowledge an authentic event if local storage could not be checked.
+        return jsonify(ok=False, error='Não foi possível localizar a carteira para este webhook.'), 503
     if not valid_client_signature:
         return jsonify(ok=False, error='Assinatura ou Client ID do webhook inválido.'), 401
     if not matched_context:
