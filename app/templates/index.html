@@ -7267,7 +7267,7 @@ function renderPatrimonyDashboard(){
   const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
   const assetColors=getDistinctChartColors(group.length);
   const legend=group.map((item,itemIndex)=>{const value=Number(item.valor_atual||item.investido||0),share=groupTotal?value/groupTotal*100:0;return `<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></b><strong>${brl(value)}</strong><div class="bar"><span style="width:${share}%;background:${assetColors[itemIndex]}"></span></div></div>`}).join('');
-  return `<div class="panel patrimony-category-card"><div class="panelhead"><h2 class="patrimony-category-title">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></h2><span class="mini">${group.length} ativo(s) · ${brl(groupTotal)}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend}</div></div></div>`;
+  return `<div class="panel patrimony-category-card" data-class="${escapeHTML(key)}"><div class="panelhead"><h2 class="patrimony-category-title">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></h2><span class="mini">${group.length} ativo(s) · ${brl(groupTotal)}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend}</div></div></div>`;
  }).join('');
  classes.forEach((key,index)=>{
   const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
@@ -15118,6 +15118,24 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
 }
 .position-category-arrow svg.position-move-icon {
  width:14px!important;height:14px!important;
+}
+</style>
+
+<style id="patrimony-action-fii-donut-expansion">
+/* Ações e FIIs aproveitam melhor a largura disponível, dando mais área ao gráfico. */
+@media (min-width: 761px) {
+  #patrimonyCategoryBreakdown .patrimony-category-card[data-class="acao"] .patrimony-category-content,
+  #patrimonyCategoryBreakdown .patrimony-category-card[data-class="fii"] .patrimony-category-content {
+    grid-template-columns: minmax(340px, 1.3fr) minmax(250px, .9fr) !important;
+    gap: 16px !important;
+  }
+  #patrimonyCategoryBreakdown .patrimony-category-card[data-class="acao"] .patrimony-category-chart,
+  #patrimonyCategoryBreakdown .patrimony-category-card[data-class="fii"] .patrimony-category-chart {
+    width: 100% !important;
+    max-width: none !important;
+    height: clamp(330px, 32vw, 430px) !important;
+    margin: 0 auto !important;
+  }
 }
 </style>
 </body></html>
