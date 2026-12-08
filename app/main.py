@@ -5632,8 +5632,6 @@ def _start_pluggy_local_scheduler():
         PLUGGY_SCHEDULER_THREAD.start()
 
 
-_start_pluggy_local_scheduler()
-
 
 @app.route('/api/integracoes', methods=['GET'])
 def api_integrations_list():
@@ -15500,6 +15498,10 @@ for _wallet_context in _all_wallet_contexts():
         app.logger.exception('Não foi possível recuperar a fila persistente de proventos de uma carteira na inicialização.')
     finally:
         ACTIVE_WALLET_CONTEXT.reset(_context_token)
+
+
+# Start local polling only after all routes, helpers and startup recovery are registered.
+_start_pluggy_local_scheduler()
 
 
 if __name__ == '__main__': app.run(host='0.0.0.0',port=8080)
