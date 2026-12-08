@@ -15246,11 +15246,35 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
 .patrimony-classification-source{color:var(--muted);font-size:10px;font-weight:500}
 @media(max-width:760px){
  .patrimony-overview-head{align-items:flex-start}
- .patrimony-overview-head .patrimony-filter-switch{width:100%;justify-content:flex-start}
+ .patrimony-overview-head .patrimony-filter-switch,
+ .patrimony-category-head .patrimony-filter-switch{
+  display:grid!important;
+  grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  align-items:stretch;
+  justify-content:stretch;
+  gap:3px;
+  width:100%;
+  box-sizing:border-box;
+ }
  .patrimony-category-head{align-items:flex-start}
- .patrimony-category-head .patrimony-filter-switch{order:3;margin-left:0;width:100%;justify-content:flex-start}
+ .patrimony-category-head .patrimony-filter-switch{order:3;margin-left:0}
+ .patrimony-overview-head .patrimony-filter-switch .patrimony-filter-button,
+ .patrimony-category-head .patrimony-filter-switch .patrimony-filter-button{
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-width:0;
+  min-height:36px;
+  box-sizing:border-box;
+  padding:6px 4px!important;
+  font-size:10px!important;
+  line-height:1.2!important;
+  text-align:center;
+  white-space:normal!important;
+  overflow-wrap:anywhere;
+ }
  .patrimony-category-meta{margin-left:auto;white-space:normal;text-align:right}
- .patrimony-filter-button{padding:7px 9px!important;font-size:10px!important}
 }
 
 /* Todas as legendas dos gráficos de rosca do Patrimônio mostram cerca de 15 linhas.

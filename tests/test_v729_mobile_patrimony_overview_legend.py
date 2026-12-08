@@ -56,3 +56,19 @@ def test_mobile_patrimony_class_glyph_is_centered_inside_its_icon_box():
     assert "text-align: center !important" in css
     assert "line-height: 1 !important" in css
 
+def test_mobile_overview_filters_share_three_equal_columns():
+    css = HTML[HTML.index('<style id="patrimony-investidor10-filters">'):HTML.index("</style>", HTML.index('<style id="patrimony-investidor10-filters">'))]
+    assert ".patrimony-overview-head .patrimony-filter-switch," in css
+    assert ".patrimony-category-head .patrimony-filter-switch{" in css
+    assert "grid-template-columns:repeat(3,minmax(0,1fr))!important" in css
+
+
+def test_mobile_overview_and_category_filter_buttons_are_centered_and_wrap_long_labels():
+    css = HTML[HTML.index('<style id="patrimony-investidor10-filters">'):HTML.index("</style>", HTML.index('<style id="patrimony-investidor10-filters">'))]
+    assert ".patrimony-overview-head .patrimony-filter-switch .patrimony-filter-button," in css
+    assert ".patrimony-category-head .patrimony-filter-switch .patrimony-filter-button{" in css
+    assert "justify-content:center" in css
+    assert "text-align:center" in css
+    assert "white-space:normal!important" in css
+    assert "overflow-wrap:anywhere" in css
+    assert "min-height:36px" in css
