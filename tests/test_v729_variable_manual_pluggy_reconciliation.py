@@ -157,7 +157,7 @@ def test_profit_positions_uses_exact_meus_ativos_fields_and_two_color_loss_bucke
 
 
 def test_pluggy_variable_manual_reconciliation_is_called_only_after_real_buy_or_sell_confirmation():
-    importer_start = SOURCE.index('def _pluggy_import_investment_transaction(')\n    importer_end = SOURCE.index('\\n\\ndef ', importer_start + 1)\n    importer = SOURCE[importer_start:importer_end]
+    importer_start = SOURCE.index('def _pluggy_import_investment_transaction(')\n    importer_end = SOURCE.index('\n\ndef ', importer_start + 1)\n    importer = SOURCE[importer_start:importer_end]
     assert "if movement_type in ('BUY', 'SELL') and ticker and trade_date and qty > 0:" in importer
     assert '_pluggy_reconcile_variable_manual_operation(' in importer
     helper = SOURCE[SOURCE.index('def _pluggy_reconcile_variable_manual_operation('):SOURCE.index('def _pluggy_import_investment_transaction(')]
