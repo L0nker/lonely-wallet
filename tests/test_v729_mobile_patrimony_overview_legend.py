@@ -92,3 +92,18 @@ def test_mobile_overview_class_icon_is_not_overridden_by_label_truncation_rule()
     assert "#allocationList .patrimony-class-name .patrimony-class-icon" in css
     assert "#allocationList .patrimony-class-name > span:not(.asset-inline-label):not(.patrimony-class-icon)" in css
 
+def test_mobile_overview_filter_host_uses_full_width_with_symmetric_margins():
+    css = HTML[HTML.index('<style id="patrimony-investidor10-filters">'):HTML.index("</style>", HTML.index('<style id="patrimony-investidor10-filters">'))]
+    assert ".patrimony-overview-head .patrimony-overview-filter-host{" in css
+    assert "flex:0 0 100%!important" in css
+    assert "width:100%!important" in css
+    assert "max-width:100%!important" in css
+
+
+def test_mobile_legend_scroll_chains_to_the_page_at_scroll_boundary():
+    css = HTML[HTML.index('<style id="patrimony-investidor10-filters">'):HTML.index("</style>", HTML.index('<style id="patrimony-investidor10-filters">'))]
+    assert "@media(max-width:760px)" in css
+    assert "overscroll-behavior-y:auto!important" in css
+    assert "-webkit-overflow-scrolling:touch" in css
+    assert "touch-action:pan-y" in css
+

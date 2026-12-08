@@ -15246,6 +15246,14 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
 .patrimony-classification-source{color:var(--muted);font-size:10px;font-weight:500}
 @media(max-width:760px){
  .patrimony-overview-head{align-items:flex-start}
+ .patrimony-overview-head .patrimony-overview-filter-host{
+  display:block!important;
+  flex:0 0 100%!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  box-sizing:border-box!important;
+ }
  .patrimony-overview-head .patrimony-filter-switch,
  .patrimony-category-head .patrimony-filter-switch{
   display:grid!important;
@@ -15294,6 +15302,15 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  width:0!important;
  height:0!important;
  background:transparent!important;
+}
+/* No celular, ao atingir o início/fim da legenda, o gesto continua na página. */
+@media(max-width:760px){
+ #allocationList,
+ #patrimonyCategoryBreakdown .patrimony-category-card .patrimony-asset-list{
+  overscroll-behavior-y:auto!important;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+ }
 }
 </style>
 </body></html>
