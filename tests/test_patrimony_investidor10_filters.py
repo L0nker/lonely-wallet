@@ -103,6 +103,17 @@ class Investidor10PatrimonyClassificationTests(unittest.TestCase):
         self.assertIn("patrimonyCapitalizedLabel(labelFor(item))", HTML)
         self.assertIn("Seguradoras", MARKET)
 
+    def test_patrimony_overview_legend_has_hidden_scrollbar_for_long_asset_lists(self):
+        style_start = HTML.index('<style id="patrimony-investidor10-filters">')
+        style_end = HTML.index("</style>", style_start)
+        styles = HTML[style_start:style_end]
+        self.assertIn("#allocationList{", styles)
+        self.assertIn("max-height:585px!important", styles)
+        self.assertIn("overflow-y:auto!important", styles)
+        self.assertIn("scrollbar-width:none!important", styles)
+        self.assertIn("#allocationList::-webkit-scrollbar", styles)
+        self.assertIn("display:none!important", styles)
+
 
 if __name__ == "__main__":
     unittest.main()

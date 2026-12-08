@@ -15217,5 +15217,21 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  .patrimony-category-meta{margin-left:auto;white-space:normal;text-align:right}
  .patrimony-filter-button{padding:7px 9px!important;font-size:10px!important}
 }
+
+/* A legenda da consolidação mantém 15 linhas visíveis e rolagem sem trilho aparente. */
+#allocationList{
+ max-height:585px!important;
+ overflow-y:auto!important;
+ overflow-x:hidden!important;
+ scrollbar-width:none!important;
+ -ms-overflow-style:none!important;
+ overscroll-behavior:contain;
+}
+#allocationList::-webkit-scrollbar{
+ display:none!important;
+ width:0!important;
+ height:0!important;
+ background:transparent!important;
+}
 </style>
 </body></html>
