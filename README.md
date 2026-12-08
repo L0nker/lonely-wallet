@@ -589,7 +589,7 @@ A frequência fica gravada no SQLite e é executada no servidor; não depende de
 A integração do Lonely Wallet usa **webhooks como gatilho de sincronização**, sem polling periódico da API:
 
 1. **Instituição financeira → Pluggy:** o banco ou a corretora precisa disponibilizar os dados e a Pluggy precisa concluir a atualização do Item. A Pluggy informa que transações de conectores Open Finance regulados podem levar até **24 horas** para ficarem disponíveis, conforme a instituição e o conector ([FAQ oficial](https://v2.docs.pluggy.ai/pt/docs/get-started/faq)).
-2. **Pluggy → Lonely Wallet:** ao concluir a atualização, a Pluggy envia o evento `item/updated` para o endpoint HTTPS configurado. O Lonely Wallet valida a assinatura, registra o `eventId` e coloca a carteira correspondente na fila de sincronização.
+2. **Pluggy → Lonely Wallet:** ao concluir a atualização, a Pluggy envia o evento `item/updated` para o endpoint HTTPS configurado. O aplicativo valida a assinatura, registra o `eventId` e coloca a carteira correspondente na fila de sincronização.
 3. **Importação:** o worker consulta novamente investimentos e movimentações do Item, importa compras, vendas e proventos e usa os IDs externos já registrados para evitar duplicidades. O mesmo `eventId` não é processado duas vezes.
 
 **Configuração obrigatória do webhook**
