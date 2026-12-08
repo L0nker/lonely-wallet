@@ -3381,7 +3381,7 @@ prepare_registered_wallet_databases()
 
 @app.before_request
 def require_user_authentication():
-    if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and not _origin_is_same_host():
+    if request.endpoint != 'pluggy_webhook' and request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and not _origin_is_same_host():
         return jsonify(ok=False, error='Origem da requisição não autorizada.'), 403
     public_endpoints = {'auth_status', 'auth_setup', 'auth_login', 'health', 'static', 'pluggy_webhook'}
     if request.endpoint in public_endpoints or request.path.startswith('/static/'):
