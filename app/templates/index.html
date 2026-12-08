@@ -7273,10 +7273,14 @@ function patrimonyValue(item){
  const value=Number(item?.valor_atual||item?.investido||0);
  return Number.isFinite(value)&&value>0?value:0;
 }
+function patrimonyCapitalizedLabel(value){
+ const label=String(value||'Não classificado').trim()||'Não classificado';
+ return label.charAt(0).toLocaleUpperCase('pt-BR')+label.slice(1);
+}
 function patrimonyAggregate(items,labelFor){
  const groups=new Map();
  items.forEach(item=>{
-  const label=String(labelFor(item)||'Não classificado').trim()||'Não classificado';
+  const label=patrimonyCapitalizedLabel(labelFor(item));
   if(!groups.has(label))groups.set(label,{label,value:0,items:[],tipo:item.tipo||'outros'});
   const group=groups.get(label);
   group.value+=patrimonyValue(item);

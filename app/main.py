@@ -1972,6 +1972,16 @@ def init_db():
       PRIMARY KEY(tipo,ticker)
     );
     CREATE INDEX IF NOT EXISTS idx_favorite_market_cache_updated ON favorite_market_cache(updated_at);
+    CREATE TABLE IF NOT EXISTS patrimony_classification_cache (
+      ticker TEXT NOT NULL,
+      tipo TEXT NOT NULL,
+      payload_json TEXT NOT NULL DEFAULT '{}',
+      status TEXT NOT NULL DEFAULT 'unclassified',
+      checked_at REAL NOT NULL,
+      PRIMARY KEY(tipo,ticker)
+    );
+    CREATE INDEX IF NOT EXISTS idx_patrimony_classification_cache_checked
+      ON patrimony_classification_cache(checked_at);
     CREATE TABLE IF NOT EXISTS wallet_snapshot_cache (
       cache_key TEXT PRIMARY KEY,
       payload_json TEXT NOT NULL,
@@ -8666,56 +8676,147 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
     return jsonify(itens=itens,resumo={'investido':round(invested,2),'atual':round(actual,2),'lucro':round(actual-invested,2),'lucro_pct':round((actual/invested-1)*100,2) if invested else 0,'proventos':round(received,2),'ativos':len(itens)},alocacao=allocation)
 
 
+def _patrimony_classification_cache_read(connection, ticker, kind):
+    row = connection.execute(
+        'SELECT payload_json,status FROM patrimony_classification_cache WHERE ticker=? AND tipo=?',
+        (str(ticker).upper(), str(kind).lower())
+    ).fetchone()
+    if not row:
+        return None
+    try:
+        payload = json.loads(row[0] or '{}')
+    except (TypeError, ValueError):
+        payload = {}
+    return {
+        'payload': payload if isinstance(payload, dict) else {},
+        'status': str(row[1] or 'unclassified'),
+    }
+
+
+def _patrimony_classification_cache_write(connection, ticker, kind, payload, status):
+    connection.execute(
+        '''INSERT INTO patrimony_classification_cache(ticker,tipo,payload_json,status,checked_at)
+           VALUES(?,?,?,?,?)
+           ON CONFLICT(tipo,ticker) DO UPDATE SET
+             payload_json=excluded.payload_json,
+             status=excluded.status,
+             checked_at=excluded.checked_at''',
+        (
+            str(ticker).upper(), str(kind).lower(),
+            json.dumps(payload if isinstance(payload, dict) else {}, ensure_ascii=False, separators=(',', ':')),
+            str(status or 'unclassified'), time.time(),
+        )
+    )
+    connection.commit()
+
+
 @app.route('/api/patrimonio/classificacoes')
 def patrimonio_classificacoes():
-    """Return cached public Investidor10 classifications for the selected portfolio."""
+    """Use the wallet's persistent cache; query Investidor10 only for newly added assets."""
     portfolio_response = carteira(use_cached_quotes=True)
     portfolio = portfolio_response.get_json(silent=True) if hasattr(portfolio_response, 'get_json') else {}
-    items = (portfolio or {}).get('itens') or []
-    headers = {
-        'User-Agent': USER_AGENT,
-        'Accept': 'text/html,application/xhtml+xml',
-        'Accept-Language': 'pt-BR,pt;q=0.9',
-    }
-    classifications = {}
-    unavailable = []
-    for item in items:
+    portfolio_items = (portfolio or {}).get('itens') or []
+    eligible = []
+    seen = set()
+    for item in portfolio_items:
         kind = str(item.get('tipo') or '').strip().lower()
-        if kind not in ('acao', 'fii'):
-            continue
         ticker = str(item.get('ticker') or '').strip().upper()
-        if not re.fullmatch(r'[A-Z0-9.\\-]{2,16}', ticker):
+        if kind not in ('acao', 'fii') or not re.fullmatch(r'[A-Z0-9.-]{2,16}', ticker):
             continue
-        category_path = 'acoes' if kind == 'acao' else 'fiis'
-        url = f'https://investidor10.com.br/{category_path}/{ticker}/'
-        try:
-            response = _provider_get(
-                'investidor10', url, headers=headers, timeout=20,
-                cache_ttl=12 * 3600, stale_ttl=30 * 86400
-            )
-            if int(getattr(response, 'status_code', 0) or 0) != 200:
-                unavailable.append(ticker)
+        key = (kind, ticker)
+        if key in seen:
+            continue
+        seen.add(key)
+        eligible.append((kind, ticker))
+
+    connection = None
+    try:
+        connection = _api_cache_connection()
+        cached_by_key = {}
+        missing_assets = []
+        temporarily_unavailable = []
+        classifications = {}
+        unavailable = []
+
+        # First pass is SQLite-only. Existing assets are never re-requested on F5.
+        for kind, ticker in eligible:
+            cached = _patrimony_classification_cache_read(connection, ticker, kind)
+            if cached is None:
+                missing_assets.append((kind, ticker))
                 continue
-            parsed = parse_investidor10_patrimony_classification(
-                response.text or '', kind, ticker=ticker
-            )
-            if parsed:
-                parsed['desatualizado'] = response.headers.get('X-LonelyWallet-Cache') == 'stale'
-                classifications[ticker] = parsed
+            cached_by_key[(kind, ticker)] = cached
+            if cached['payload']:
+                classifications[ticker] = cached['payload']
             else:
                 unavailable.append(ticker)
-        except (requests.RequestException, ValueError, TypeError) as exc:
-            app.logger.info(
-                'Classificação pública do Investidor10 indisponível para %s: %s',
-                ticker, safe_error_text(exc, 120)
+                if cached['status'] == 'unavailable':
+                    temporarily_unavailable.append((kind, ticker))
+
+        # A new asset is the only automatic cache invalidation signal.
+        # On that event, retry prior transport failures once; a normal page reload
+        # does not trigger any request to Investidor10.
+        fetch_targets = list(missing_assets)
+        if missing_assets:
+            fetch_targets.extend(
+                item for item in temporarily_unavailable if item not in fetch_targets
             )
-            unavailable.append(ticker)
-    return jsonify(
-        ok=True,
-        fonte='Investidor10',
-        classificacoes=classifications,
-        nao_classificados=unavailable,
-    )
+
+        headers = {
+            'User-Agent': USER_AGENT,
+            'Accept': 'text/html,application/xhtml+xml',
+            'Accept-Language': 'pt-BR,pt;q=0.9',
+        }
+        consulted = 0
+        for kind, ticker in fetch_targets:
+            consulted += 1
+            category_path = 'acoes' if kind == 'acao' else 'fiis'
+            url = f'https://investidor10.com.br/{category_path}/{ticker}/'
+            try:
+                response = _provider_get(
+                    'investidor10', url, headers=headers, timeout=20,
+                    cache_ttl=12 * 3600, stale_ttl=30 * 86400
+                )
+                if int(getattr(response, 'status_code', 0) or 0) != 200:
+                    _patrimony_classification_cache_write(connection, ticker, kind, {}, 'unavailable')
+                    if ticker not in unavailable:
+                        unavailable.append(ticker)
+                    continue
+                parsed = parse_investidor10_patrimony_classification(
+                    response.text or '', kind, ticker=ticker
+                )
+                if parsed:
+                    parsed['desatualizado'] = response.headers.get('X-LonelyWallet-Cache') == 'stale'
+                    classifications[ticker] = parsed
+                    _patrimony_classification_cache_write(connection, ticker, kind, parsed, 'ready')
+                    if ticker in unavailable:
+                        unavailable.remove(ticker)
+                else:
+                    _patrimony_classification_cache_write(connection, ticker, kind, {}, 'unclassified')
+                    if ticker not in unavailable:
+                        unavailable.append(ticker)
+            except (requests.RequestException, ValueError, TypeError) as exc:
+                app.logger.info(
+                    'Classificação pública do Investidor10 indisponível para %s: %s',
+                    ticker, safe_error_text(exc, 120)
+                )
+                _patrimony_classification_cache_write(connection, ticker, kind, {}, 'unavailable')
+                if ticker not in unavailable:
+                    unavailable.append(ticker)
+
+        return jsonify(
+            ok=True,
+            fonte='Investidor10',
+            classificacoes=classifications,
+            nao_classificados=unavailable,
+            ativos_consultados=consulted,
+            cache_persistente=True,
+        )
+    except sqlite3.Error as exc:
+        app.logger.exception('Não foi possível acessar o cache persistente das classificações do Patrimônio.')
+        return jsonify(ok=False, error='Não foi possível acessar o cache local das classificações.'), 503
+    finally:
+        if connection is not None:
+            connection.close()
 
 
 def position_quantity_on_date_details(ticker, reference_date):

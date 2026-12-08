@@ -660,12 +660,20 @@ def parse_investidor10_asset_rankings(html, tipo):
     return result
 
 
-def parse_investidor10_patrimony_classification(html, kind, ticker=''):
-    """Read public Investidor10 sector/segment labels for a stock or FII page.
+def _normalize_investidor10_classification_label(value, field=''):
+    """Normalize public category labels without title-casing every word."""
+    label = ' '.join(str(value or '').replace('\xa0', ' ').split()).strip()
+    if not label:
+        return ''
+    normalized = re.sub(r'\s+', ' ', label).casefold()
+    normalized = re.sub(r'[^a-z0-9 ]+', '', normalized)
+    if 'seguradoras clientes segurados da bb seguros' in normalized:
+        return 'Seguradoras'
+    return label[:1].upper() + label[1:]
 
-    The parser deliberately reads only the asset's information block and does
-    not substitute exchange/provider metadata when Investidor10 omits a field.
-    """
+
+def parse_investidor10_patrimony_classification(html, kind, ticker=''):
+    """Read public Investidor10 sector/segment labels for a stock or FII page."""
     kind = str(kind or '').strip().lower()
     if kind not in ('acao', 'fii'):
         return {}
@@ -714,6 +722,8 @@ def parse_investidor10_patrimony_classification(html, kind, ticker=''):
         if len(segment) > 120:
             segment = segment[:120].rsplit(' ', 1)[0].strip()
         result = {}
+        sector = _normalize_investidor10_classification_label(sector, 'setor')
+        segment = _normalize_investidor10_classification_label(segment, 'segmento')
         if sector and len(sector) <= 120:
             result['setor'] = sector
         if segment and len(segment) <= 120:
@@ -740,6 +750,8 @@ def parse_investidor10_patrimony_classification(html, kind, ticker=''):
         segment = re.sub(r'^[\s?:|]+|[\s?:|]+$', '', match.group('segmento')).strip()
         fund_type = re.sub(r'^[\s?:|]+|[\s?:|]+$', '', match.group('tipo')).strip()
         result = {}
+        segment = _normalize_investidor10_classification_label(segment, 'segmento')
+        fund_type = _normalize_investidor10_classification_label(fund_type, 'tipo_fundo')
         if segment and len(segment) <= 120:
             result['segmento'] = segment
         if fund_type and len(fund_type) <= 80:
