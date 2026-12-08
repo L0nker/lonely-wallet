@@ -45,9 +45,11 @@ class V716IncrementalLoadingAndLayoutTests(unittest.TestCase):
         self.assertIn("dashboardBootReady||!dashboardBootLoaderVisible", HTML)
         self.assertIn("/api/runtime", HTML)
         self.assertIn("localStorage.setItem(DASHBOARD_BOOT_STORAGE_KEY,dashboardRuntimeBootId)", HTML)
-        self.assertIn("schedulePluggySyncAfterDashboardIdle();", HTML)
+        self.assertNotIn("schedulePluggySyncAfterDashboardIdle();", HTML)
         self.assertIn("dashboardFullRefreshInFlight||Boolean(dashboardFullRetryTimer)", HTML)
-        self.assertNotIn("refresh();loadDistribution();autoSyncPluggyOnPageLoad();", HTML)
+        self.assertNotIn("autoSyncPluggyOnPageLoad", HTML)
+        self.assertIn("async function savePluggyWebhookSecret()", HTML)
+        self.assertIn("/api/pluggy/webhook", HTML)
 
     def test_runtime_endpoint_returns_process_boot_identifier(self):
         self.assertIn("@app.route('/api/runtime')", MAIN)
