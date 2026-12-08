@@ -67,3 +67,32 @@ def test_existing_patrimony_logo_and_chart_factory_paths_remain_covered():
     assert "assetClassIconMarkup(key)" in renderer
     assert "chart('patrimonyChart','doughnut'" in renderer
     assert "chart(canvasId,'doughnut'" in HTML
+
+
+def test_all_patrimony_doughnuts_use_the_actions_and_fiis_size():
+    styles = block_after(HTML, '<style id="v7-0-38-patrimony-large-donuts-and-filters">', "</style>")
+    assert ".patrimony-overview-chart{height:410px" in styles
+    assert ".patrimony-category-chart{height:410px;max-width:none" in styles
+    assert ".patrimony-category-chart{height:360px}" in styles
+    assert ".patrimony-category-chart{height:295px}" in styles
+    assert ".patrimony-overview-chart{height:295px}" in styles
+
+
+def test_patrimony_overview_legend_uses_the_same_scroll_behavior_as_category_legends():
+    styles = block_after(HTML, '<style id="v7-0-38-patrimony-large-donuts-and-filters">', "</style>")
+    assert ".patrimony-overview-list{display:grid;gap:0;min-width:0;max-height:440px;overflow:auto" in styles
+    assert ".patrimony-asset-list{display:grid;gap:0;min-width:0;max-height:440px;overflow:auto" in styles
+    assert "overscroll-behavior:contain" in styles
+    assert "scrollbar-width:thin" in styles
+
+
+def test_fii_types_and_segments_are_normalized_to_portuguese_labels():
+    helpers = block_after(HTML, "function patrimonyClassificationKey(value)", "function patrimonyClassification(item)")
+    for label in ("Fundo de Tijolo", "Fundo de Papel", "Híbrido",
+                  "Títulos e Valores Mobiliários", "Logístico / Indústria / Galpões",
+                  "Shoppings / Varejo"):
+        assert label in helpers
+    assert "patrimonyFiiTypeLabel(fundType)" in HTML
+    assert "patrimonyFiiSegmentLabel(segment)" in HTML
+    assert "stocks:'Ações Internacionais'" in HTML
+    assert "reit:'Fundos Imobiliários Internacionais'" in HTML
