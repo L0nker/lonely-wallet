@@ -6694,7 +6694,7 @@ function renderProventosDashboard(){
  const history=document.getElementById('provMonthlyRows');
  if(history)history.innerHTML=years.length?visibleYears.map(year=>{const vals=byYear[year],sum=vals.reduce((a,b)=>a+b,0);return `<tr><td class="ticker">${year}</td>${vals.map(v=>`<td>${brl(v)}</td>`).join('')}<td class="green">${brl(sum)}</td></tr>`}).join(''):`<tr><td colspan="14" class="empty">Nenhum provento encontrado para os filtros selecionados.</td></tr>`;
  const historyPagination=document.getElementById('provMonthlyHistoryPagination');
- if(historyPagination)historyPagination.innerHTML=years.length?myProvPaginationMarkup(historyPages,provHistoryPage,page=>'setProvHistoryPage('+page+')',true):'';
+ if(historyPagination)historyPagination.innerHTML=years.length?myProvPaginationMarkup(historyPages,provHistoryPage,page=>'setProvHistoryPage('+page+')'):'';
  const myRows=filterMyProvents(rows,eventType);
  const myTotal=myRows.reduce((sum,x)=>sum+Number(x.valor_total||0),0);
  const myTotalEl=document.getElementById('myProvTotal');if(myTotalEl)myTotalEl.textContent=`Total ${brl(myTotal)}`;
@@ -7243,7 +7243,7 @@ function renderLaunchConsolidation(){
  const visibleKeys=orderedKeys.slice((launchConsolidationPage-1)*LAUNCH_CONSOLIDATION_PAGE_SIZE,launchConsolidationPage*LAUNCH_CONSOLIDATION_PAGE_SIZE);
  if(tbody)tbody.innerHTML=keys.length?visibleKeys.map(k=>`<tr><td>${fmt(k)}</td><td class="green">${brl(buckets[k].compras)}</td><td class="red">${brl(buckets[k].vendas)}</td><td class="${buckets[k].compras-buckets[k].vendas>=0?'green':'red'}">${brl(buckets[k].compras-buckets[k].vendas)}</td></tr>`).join(''):rowEmpty(4,'Não há lançamentos executados no período selecionado.');
  const pagination=document.getElementById('launchConsolidationPagination');
- if(pagination)pagination.innerHTML=orderedKeys.length?myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')',true):'';
+ if(pagination)pagination.innerHTML=orderedKeys.length?myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')'):'';
 }
 function renderPatrimonyDashboard(){
  const items=(state.itens||[]).filter(item=>String(item.ticker||'').trim());
@@ -7604,8 +7604,8 @@ function operationGroupPagination(key,totalPages,currentPage){
  return standardTablePagination('operation-group-pagination',`Paginação dos lançamentos de ${labels[key]||key}`,totalPages,currentPage,page=>`setOperationGroupPage(${jsArg(encoded)},${page})`);
 }
 function rowsCountLabel(totalPages,currentPage){return `Página ${currentPage} de ${totalPages}`;}
-function myProvPaginationMarkup(totalPages,currentPage,actionForPage,alwaysShow=false){
- if(totalPages<=1&&!alwaysShow)return '';
+function myProvPaginationMarkup(totalPages,currentPage,actionForPage){
+ if(totalPages<=1)return '';
  let pages=[];
  if(totalPages<=7)pages=Array.from({length:totalPages},(_,i)=>i+1);
  else if(currentPage<=4)pages=[1,2,3,4,5,'…',totalPages];
