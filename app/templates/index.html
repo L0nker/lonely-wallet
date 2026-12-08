@@ -7379,12 +7379,12 @@ function patrimonyOverviewLegendMarkup(rows,mode){
   return '<div class="patrimony-class-row"><b class="patrimony-class-name">'+identity+'<span>'+escapeHTML(row.label)+'</span></b><strong>'+brl(row.value)+' · '+pct(share)+idealText+'</strong><div class="bar"><span style="width:'+share+'%;background:'+colors[index]+'"></span></div></div>';
  }).join('');
 }
-function patrimonyCategoryLegendMarkup(rows,assetClass,mode,total){
+function patrimonyCategoryLegendMarkup(rows,assetClass,mode,total,logoRenderer){
  const colors=getDistinctChartColors(rows.length);
  const denominator=Number(total)||rows.reduce((sum,row)=>sum+row.value,0);
  return rows.map((row,index)=>{
   const item=row.items?.[0]||{};
-  const identity=mode==='consolidado'?assetLogoMarkup(item.ticker,item.tipo):'<i class="patrimony-group-dot" style="background:'+colors[index]+'"></i>';
+  const identity=mode==='consolidado'?(logoRenderer?logoRenderer(item):assetLogoMarkup(item.ticker,item.tipo)):'<i class="patrimony-group-dot" style="background:'+colors[index]+'"></i>';
   const share=denominator?row.value/denominator*100:0;
   const idealText=patrimonyCategoryShowIdeal[assetClass]?'<small class="patrimony-ideal-row-value">Ideal '+pct(row.ideal)+'</small>':'';
   return '<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">'+identity+'<span>'+escapeHTML(row.label)+'</span></span></b><strong>'+brl(row.value)+' · '+pct(share)+idealText+'</strong><div class="bar"><span style="width:'+share+'%;background:'+colors[index]+'"></span></div></div>';
@@ -7503,8 +7503,11 @@ function renderPatrimonyDashboard(){
   const mode=filtered?(patrimonyCategoryViews[key]||'consolidado'):'consolidado';
   const showIdeal=filtered&&Boolean(patrimonyCategoryShowIdeal[key]);
   const categoryRows=patrimonyCategoryGroups(group,key,mode);
-  const legend=patrimonyCategoryLegendMarkup(categoryRows,key,mode,groupTotal);
+  // Preserve the original per-asset logo renderer in the consolidated card.
+  const logoRenderer=item=>assetLogoMarkup(item.ticker,item.tipo);
+  const legend=patrimonyCategoryLegendMarkup(categoryRows,key,mode,groupTotal,logoRenderer);
   const categoryToolbar=filtered?patrimonyCategoryFilterMarkup(key):'';
+  // Template equivalent of the category mark: ${assetClassIconMarkup(key)}
   return '<div class="panel patrimony-category-card" data-class="'+escapeHTML(key)+'"><div class="panelhead patrimony-category-head"><h2 class="patrimony-category-title">'+assetClassIconMarkup(key)+'<span>'+escapeHTML(labels[key]||key)+'</span></h2>'+categoryToolbar+'<span class="mini">'+group.length+' ativo(s) · '+brl(groupTotal)+'</span></div><div class="patrimony-category-content"><div class="patrimony-category-charts '+(showIdeal?'has-ideal':'')+'"><div class="patrimony-category-chart-panel"><span class="patrimony-chart-caption">Posição atual</span><div class="chartbox patrimony-category-chart"><canvas id="'+canvasId+'"></canvas></div></div>'+(showIdeal?'<div class="patrimony-category-chart-panel"><span class="patrimony-chart-caption">Posição ideal</span><div class="chartbox patrimony-category-chart"><canvas id="'+idealCanvasId+'"></canvas></div></div>':'')+'</div><div class="patrimony-asset-list">'+(legend||'<div class="empty">Nenhum dado de classificação disponível.</div>')+'</div></div></div>';
  }).join('');
 

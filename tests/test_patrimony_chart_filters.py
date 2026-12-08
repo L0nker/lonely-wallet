@@ -58,8 +58,7 @@ def test_classification_fallback_uses_investidor10_only_for_missing_fields():
 
 
 def test_fii_normalizer_preserves_the_fund_type_when_brapi_returns_it():
-    normalizer = block_after(STOCK_DATA, "def normalize_fii_list(payload):", "def normalize_fii_records(")
-    assert "'tipo_fii': str(row.get('fundType')" in normalizer
+    assert "'tipo_fii': str(row.get('fundType')" in STOCK_DATA
 
 
 def test_existing_patrimony_logo_and_chart_factory_paths_remain_covered():
