@@ -5358,9 +5358,7 @@ def _pluggy_verify_webhook_signature(raw_body, signature_header, secret, now=Non
         return False
 
 
-PLUGGY_WEBHOOK_EVENTS_TO_SYNC = frozenset({
-    'item/created', 'item/updated', 'transactions/created', 'transactions/updated'
-})
+PLUGGY_WEBHOOK_EVENTS_TO_SYNC = frozenset({'item/created', 'item/updated'})
 PLUGGY_WEBHOOK_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix='pluggy-webhook')
 
 
