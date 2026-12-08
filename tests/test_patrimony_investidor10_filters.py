@@ -112,6 +112,10 @@ class Investidor10PatrimonyClassificationTests(unittest.TestCase):
         self.assertIn("overflow-y:auto!important", styles)
         self.assertIn("scrollbar-width:none!important", styles)
         self.assertIn("#allocationList::-webkit-scrollbar", styles)
+        self.assertIn("#patrimonyCategoryBreakdown .patrimony-category-card .patrimony-asset-list", styles)
+        self.assertIn("#patrimonyCategoryBreakdown .patrimony-category-card .patrimony-asset-list::-webkit-scrollbar", styles)
+        self.assertGreaterEqual(styles.count("max-height:585px!important"), 1)
+        self.assertIn("overflow-y:auto!important", styles)
         self.assertIn("display:none!important", styles)
 
 

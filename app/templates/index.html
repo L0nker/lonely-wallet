@@ -15218,8 +15218,10 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  .patrimony-filter-button{padding:7px 9px!important;font-size:10px!important}
 }
 
-/* A legenda da consolidação mantém 15 linhas visíveis e rolagem sem trilho aparente. */
-#allocationList{
+/* Todas as legendas dos gráficos de rosca do Patrimônio mostram cerca de 15 linhas.
+   O restante permanece acessível por rolagem interna, sem exibir o trilho. */
+#allocationList,
+#patrimonyCategoryBreakdown .patrimony-category-card .patrimony-asset-list{
  max-height:585px!important;
  overflow-y:auto!important;
  overflow-x:hidden!important;
@@ -15227,7 +15229,8 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  -ms-overflow-style:none!important;
  overscroll-behavior:contain;
 }
-#allocationList::-webkit-scrollbar{
+#allocationList::-webkit-scrollbar,
+#patrimonyCategoryBreakdown .patrimony-category-card .patrimony-asset-list::-webkit-scrollbar{
  display:none!important;
  width:0!important;
  height:0!important;
