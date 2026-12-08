@@ -648,6 +648,7 @@ def normalize_fii_list(payload):
             'nav_per_share': finite_number(row.get('navPerShare') if row.get('navPerShare') is not None else row.get('netAssetValuePerShare') if row.get('netAssetValuePerShare') is not None else row.get('nav_per_share')),
             'cotistas': finite_number(row.get('totalInvestors') if row.get('totalInvestors') is not None else row.get('investors') if row.get('investors') is not None else row.get('total_investors') if row.get('total_investors') is not None else row.get('cotistas')),
             'segmento': str(row.get('segmentType') or row.get('segment') or row.get('segmentoAtuacao') or ''),
+            'tipo_fii': str(row.get('fundType') or row.get('fundTypeName') or row.get('type') or row.get('fiiType') or row.get('category') or row.get('subType') or ''),
             'administrador': str(row.get('administratorName') or row.get('administrator') or ''),
             'cnpj': str(row.get('cnpj') or ''),
         })
