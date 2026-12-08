@@ -7530,35 +7530,6 @@ function renderPatrimonyDashboard(){
 }
 
  const items=(state.itens||[]).filter(item=>String(item.ticker||'').trim());
- const byType={};
- items.forEach(item=>{const key=item.tipo||'outros';(byType[key]??=[]).push(item);});
- const classes=Object.keys(byType);
- const classValues=classes.map(k=>byType[k].reduce((s,item)=>s+Number(item.valor_atual||item.investido||0),0));
- const total=classValues.reduce((a,b)=>a+b,0);
- const names=classes.map(k=>labels[k]||k);
- const classColors=getDistinctChartColors(classes.length);
- if(!classes.length){showChartEmptyState('patrimonyChart','Nenhum ativo cadastrado para consolidar o patrimônio.');}
- else chart('patrimonyChart','doughnut',{labels:names,datasets:[{data:classValues,backgroundColor:classColors,borderWidth:0,hoverOffset:4}]},{cutout:'66%',plugins:{legend:{display:false}}});
- const list=document.getElementById('allocationList');
- if(list)list.innerHTML=classes.length?classes.map((key,i)=>{const share=total?classValues[i]/total*100:0;return `<div class="patrimony-class-row"><b class="patrimony-class-name">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></b><strong>${brl(classValues[i])} · ${pct(share)}</strong><div class="bar"><span style="width:${share}%;background:${classColors[i]}"></span></div></div>`}).join(''):'<div class="empty">Sem posições cadastradas.</div>';
- const host=document.getElementById('patrimonyCategoryBreakdown');
- if(!host)return;
- if(!classes.length){host.innerHTML='<div class="empty">Nenhum ativo cadastrado para consolidar o patrimônio.</div>';return;}
- host.innerHTML=classes.map((key,index)=>{
-  const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
-  const groupTotal=group.reduce((s,item)=>s+Number(item.valor_atual||item.investido||0),0);
-  const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
-  const assetColors=getDistinctChartColors(group.length);
-  const legend=group.map((item,itemIndex)=>{const value=Number(item.valor_atual||item.investido||0),share=groupTotal?value/groupTotal*100:0;return `<div class="patrimony-asset-row"><b class="patrimony-asset-name"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<span>${escapeHTML(item.ticker)}</span></span></b><strong>${brl(value)}</strong><div class="bar"><span style="width:${share}%;background:${assetColors[itemIndex]}"></span></div></div>`}).join('');
-  return `<div class="panel patrimony-category-card" data-class="${escapeHTML(key)}"><div class="panelhead"><h2 class="patrimony-category-title">${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span></h2><span class="mini">${group.length} ativo(s) · ${brl(groupTotal)}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend}</div></div></div>`;
- }).join('');
- classes.forEach((key,index)=>{
-  const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));
-  const canvasId='patrimonyClass_'+String(key).replace(/[^a-z0-9]/gi,'_');
-  const assetColors=getDistinctChartColors(group.length);
-  chart(canvasId,'doughnut',{labels:group.map(item=>item.ticker),datasets:[{data:group.map(item=>Number(item.valor_atual||item.investido||0)),backgroundColor:assetColors,borderWidth:0,hoverOffset:4}]},{cutout:'64%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.label}: ${brl(ctx.raw||0)}`}}}});
- });
-}
 let returnPageInitialized=false;
 function getReturnPerformance(){
  const selected=document.getElementById('returnTypeFilter')?.value||'todos';
