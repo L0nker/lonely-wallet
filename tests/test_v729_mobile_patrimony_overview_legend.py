@@ -72,3 +72,12 @@ def test_mobile_overview_and_category_filter_buttons_are_centered_and_wrap_long_
     assert "white-space:normal!important" in css
     assert "overflow-wrap:anywhere" in css
     assert "min-height:36px" in css
+
+
+def test_overview_filter_host_does_not_nest_a_second_switch_container():
+    overview_host = 'id="patrimonyOverviewFilters" class="patrimony-overview-filter-host"'
+    nested_host = 'id="patrimonyOverviewFilters" class="patrimony-filter-switch"'
+    assert overview_host in HTML
+    assert nested_host not in HTML
+    assert 'return \'<div class="patrimony-filter-switch" role="group"' in HTML
+
