@@ -12,7 +12,7 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
-from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_investidor10_asset_rankings
+from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_investidor10_asset_rankings, parse_investidor10_asset_classifications
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
@@ -12105,6 +12105,152 @@ def busca_ativos():
                    mensagem=message)
 
 
+
+
+def _favorite_investidor10_classifications(tipo, ticker):
+    """Fetch missing classification fields from the public Investidor10 asset page."""
+    route = {'acao': 'acoes', 'fii': 'fiis'}.get(str(tipo or '').strip().lower())
+    symbol = str(ticker or '').strip().upper()
+    if not route or not re.fullmatch(r'[A-Z0-9]{4,12}', symbol):
+        return {}, False
+    url = f'https://investidor10.com.br/{route}/{symbol.lower()}/'
+    headers = {
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.7',
+        'Referer': f'https://investidor10.com.br/{route}/',
+    }
+    response = _provider_get(
+        'investidor10', url, headers=headers, timeout=18,
+        cache_ttl=30 * 86400, stale_ttl=90 * 86400,
+    )
+    status = int(getattr(response, 'status_code', 0) or 0)
+    if status < 200 or status >= 300:
+        return {}, False
+    parsed = parse_investidor10_asset_classifications(getattr(response, 'text', '') or '', tipo)
+    stale = str(getattr(response, 'headers', {}).get('X-LonelyWallet-Cache') or '').lower() == 'stale'
+    return parsed, stale
+
+
+@app.route('/api/patrimonio/classificacoes', methods=['POST'])
+def patrimony_asset_classifications_api():
+    """Resolve missing classifications from brapi and then Investidor10."""
+    payload = request.get_json(silent=True) or {}
+    submitted = payload.get('assets') if isinstance(payload, dict) else []
+    if not isinstance(submitted, list):
+        return jsonify(ok=False, erro='Lista de ativos inválida.'), 400
+
+    assets = []
+    seen = set()
+    for raw in submitted[:200]:
+        if not isinstance(raw, dict):
+            continue
+        ticker = str(raw.get('ticker') or '').strip().upper()
+        kind = str(raw.get('tipo') or raw.get('classe') or '').strip().lower()
+        if kind not in ('acao', 'fii') or not re.fullmatch(r'[A-Z0-9]{4,12}', ticker):
+            continue
+        identity = (kind, ticker)
+        if identity in seen:
+            continue
+        seen.add(identity)
+        assets.append({
+            'ticker': ticker,
+            'tipo': kind,
+            'setor': str(raw.get('setor') or raw.get('sector') or '').strip(),
+            'segmento': str(raw.get('segmento') or raw.get('segment') or '').strip(),
+            'tipo_fii': str(raw.get('tipo_fii') or raw.get('fund_type') or raw.get('fundType') or '').strip(),
+        })
+
+    stock_map = {}
+    stocks_need_classification = any(
+        item['tipo'] == 'acao' and (not item['setor'] or not item['segmento'])
+        for item in assets
+    )
+    if stocks_need_classification:
+        rows, _stale, _error = _variable_quote_list('acao', '', 2000)
+        stock_map = {
+            str(row.get('ticker') or '').strip().upper(): row
+            for row in rows if isinstance(row, dict) and row.get('ticker')
+        }
+
+    result = {}
+    for item in assets:
+        ticker = item['ticker']
+        if item['tipo'] == 'acao':
+            row = stock_map.get(ticker, {})
+            if not row and (not item['setor'] or not item['segmento']):
+                exact_rows, _stale, _error = _variable_quote_list('acao', ticker, 10)
+                row = next(
+                    (candidate for candidate in exact_rows
+                     if str(candidate.get('ticker') or '').strip().upper() == ticker),
+                    {},
+                )
+            classification = {
+                'setor': item['setor'] or str(row.get('setor') or ''),
+                'segmento': item['segmento'] or str(
+                    row.get('subsetor') or row.get('segmento') or
+                    row.get('subsector') or row.get('segment') or row.get('industry') or ''
+                ),
+                'tipo_fii': '',
+                'fontes': [],
+            }
+            if row and (row.get('setor') or row.get('subsetor') or row.get('subsector')):
+                classification['fontes'].append('brapi')
+
+            if not classification['setor'] or not classification['segmento']:
+                try:
+                    fallback, stale = _favorite_investidor10_classifications('acao', ticker)
+                    if not classification['setor']:
+                        classification['setor'] = str(fallback.get('setor') or '')
+                    if not classification['segmento']:
+                        classification['segmento'] = str(fallback.get('segmento') or '')
+                    if fallback:
+                        classification['fontes'].append('Investidor10')
+                    classification['desatualizada'] = bool(stale)
+                except Exception as exc:
+                    app.logger.debug(
+                        'Fallback Investidor10 indisponível para %s: %s',
+                        ticker, safe_error_text(exc, 120)
+                    )
+            result['acao:' + ticker] = classification
+            continue
+
+        # /v2/fii/list is filtered by ticker here to avoid assigning another
+        # fund's segment/type when the portfolio contains more than 30 FIIs.
+        fii_rows, _stale, _error = _variable_fii_list(ticker, 5, 'totalInvestors')
+        row = next(
+            (candidate for candidate in fii_rows
+             if str(candidate.get('ticker') or '').strip().upper() == ticker),
+            {},
+        )
+        classification = {
+            'setor': '',
+            'segmento': item['segmento'] or str(row.get('segmento') or row.get('segmentType') or ''),
+            'tipo_fii': item['tipo_fii'] or str(
+                row.get('tipo_fii') or row.get('fundType') or row.get('subtipo') or ''
+            ),
+            'fontes': [],
+        }
+        if row and (row.get('segmento') or row.get('tipo_fii') or row.get('fundType')):
+            classification['fontes'].append('brapi')
+        if not classification['segmento'] or not classification['tipo_fii']:
+            try:
+                fallback, stale = _favorite_investidor10_classifications('fii', ticker)
+                if not classification['segmento']:
+                    classification['segmento'] = str(fallback.get('segmento') or '')
+                if not classification['tipo_fii']:
+                    classification['tipo_fii'] = str(fallback.get('tipo_fii') or '')
+                if fallback:
+                    classification['fontes'].append('Investidor10')
+                classification['desatualizada'] = bool(stale)
+            except Exception as exc:
+                app.logger.debug(
+                    'Fallback Investidor10 indisponível para %s: %s',
+                    ticker, safe_error_text(exc, 120)
+                )
+        result['fii:' + ticker] = classification
+
+    return jsonify(ok=True, itens=result)
 
 
 @app.route('/api/favoritos', methods=['GET', 'POST', 'DELETE'])
