@@ -586,277 +586,27 @@ A frequência fica gravada no SQLite e é executada no servidor; não depende de
 
 ### Importante: a Pluggy não atualiza os dados em tempo real
 
-A atualização dos dados depende de etapas diferentes, que não acontecem necessariamente no mesmo instante:
+A integração do Lonely Wallet usa **webhooks como gatilho de sincronização**, sem polling periódico da API:
 
-1. **Instituição financeira → Pluggy:** o banco ou a corretora precisa disponibilizar os dados e a conexão da Pluggy precisa ser atualizada. A Pluggy informa que novas transações não ficam disponíveis em tempo real; elas só podem ser consultadas depois que a conexão é atualizada. Em conectores Open Finance regulados, novas transações podem levar até **24 horas** para ficarem disponíveis, conforme a documentação da Pluggy ([FAQ oficial](https://v2.docs.pluggy.ai/pt/docs/get-started/faq)).
-2. **Pluggy → Lonely Wallet:** depois que os dados já estiverem disponíveis na Pluggy, o Lonely Wallet precisa consultar a API e importar as informações para o banco local.
+1. **Instituição financeira → Pluggy:** o banco ou a corretora precisa disponibilizar os dados e a Pluggy precisa concluir a atualização do Item. A Pluggy informa que transações de conectores Open Finance regulados podem levar até **24 horas** para ficarem disponíveis, conforme a instituição e o conector ([FAQ oficial](https://v2.docs.pluggy.ai/pt/docs/get-started/faq)).
+2. **Pluggy → Lonely Wallet:** ao concluir a atualização, a Pluggy envia o evento `item/updated` para o endpoint HTTPS configurado. O Lonely Wallet valida a assinatura, registra o `eventId` e coloca a carteira correspondente na fila de sincronização.
+3. **Importação:** o worker consulta novamente investimentos e movimentações do Item, importa compras, vendas e proventos e usa os IDs externos já registrados para evitar duplicidades. O mesmo `eventId` não é processado duas vezes.
 
-**O que o botão “Sincronizar” faz:** consulta novamente os dados que já estão disponíveis na API Pluggy e atualiza a cópia local do Lonely Wallet. A sincronização manual ignora o intervalo mínimo da última consulta local, mas não força uma nova coleta na instituição financeira nem inicia a atualização manual do Item na Pluggy. Na implementação atual, essa rotina lê o Item, os investimentos e suas movimentações pela API; não executa a operação de atualização do Item na Pluggy. Portanto, clicar repetidamente em **Sincronizar tudo** não faz o banco liberar os dados mais rápido.
+**Configuração obrigatória do webhook**
 
-A frequência configurada em **Gerenciar API** (240 minutos por padrão) controla de quanto em quanto tempo o Lonely Wallet consulta novamente a Pluggy. Ela **não** é uma garantia de atualização da instituição nesse mesmo intervalo e não altera a agenda de atualização própria da Pluggy. A atualização de um Item pela Pluggy possui seu próprio processamento e pode passar por estados como `UPDATING` até chegar a `UPDATED` ([ciclo de vida do Item](https://docs.pluggy.ai/pt/docs/connections/item-lifecycle)).
+1. Publique o Lonely Wallet em um endereço HTTPS público, sem redirecionamento, que encaminhe para o container.
+2. No Dashboard da Pluggy, abra **Aplicações → Configurar → Webhooks** e crie uma assinatura para o evento `item/updated`. Para novos Itens, também pode cadastrar `item/created`.
+3. Use a URL pública terminada em `/api/pluggy/webhook`.
+4. No Dashboard da Pluggy, gere o **Signing Secret** da aplicação. Copie o valor completo `whsec_...` e salve-o no cartão Pluggy da página Configurações, no campo **Secret de assinatura do webhook**.
+5. Mantenha o Client ID e o Signing Secret da mesma aplicação. O segredo é armazenado criptografado no cofre de credenciais.
 
-**Quando uma movimentação recente não aparecer:** confira a última atualização e o status da conexão no MeuPluggy/Dashboard da Pluggy; aguarde a instituição e a Pluggy disponibilizarem a movimentação; depois execute **Sincronizar** ou **Sincronizar tudo** no Lonely Wallet. Se a conexão já estiver `UPDATED`, mas os dados continuarem ausentes, verifique o consentimento, a cobertura do conector e os logs do container.
+O endpoint responde rapidamente e processa a sincronização em segundo plano. A fila registra os eventos recebidos, deduplica por `eventId` e recupera eventos pendentes após reinicializações. Notificações sem assinatura válida ou com `clientId` diferente são rejeitadas. O evento é apenas um aviso: o servidor consulta a API Pluggy com as próprias credenciais antes de importar os dados.
 
-### Limpar dados versus remover conexão
+A referência de eventos é a [documentação oficial de Webhooks](https://docs.pluggy.ai/pt/reference/webhooks) e a verificação HMAC segue a [documentação de Segurança do Webhook](https://docs.pluggy.ai/pt/docs/developer-tools/webhook-security). A Pluggy exige URL HTTPS pública, resposta 2xx em até 10 segundos, validação do cabeçalho `X-Pluggy-Signature`, conferência do `clientId` e deduplicação por `eventId`.
 
-- **Limpar dados importados:** remove dados importados vinculados à conexão selecionada, incluindo snapshots, transações e operações que foram criadas exclusivamente por aquela conexão. Operações manuais ou apenas conciliadas com dados existentes são preservadas. A conexão e as credenciais permanecem cadastradas.
-- **Remover:** desativa a conexão no Lonely Wallet. A ação de remoção não equivale ao botão de limpar dados importados.
+**O que muda em relação à sincronização anterior:** não existe mais seletor de intervalo, cronômetro no navegador ou agendador que consulta a Pluggy a cada período fixo. A sincronização ocorre quando chega o evento `item/updated` ou quando o usuário solicita uma sincronização manual. O botão manual continua disponível para conferência imediata dos dados que já estão disponíveis na Pluggy.
 
-Antes de limpar dados ou remover conexões, faça backup. A exclusão de dados importados pode alterar posições, histórico e conciliações.
-
-As credenciais Client ID/Secret são armazenadas criptografadas no servidor. A chave utilizada para criptografia fica no volume persistente; perder essa chave pode impedir a leitura das credenciais já armazenadas.
-
-## Provedores de dados
-
-A lista abaixo descreve o papel dos serviços conforme o catálogo e as chamadas existentes no código do projeto. A presença de um serviço na página não significa cobertura integral de todos os ativos ou endpoints.
-
-| Provedor | Credencial | Utilização/observações |
-|---|---|---|
-| **Pluggy** | Client ID + Client Secret e `itemId` das conexões | Open Finance, posições e movimentações de investimento. A cobertura depende da instituição e do consentimento. |
-| **brapi** | Token opcional conforme plano/uso | Cotações, histórico e eventos de proventos para ativos cobertos. O limite e a cobertura dependem do serviço/plano. |
-| **HG Brasil** | Token | Cotações, dados de mercado e séries históricas conforme o plano e endpoints disponíveis. |
-| **FRED** | API key | Séries macroeconômicas internacionais. Não substitui a cotação de ações brasileiras. |
-| **Dados B3 · Índices históricos** | API key do serviço | Séries de índices como IBOV, IFIX, SMLL e IDIV; serviço independente, não é a API oficial da B3. |
-| **Banco Central · SGS** | Não exige token | Séries oficiais como CDI, Selic e outros indicadores usados em cálculos e comparações. |
-| **IBGE · SIDRA** | Não exige token | Séries estatísticas e indicadores econômicos, incluindo dados de inflação utilizados em comparações. |
-| **Yahoo Finance** | Não exige token | Fonte complementar por endpoints não oficiais; pode mudar, limitar ou bloquear acesso sem aviso. |
-| **Tesouro Transparente** | Não exige token no catálogo | Link para dados públicos do Tesouro Direto. A presença no catálogo não significa que todos os dados sejam usados automaticamente em cada cálculo. |
-| **CVM Dados Abertos** | Não exige token no catálogo | Link para conjuntos públicos de fundos e demonstrações. Não é fonte de cotação em tempo real. |
-| **B3 · APIs oficiais** | Exige contratação/licença e autorização conforme o produto | O cartão apresenta o serviço oficial e sua documentação. A importação de movimentações suportada pelo aplicativo é feita por planilha `.xlsx`, não por login direto na conta B3. |
-
-### Limites, cache e disponibilidade
-
-- Serviços externos podem limitar requisições, alterar endpoints ou ficar indisponíveis.
-- O aplicativo respeita intervalos mínimos internos e mecanismos de espera/repetição quando a resposta do provedor informa pausa (por exemplo, `Retry-After`).
-- Respostas em cache podem ser reutilizadas para reduzir chamadas.
-- Uma credencial válida não garante que todos os tickers, históricos ou eventos estejam cobertos pelo plano contratado.
-- Não cadastre senhas pessoais de serviços externos; utilize apenas chaves de API próprias.
-
-## Configurações do container
-
-O Compose fornecido define os parâmetros abaixo. A maioria dos usuários não precisa alterá-los.
-
-| Variável | Padrão no pacote | Finalidade |
-|---|---|---|
-| `ASSETS_DB_PATH` | `/data/ativos.db` | Banco principal da carteira, operações, proventos e posições. |
-| `TOKEN_DB_PATH` | `/data/tokens.db` | Caminho do cofre de API legado usado pelo primeiro usuário migrado. Para outros usuários, o servidor deriva um `tokens.db` por usuário. Todas as carteiras do mesmo usuário reutilizam o mesmo cofre. |
-| `USER_DB_PATH` | `/data/users.db` | Registro central de usuários, usernames, hashes de PIN, papéis e carteiras associadas. |
-| `DB_PATH` | `/data/carteira.db` | Caminho legado usado na migração inicial para o banco atual, quando aplicável. |
-| `DATA_DIR` | `/data` | Diretório persistente usado pelos scripts do container. |
-| `TZ` | `America/Sao_Paulo` | Fuso horário da aplicação e dos registros. |
-| `BRAPI_TOKEN` | vazio | Token opcional da brapi; pode ser cadastrado pela interface. |
-| `BRAPI_API_KEY` | vazio | Nome alternativo aceito pelo backend para o token brapi. |
-| `BRAPI_MAX_TICKERS_PER_REQUEST` | `1` | Limite de tickers por requisição em chamadas que agrupam símbolos. |
-| `BRAPI_REQUEST_GAP_SECONDS` | `0.35` | Intervalo interno entre requisições brapi, em segundos. |
-| `PLUGGY_REQUEST_GAP_SECONDS` | `1.0` | Intervalo interno entre requisições Pluggy, em segundos. |
-| `API_KEYS_KEY_FILE` | `/data/.api-credentials.key` | Chave Fernet que cifra credenciais de API. |
-| `SESSION_SECRET_FILE` | `/data/.lonely-wallet-session.key` | Chave persistente de assinatura de sessão Flask. |
-| `SESSION_COOKIE_SECURE` | `0` | Quando `1`, marca o cookie de sessão como `Secure`; use somente com acesso HTTPS configurado. |
-| `QUOTE_HISTORY_PATH` | `/data/quotes_last_valid.json` | Arquivo auxiliar de cotações válidas anteriores. |
-| `DASHBOARD_CACHE_PATH` | `SGS_CACHE_PATH` | `/data/sgs_cache.json` | Cache local de séries SGS. |
-
-### Atenção ao HTTPS e cookies
-
-Se a aplicação estiver atrás de um proxy reverso com HTTPS válido, pode-se configurar `SESSION_COOKIE_SECURE=1`. Não habilite essa opção enquanto continuar acessando somente por HTTP, pois o navegador não enviará o cookie marcado como seguro em uma conexão HTTP comum.
-
-## Arquivos e persistência
-
-**Regra de compartilhamento:** tokens de provedores (como brapi, HG Brasil e Client ID/Secret da Pluggy) são compartilhados entre carteiras do mesmo usuário. Já conexões bancárias, `itemId`, contas, posições, investimentos e movimentações Pluggy não são compartilhados entre carteiras. Usuários diferentes nunca compartilham o cofre de tokens.
-
-O volume `/data` é obrigatório para preservar a carteira entre recriações do container.
-
-| Caminho no volume | Conteúdo |
-|---|---|
-| `/data/users.db` | Registro central de usuários, hashes de PIN, papel de administrador e relação de carteiras. |
-| `/data/ativos.db` | Banco da carteira **Padrão** legada: operações, ativos, proventos, lotes B3, snapshots e configurações. |
-| `/data/tokens.db` | Cofre compartilhado de tokens de API do primeiro usuário migrado, preservado no caminho legado. |
-| `/data/users/<user_id>/wallets/<wallet_id>/ativos.db` | Banco financeiro de cada carteira adicional ou de novos usuários. |
-| `/data/users/<user_id>/tokens.db` | Cofre compartilhado de credenciais de API de todas as carteiras daquele usuário; não é compartilhado com outros usuários. |
-| `/data/users/<user_id>/wallets/<wallet_id>/tokens.db` | Arquivo legado de versões anteriores; se existir, suas credenciais são mescladas no cofre do usuário considerando `updated_at`. O arquivo antigo é preservado para recuperação, mas não é mais usado em operação normal. |
-| `/data/cache/<user_id>/<wallet_id>/dashboard_cache.json` | Snapshot de dashboard isolado por usuário e carteira. |
-| `/data/carteira.db` | Banco legado que pode ser usado como origem na migração inicial, se o banco novo ainda não existir. |
-| `/data/.api-credentials.key` | Chave necessária para decifrar credenciais de API armazenadas em `tokens.db`. |
-| `/data/.lonely-wallet-session.key` | Chave de assinatura das sessões Flask. |
-| `/data/quotes_last_valid.json` | Últimas cotações válidas armazenadas localmente. |
-| `/data/sgs_cache.json` | Cache de séries econômicas SGS. |
-| `/data/backups/` | Diretório usado pela aplicação para backups preventivos antes de determinadas exclusões. O script `backup.py` usa `/backup` como destino padrão, mas aceita outro diretório pelo argumento `--destination`. |
-
-A aplicação mantém `/data/users.db` como registro de contas e associa cada conta a até três carteiras. Cada carteira possui seu próprio `ativos.db` e cache de dashboard. Os tokens de API ficam em um `tokens.db` por usuário: a conta principal migrada usa `/data/tokens.db` para preservar credenciais legadas; os demais usuários usam `/data/users/<user_id>/tokens.db`. As conexões bancárias Pluggy (`pluggy_items`, `pluggy_accounts`, `pluggy_investments`, `pluggy_transactions` e `pluggy_investment_transactions`) ficam no `ativos.db` individual de cada carteira. O token Client ID/Secret pode ser reutilizado para conectar outra instituição em outra carteira, mas cada carteira precisa cadastrar seu próprio `itemId`. A carteira padrão do primeiro usuário é uma associação dos bancos existentes para preservar dados; os demais diretórios financeiros são criados vazios. O banco legado `/data/carteira.db` pode ser migrado para `/data/ativos.db` pelo mecanismo de backup do SQLite. Não renomeie, apague ou misture esses arquivos manualmente.
-
-O entrypoint prepara permissões do volume e depois executa a aplicação com usuário sem privilégios (UID/GID `10001`, usuário `app`). A migração de permissões é marcada por `.lonely-wallet-permissions-v1`. Se a preparação do volume falhar, o container deve interromper a inicialização em vez de prosseguir com permissões incertas.
-
-## Backup e restauração
-
-> **Faça backup antes de atualizar, importar grandes lotes, limpar dados Pluggy ou executar exclusões em massa.**
-
-### Backup completo recomendado (no host ZimaOS)
-
-O backup do diretório inteiro preserva `users.db`, todos os bancos de todas as carteiras, chaves ocultas, credenciais, configurações e caches. Execute no host:
-
-```bash
-# Pare o serviço para obter uma cópia consistente de todos os arquivos.
-docker compose stop lonely-wallet
-
-mkdir -p /DATA/Backups
-
-tar -czf "/DATA/Backups/lonely-wallet-data-$(date +%F-%H%M).tar.gz" \
-  -C /DATA/AppData/lonely-wallet data
-
-# Inicie novamente depois de concluir a cópia.
-docker compose start lonely-wallet
-```
-
-Guarde uma segunda cópia em outro dispositivo ou local de armazenamento. Um backup localizado somente no mesmo disco do servidor não protege contra falha física desse disco.
-
-### Backup usando o script incluído
-
-O projeto também inclui `/srv/scripts/backup.py`, que cria cópias consistentes de **todos os bancos SQLite encontrados no volume**, incluindo `users.db`, todos os bancos `ativos.db` das carteiras e o cofre `tokens.db` de cada usuário, por meio da API de backup do SQLite. Cada cópia passa por `PRAGMA integrity_check`; diretórios e arquivos do backup recebem permissões restritas. O destino padrão é `/backup`; monte esse caminho em um volume persistente ou informe outro diretório. As pastas `backups/`, `cache/` e `__pycache__/` não são percorridas como fonte de bancos.
-
-Exemplo dentro do container, gravando no próprio volume de dados:
-
-```bash
-docker exec lonely-wallet python /srv/scripts/backup.py \
-  --destination /data/backups --include-keys
-```
-
-O script, por padrão, não inclui as chaves de criptografia/sessão. A opção `--include-keys` inclui `.api-credentials.key` e `.lonely-wallet-session.key` dentro de uma pasta `secrets/` com permissões restritas. Guarde essa pasta junto do mesmo backup dos bancos, pois todas as carteiras usam a chave Fernet da instalação para decifrar suas credenciais. Como essas chaves dão acesso a dados sensíveis, proteja o backup e não o compartilhe. Prefira também copiar o resultado para outro dispositivo.
-
-### Restauração
-
-1. Pare o container.
-2. Preserve uma cópia do diretório atual antes de substituir qualquer coisa.
-3. Restaure o conteúdo completo do diretório `data` do backup para `/DATA/AppData/lonely-wallet/data`.
-4. Se o backup inclui chaves, restaure as chaves correspondentes junto dos bancos. Não misture um `tokens.db` de uma instalação com a chave de outra.
-5. Inicie o serviço e confira os logs e o healthcheck.
-
-Exemplo de restauração a partir de um arquivo criado pelo comando `tar` acima:
-
-```bash
-docker compose stop lonely-wallet
-
-# Faça uma cópia de segurança do estado atual antes de restaurar.
-mv /DATA/AppData/lonely-wallet/data \
-   "/DATA/AppData/lonely-wallet/data-before-restore-$(date +%F-%H%M)"
-
-mkdir -p /DATA/AppData/lonely-wallet
-
-tar -xzf /DATA/Backups/ARQUIVO-DE-BACKUP.tar.gz \
-  -C /DATA/AppData/lonely-wallet
-
-docker compose start lonely-wallet
-```
-
-O arquivo compactado deve conter a pasta `data/` na raiz do arquivo, conforme o comando de backup apresentado.
-
-### Perda de arquivos de autenticação ou chaves
-
-Se `/data/users.db` for perdido, as contas, usernames, hashes de PIN e associações das carteiras deixam de existir. Restaure-o somente junto do backup completo correspondente. Se `.api-credentials.key` for perdida, as credenciais criptografadas em cada `tokens.db` podem deixar de ser decifráveis. Restaure a chave correta do mesmo backup ou cadastre novamente as credenciais. Não apague esses arquivos para tentar resolver uma falha de login/API.
-
-## Atualização de versão
-
-1. Identifique o diretório do projeto e confirme que o serviço se chama `lonely-wallet`.
-2. Faça um backup completo de `/DATA/AppData/lonely-wallet/data`.
-3. Baixe a nova versão do projeto.
-4. Atualize os arquivos de aplicação/Compose sem substituir nem apagar o diretório persistente `data/`.
-5. No diretório do Compose, execute:
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-6. Confira a inicialização:
-
-   ```bash
-   docker compose logs -f --tail=100 lonely-wallet
-   ```
-
-7. Verifique a saúde:
-
-   ```bash
-   docker inspect --format='{{.State.Health.Status}}' lonely-wallet
-   ```
-
-8. Acesse a interface e confira Resumo, posições, Lançamentos, Proventos e Integrações.
-
-**Não execute `docker compose down -v` como procedimento de atualização.** Não apague o diretório de dados, não recrie os bancos e não remova as chaves de criptografia/sessão.
-
-Se a instalação foi criada por um catálogo de aplicativos, use o mecanismo de atualização do próprio catálogo quando a imagem/versionamento forem publicados por esse canal. O ZIP-fonte não atualiza automaticamente a imagem remota do registry.
-
-## Diagnóstico e solução de problemas
-
-### 1. O container não inicia ou entra em reinicialização
-
-Consulte os logs:
-
-```bash
-docker compose logs --tail=200 lonely-wallet
-```
-
-Confirme se a porta do host está livre e se `/DATA/AppData/lonely-wallet/data` é gravável. Erros de preparação de permissões devem ser corrigidos no volume/host; não ignore o erro nem remova o marcador de migração sem entender o estado dos arquivos.
-
-### 2. A página não abre
-
-Verifique se o container está em execução:
-
-```bash
-docker compose ps
-```
-
-Teste o endpoint local no host:
-
-```bash
-curl -i http://127.0.0.1:8085/api/health
-```
-
-Na rede local, confira o IP do ZimaOS, a porta `8085`, o firewall e o mapeamento `8085:8080`.
-
-### 3. Healthcheck `healthy`, `degraded` ou `unhealthy`
-
-Execute:
-
-```bash
-docker exec lonely-wallet python /srv/scripts/healthcheck.py
-```
-
-Ou consulte:
-
-```bash
-curl -s http://127.0.0.1:8085/api/health
-```
-
-- `healthy`: aplicação e recursos de gráficos verificados.
-- `degraded`: aplicação utilizável, mas Chart.js oficial indisponível/sem integridade válida; o renderer alternativo pode estar ativo.
-- `unhealthy`: aplicação, bancos ou renderizador necessário indisponível. Consulte logs.
-
-O healthcheck do container aceita o modo `degraded` somente quando o renderer alternativo é identificado como disponível.
-
-### 4. O PIN é solicitado novamente
-
-Isso é esperado após reiniciar o processo ou o container, pois as sessões anteriores são invalidadas. Se o PIN estiver ativo, informe-o novamente. Caso o PIN tenha sido perdido, não apague `tokens.db` ou as chaves; isso pode destruir credenciais e configuração de acesso.
-
-### 5. Uma API não retorna dados
-
-Confira:
-
-- se o token/Client ID/Client Secret foi salvo e está ativo;
-- se o plano do provedor permite o endpoint consultado;
-- se o ticker está coberto;
-- se a instituição Pluggy concedeu o consentimento e ainda mantém a conexão válida;
-- se o serviço externo está fora do ar ou limitou requisições.
-
-Use **Testar conexão** quando disponível e consulte os logs do container. Uma chave válida não garante cobertura completa.
-
-### 6. Pluggy não atualiza investimentos
-
-1. Verifique Client ID e Client Secret.
-2. Confira se a conexão MeuPluggy existe e se o `itemId` foi copiado corretamente.
-3. Confira o status, o consentimento e a data da última atualização da conexão no MeuPluggy/Dashboard da Pluggy.
-4. Lembre-se de que o botão **Sincronizar** do Lonely Wallet apenas consulta os dados já disponíveis na Pluggy; ele não força uma nova coleta no banco ou na corretora.
-5. Quando a conexão da Pluggy estiver atualizada e os dados estiverem disponíveis, execute **Sincronizar** na conexão ou **Sincronizar tudo** no Lonely Wallet.
-6. Confira a última sincronização local, a quantidade de investimentos e as movimentações exibidas no cartão.
-7. Se necessário, consulte os logs do container.
-
-Novas transações não são disponibilizadas em tempo real pela Pluggy. Em conectores Open Finance regulados, a própria Pluggy informa que a disponibilização pode levar até 24 horas. Uma conexão pode autenticar corretamente e ainda retornar poucos dados ou nenhum investimento, dependendo do produto, instituição, consentimento, atualização da conexão e histórico disponibilizado. Consulte também a seção [Importante: a Pluggy não atualiza os dados em tempo real](#importante-a-pluggy-não-atualiza-os-dados-em-tempo-real).
+**Limite de disponibilidade:** webhook não faz o banco atualizar mais rápido. Se a instituição ainda não entregou a movimentação à Pluggy, nenhum evento de atualização com esse lançamento será recebido. Acompanhe o status e a última atualização do Item no MeuPluggy/Dashboard da Pluggy.
 
 ### 7. Proventos não aparecem ou não são marcados como recebidos
 
@@ -921,7 +671,7 @@ O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são re
 | `/api/pluggy/state` | GET | Consultar conexões e dados Pluggy. |
 | `/api/pluggy/items` | POST | Cadastrar `itemId`. |
 | `/api/pluggy/sync` | POST | Sincronizar dados Pluggy. |
-| `/api/pluggy/settings` | GET, POST | Consultar/alterar frequência de sincronização. |
+| `/api/pluggy/webhook` | POST | Receber eventos assinados da Pluggy e enfileirar sincronização de uma carteira. |
 | `/api/integracoes` | GET | Listar provedores e estado das credenciais. |
 | `/api/integracoes/<provider>` | POST, DELETE | Salvar ou remover credencial de provedor. |
 | `/api/integracoes/<provider>/test` | POST | Testar credencial/conexão quando implementado. |
