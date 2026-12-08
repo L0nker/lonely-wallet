@@ -8017,16 +8017,22 @@ function renderAPIProviders(){
   <div class="api-credential-fields"><label class="mini" for="apiClientId_pluggy">Client ID<input type="text" id="apiClientId_pluggy" autocomplete="off" placeholder="${p.client_id_masked?'Cadastrado: '+p.client_id_masked:'Client ID da Pluggy'}"></label><label class="mini" for="apiClientSecret_pluggy">Client Secret<input type="password" id="apiClientSecret_pluggy" autocomplete="new-password" placeholder="${p.configured?'Cadastrado: ••••••••':'Client Secret da Pluggy'}"></label></div>
   <div class="api-provider-actions"><button class="primary" type="button" onclick="savePluggyCredentials()">Salvar credenciais</button><button class="ghost" type="button" onclick="testAPIProvider('pluggy')">Testar conexão</button>${p.configured?`<button class="ghost ${p.enabled?'':'api-action-positive'}" type="button" onclick="toggleAPIProvider('pluggy',${!p.enabled})">${p.enabled?'Desativar':'Ativar'}</button><button class="ghost lw-remove-action" type="button" onclick="deleteAPIProvider('pluggy')">Remover</button>`:''}</div>
   <div class="api-status" id="apiStatus_pluggy">${p.updated_at?'Última alteração: '+new Date(p.updated_at).toLocaleString('pt-BR'):''}</div>
-  <div class="divider" style="margin:14px 0"></div><h4>Conexões MeuPluggy</h4>
+  <div class="divider" style="margin:14px 0"></div><h4>Adicionar conexão MeuPluggy</h4>
   <div class="mini">No plano pessoal, conecte suas instituições no MeuPluggy e cadastre aqui o itemId de cada conexão.</div>
   <div class="api-credential-fields"><label class="mini">Nome da conexão<input id="pluggyItemLabel" type="text" placeholder="Ex.: Nubank"></label><label class="mini">itemId<input id="pluggyItemId" type="text" placeholder="Cole o itemId copiado do Dashboard"></label></div>
   <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ${mobileSafeArrowSvg('up-right')}</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
   <div id="pluggyManageModal" class="pluggy-manager-inline" style="display:none">
    <div class="pluggy-manager-dialog" role="region" aria-labelledby="pluggyManagerTitle">
     <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Verificação local automática e gerenciamento de dados importados</div></div></div>
-    <div class="pluggy-manager-content">
+    <div class="pluggy-manager-content pluggy-settings-stack">
+     <section class="pluggy-manager-section pluggy-connections-section">
+      <h4>Conexões cadastradas</h4>
+      <div class="mini">Contas vinculadas pelo itemId do MeuPluggy.</div>
+      <div id="pluggyState" class="pluggy-state mini">Carregando conexões…</div>
+      <div id="pluggyInvestments" class="pluggy-investments"></div>
+     </section>
      <section class="pluggy-manager-section pluggy-sync-section">
-      <div class="mini">O servidor local do ZimaOS verifica as conexões Pluggy automaticamente a cada 5 minutos, mesmo com o navegador fechado. Não é necessário configurar domínio, webhook, Cloudflare Tunnel ou acesso público. A importação usa os IDs externos das movimentações para evitar duplicidades; a disponibilidade dos lançamentos ainda depende da atualização da instituição na Pluggy.</div>
+      <div class="mini">As conexões Pluggy são verificadas automaticamente a cada 5 minutos, mesmo com o navegador fechado.</div>
      </section>
      <section class="pluggy-manager-section pluggy-clear-section">
       <div class="pluggy-clear-copy"><h4>Excluir dados importados</h4><div class="mini">Escolha uma conexão específica ou todas as conexões para remover os dados importados.</div></div>
@@ -8035,7 +8041,7 @@ function renderAPIProviders(){
     </div>
    </div>
   </div>
-  <div id="pluggyState" class="pluggy-state mini">Carregando conexões…</div><div id="pluggyInvestments" class="pluggy-investments"></div>
+  
 `:
   p.auth?`<div class="mini">${p.connected?'Conectada ao motor atual de dados':'Fonte complementar; cobertura depende do provedor e do plano.'}</div><label class="mini" for="apiToken_${p.id}">Token de integração</label><input type="password" id="apiToken_${p.id}" autocomplete="new-password" placeholder="${p.masked?'Cadastrado: '+p.masked:'Cole seu token aqui'}"/><div class="api-provider-actions"><button class="primary" type="button" onclick='saveAPIProvider(${jsArg(p.id)})' >Salvar token</button><button class="ghost" type="button" onclick='testAPIProvider(${jsArg(p.id)})'>Testar conexão</button>${p.configured?`<button class="ghost ${p.enabled?'':'api-action-positive'}" type="button" onclick='toggleAPIProvider(${jsArg(p.id)},${!p.enabled})'>${p.enabled?'Desativar':'Ativar'}</button><button class="ghost lw-remove-action" type="button" onclick='deleteAPIProvider(${jsArg(p.id)})'>Remover</button>`:''}</div>`:
   `<div class="api-provider-actions"><span class="mini">${p.id==='b3'?'Acesso mediante contrato e licença.':'Não é necessário cadastrar token.'}</span></div>`}
@@ -11474,6 +11480,12 @@ body.privacy-mode .variation-money-floating-tooltip{filter:blur(7px)!important}
 .pluggy-manager-inline{display:none;width:100%;max-width:100%;margin:14px 0 4px;}
 .pluggy-manager-inline .pluggy-manager-dialog{width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:16px!important;border-radius:12px!important;box-shadow:0 8px 24px rgba(0,0,0,.16)!important;}
 .pluggy-manager-inline .pluggy-manager-header{margin-bottom:12px;padding-bottom:10px;}
+.pluggy-manager-inline .pluggy-manager-content.pluggy-settings-stack{grid-template-columns:minmax(0,1fr)!important;}
+.pluggy-manager-inline .pluggy-connections-section{display:block!important;}
+.pluggy-manager-inline .pluggy-connections-section h4{margin:0 0 6px;}
+.pluggy-manager-inline .pluggy-connections-section>.mini{margin-bottom:8px;}
+.pluggy-manager-inline .pluggy-connections-section .pluggy-state{width:100%;margin-top:0;}
+.pluggy-manager-inline .pluggy-connections-section .pluggy-item-row{width:100%;box-sizing:border-box;}
 .pluggy-manager-inline .pluggy-manager-content{grid-template-columns:minmax(260px,.78fr) minmax(0,1.42fr)!important;gap:12px!important;width:100%!important;}
 .pluggy-manager-inline .pluggy-manager-section{min-width:0!important;width:100%!important;}
 .pluggy-manager-inline .pluggy-clear-section{grid-template-columns:minmax(220px,.8fr) minmax(0,1.2fr)!important;}

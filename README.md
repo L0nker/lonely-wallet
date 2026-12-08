@@ -564,7 +564,7 @@ A Pluggy é a integração Open Finance principal do Lonely Wallet. O fluxo atua
 6. No Dashboard/área de conexões, copie o `itemId` correspondente à conexão criada.
 7. Volte ao Lonely Wallet, informe um nome para a conexão e cole o `itemId`.
 8. Clique em **Adicionar conexão**. A conexão será incluída no ciclo automático de verificação do servidor.
-9. Acompanhe o status, a quantidade de investimentos e as movimentações recebidas, além da data da última sincronização, no cartão da conexão.
+9. Abra **Gerenciar API** para consultar as conexões cadastradas, seu status, a quantidade de investimentos e movimentações e a data da última sincronização.
 
 A disponibilidade de contas, posições, movimentações e histórico depende da instituição, do conector, das permissões concedidas, do produto Open Finance e do conteúdo efetivamente retornado pela Pluggy.
 
@@ -575,7 +575,7 @@ O Lonely Wallet executa a verificação da Pluggy dentro do próprio container D
 - O primeiro ciclo é iniciado quando o servidor sobe.
 - Cada Item ativo é consultado novamente quando sua última sincronização bem-sucedida completa 5 minutos.
 - A verificação continua no servidor mesmo com o navegador fechado ou o usuário desconectado.
-- Não é necessário iniciar a sincronização pela interface: o servidor verifica as conexões ativas automaticamente, mesmo com o navegador fechado. Uma conexão recém-cadastrada entra na próxima verificação local.
+- As conexões Pluggy são verificadas automaticamente a cada 5 minutos, mesmo com o navegador fechado.
 - O worker percorre todas as carteiras cadastradas e suas conexões Pluggy ativas, respeitando a separação de dados por usuário/carteira.
 - As chamadas externas são iniciadas pelo ZimaOS via HTTPS e respeitam o controle de intervalo, cooldown e cabeçalho `Retry-After` da Pluggy.
 
