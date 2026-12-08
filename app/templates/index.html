@@ -7323,16 +7323,19 @@ function patrimonyDoughnut(canvasId,rows,valueKey){
  if(!usable.length){showChartEmptyState(canvasId,valueKey==='ideal'?'Configure as metas e notas dos ativos para calcular a posição ideal.':'Nenhum valor disponível para esta visualização.');return;}
  const values=usable.map(row=>Number(row[valueKey||'value']||0));
  const ideal=valueKey==='ideal';
- chart(canvasId,'doughnut',{
+ const data={
   labels:usable.map(row=>row.label),
   datasets:[{data:values,backgroundColor:getDistinctChartColors(usable.length),borderWidth:0,hoverOffset:5}]
- },{
+ };
+ const options={
   cutout:'64%',
   plugins:{
    legend:{display:false},
    tooltip:{callbacks:{label:ctx=>ctx.label+': '+(ideal?pct(Number(ctx.raw||0)):brl(Number(ctx.raw||0)))}}
   }
- });
+ };
+ if(canvasId==='patrimonyChart')chart('patrimonyChart','doughnut',data,options);
+ else chart(canvasId,'doughnut',data,options);
 }
 function patrimonyOverviewFilterMarkup(){
  const options=[['tipo','Tipo de ativos'],['ativos','Ativos'],['exterior','Exposição ao exterior']];
@@ -7437,7 +7440,8 @@ function renderPatrimonyDashboard(){
     }).join('')
    :patrimonyCategoryLegendMarkup(chartItems,mode);
   const categoryToolbar=filtered?patrimonyCategoryFilterMarkup(key):'';
-  return '<div class="panel patrimony-category-card"><div class="panelhead patrimony-category-head"><h2 class="patrimony-category-title">'+assetClassIconMarkup(key)+'<span>'+escapeHTML(labels[key]||key)+'</span></h2>'+categoryToolbar+'<span class="mini">'+group.length+' ativo(s) · '+brl(groupTotal)+'</span></div><div class="patrimony-category-content"><div class="patrimony-category-charts '+(showIdeal?'has-ideal':'')+'"><div class="patrimony-category-chart-panel"><span class="patrimony-chart-caption">Posição atual</span><div class="chartbox patrimony-category-chart"><canvas id="'+canvasId+'"></canvas></div></div>'+(showIdeal?'<div class="patrimony-category-chart-panel" id="'+canvasId+'_ideal_panel"><span class="patrimony-chart-caption">Posição ideal</span><div class="chartbox patrimony-category-chart"><canvas id="'+idealCanvasId+'"></canvas></div></div>':'')+'</div><div class="patrimony-asset-list">'+(legend||'<div class="empty">Nenhum dado de classificação disponível.</div>')+'</div></div></div>';
+  const categoryHeading=`${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span>`;
+  return '<div class="panel patrimony-category-card"><div class="panelhead patrimony-category-head"><h2 class="patrimony-category-title">'+categoryHeading+'</h2>'+categoryToolbar+'<span class="mini">'+group.length+' ativo(s) · '+brl(groupTotal)+'</span></div><div class="patrimony-category-content"><div class="patrimony-category-charts '+(showIdeal?'has-ideal':'')+'"><div class="patrimony-category-chart-panel"><span class="patrimony-chart-caption">Posição atual</span><div class="chartbox patrimony-category-chart"><canvas id="'+canvasId+'"></canvas></div></div>'+(showIdeal?'<div class="patrimony-category-chart-panel" id="'+canvasId+'_ideal_panel"><span class="patrimony-chart-caption">Posição ideal</span><div class="chartbox patrimony-category-chart"><canvas id="'+idealCanvasId+'"></canvas></div></div>':'')+'</div><div class="patrimony-asset-list">'+(legend||'<div class="empty">Nenhum dado de classificação disponível.</div>')+'</div></div></div>';
  }).join('');
  classes.forEach(key=>{
   const group=byType[key].slice().sort((a,b)=>Number(b.valor_atual||0)-Number(a.valor_atual||0));

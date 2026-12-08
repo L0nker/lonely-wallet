@@ -32,6 +32,7 @@ def test_all_circle_chart_construction_paths_are_covered():
     # App-created donut charts use the common chart() factory; the only direct Chart
     # construction for a doughnut is the launch distribution modal and uses the same hook.
     assert "chart('allocationChart','doughnut'" in HTML
+    assert "patrimonyDoughnut('patrimonyChart',actualTop,'value')" in HTML
     assert "chart('patrimonyChart','doughnut'" in HTML
     assert "chart(canvasId,'doughnut'" in HTML
     assert "chart('provDistributionChart','doughnut'" in HTML
