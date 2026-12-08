@@ -563,8 +563,8 @@ A Pluggy é a integração Open Finance principal do Lonely Wallet. O fluxo atua
 5. Abra o [MeuPluggy](https://meu.pluggy.ai/) e conecte a instituição financeira seguindo o fluxo disponibilizado pela Pluggy.
 6. No Dashboard/área de conexões, copie o `itemId` correspondente à conexão criada.
 7. Volte ao Lonely Wallet, informe um nome para a conexão e cole o `itemId`.
-8. Clique em **Adicionar conexão** e depois em **Sincronizar tudo**.
-9. Confira o status, a quantidade de investimentos e as movimentações de investimento recebidas.
+8. Clique em **Adicionar conexão**. A conexão será incluída no ciclo automático de verificação do servidor.
+9. Acompanhe o status, a quantidade de investimentos e as movimentações recebidas, além da data da última sincronização, no cartão da conexão.
 
 A disponibilidade de contas, posições, movimentações e histórico depende da instituição, do conector, das permissões concedidas, do produto Open Finance e do conteúdo efetivamente retornado pela Pluggy.
 
@@ -575,7 +575,7 @@ O Lonely Wallet executa a verificação da Pluggy dentro do próprio container D
 - O primeiro ciclo é iniciado quando o servidor sobe.
 - Cada Item ativo é consultado novamente quando sua última sincronização bem-sucedida completa 5 minutos.
 - A verificação continua no servidor mesmo com o navegador fechado ou o usuário desconectado.
-- O botão **Sincronizar tudo** e a sincronização individual continuam disponíveis para conferência manual.
+- Não é necessário iniciar a sincronização pela interface: o servidor verifica as conexões ativas automaticamente, mesmo com o navegador fechado. Uma conexão recém-cadastrada entra na próxima verificação local.
 - O worker percorre todas as carteiras cadastradas e suas conexões Pluggy ativas, respeitando a separação de dados por usuário/carteira.
 - As chamadas externas são iniciadas pelo ZimaOS via HTTPS e respeitam o controle de intervalo, cooldown e cabeçalho `Retry-After` da Pluggy.
 
@@ -647,7 +647,7 @@ O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são re
 | `/api/proventos/sincronizar/status` | GET | Consultar status da sincronização em segundo plano. |
 | `/api/pluggy/state` | GET | Consultar conexões e dados Pluggy. |
 | `/api/pluggy/items` | POST | Cadastrar `itemId`. |
-| `/api/pluggy/sync` | POST | Sincronizar dados Pluggy. |
+| `/api/pluggy/sync` | POST | Endpoint técnico de sincronização; a interface utiliza o agendador local automático. |
 | `/api/integracoes` | GET | Listar provedores e estado das credenciais. |
 | `/api/integracoes/<provider>` | POST, DELETE | Salvar ou remover credencial de provedor. |
 | `/api/integracoes/<provider>/test` | POST | Testar credencial/conexão quando implementado. |

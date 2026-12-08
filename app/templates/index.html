@@ -8020,7 +8020,7 @@ function renderAPIProviders(){
   <div class="divider" style="margin:14px 0"></div><h4>Conexões MeuPluggy</h4>
   <div class="mini">No plano pessoal, conecte suas instituições no MeuPluggy e cadastre aqui o itemId de cada conexão.</div>
   <div class="api-credential-fields"><label class="mini">Nome da conexão<input id="pluggyItemLabel" type="text" placeholder="Ex.: Nubank"></label><label class="mini">itemId<input id="pluggyItemId" type="text" placeholder="Cole o itemId copiado do Dashboard"></label></div>
-  <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost api-action-positive" type="button" onclick="syncPluggy()">Sincronizar tudo</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ${mobileSafeArrowSvg('up-right')}</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
+  <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ${mobileSafeArrowSvg('up-right')}</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
   <div id="pluggyManageModal" class="pluggy-manager-inline" style="display:none">
    <div class="pluggy-manager-dialog" role="region" aria-labelledby="pluggyManagerTitle">
     <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Verificação local automática e gerenciamento de dados importados</div></div></div>
@@ -8053,7 +8053,7 @@ async function loadPluggyState(){
   window.pluggyConnections=data.items||[];
   const clearSelect=document.getElementById('pluggyClearItemSelect');if(clearSelect){const previous=clearSelect.value;clearSelect.innerHTML='<option value="">Selecione a conexão</option><option value="__all__">Todas as conexões</option>'+window.pluggyConnections.map(item=>`<option value="${escapeHTML(item.item_id)}">${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</option>`).join('');if(previous==='__all__'||window.pluggyConnections.some(item=>item.item_id===previous))clearSelect.value=previous;}
   if(!data.items||!data.items.length){host.innerHTML='Nenhuma conexão cadastrada. Adicione o itemId do MeuPluggy.';return;}
-  host.innerHTML=data.items.map(item=>{const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost" type="button" onclick="syncPluggyConnection(this.dataset.itemId,this)" data-item-id="${escapeHTML(item.item_id)}">Sincronizar</button><button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
+  host.innerHTML=data.items.map(item=>{const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
   const invHost=document.getElementById('pluggyInvestments');
   if(invHost){
    const inv=data.investments||[];
@@ -8098,48 +8098,6 @@ function closePluggyManager(){
  const panel=document.getElementById('pluggyManageModal');
  if(panel)panel.style.display='none';
  document.getElementById('pluggyManageToggle')?.setAttribute('aria-expanded','false');
-}
-async function syncPluggyConnection(itemId,button){
- const id=String(itemId||'').trim();
- if(!id)return;
- const originalText=button?.textContent||'Sincronizar';
- if(button){button.disabled=true;button.textContent='Sincronizando…';}
- const row=button?.closest('.pluggy-item-row');
- const detail=row?.querySelector('.pluggy-item-details .mini');
- if(detail)detail.textContent='Sincronizando investimentos e movimentações desta conexão…';
- try{
-  const result=await api('/api/pluggy/sync',{
-   method:'POST',
-   body:JSON.stringify({force:true,item_id:id}),
-   skipAutoRefresh:true,
-   timeoutMs:900000
-  });
-  const summary=result.summary||{};
-  await loadPluggyState();
-  toast(`Conexão sincronizada: ${summary.investments||0} investimentos e ${summary.investment_transactions||0} movimentações.`);
-  if(typeof refresh==='function')refresh();
-  if(typeof loadDistribution==='function')loadDistribution();
- }catch(error){
-  if(detail)detail.textContent='Falha na sincronização: '+(error.message||'erro desconhecido');
-  toast(error.message||'Falha na sincronização desta conexão.');
- }finally{
-  if(button&&button.isConnected){button.disabled=false;button.textContent=originalText;}
- }
-}
-
-async function syncPluggy(){
- if(!await appConfirm('Sincronizar Pluggy','A sincronização consultará somente investimentos e movimentações de investimento para atualizar sua carteira.','Sincronizar agora'))return;
- const host=document.getElementById('pluggyState');if(host)host.textContent='Sincronizando investimentos e movimentações…';
- try{
-  const result=await api('/api/pluggy/sync',{method:'POST',body:JSON.stringify({force:true}),skipAutoRefresh:true,timeoutMs:900000});
-  const s=result.summary||{};
-  await loadPluggyState();
-  const msg=`Sincronização concluída: ${s.investments||0} investimentos, ${s.investment_transactions||0} movimentações de investimento. ${s.operations_imported||0} operações novas, ${s.operations_matched||0} conciliadas, ${s.dividends_imported||0} proventos importados e ${s.duplicates_ignored||0} duplicidades ignoradas. ${s.fixed_income_positions||0} posições de renda fixa e ${s.market_positions||0} posições variáveis lançadas na carteira. ${s.fixed_income_skipped_missing_data||0} renda(s) fixa(s) ignorada(s) por falta de indexador ou taxa.`;
-  const hasAnyData=Number(s.investments||0)+Number(s.investment_transactions||0)>0;
-  const outcome=hasAnyData?'A Pluggy retornou dados.':'A API respondeu, mas não retornou investimentos ou movimentações de investimento. Confira o itemId, o status da conexão e as permissões no MeuPluggy.';
-  if(host)host.textContent=outcome+' '+msg+(s.warnings?.length?' Avisos: '+s.warnings.join(' | '):'');toast(hasAnyData?'Sincronização concluída com dados.':'Sincronização sem dados retornados.');
-  if(typeof refresh==='function')refresh();
- }catch(error){if(host)host.textContent=error.message||'Falha na sincronização.';toast(error.message||'Falha na sincronização.');}
 }
 async function clearPluggyImportedData(){
  const select=document.getElementById('pluggyClearItemSelect'),itemId=select?.value||'';
@@ -15152,7 +15110,7 @@ body.light-theme .profit-positions-modal .profit-filter .profit-position-arrow.n
   color:var(--red)!important;
 }
 
-/* Ações de API positivas: Ativar e Sincronizar tudo. Testar e Desativar ficam neutros. */
+/* Ação positiva de API: Ativar. Testar e Desativar ficam neutros. */
 .api-provider-actions button.api-action-positive {
   background:#123c32!important;
   border:1px solid #246a58!important;
