@@ -619,6 +619,69 @@ class _AssetRankingParser(HTMLParser):
         return self._items
 
 
+def parse_investidor10_asset_classifications(html, tipo):
+    """Extract sector/segment and FII type labels published on an asset detail page."""
+    kind = str(tipo or '').strip().lower()
+    if kind not in ('acao', 'fii'):
+        return {}
+
+    parser = _VisibleTextParser()
+    parser.feed(html or '')
+    parser.close()
+    text = ' '.join(''.join(parser.parts).replace('\xa0', ' ').split())
+    if not text:
+        return {}
+
+    def clean(value):
+        result = ' '.join(str(value or '').split()).strip(' :?·|')
+        if not result or len(result) > 180:
+            return ''
+        return result
+
+    if kind == 'fii':
+        # A página de FII apresenta os dois campos juntos na seção
+        # "INFORMAÇÕES SOBRE <TICKER>": SEGMENTO e TIPO DE FUNDO.
+        start = text.upper().find('INFORMAÇÕES SOBRE')
+        section = text[start:] if start >= 0 else text
+        match = re.search(
+            r'\bSEGMENTO\b\s*[:?]?\s*(.+?)\s+\bTIPO\s+DE\s+FUNDO\b\s*[:?]?\s*(.+?)'
+            r'\s+\b(?:PRAZO\s+DE\s+DURAÇÃO|TIPO\s+DE\s+GESTÃO|TAXA\s+DE\s+ADMINISTRAÇÃO)\b',
+            section, re.IGNORECASE
+        )
+        if not match:
+            return {}
+        segment = clean(match.group(1))
+        fund_type = clean(match.group(2))
+        result = {}
+        if segment:
+            result['segmento'] = segment
+        if fund_type:
+            result['tipo_fii'] = fund_type
+        return result
+
+    # Na página de ações, os campos aparecem após "Liquidez Média Diária"
+    # na seção de informações cadastrais da empresa. Isso evita confundir
+    # os rótulos Setor/Segmento usados nas tabelas de médias fundamentalistas.
+    marker = text.lower().rfind('liquidez média diária')
+    section = text[marker:] if marker >= 0 else text
+    match = re.search(
+        r'\bSetor\b\s*[:?]?\s*(.+?)\s*[?]?\s+\bSegmento\b\s*[:?]?\s*(.+?)'
+        r'(?=\s+(?:Regiões\s+onde|Negócios\s+que\s+geram|Produção\s+média|'
+        r'Posição\s+acionária|Comunicados|Resultados|Histórico\s+de|$))',
+        section, re.IGNORECASE
+    )
+    if not match:
+        return {}
+    sector = clean(match.group(1))
+    segment = clean(match.group(2))
+    result = {}
+    if sector:
+        result['setor'] = sector
+    if segment:
+        result['segmento'] = segment
+    return result
+
+
 def parse_investidor10_asset_rankings(html, tipo):
     """Extract the three public homepage ranking cards for one asset category.
 

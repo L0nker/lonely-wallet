@@ -56,3 +56,13 @@ def test_quote_classification_survives_local_price_cache_reload():
     assert "'sector':" in persist
     assert "'subsector':" in persist
     assert "'fundType':" in persist
+
+def test_missing_stock_and_fii_classification_fields_use_investidor10_fallback():
+    endpoint = block_after(MAIN, "@app.route('/api/patrimonio/classificacoes'", "@app.route('/api/favoritos'")
+    assert "_favorite_investidor10_classifications('acao', ticker)" in endpoint
+    assert "_favorite_investidor10_classifications('fii', ticker)" in endpoint
+    assert "if not classification['setor'] or not classification['segmento']" in endpoint
+    assert "if not classification['segmento'] or not classification['tipo_fii']" in endpoint
+    assert "cache_ttl=15 * 60" in MAIN
+    assert "stale_ttl=30 * 86400" in MAIN
+
