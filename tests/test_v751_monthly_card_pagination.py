@@ -7,7 +7,7 @@ def test_proventos_monthly_history_is_paginated_in_ten_year_rows():
     assert 'const PROV_MONTHLY_HISTORY_PAGE_SIZE=10;' in source
     assert 'visibleYears=years.slice((provHistoryPage-1)*PROV_MONTHLY_HISTORY_PAGE_SIZE,provHistoryPage*PROV_MONTHLY_HISTORY_PAGE_SIZE)' in source
     assert 'visibleYears.map(year=>' in source
-    assert "myProvPaginationMarkup(historyPages,provHistoryPage,page=>'setProvHistoryPage('+page+')',true)" in source
+    assert "myProvPaginationMarkup(historyPages,provHistoryPage,page=>'setProvHistoryPage('+page+')')" in source
     assert 'provHistoryPage=1' in source
 
 
@@ -17,7 +17,7 @@ def test_launch_monthly_consolidation_is_paginated_in_twelve_rows():
     assert 'const LAUNCH_CONSOLIDATION_PAGE_SIZE=12;' in source
     assert 'visibleKeys=orderedKeys.slice((launchConsolidationPage-1)*LAUNCH_CONSOLIDATION_PAGE_SIZE,launchConsolidationPage*LAUNCH_CONSOLIDATION_PAGE_SIZE)' in source
     assert 'visibleKeys.map(k=>' in source
-    assert "myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')',true)" in source
+    assert "myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')')" in source
     for field in ('launchGranularity','launchPeriod','launchType'):
         assert f'id="{field}" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"' in source
 
