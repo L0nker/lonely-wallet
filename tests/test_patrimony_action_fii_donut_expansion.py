@@ -44,8 +44,8 @@ def test_every_patrimony_doughnut_uses_the_same_expanded_size():
 
 
 def test_all_patrimony_doughnuts_keep_one_shared_mobile_height():
-    mobile_start = HTML.index("@media(max-width:760px)")
-    mobile_end = HTML.index("\n}", mobile_start) + 2
+    mobile_start = HTML.index('<style id="v6-1-48-mobile-proportional-layout">')
+    mobile_end = HTML.index("</style>", mobile_start)
     mobile_styles = HTML[mobile_start:mobile_end]
 
     assert ".patrimony-overview-chart" in mobile_styles
