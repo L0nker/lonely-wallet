@@ -68,13 +68,14 @@ class PluggyTransientSyncTests(unittest.TestCase):
         self.assertIn("response.headers['Retry-After'] = str(delay)", source)
         self.assertIn('retry_after=delay', source)
 
-    def test_scheduler_uses_provider_retry_after_not_fixed_five_minutes_for_transient_errors(self):
-        node = _node('pluggy_server_scheduler_loop')
+    def test_webhook_worker_honors_provider_retry_after_for_transient_errors(self):
+        node = _node('_pluggy_process_webhook_event')
         source = ast.get_source_segment(SOURCE, node)
-        self.assertIn("if status in (429, 503):", source)
-        self.assertIn("get('Retry-After')", source)
-        self.assertIn("datetime.now(TZ) + timedelta(seconds=retry_seconds)", source)
-        self.assertIn('datetime.now(TZ) < retry_at', source)
+        self.assertIn("if status_code not in (429, 503)", source)
+        self.assertIn("getattr(response, 'headers', {}).get('Retry-After')", source)
+        self.assertIn('_retry_after_seconds(', source)
+        self.assertIn('time.sleep(delay)', source)
+        self.assertNotIn('def pluggy_server_scheduler_loop', SOURCE)
 
     def test_completed_checkpoints_are_not_replaced_by_generic_failure_handler(self):
         source = ast.get_source_segment(SOURCE, _node('_pluggy_finish_failed_run'))
