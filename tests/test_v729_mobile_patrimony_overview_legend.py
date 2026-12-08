@@ -81,3 +81,9 @@ def test_overview_filter_host_does_not_nest_a_second_switch_container():
     assert nested_host not in HTML
     assert 'return \'<div class="patrimony-filter-switch" role="group"' in HTML
 
+def test_mobile_overview_asset_labels_keep_icon_and_ticker_inline():
+    css = responsive_style()
+    assert "#allocationList .patrimony-class-name > span:not(.asset-inline-label)" in css
+    assert "#allocationList .patrimony-class-name > span {" not in css
+    assert ".asset-inline-label{display:inline-flex;align-items:center" in HTML
+
