@@ -15122,13 +15122,18 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
 </style>
 
 <style id="patrimony-action-fii-donut-expansion">
-/* Ações e FIIs aproveitam melhor a largura disponível, dando mais área ao gráfico. */
+/* Todos os gráficos de rosca do Patrimônio usam a escala ampliada de Ações e FIIs. */
 @media (min-width: 761px) {
+  #patrimonyCategoryBreakdown .patrimony-category-card .patrimony-category-content,
   #patrimonyCategoryBreakdown .patrimony-category-card[data-class="acao"] .patrimony-category-content,
-  #patrimonyCategoryBreakdown .patrimony-category-card[data-class="fii"] .patrimony-category-content {
+  #patrimonyCategoryBreakdown .patrimony-category-card[data-class="fii"] .patrimony-category-content,
+  .patrimony-overview {
     grid-template-columns: minmax(340px, 1.3fr) minmax(250px, .9fr) !important;
     gap: 16px !important;
+    align-items: center !important;
   }
+  .patrimony-overview-chart,
+  #patrimonyCategoryBreakdown .patrimony-category-card .patrimony-category-chart,
   #patrimonyCategoryBreakdown .patrimony-category-card[data-class="acao"] .patrimony-category-chart,
   #patrimonyCategoryBreakdown .patrimony-category-card[data-class="fii"] .patrimony-category-chart {
     width: 100% !important;
