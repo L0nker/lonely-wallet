@@ -508,7 +508,7 @@ body.light-theme .value-hint::after{box-shadow:0 10px 30px #26344a20}
 .patrimony-category-card{padding:17px}
 .patrimony-category-card .panelhead{margin-bottom:12px}
 .patrimony-category-content{display:grid;grid-template-columns:minmax(230px, .9fr) minmax(260px,1.1fr);gap:24px;align-items:center}
-.patrimony-category-chart{height:245px;max-width:360px;width:100%;margin:auto}
+.patrimony-category-chart{height:410px;max-width:none;width:100%;margin:auto}
 .patrimony-asset-list{display:grid;gap:0}
 .patrimony-asset-row{display:grid;grid-template-columns:minmax(120px,1fr) auto minmax(70px,100px);gap:12px;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line);font-size:12px}
 .patrimony-asset-row:last-child{border-bottom:0}
@@ -4778,7 +4778,7 @@ if(window.visualViewport){
 }
 syncMobileModalViewport();
 const brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}), pct=v=>`${Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%`;
-const labels={acao:'Ações',fii:'FIIs',etf:'ETFs',bdr:'BDRs',internacional:'ETFs Internacionais',renda_fixa:'Renda Fixa',cripto:'Criptomoedas',stocks:'Stocks',reit:'REITs',tesouro:'Tesouro Direto',fundo:'Fundos de Investimentos',outros:'Outros'};let state={itens:[],resumo:{},alocacao:{},operacoes:[],proventos:[]};let charts={};let operationGroupPages={};let operationGroupsData=[];const OPERATION_GROUP_PAGE_SIZE=15;let provGroupPages={};let provGroupedRows={};let provDistributionData={ativo:[],tipo:[]};let provDistributionMode="ativo";let provDistributionStatus="Pago";let provTotalPeriod="12m";let provChartRange="todos";let editingOperationId=null;let irpfData={posicoes:[],rendimentos:[],operacoes:[],resumo:{}};let darfItems=[];let activeIRPFTab='bens';
+const labels={acao:'Ações',fii:'FIIs',etf:'ETFs',bdr:'BDRs',internacional:'ETFs Internacionais',renda_fixa:'Renda Fixa',cripto:'Criptomoedas',stocks:'Ações Internacionais',reit:'Fundos Imobiliários Internacionais',tesouro:'Tesouro Direto',fundo:'Fundos de Investimentos',outros:'Outros'};let state={itens:[],resumo:{},alocacao:{},operacoes:[],proventos:[]};let charts={};let operationGroupPages={};let operationGroupsData=[];const OPERATION_GROUP_PAGE_SIZE=15;let provGroupPages={};let provGroupedRows={};let provDistributionData={ativo:[],tipo:[]};let provDistributionMode="ativo";let provDistributionStatus="Pago";let provTotalPeriod="12m";let provChartRange="todos";let editingOperationId=null;let irpfData={posicoes:[],rendimentos:[],operacoes:[],resumo:{}};let darfItems=[];let activeIRPFTab='bens';
 // Preferência de expansão das classes na página Posições, independente do Resumo.
 const POSITION_EXPANSION_STORAGE_KEY='lonelyWalletPositionExpandedAssetGroupsV1';
 let expandedAssetGroups=(()=>{
@@ -7271,14 +7271,37 @@ const PATRIMONY_CLASSIFICATION_CACHE_MS=12*60*60*1000;
 function patrimonySafeType(item){
  return categoryKeyFromName(item?.tipo||item?.classe)||String(item?.tipo||item?.classe||'outros').trim().toLowerCase()||'outros';
 }
+function patrimonyClassificationKey(value){
+ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
+  .replace(/&/g,' e ').replace(/[\/_|,.-]+/g,' ').replace(/[^a-z0-9 ]/g,' ')
+  .replace(/\s+/g,' ').trim();
+}
+function patrimonyFiiTypeLabel(value){
+ const raw=String(value||'').trim();
+ const key=patrimonyClassificationKey(raw);
+ if(/\b(tijolo|brick)\b/.test(key))return 'Fundo de Tijolo';
+ if(/\b(papel|paper)\b/.test(key))return 'Fundo de Papel';
+ return raw;
+}
+function patrimonyFiiSegmentLabel(value){
+ const raw=String(value||'').trim();
+ const key=patrimonyClassificationKey(raw);
+ if(/\b(hybrid|hibrido)\b/.test(key))return 'Híbrido';
+ if(/securit|\btitulos? e valores? mobiliarios?\b/.test(key))return 'Títulos e Valores Mobiliários';
+ if(/(logistic|logistico)/.test(key)&&/(industrial|industria|warehouse|galpoes)/.test(key))return 'Logístico / Indústria / Galpões';
+ if(/shopping|retail|varejo/.test(key))return 'Shoppings / Varejo';
+ return raw;
+}
 function patrimonyClassification(item){
  const ticker=String(item?.ticker||'').trim().toUpperCase();
  const kind=patrimonySafeType(item);
  const remote=patrimonyClassifications[kind+':'+ticker]||patrimonyClassifications[ticker]||{};
+ const segment=String(remote.segmento||item?.segmento||item?.segment||item?.subsetor||item?.subsector||'').trim();
+ const fundType=String(remote.tipo_fii||item?.tipo_fii||item?.fund_type||item?.fundType||'').trim();
  return {
   setor:String(remote.setor||item?.setor||item?.sector||'').trim(),
-  segmento:String(remote.segmento||item?.segmento||item?.segment||item?.subsetor||item?.subsector||'').trim(),
-  tipo_fii:String(remote.tipo_fii||item?.tipo_fii||item?.fund_type||item?.fundType||'').trim()
+  segmento:kind==='fii'?patrimonyFiiSegmentLabel(segment):segment,
+  tipo_fii:kind==='fii'?patrimonyFiiTypeLabel(fundType):fundType
  };
 }
 function patrimonyIsInternational(item){
@@ -15410,8 +15433,8 @@ body.light-theme .patrimony-filter-group button.active{background:#fff;color:#20
 .patrimony-overview-charts.has-ideal{grid-template-columns:repeat(2,minmax(0,1fr))}
 .patrimony-overview-chart-panel,.patrimony-category-chart-panel{min-width:0;display:grid;align-content:start;gap:7px}
 .patrimony-chart-caption{display:block;text-align:center;color:var(--muted);font-size:11px;font-weight:650}
-.patrimony-overview-chart{height:310px;max-width:none;width:100%;margin:auto}
-.patrimony-overview-list{display:grid;gap:0;min-width:0}
+.patrimony-overview-chart{height:410px;max-width:none;width:100%;margin:auto}
+.patrimony-overview-list{display:grid;gap:0;min-width:0;max-height:440px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .patrimony-class-row{grid-template-columns:minmax(100px,1fr) auto minmax(70px,130px);gap:10px}
 .patrimony-ideal-row-value{display:block;color:var(--muted);font-size:10px;font-weight:500;margin-top:3px}
 .patrimony-category-head .patrimony-category-title{flex:0 0 auto}
@@ -15423,13 +15446,14 @@ body.light-theme .patrimony-filter-group button.active{background:#fff;color:#20
 .patrimony-category-chart{height:245px;max-width:360px;width:100%;margin:auto}
 .patrimony-category-card[data-class="acao"] .patrimony-category-chart,.patrimony-category-card[data-class="fii"] .patrimony-category-chart{height:410px;max-width:none;width:100%;margin:auto}
 .patrimony-category-card[data-class="acao"],.patrimony-category-card[data-class="fii"]{padding:19px}
-.patrimony-asset-list{display:grid;gap:0;min-width:0;max-height:440px;overflow:auto}
+.patrimony-asset-list{display:grid;gap:0;min-width:0;max-height:440px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .patrimony-asset-row{grid-template-columns:minmax(110px,1fr) auto minmax(70px,110px);gap:10px}
 .patrimony-group-dot{display:inline-block;flex:0 0 12px;width:12px;height:12px;border-radius:3px}
 .patrimony-asset-row strong{white-space:nowrap;text-align:right}
 @media(max-width:1050px){
  .patrimony-overview,.patrimony-category-content,.patrimony-category-card[data-class="acao"] .patrimony-category-content,.patrimony-category-card[data-class="fii"] .patrimony-category-content{grid-template-columns:minmax(0,1fr)}
  .patrimony-overview-charts.has-ideal,.patrimony-category-charts.has-ideal{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .patrimony-category-chart{height:360px}
  .patrimony-category-card[data-class="acao"] .patrimony-category-chart,.patrimony-category-card[data-class="fii"] .patrimony-category-chart{height:360px}
 }
 @media(max-width:700px){
@@ -15438,7 +15462,8 @@ body.light-theme .patrimony-filter-group button.active{background:#fff;color:#20
  .patrimony-overview-filters .patrimony-filter-group,.patrimony-category-toolbar .patrimony-filter-group{width:100%;overflow-x:auto}
  .patrimony-filter-group button{flex:1 0 auto}
  .patrimony-overview-charts.has-ideal,.patrimony-category-charts.has-ideal{grid-template-columns:minmax(0,1fr)}
- .patrimony-overview-chart{height:270px}
+ .patrimony-overview-chart{height:295px}
+ .patrimony-category-chart{height:295px}
  .patrimony-category-card[data-class="acao"] .patrimony-category-chart,.patrimony-category-card[data-class="fii"] .patrimony-category-chart{height:295px}
  .patrimony-category-card[data-class="acao"],.patrimony-category-card[data-class="fii"]{padding:12px}
  .patrimony-asset-list{max-height:330px}
