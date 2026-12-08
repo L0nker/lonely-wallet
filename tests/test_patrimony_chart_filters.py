@@ -73,6 +73,7 @@ def test_all_patrimony_doughnuts_use_the_actions_and_fiis_size():
     styles = block_after(HTML, '<style id="v7-0-38-patrimony-large-donuts-and-filters">', "</style>")
     assert ".patrimony-overview-chart{height:410px" in styles
     assert ".patrimony-category-chart{height:410px;max-width:none" in styles
+    assert ".patrimony-overview-chart{height:360px}" in styles
     assert ".patrimony-category-chart{height:360px}" in styles
     assert ".patrimony-category-chart{height:295px}" in styles
     assert ".patrimony-overview-chart{height:295px}" in styles
