@@ -12,7 +12,7 @@ def test_patrimony_action_and_fii_cards_are_identifiable_and_use_larger_donuts()
     styles_end = HTML.index("</style>", styles_start)
     styles = HTML[styles_start:styles_end]
 
-    assert "data-class=\"'+escapeHTML(key)+'\"" in renderer
+    assert 'data-class="${escapeHTML(key)}"' in renderer
     for asset_class in ("acao", "fii"):
         assert f'.patrimony-category-card[data-class="{asset_class}"] .patrimony-category-content' in styles
         assert f'.patrimony-category-card[data-class="{asset_class}"] .patrimony-category-chart' in styles
