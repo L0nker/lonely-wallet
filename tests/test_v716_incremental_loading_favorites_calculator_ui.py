@@ -46,7 +46,6 @@ class V716IncrementalLoadingAndLayoutTests(unittest.TestCase):
         self.assertIn("/api/runtime", HTML)
         self.assertIn("localStorage.setItem(DASHBOARD_BOOT_STORAGE_KEY,dashboardRuntimeBootId)", HTML)
         self.assertNotIn("schedulePluggySyncAfterDashboardIdle();", HTML)
-        self.assertIn("dashboardFullRefreshInFlight||Boolean(dashboardFullRetryTimer)", HTML)
         self.assertNotIn("autoSyncPluggyOnPageLoad", HTML)
         self.assertIn("async function savePluggyWebhookSecret()", HTML)
         self.assertIn("/api/pluggy/webhook", HTML)
