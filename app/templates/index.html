@@ -7529,7 +7529,6 @@ function renderPatrimonyDashboard(){
  ensurePatrimonyClassificationsLoaded(items);
 }
 
- const items=(state.itens||[]).filter(item=>String(item.ticker||'').trim());
 let returnPageInitialized=false;
 function getReturnPerformance(){
  const selected=document.getElementById('returnTypeFilter')?.value||'todos';
