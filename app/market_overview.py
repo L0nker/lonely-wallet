@@ -619,6 +619,67 @@ class _AssetRankingParser(HTMLParser):
         return self._items
 
 
+def parse_investidor10_asset_classifications(html, tipo):
+    """Extract the exact classification labels shown on public Investidor10 detail pages."""
+    kind = str(tipo or '').strip().lower()
+    if kind not in ('acao', 'fii'):
+        return {}
+    parser = _VisibleTextParser()
+    try:
+        parser.feed(html or '')
+        parser.close()
+    except (ValueError, TypeError):
+        return {}
+    text = ' '.join(''.join(parser.parts).replace('\xa0', ' ').split())
+    if not text:
+        return {}
+
+    def clean(value):
+        value = re.sub(r'\s+', ' ', str(value or '')).strip(' ?:-|·')
+        return value[:180] if value and len(value) <= 180 else ''
+
+    if kind == 'fii':
+        marker = text.casefold().rfind('informações sobre')
+        section = text[marker:] if marker >= 0 else text
+        match = re.search(
+            r'\bsegmento\b\s*[:?]?\s*(.+?)\s+\btipo\s+de\s+fundo\b\s*[:?]?\s*(.+?)'
+            r'(?=\s+\bprazo\s+de\s+duração\b|\s+\btipo\s+de\s+gestão\b|'
+            r'\s+\btaxa\s+de\s+administração\b|\s+\bvacância\b|$)',
+            section,
+            flags=re.IGNORECASE,
+        )
+        if not match:
+            return {}
+        result = {}
+        segment = clean(match.group(1))
+        fund_type = clean(match.group(2))
+        if segment:
+            result['segmento'] = segment
+        if fund_type:
+            result['tipo_fii'] = fund_type
+        return result
+
+    marker = text.casefold().rfind('liquidez média diária')
+    section = text[marker:] if marker >= 0 else text
+    match = re.search(
+        r'\bsetor\b\s*[:?]?\s*(.+?)\s*\??\s+\bsegmento\b\s*[:?]?\s*(.+?)'
+        r'(?=\s+\bregiões\s+onde\b|\s+\bnegócios\s+que\s+geram\b|'
+        r'\s+\bposição\s+acionária\b|\s+\bcomunicados\b|\s+\bresultados\b|$)',
+        section,
+        flags=re.IGNORECASE,
+    )
+    if not match:
+        return {}
+    result = {}
+    sector = clean(match.group(1))
+    segment = clean(match.group(2))
+    if sector:
+        result['setor'] = sector
+    if segment:
+        result['segmento'] = segment
+    return result
+
+
 def parse_investidor10_asset_rankings(html, tipo):
     """Extract the three public homepage ranking cards for one asset category.
 
