@@ -222,9 +222,25 @@ main{max-width:1500px;margin:26px auto;padding:0 4.5%}.pagehead{display:flex;jus
 @media(max-width:560px){.summary-investor10{grid-template-columns:1fr}.summary-investor10 .stat{min-height:105px}}
 
 
-/* v12 — layout responsivo sem barras de rolagem internas */
-html,body{max-width:100%;overflow-x:hidden;scrollbar-width:none}
-html::-webkit-scrollbar,body::-webkit-scrollbar,*::-webkit-scrollbar{display:none;width:0;height:0}
+/* v12 — layout responsivo: barra principal do desktop visível, sem barras internas decorativas */
+html,body{max-width:100%;overflow-x:hidden}
+@media(min-width:761px){
+ html{overflow-y:scroll;scrollbar-width:thin;scrollbar-color:#69778b #171a22;scrollbar-gutter:stable}
+ html::-webkit-scrollbar,body::-webkit-scrollbar{display:block!important;width:13px!important;height:13px!important}
+ html::-webkit-scrollbar-track,body::-webkit-scrollbar-track{background:#171a22}
+ html::-webkit-scrollbar-thumb,body::-webkit-scrollbar-thumb{background:#69778b;border:3px solid #171a22;border-radius:10px}
+ html::-webkit-scrollbar-thumb:hover,body::-webkit-scrollbar-thumb:hover{background:#8c9bb0}
+ html.light-theme{scrollbar-color:#9aa6b5 #edf1f5}
+ html.light-theme::-webkit-scrollbar-track,html.light-theme body::-webkit-scrollbar-track{background:#edf1f5}
+ html.light-theme::-webkit-scrollbar-thumb,html.light-theme body::-webkit-scrollbar-thumb{background:#9aa6b5;border-color:#edf1f5}
+ html.light-theme::-webkit-scrollbar-thumb:hover,html.light-theme body::-webkit-scrollbar-thumb:hover{background:#68788d}
+}
+@media(max-width:760px){
+ html{scrollbar-width:none}
+ html::-webkit-scrollbar,body::-webkit-scrollbar{display:none;width:0;height:0}
+}
+/* Mantém o visual limpo das áreas com rolagem própria; a barra da página fica disponível no desktop. */
+*:not(html):not(body)::-webkit-scrollbar{display:none;width:0;height:0}
 .nav{flex-wrap:wrap;overflow:visible;white-space:normal}
 main{width:100%;max-width:1500px;min-width:0}
 .grid,.charts,.prov-charts,.distribution-layout,.position-insights,.summary-investor10{min-width:0}
