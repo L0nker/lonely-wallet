@@ -24,13 +24,14 @@ def test_launch_monthly_consolidation_is_paginated_in_twelve_rows():
 
 def test_new_monthly_card_pagers_are_identical_to_my_proventos():
     source = Path('app/templates/index.html').read_text(encoding='utf-8')
-    assert 'function myProvPaginationMarkup(totalPages,currentPage,actionForPage,alwaysShow=false)' in source
+    assert 'function myProvPaginationMarkup(totalPages,currentPage,actionForPage)' in source
     assert source.count('myProvPaginationMarkup(') == 4  # helper + Meus proventos + two cards
     assert 'else if(currentPage<=4)pages=[1,2,3,4,5,\'…\',totalPages]' in source
     assert 'else if(currentPage>=totalPages-3)pages=[1,\'…\',totalPages-4,totalPages-3,totalPages-2,totalPages-1,totalPages]' in source
     assert "'<span class=\"page-ellipsis\">…</span>'" in source
     assert 'Página ${currentPage} de ${totalPages}' in source
-    assert 'if(totalPages<=1&&!alwaysShow)return' in source
+    assert "if(totalPages<=1)return ''" in source
+    assert 'alwaysShow' not in source
 
 
 def test_operation_group_pagination_remains_available():
