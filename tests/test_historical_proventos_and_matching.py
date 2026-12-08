@@ -50,7 +50,7 @@ class HistoricalProventosSourceTests(unittest.TestCase):
         self.assertIn('Preserve lifecycle handling for legacy user-imported snapshots', SOURCE)
 
     def test_pluggy_importer_checks_raw_movement_type_before_creating_receipt(self):
-        importer = SOURCE[SOURCE.index('def _pluggy_import_investment_transaction('):SOURCE.index('def _pluggy_sync_interval(')]
+        importer_start = SOURCE.index('def _pluggy_import_investment_transaction(')\n        importer_end = SOURCE.index('\\n\\ndef ', importer_start + 1)\n        importer = SOURCE[importer_start:importer_end]
         self.assertIn('_is_pluggy_income_movement(', importer)
         self.assertIn('movement_type, description, movement', importer)
         self.assertIn('if (is_income_movement or is_income_description)', importer)
