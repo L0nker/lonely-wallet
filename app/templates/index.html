@@ -7261,6 +7261,38 @@ function renderLaunchConsolidation(){
  const pagination=document.getElementById('launchConsolidationPagination');
  if(pagination)pagination.innerHTML=orderedKeys.length?myProvPaginationMarkup(totalPages,launchConsolidationPage,page=>'setLaunchConsolidationPage('+page+')'):'';
 }
+const PATRIMONY_LEGEND_VISIBLE_ROWS=15;
+let patrimonyLegendResizeBound=false;
+function applyPatrimonyLegendScrollLimit(container){
+ if(!container)return;
+ const rows=Array.from(container.children).filter(row=>
+  row.matches('.patrimony-class-row,.patrimony-asset-row')
+ );
+ if(rows.length<=PATRIMONY_LEGEND_VISIBLE_ROWS){
+  container.style.maxHeight='';
+  container.style.overflowY='visible';
+  container.style.overflowX='';
+  return;
+ }
+ const visibleRows=rows.slice(0,PATRIMONY_LEGEND_VISIBLE_ROWS);
+ const heights=visibleRows.map(row=>row.getBoundingClientRect().height);
+ if(heights.some(height=>!Number.isFinite(height)||height<=0))return;
+ const visibleHeight=Math.ceil(heights.reduce((sum,height)=>sum+height,0));
+ container.style.maxHeight=visibleHeight+'px';
+ container.style.overflowY='auto';
+ container.style.overflowX='hidden';
+}
+function applyPatrimonyLegendScrollLimits(){
+ const containers=[
+  document.getElementById('allocationList'),
+  ...document.querySelectorAll('#patrimonyCategoryBreakdown .patrimony-category-card .patrimony-asset-list')
+ ];
+ containers.forEach(applyPatrimonyLegendScrollLimit);
+ if(!patrimonyLegendResizeBound){
+  window.addEventListener('resize',applyPatrimonyLegendScrollLimits,{passive:true});
+  patrimonyLegendResizeBound=true;
+ }
+}
 let patrimonyOverviewMode='tipos';
 let patrimonyCategoryModes={acao:'consolidado',fii:'consolidado'};
 let patrimonyClassifications={};
@@ -7373,6 +7405,7 @@ function renderPatrimonyDashboard(){
   }
   return '<div class="patrimony-class-row"><b class="patrimony-class-name">'+labelMarkup+'</b><strong>'+brl(row.value)+' · '+pct(share)+'</strong><div class="bar"><span style="width:'+share+'%;background:'+overviewColors[index]+'"></span></div></div>';
  }).join(''):'<div class="empty">Sem posições cadastradas.</div>';
+ applyPatrimonyLegendScrollLimit(list);
 
  const host=document.getElementById('patrimonyCategoryBreakdown');
  if(!host)return;
@@ -7414,6 +7447,7 @@ function renderPatrimonyDashboard(){
   const title=`${assetClassIconMarkup(key)}<span>${escapeHTML(labels[key]||key)}</span>`;
   return `<div class="panel patrimony-category-card" data-class="${escapeHTML(key)}"><div class="panelhead patrimony-category-head"><h2 class="patrimony-category-title">${title}</h2>${filterMarkup}<span class="mini patrimony-category-meta">${escapeHTML(meta)}${sourceNote}</span></div><div class="patrimony-category-content"><div class="chartbox patrimony-category-chart"><canvas id="${canvasId}"></canvas></div><div class="patrimony-asset-list">${legend||'<div class="empty">Sem dados para exibir.</div>'}</div></div></div>`;
  }).join('');
+ applyPatrimonyLegendScrollLimits();
 
  classes.forEach(key=>{
   const group=byType[key].slice();

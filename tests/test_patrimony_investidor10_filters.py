@@ -117,6 +117,11 @@ class Investidor10PatrimonyClassificationTests(unittest.TestCase):
         self.assertGreaterEqual(styles.count("max-height:585px!important"), 1)
         self.assertIn("overflow-y:auto!important", styles)
         self.assertIn("display:none!important", styles)
+        self.assertIn("const PATRIMONY_LEGEND_VISIBLE_ROWS=15;", HTML)
+        self.assertIn("rows.slice(0,PATRIMONY_LEGEND_VISIBLE_ROWS)", HTML)
+        self.assertIn("applyPatrimonyLegendScrollLimit(list)", HTML)
+        self.assertIn("applyPatrimonyLegendScrollLimits()", HTML)
+        self.assertIn("window.addEventListener('resize',applyPatrimonyLegendScrollLimits", HTML)
 
 
 if __name__ == "__main__":
