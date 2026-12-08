@@ -7840,6 +7840,9 @@ function renderAPIProviders(){
   ${p.id==='pluggy'?`<div class="mini">Open Finance. As credenciais são usadas exclusivamente no servidor; a vinculação de bancos e corretoras requer o fluxo Pluggy Connect.</div>
   <div class="api-credential-fields"><label class="mini" for="apiClientId_pluggy">Client ID<input type="text" id="apiClientId_pluggy" autocomplete="off" placeholder="${p.client_id_masked?'Cadastrado: '+p.client_id_masked:'Client ID da Pluggy'}"></label><label class="mini" for="apiClientSecret_pluggy">Client Secret<input type="password" id="apiClientSecret_pluggy" autocomplete="new-password" placeholder="${p.configured?'Cadastrado: ••••••••':'Client Secret da Pluggy'}"></label></div>
   <div class="api-provider-actions"><button class="primary" type="button" onclick="savePluggyCredentials()">Salvar credenciais</button><button class="ghost" type="button" onclick="testAPIProvider('pluggy')">Testar conexão</button>${p.configured?`<button class="ghost ${p.enabled?'':'api-action-positive'}" type="button" onclick="toggleAPIProvider('pluggy',${!p.enabled})">${p.enabled?'Desativar':'Ativar'}</button><button class="ghost lw-remove-action" type="button" onclick="deleteAPIProvider('pluggy')">Remover</button>`:''}</div>
+  <label class="mini" for="apiPluggyWebhookSecret">Secret de assinatura do webhook<input type="password" id="apiPluggyWebhookSecret" autocomplete="new-password" placeholder="${p.webhook_secret_configured?'Cadastrado: ••••••••':'whsec_ + 64 caracteres hexadecimais'}"></label>
+  <div class="mini">Gere o Signing Secret no Dashboard da Pluggy, em Aplicações → Configurar → Webhooks. O segredo fica criptografado neste cofre de credenciais.</div>
+  <div class="api-provider-actions"><button class="ghost" type="button" onclick="savePluggyWebhookSecret()">Salvar secret do webhook</button></div>
   <div class="api-status" id="apiStatus_pluggy">${p.updated_at?'Última alteração: '+new Date(p.updated_at).toLocaleString('pt-BR'):''}</div>
   <div class="divider" style="margin:14px 0"></div><h4>Conexões MeuPluggy</h4>
   <div class="mini">No plano pessoal, conecte suas instituições no MeuPluggy e cadastre aqui o itemId de cada conexão.</div>
@@ -7847,10 +7850,10 @@ function renderAPIProviders(){
   <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><button class="ghost api-action-positive" type="button" onclick="syncPluggy()">Sincronizar tudo</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ${mobileSafeArrowSvg('up-right')}</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
   <div id="pluggyManageModal" class="pluggy-manager-inline" style="display:none">
    <div class="pluggy-manager-dialog" role="region" aria-labelledby="pluggyManagerTitle">
-    <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Sincronização automática e exclusão de dados importados</div></div></div>
+    <div class="pluggy-manager-header"><div><h3 id="pluggyManagerTitle">Gerenciar API Pluggy</h3><div class="mini">Notificações por webhook e exclusão de dados importados</div></div></div>
     <div class="pluggy-manager-content">
      <section class="pluggy-manager-section pluggy-sync-section">
-      <label class="mini pluggy-auto-sync-control" for="pluggyAutoSyncInterval"><span>Sincronizar automaticamente</span><select id="pluggyAutoSyncInterval" aria-label="Intervalo de sincronização automática" onchange="savePluggyAutoSyncInterval(this)"><option value="0">Desativado</option><option value="15">A cada 15 minutos</option><option value="30">A cada 30 minutos</option><option value="60">A cada hora</option><option value="240" selected>A cada 4 horas</option><option value="720">A cada 12 horas</option><option value="1440">Uma vez ao dia</option></select></label>
+      <div class="mini">A sincronização automática acontece quando a Pluggy notifica uma atualização. Configure a URL HTTPS pública <code>/api/pluggy/webhook</code> no Dashboard da Pluggy e assine os eventos de Item e transações. Não há consultas periódicas à API.</div>
      </section>
      <section class="pluggy-manager-section pluggy-clear-section">
       <div class="pluggy-clear-copy"><h4>Excluir dados importados</h4><div class="mini">Escolha uma conexão específica ou todas as conexões para remover os dados importados.</div></div>
@@ -7915,7 +7918,6 @@ async function openPluggyManager(){
  if(!panel||pluggyManagerIsOpen(panel))return;
  panel.style.display='block';
  document.getElementById('pluggyManageToggle')?.setAttribute('aria-expanded','true');
- await loadPluggyAutoSyncSettings();
  if(typeof loadPluggyState==='function'&&pluggyManagerIsOpen(panel))await loadPluggyState();
  if(pluggyManagerIsOpen(panel))panel.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
@@ -7923,70 +7925,6 @@ function closePluggyManager(){
  const panel=document.getElementById('pluggyManageModal');
  if(panel)panel.style.display='none';
  document.getElementById('pluggyManageToggle')?.setAttribute('aria-expanded','false');
-}
-let pluggyAutoSyncTimer=null;
-let pluggyAutoSyncRunning=false;
-let pluggyAutoSyncIntervalMinutes=240;
-const PLUGGY_SYNC_INTERVAL_KEY='lonelyWalletPluggySyncInterval';
-let pluggyAutoSyncSettingsLoaded=false;
-async function loadPluggyAutoSyncSettings(){
- // Exibe imediatamente o último valor confirmado, mas sempre reconcilia com o SQLite.
- try{const cachedRaw=localStorage.getItem(PLUGGY_SYNC_INTERVAL_KEY);if(cachedRaw!==null){const cached=Number(cachedRaw);if([0,15,30,60,240,720,1440].includes(cached))pluggyAutoSyncIntervalMinutes=cached;}}catch(e){}
- const select=document.getElementById('pluggyAutoSyncInterval');
- if(select)select.value=String(pluggyAutoSyncIntervalMinutes);
- try{
-  const settings=await api('/api/pluggy/settings',{skipAutoRefresh:true,cache:'no-store'});
-  const interval=Number(settings.interval_minutes);
-  if([0,15,30,60,240,720,1440].includes(interval)){
-   pluggyAutoSyncIntervalMinutes=interval;
-   try{localStorage.setItem(PLUGGY_SYNC_INTERVAL_KEY,String(interval));}catch(e){}
-  }
-  pluggyAutoSyncSettingsLoaded=true;
- }catch(error){
-  console.warn('Não foi possível carregar a frequência salva da Pluggy:',error);
- }
- if(select)select.value=String(pluggyAutoSyncIntervalMinutes);
- configurePluggyAutoSyncTimer();
- return pluggyAutoSyncIntervalMinutes;
-}
-function configurePluggyAutoSyncTimer(){
- // A frequência é executada pelo agendador do servidor; o navegador não controla o cronômetro.
- if(pluggyAutoSyncTimer){clearInterval(pluggyAutoSyncTimer);pluggyAutoSyncTimer=null;}
-}
-async function savePluggyAutoSyncInterval(selectOrValue){
- const select=selectOrValue&&typeof selectOrValue==='object'?selectOrValue:document.getElementById('pluggyAutoSyncInterval');
- const interval=Number(select&&select.value!==undefined?select.value:selectOrValue);
- const previous=pluggyAutoSyncIntervalMinutes;
- if(![0,15,30,60,240,720,1440].includes(interval)){
-  if(select)select.value=String(previous);
-  toast('Escolha um intervalo de sincronização válido.');
-  return;
- }
- if(select)select.disabled=true;
- try{
-  const saved=await api('/api/pluggy/settings',{method:'POST',body:JSON.stringify({interval_minutes:interval}),skipAutoRefresh:true});
-  if(!saved||saved.ok!==true||Number(saved.interval_minutes)!==interval)throw new Error('O servidor não confirmou a frequência selecionada.');
-  pluggyAutoSyncIntervalMinutes=interval;
-  pluggyAutoSyncSettingsLoaded=true;
-  try{localStorage.setItem(PLUGGY_SYNC_INTERVAL_KEY,String(interval));}catch(e){}
-  if(select)select.value=String(interval);
-  configurePluggyAutoSyncTimer();
-  toast(interval===0?'Sincronização automática desativada.':'Frequência de sincronização salva.');
- }catch(error){
-  if(select)select.value=String(previous);
-  toast(error.message||'Não foi possível salvar o intervalo.');
- }finally{
-  if(select)select.disabled=false;
- }
-}
-async function runPluggyAutoSync(){
- // Mantido como ponto de compatibilidade para chamadas antigas da interface.
- // A sincronização automática é responsabilidade do servidor, mesmo com o navegador fechado.
- return false;
-}
-
-async function startPluggyAutoSync(){
- await loadPluggyAutoSyncSettings();
 }
 async function syncPluggyConnection(itemId,button){
  const id=String(itemId||'').trim();
@@ -9420,50 +9358,11 @@ async function exportOperations(){
   toast('Planilha de lançamentos exportada.');
  }catch(error){toast(error.message||'Falha ao exportar lançamentos.')}
 }
-async function autoSyncPluggyOnPageLoad(){
- // Evita consultar a Pluggy em todo F5. Cada conexão é atualizada no máximo
- // uma vez a cada 30 minutos; o servidor também aplica o mesmo bloqueio.
- const intervalMs=30*60*1000;
- try{
-  const stateData=await api('/api/pluggy/state',{skipAutoRefresh:true});
-  const items=stateData.items||[];
-  if(!items.length)return;
-  const now=Date.now();
-  const hasDueItem=items.some(item=>{
-   if(!item.last_synced_at)return true;
-   const last=Date.parse(item.last_synced_at);
-   return !Number.isFinite(last)||(now-last)>=intervalMs;
-  });
-  if(!hasDueItem)return;
-  const configured=await api('/api/integracoes',{skipAutoRefresh:true});
-  const pluggy=(configured.providers||[]).find(p=>p.id==='pluggy'||p.provider==='pluggy');
-  if(pluggy&&(!pluggy.configured||pluggy.enabled===false))return;
-  const result=await api('/api/pluggy/sync',{method:'POST',body:'{}',skipAutoRefresh:true,timeoutMs:900000});
-  if(result&&result.ok!==false&&Number(result.items||0)>0){
-   await refresh();
-   if(document.getElementById('pluggyState'))await loadPluggyState();
-   toast('Pluggy atualizada. Novos ativos e movimentações foram verificados sem duplicar lançamentos.');
-  }
- }catch(error){console.warn('Sincronização automática Pluggy:',error.message||error)}
-}
-
 updateDocumentIdentity('resumo');syncBazinAutoYield();
-function schedulePluggySyncAfterDashboardIdle(){
- const startedAt=Date.now();
- const trySync=()=>{
-  const dashboardBusy=!dashboardBootReady||dashboardFullRefreshInFlight||Boolean(dashboardFullRetryTimer)||Boolean(dashboardInitialRetryTimer)||Boolean(refreshInFlight);
-  if(dashboardBusy&&Date.now()-startedAt<10*60*1000){setTimeout(trySync,5000);return;}
-  if(document.hidden){setTimeout(trySync,10000);return;}
-  autoSyncPluggyOnPageLoad();
- };
- setTimeout(trySync,15000);
-}
 async function startWalletInitialization(){
  await detectDashboardBoot();
  await refresh();
- // Distribution, Rankings and market pages load only when opened through navigation.
- // Pluggy sync waits until the core dashboard and its retry queue are idle.
- schedulePluggySyncAfterDashboardIdle();
+ // A sincronização Pluggy é acionada por webhooks ou pela sincronização manual.
 }
 startWalletInitialization();
 
@@ -9929,7 +9828,7 @@ document.addEventListener('click',function(event){
  }
 },true);
 
-startPluggyAutoSync();</script>
+</script>
 <script>async function readWalletApiResponse(response, fallbackMessage){
  const raw=await response.text();
  let data={};
