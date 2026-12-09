@@ -20,6 +20,18 @@ def test_summary_refresh_button_keeps_its_existing_action_and_single_instance():
     assert 'onclick="refresh()"' in summary_header
 
 
+
+def test_summary_refresh_button_has_the_standard_blue_hover_accent():
+    css = block_after(
+        HTML,
+        '<style id="v7-0-37-mobile-summary-refresh-button-feedback">',
+        "</style>",
+    )
+    assert "#page-resumo .summary-refresh-button:hover:not(:disabled)" in css
+    assert "border-color:var(--blue)!important" in css
+    assert "box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important" in css
+
+
 def test_mobile_summary_refresh_has_visible_pointer_press_feedback():
     css = block_after(
         HTML,
