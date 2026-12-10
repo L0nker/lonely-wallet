@@ -20,6 +20,13 @@ class EvolutionChartFinancialScopeTests(unittest.TestCase):
         self.assertNotIn('state.resumo?.lucro', renderer)
         self.assertIn("{label:'Ganho de Capital'", renderer)
         self.assertIn("{label:'Valor aplicado'", renderer)
+        self.assertIn("const positiveGains=gains.map(value=>Math.max(0,Number(value)||0));", renderer)
+        self.assertIn("const capitalLosses=gains.map(value=>Math.min(0,Number(value)||0));", renderer)
+        self.assertIn("{label:'Ganho de Capital',data:positiveGains,backgroundColor:'#9be8c3'", renderer)
+        self.assertIn("{label:'Perda de Capital',data:capitalLosses,backgroundColor:'#f17898'", renderer)
+        self.assertEqual(renderer.count("{label:'Perda de Capital'"), 2)
+        self.assertIn("filter:ctx=>Number(ctx.raw)!==0", renderer)
+        self.assertNotIn("gainColors", renderer)
         self.assertIn('Patrimônio: ${brl(patrimony[index]||0)}', renderer)
         self.assertIn('Patrimônio: ${brl(fallbackPatrimony[index]||0)}', renderer)
 
