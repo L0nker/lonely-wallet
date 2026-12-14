@@ -961,5 +961,89 @@ class RegressionTests(unittest.TestCase):
             self.assertEqual(row['data'], due_at[:10])
 
 
+    def _insert_active_pluggy_market_snapshot(self, item_id, ticker, quantity, principal, balance, snapshot_at):
+        con = wallet.db()
+        con.execute(
+            """INSERT OR REPLACE INTO pluggy_items(
+                item_id,label,connector_name,status,consent_expires_at,active,created_at,updated_at
+            ) VALUES(?,?,?,?,?,1,?,?)""",
+            (item_id, 'Conta de teste', 'Teste', 'UPDATED', '', snapshot_at, snapshot_at)
+        )
+        con.execute(
+            """INSERT OR REPLACE INTO pluggy_position_snapshots(
+                item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at
+            ) VALUES(?,?,?,?,?,?,?,?)""",
+            (item_id, 'investment-' + ticker, ticker, 'acao', quantity, principal, balance, snapshot_at)
+        )
+
+    def test_portfolio_reconciles_same_day_manual_sale_after_pluggy_snapshot(self):
+        with wallet.app.app_context(), patch.object(wallet, 'cotacao_cacheada', return_value={}):
+            con = wallet.db()
+            ticker = 'SNAPSALE4'
+            item_id = 'regression-manual-sale-partial'
+            con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            now = wallet.datetime.now(wallet.TZ)
+            day = now.date().isoformat()
+            snapshot_time = now.replace(hour=8, minute=0, second=0, microsecond=0)
+            before_snapshot = snapshot_time - datetime.timedelta(hours=1)
+            sale_time = snapshot_time + datetime.timedelta(hours=2)
+            self._insert_active_pluggy_market_snapshot(
+                item_id, ticker, 144, 501.12, 403.20,
+                snapshot_time.isoformat(timespec='seconds')
+            )
+            # This purchase predates the checkpoint and must not be counted again.
+            con.execute(
+                """INSERT INTO operacoes(
+                    ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (ticker, 'acao', 'compra', 5, 3.00, day, 0, 'executada',
+                 (before_snapshot + datetime.timedelta(minutes=1)).isoformat(timespec='seconds'),
+                 before_snapshot.isoformat(timespec='seconds'), '{}')
+            )
+            con.execute(
+                """INSERT INTO operacoes(
+                    ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (ticker, 'acao', 'venda', 50, 2.80, day, 0, 'executada',
+                 (sale_time + datetime.timedelta(minutes=1)).isoformat(timespec='seconds'),
+                 sale_time.isoformat(timespec='seconds'), '{}')
+            )
+            con.commit()
+
+            payload = wallet.carteira(use_cached_quotes=True).get_json()
+            position = next(item for item in payload['itens'] if item['ticker'] == ticker)
+            self.assertEqual(position['quantidade'], 94)
+            self.assertAlmostEqual(position['valor_atual'], 263.20, places=2)
+
+    def test_fully_sold_pluggy_position_disappears_from_portfolio(self):
+        with wallet.app.app_context(), patch.object(wallet, 'cotacao_cacheada', return_value={}):
+            con = wallet.db()
+            ticker = 'SNAPFULL4'
+            item_id = 'regression-manual-sale-full'
+            con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            now = wallet.datetime.now(wallet.TZ)
+            day = now.date().isoformat()
+            snapshot_time = now.replace(hour=8, minute=0, second=0, microsecond=0)
+            sale_time = snapshot_time + datetime.timedelta(hours=2)
+            self._insert_active_pluggy_market_snapshot(
+                item_id, ticker, 144, 501.12, 403.20,
+                snapshot_time.isoformat(timespec='seconds')
+            )
+            con.execute(
+                """INSERT INTO operacoes(
+                    ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (ticker, 'acao', 'venda', 144, 2.80, day, 0, 'executada',
+                 (sale_time + datetime.timedelta(minutes=1)).isoformat(timespec='seconds'),
+                 sale_time.isoformat(timespec='seconds'), '{}')
+            )
+            con.commit()
+
+            payload = wallet.carteira(use_cached_quotes=True).get_json()
+            self.assertFalse(any(item['ticker'] == ticker for item in payload['itens']))
+
+
 if __name__ == '__main__':
     unittest.main()
