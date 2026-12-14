@@ -578,6 +578,9 @@ class RegressionTests(unittest.TestCase):
 
     def test_pluggy_requires_enabled_credentials_and_an_active_item_for_receipt_authority(self):
         with wallet.app.app_context():
+            # Isolate connection authority from active items created by other tests.
+            wallet.db().execute('DELETE FROM pluggy_items')
+            wallet.db().commit()
             secrets_db = wallet.token_db()
             secrets_db.execute("DELETE FROM api_credentials WHERE provider='pluggy'")
             secrets_db.commit()
@@ -1015,6 +1018,9 @@ class RegressionTests(unittest.TestCase):
             position = next(item for item in payload['itens'] if item['ticker'] == ticker)
             self.assertEqual(position['quantidade'], 94)
             self.assertAlmostEqual(position['valor_atual'], 263.20, places=2)
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            con.commit()
 
     def test_fully_sold_pluggy_position_disappears_from_portfolio(self):
         with wallet.app.app_context(), patch.object(wallet, 'cotacao_cacheada', return_value={}):
@@ -1043,6 +1049,9 @@ class RegressionTests(unittest.TestCase):
 
             payload = wallet.carteira(use_cached_quotes=True).get_json()
             self.assertFalse(any(item['ticker'] == ticker for item in payload['itens']))
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            con.commit()
 
 
 if __name__ == '__main__':
