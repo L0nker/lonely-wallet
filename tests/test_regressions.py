@@ -979,7 +979,7 @@ class RegressionTests(unittest.TestCase):
             (item_id, 'investment-' + ticker, ticker, 'acao', quantity, principal, balance, snapshot_at)
         )
 
-    def test_portfolio_reconciles_same_day_manual_sale_after_pluggy_snapshot(self):
+    def test_portfolio_reconciles_same_day_manual_sale_when_snapshot_timestamp_is_later(self):
         with wallet.app.app_context(), patch.object(wallet, 'cotacao_cacheada', return_value={}):
             con = wallet.db()
             ticker = 'SNAPSALE4'
@@ -989,13 +989,13 @@ class RegressionTests(unittest.TestCase):
             now = wallet.datetime.now(wallet.TZ)
             day = now.date().isoformat()
             snapshot_time = now.replace(hour=8, minute=0, second=0, microsecond=0)
-            before_snapshot = snapshot_time - datetime.timedelta(hours=1)
-            sale_time = snapshot_time + datetime.timedelta(hours=2)
+            sale_time = snapshot_time - datetime.timedelta(hours=2)
+            before_snapshot = sale_time - datetime.timedelta(hours=1)
             self._insert_active_pluggy_market_snapshot(
                 item_id, ticker, 144, 501.12, 403.20,
                 snapshot_time.isoformat(timespec='seconds')
             )
-            # This purchase predates the checkpoint and must not be counted again.
+            # Both trades are same-day manual entries; the later Pluggy timestamp must not erase the sale.
             con.execute(
                 """INSERT INTO operacoes(
                     ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes
