@@ -7689,7 +7689,7 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
             clauses.append('id NOT IN (' + ','.join('?' for _ in excluded) + ')')
             params.extend(sorted(excluded))
         rows = db().execute(
-            'SELECT id,lado,quantidade,data,data_execucao,data_registro,detalhes FROM operacoes WHERE ' +
+            'SELECT id,ticker,lado,quantidade,data,data_execucao,data_registro,detalhes FROM operacoes WHERE ' +
             ' AND '.join(clauses) + ' ORDER BY data,id', params
         ).fetchall()
         for row in rows:
