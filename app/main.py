@@ -7598,13 +7598,15 @@ def _timestamp_after(value, reference):
 
 
 def _operation_after_pluggy_snapshot(row, snapshot_at):
-    """Detect executed ledger operations not represented by a Pluggy checkpoint."""
+    """Detect ledger operations not represented by a Pluggy position checkpoint."""
     snapshot_day = str(snapshot_at or '')[:10]
     operation_day = str(row['data'] or '')[:10]
     if not snapshot_day or not operation_day:
         return False
     if operation_day > snapshot_day:
         return True
+    if operation_day < snapshot_day:
+        return False
 
     try:
         details = json.loads(row['detalhes'] or '{}')
@@ -7612,18 +7614,40 @@ def _operation_after_pluggy_snapshot(row, snapshot_at):
             details = {}
     except (TypeError, ValueError):
         details = {}
-    origin = str(details.get('origem') or '').strip().lower()
-    is_pluggy_import = origin == 'pluggy'
+    is_pluggy_import = str(details.get('origem') or '').strip().lower() == 'pluggy'
 
     execution_at = str(row['data_execucao'] or '').strip()
-    if execution_at and _timestamp_after(execution_at, snapshot_at):
-        return True
-
-    # A manual operation may be recorded after the latest provider snapshot even
-    # when the user assigns it an earlier execution date/time. Do not apply this
-    # fallback to Pluggy rows, which the provider snapshot may already contain.
     registered_at = str(row['data_registro'] or '').strip()
-    return not is_pluggy_import and bool(registered_at) and _timestamp_after(registered_at, snapshot_at)
+    if is_pluggy_import:
+        # Imported Pluggy operations are already represented by the provider
+        # checkpoint unless their execution timestamp is strictly newer.
+        return bool(execution_at) and _timestamp_after(execution_at, snapshot_at)
+
+    # A manually entered operation dated on the checkpoint day must be applied
+    # even when the provider timestamp is later: the position snapshot can be
+    # stale relative to a manual ledger entry. Avoid double-counting if the same
+    # trade was also imported from Pluggy.
+    try:
+        candidates = db().execute(
+            "SELECT lado,quantidade,detalhes FROM operacoes "
+            "WHERE UPPER(ticker)=UPPER(?) AND data=? AND status='executada' AND lado=?",
+            (row['ticker'], row['data'], row['lado'])
+        ).fetchall()
+    except (sqlite3.Error, KeyError, IndexError):
+        candidates = []
+    target_quantity = float(row['quantidade'] or 0)
+    for candidate in candidates:
+        try:
+            candidate_details = json.loads(candidate['detalhes'] or '{}')
+            if not isinstance(candidate_details, dict):
+                continue
+        except (TypeError, ValueError):
+            continue
+        if str(candidate_details.get('origem') or '').strip().lower() != 'pluggy':
+            continue
+        if abs(float(candidate['quantidade'] or 0) - target_quantity) <= 1e-8:
+            return False
+    return True
 
 
 def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
