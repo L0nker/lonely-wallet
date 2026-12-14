@@ -7583,6 +7583,49 @@ def _operation_effective_date(row):
     return str(row.get('data') or '')[:10]
 
 
+def _timestamp_after(value, reference):
+    """Compare ISO timestamps safely, including optional timezone offsets."""
+    try:
+        left = datetime.fromisoformat(str(value or '').strip().replace('Z', '+00:00'))
+        right = datetime.fromisoformat(str(reference or '').strip().replace('Z', '+00:00'))
+        if left.tzinfo is None:
+            left = left.replace(tzinfo=TZ)
+        if right.tzinfo is None:
+            right = right.replace(tzinfo=TZ)
+        return left > right
+    except (TypeError, ValueError):
+        return str(value or '') > str(reference or '')
+
+
+def _operation_after_pluggy_snapshot(row, snapshot_at):
+    """Detect executed ledger operations not represented by a Pluggy checkpoint."""
+    snapshot_day = str(snapshot_at or '')[:10]
+    operation_day = str(row['data'] or '')[:10]
+    if not snapshot_day or not operation_day:
+        return False
+    if operation_day > snapshot_day:
+        return True
+
+    try:
+        details = json.loads(row['detalhes'] or '{}')
+        if not isinstance(details, dict):
+            details = {}
+    except (TypeError, ValueError):
+        details = {}
+    origin = str(details.get('origem') or '').strip().lower()
+    is_pluggy_import = origin == 'pluggy'
+
+    execution_at = str(row['data_execucao'] or '').strip()
+    if execution_at and _timestamp_after(execution_at, snapshot_at):
+        return True
+
+    # A manual operation may be recorded after the latest provider snapshot even
+    # when the user assigns it an earlier execution date/time. Do not apply this
+    # fallback to Pluggy rows, which the provider snapshot may already contain.
+    registered_at = str(row['data_registro'] or '').strip()
+    return not is_pluggy_import and bool(registered_at) and _timestamp_after(registered_at, snapshot_at)
+
+
 def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
     """Rebuild a raw quantity (without clamping) at cutoff, excluding edited/deleted rows."""
     symbol = str(ticker or '').upper()
@@ -7602,23 +7645,32 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
     for row in rows:
         quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
 
-    # Pluggy's latest current position is a checkpoint for transactions after its
-    # own snapshot time, when no newer imported B3/opening snapshot exists.
+    # Pluggy's latest position is a checkpoint. Reapply only operations that
+    # happened after that checkpoint or manual operations recorded after it.
     pluggy = db().execute(
         "SELECT MAX(s.snapshot_at) AS snapshot_at, SUM(s.quantity) AS quantity "
         "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
         "WHERE i.active=1 AND UPPER(s.ticker)=?", (symbol,)
     ).fetchone()
-    pluggy_date = str(pluggy['snapshot_at'] or '')[:10] if pluggy else ''
+    pluggy_snapshot_at = str(pluggy['snapshot_at'] or '') if pluggy else ''
+    pluggy_date = pluggy_snapshot_at[:10]
     if pluggy_date and pluggy_date <= cutoff and (not base_date or pluggy_date > base_date):
         quantity = float(pluggy['quantity'] or 0)
-        clauses = ['UPPER(ticker)=?', "status='executada'", 'data>?', 'data<=?']
-        params = [symbol, pluggy_date, cutoff]
+        clauses = ['UPPER(ticker)=?', "status='executada'", 'data<=?']
+        params = [symbol, cutoff]
+        if base_date:
+            clauses.append('data>?')
+            params.append(base_date)
         if excluded:
             clauses.append('id NOT IN (' + ','.join('?' for _ in excluded) + ')')
             params.extend(sorted(excluded))
-        rows = db().execute('SELECT id,lado,quantidade FROM operacoes WHERE ' + ' AND '.join(clauses) + ' ORDER BY data,id', params).fetchall()
+        rows = db().execute(
+            'SELECT id,lado,quantidade,data,data_execucao,data_registro,detalhes FROM operacoes WHERE ' +
+            ' AND '.join(clauses) + ' ORDER BY data,id', params
+        ).fetchall()
         for row in rows:
+            if not _operation_after_pluggy_snapshot(row, pluggy_snapshot_at):
+                continue
             quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
     return quantity
 
@@ -8549,12 +8601,15 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
             "WHERE i.active=1 AND UPPER(s.ticker)=? GROUP BY UPPER(s.ticker)",
             (ticker,)
         ).fetchone()
+        snapshot_quantity = max(0.0, float(pluggy_position['quantity'] or 0)) if pluggy_position else 0.0
         if pluggy_position:
-            # A fotografia é autoritativa inclusive quando a quantidade é zero.
-            qty = max(0.0, float(pluggy_position['quantity'] or 0))
+            # A fotografia da Pluggy é um ponto de partida, não deve apagar
+            # compras/vendas locais posteriores que ainda não estejam refletidas nela.
+            portfolio_cutoff = datetime.now(TZ).date().isoformat()
+            qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
             original = float(pluggy_position['amount_original'] or 0)
             history_average = _pluggy_average_purchase_price(ticker)
-            avg = history_average if history_average and history_average > 0 else (original / qty if original > 0 and qty > 0 else avg)
+            avg = history_average if history_average and history_average > 0 else (original / snapshot_quantity if original > 0 and snapshot_quantity > 0 else avg)
         if qty <= 1e-8: continue
         imported = imported_balance(ticker)
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
@@ -8569,6 +8624,13 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
         stale_quote_available = observed_price > 0 and quote_is_stale
         imported_price = float(imported.get('preco_base') or 0) if imported else 0.0
         snapshot_balance = float(pluggy_position['balance'] or 0) if pluggy_position else 0.0
+        pluggy_snapshot_date = str(pluggy_position['snapshot_at'] or '')[:10] if pluggy_position else ''
+        pluggy_snapshot_is_base = bool(
+            pluggy_snapshot_date and pluggy_snapshot_date <= datetime.now(TZ).date().isoformat()
+            and (not base_date or pluggy_snapshot_date > base_date)
+        )
+        if pluggy_snapshot_is_base and snapshot_quantity > 1e-8:
+            snapshot_balance = max(0.0, snapshot_balance * qty / snapshot_quantity)
         snapshot_balance_available = math.isfinite(snapshot_balance) and snapshot_balance > 0
         if market_quote_available:
             price = observed_price
