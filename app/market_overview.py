@@ -3,6 +3,7 @@ from html.parser import HTMLParser
 from datetime import datetime
 from urllib.parse import urljoin, urlparse
 import re
+import unicodedata
 
 BASE = 'https://investidor10.com.br/'
 
