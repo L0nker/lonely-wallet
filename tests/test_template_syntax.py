@@ -16,20 +16,20 @@ def test_main_template_parses_as_valid_jinja():
     source = (TEMPLATES / "index.html").read_text(encoding="utf-8")
     Environment().parse(source)
 
-def test_mobile_summary_refresh_button_has_visible_touch_feedback():
+
+def test_summary_no_longer_exposes_a_manual_update_control():
     source = (TEMPLATES / "index.html").read_text(encoding="utf-8")
     start = source.index('<section id="page-resumo"')
-    end = source.index("</section>", start)
-    summary_header = source[start:end]
-    assert 'class="ghost summary-refresh-button"' in summary_header
-    assert 'onclick="refresh()"' in summary_header
+    end = source.index('<section id="page-proventos"', start)
+    summary = source[start:end]
+    assert "summary-refresh-button" not in summary
+    assert 'onclick="refresh()"' not in summary
 
-    css_start = source.index('id="v7-0-37-mobile-summary-refresh-button-feedback"')
-    css_end = source.index("</style>", css_start)
-    feedback_css = source[css_start:css_end]
-    assert "@media(max-width:760px)" in feedback_css
-    assert ".summary-refresh-button:active:not(:disabled)" in feedback_css
-    assert "scale(.97)" in feedback_css
-    assert "border-color:var(--blue)" in feedback_css
-    assert "body.light-theme" in feedback_css
-    assert "prefers-reduced-motion:reduce" in feedback_css
+
+def test_automatic_summary_cache_polling_is_registered_after_initial_load():
+    source = (TEMPLATES / "index.html").read_text(encoding="utf-8")
+    assert "function startDashboardSnapshotPolling()" in source
+    assert "setInterval(pollDashboardSnapshotCache,60*1000)" in source
+    initializer = source[source.index("async function startWalletInitialization()"):source.index("startWalletInitialization();")]
+    assert "await refresh();" in initializer
+    assert "startDashboardSnapshotPolling();" in initializer
