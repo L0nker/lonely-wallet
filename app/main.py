@@ -11835,24 +11835,30 @@ def _queue_benchmarks_refresh():
 
 @app.route('/api/benchmarks')
 def api_benchmarks():
+    # A página nunca dispara uma coleta histórica completa durante a navegação.
+    # O atualizador local renova uma série por ciclo e persiste cada resultado.
     cache_key = '1990-01-01'
     cached = _wallet_snapshot_get('benchmarks:' + cache_key)
-    force = str(request.args.get('refresh') or '').strip().lower() in ('1', 'true', 'sim')
-    if cached and isinstance(cached.get('payload'), dict) and not force:
+    if cached and isinstance(cached.get('payload'), dict):
         age = max(0, time.time() - float(cached.get('updated_at') or 0))
         payload = dict(cached['payload'])
         payload['cache_info'] = {
-            'persistido': True, 'stale': age >= BENCHMARK_CACHE_TTL,
+            'persistido': True,
+            'stale': age >= BENCHMARK_CACHE_TTL,
             'atualizando': age >= BENCHMARK_CACHE_TTL,
             'updated_at': datetime.fromtimestamp(cached.get('updated_at') or time.time(), TZ).isoformat(timespec='seconds'),
-            'age_seconds': int(age)
+            'age_seconds': int(age),
+            'atualizacao_automatica': True,
         }
         BENCHMARK_CACHE[cache_key] = {'time': float(cached.get('updated_at') or time.time()), 'data': payload}
-        if age >= BENCHMARK_CACHE_TTL:
-            _queue_benchmarks_refresh()
         return jsonify(payload)
-    result = _build_benchmarks_snapshot()
-    return jsonify(result)
+    codes = ['CDI', 'IPCA', 'IBOV', 'IFIX', 'SMLL', 'IDIV', 'IVVB11']
+    return jsonify(
+        series={}, unavailable=codes, source={}, meta={}, validation={},
+        start='1990-01-01', end=datetime.now(TZ).date().isoformat(),
+        updated_at=None,
+        cache_info={'persistido': False, 'stale': True, 'atualizando': True, 'atualizacao_automatica': True},
+    )
 
 def _performance_history_signature(inputs):
     raw = json.dumps(inputs, ensure_ascii=False, sort_keys=True, separators=(',', ':'), default=str)
