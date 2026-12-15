@@ -11799,30 +11799,6 @@ def _build_benchmarks_snapshot(only_code=None):
     BENCHMARK_CACHE[cache_key] = {'time': time.time(), 'data': result}
     return result
 
-BENCHMARK_REFRESH_LOCK = threading.RLock()
-BENCHMARK_REFRESH_RUNNING = False
-
-def _queue_benchmarks_refresh():
-    global BENCHMARK_REFRESH_RUNNING
-    with BENCHMARK_REFRESH_LOCK:
-        if BENCHMARK_REFRESH_RUNNING:
-            return False
-        BENCHMARK_REFRESH_RUNNING = True
-    context = contextvars.copy_context()
-    def worker():
-        global BENCHMARK_REFRESH_RUNNING
-        try:
-            with app.app_context():
-                result = _build_benchmarks_snapshot()
-                if isinstance(result, dict):
-                    BENCHMARK_CACHE['1990-01-01'] = {'time': time.time(), 'data': result}
-        except Exception:
-            app.logger.exception('Falha ao atualizar benchmarks em segundo plano; cache válido preservado.')
-        finally:
-            with BENCHMARK_REFRESH_LOCK:
-                BENCHMARK_REFRESH_RUNNING = False
-    threading.Thread(target=lambda: context.run(worker), name='benchmarks-refresh', daemon=True).start()
-    return True
 
 @app.route('/api/benchmarks')
 def api_benchmarks():
