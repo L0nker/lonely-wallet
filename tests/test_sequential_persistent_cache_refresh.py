@@ -86,23 +86,47 @@ def test_portfolio_quote_refresh_is_sequential_not_four_parallel_workers():
     assert "ThreadPoolExecutor" not in portfolio
     assert "max_workers=4" not in portfolio
 
+    tasks = function_source("_background_cache_refresh_tasks")
+    assert "carteira(use_cached_quotes=True)" in tasks
+    assert "('portfolio-quote'," in tasks
+    runner = function_source("_run_background_cache_refresh_task")
+    assert "cotacao(ticker, force_refresh=True)" in runner
+    assert "'/api/dashboard?full=1&refresh_quotes=0&cache_only=1'" in runner
 
-def test_background_cache_queue_covers_dashboard_market_rankings_and_favorites():
+def test_benchmark_series_are_refreshed_and_persisted_individually():
+    builder = function_source("_build_benchmarks_snapshot")
+    runner = function_source("_run_background_cache_refresh_task")
+    route = function_source("api_benchmarks")
+    assert "def _build_benchmarks_snapshot(only_code=None)" in builder
+    assert "single_code" in builder
+    assert "'benchmark-series:' + benchmark_code" in builder
+    assert "_wallet_snapshot_store(" in builder
+    assert "_build_benchmarks_snapshot(only_code=code)" in runner
+    assert "_wallet_snapshot_get('benchmark-series:' + code)" in runner
+    assert "_build_benchmarks_snapshot()" not in route
+
+
+def test_background_cache_queue_covers_individual_tickers_and_external_datasets():
     tasks = function_source("_background_cache_refresh_tasks")
     runner = function_source("_run_background_cache_refresh_task")
+    assert "carteira(use_cached_quotes=True)" in tasks
+    assert "('portfolio-quote'," in tasks
+    assert "position % 5 == 0" in tasks
     assert "('dashboard', None)" in tasks
     for kind in ("indices", "moedas", "commodities"):
         assert "('market-overview', '" + kind + "')" in tasks
     assert "('asset-rankings', 'acao')" in tasks
-    assert "('benchmarks', None)" in tasks
+    for code in ("CDI", "IPCA", "IBOV", "IFIX", "SMLL", "IDIV", "IVVB11"):
+        assert "('benchmark', '" + code + "')" in tasks
     assert "('patrimony-classifications', None)" in tasks
     assert "('favorite', dict(row))" in tasks
+    assert "cotacao(ticker, force_refresh=True)" in runner
     assert "_market_overview_snapshot" in runner
     assert "_investidor10_asset_rankings_snapshot" in runner
     assert "_favorite_asset_quote_worker" in runner
-    assert "_build_benchmarks_snapshot()" in runner
+    assert "_build_benchmarks_snapshot(only_code=code)" in runner
     assert "patrimonio_classificacoes(max_external_lookups=1)" in runner
-    assert "dashboard()" in runner
+    assert "cache_only=1" in runner
     classifications = function_source("patrimonio_classificacoes")
     assert "fetch_targets = fetch_targets[:lookup_limit]" in classifications
 
@@ -133,7 +157,9 @@ def test_browser_keeps_summary_updated_from_the_persistent_snapshot_without_a_ma
     assert "api('/api/dashboard'" in poller
     assert "setInterval(pollDashboardSnapshotCache,60*1000)" in HTML
     assert "dashboardDataRevision" in poller
+    assert "summaryVisible" in poller and "proventosVisible" in poller
     assert "render();" in poller
+    assert "renderProventosDashboard();" in poller
     initializer = HTML[HTML.index("async function startWalletInitialization()"):HTML.index("startWalletInitialization();")]
     assert "await detectDashboardBoot();" in initializer
     assert "api('/api/dashboard'" in initializer
