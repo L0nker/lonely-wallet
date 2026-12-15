@@ -8,8 +8,8 @@ def test_blue_mobile_add_launch_shortcut_is_next_to_wallet_picker():
     header = HTML[HTML.index('<header class="top"'):HTML.index('</header>')]
     wallet_end = header.index('</div>', header.index('id="walletPicker"'))
     add_button = header.index('id="mobileAddOperationButton"')
-    investor_link = header.index('class="investidor10-link"')
-    assert wallet_end < add_button < investor_link
+    assert wallet_end < add_button
+    assert 'class="investidor10-link"' not in header
 
     button_end = header.index('</button>', add_button)
     button = header[add_button:button_end]
