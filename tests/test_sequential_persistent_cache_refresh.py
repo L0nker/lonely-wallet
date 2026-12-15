@@ -120,3 +120,21 @@ def test_browser_keeps_summary_updated_from_the_persistent_snapshot_without_a_ma
     assert "setInterval(pollDashboardSnapshotCache,60*1000)" in poller
     assert "dashboardDataRevision" in poller
     assert "render();" in poller
+
+
+
+def test_dashboard_full_refresh_is_shared_by_browser_and_background_worker():
+    guard = function_source("_serialize_dashboard_full_refresh")
+    assert "DASHBOARD_FULL_REFRESH_LOCK.acquire(blocking=False)" in guard
+    assert "_read_dashboard_snapshot()" in guard
+    assert "DASHBOARD_FULL_REFRESH_LOCK.release()" in guard
+    route = MAIN[MAIN.index("@app.route('/api/dashboard')"):MAIN.index("def dashboard():") + len("def dashboard():")]
+    assert "@_serialize_dashboard_full_refresh" in route
+
+
+def test_background_cache_refresh_waits_after_startup_and_then_runs_from_local_scheduler():
+    cycle = function_source("_background_cache_refresh_cycle")
+    scheduler = function_source("_pluggy_local_scheduler_loop")
+    assert "BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS = 120" in MAIN
+    assert "time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT" in cycle
+    assert "_background_cache_refresh_cycle()" in scheduler
