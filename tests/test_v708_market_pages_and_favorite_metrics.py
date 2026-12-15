@@ -2,7 +2,7 @@ from pathlib import Path
 import json
 import re
 
-from app.market_overview import parse_overview_cards, parse_currency_cards
+from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_quote
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / 'app/templates/index.html').read_text(encoding='utf-8')
@@ -196,3 +196,30 @@ def test_release_metadata_is_v709_and_compose_and_chart_match():
     assert 'version: "7.0.37"' in compose
     assert compose.count('v=7.0.37') == 2
     assert chart['application_version'] == VERSION
+
+
+def test_investidor10_quote_parser_reads_headline_price_without_inventing_a_timestamp():
+    html = """
+    <h1>ITAU SA</h1>
+    <nav>Cotação Indicadores Checklist Dividendos Comparador Sobre Receita Resultados Discussão</nav>
+    <section><span>Cotação</span><strong>R$ 12,43 1,58%</strong></section>
+    <section><strong>VARIAÇÃO (12M)</strong><span>7,70%</span></section>
+    <p>Cotação ITSA4 COTAÇÃO ITSA4</p>
+    """
+    parsed = parse_favorite_asset_quote(html, "acao", "ITSA4")
+    assert parsed["price"] == 12.43
+    assert parsed["currency"] == "BRL"
+    assert parsed["source"] == "Investidor10"
+    assert parsed["change_percent"] == 1.58
+    assert "quoteLastUpdated" not in parsed
+
+
+def test_investidor10_quote_parser_rejects_wrong_ticker_and_unlabelled_price():
+    assert parse_favorite_asset_quote(
+        "<h1>ITSA4</h1><p>R$ 12,43</p>", "acao", "ITUB4"
+    ) == {}
+    assert parse_favorite_asset_quote(
+        "<h1>ITSA4</h1><p>Preço R$ 12,43</p>", "acao", "ITSA4"
+    ) == {}
+
+
