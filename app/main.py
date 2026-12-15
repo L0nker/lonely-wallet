@@ -11783,10 +11783,15 @@ def _build_benchmarks_snapshot(only_code=None):
     previous = _wallet_snapshot_get('benchmarks:' + cache_key)
     if previous and isinstance(previous.get('payload'), dict):
         prior_payload = previous['payload']
+        previous_unavailable = set(prior_payload.get('unavailable') or [])
+        current_unavailable = set(result.get('unavailable') or [])
         result = _snapshot_merge_valid(prior_payload, result)
         series_payload = result.get('series') if isinstance(result.get('series'), dict) else {}
-        unavailable_payload = result.get('unavailable') if isinstance(result.get('unavailable'), list) else []
-        result['unavailable'] = [code for code in unavailable_payload if code not in series_payload]
+        # A atualização parcial de uma série não deve apagar a indisponibilidade
+        # conhecida das outras séries que ainda não chegaram à sua vez na fila.
+        result['unavailable'] = sorted(
+            (previous_unavailable | current_unavailable) - set(series_payload)
+        )
         result['cache_info'] = {'persistido': True, 'atualizado_em': previous.get('updated_at'), 'fonte': previous.get('source') or 'SQLite'}
     else:
         result['cache_info'] = {'persistido': False}
