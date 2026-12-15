@@ -110,6 +110,9 @@ def test_background_cache_scheduler_runs_one_task_and_persists_its_cursor():
     assert "_run_background_cache_refresh_task(task)" in cycle
     assert "_wallet_snapshot_store(" in cycle
     assert "'next_task_index': next_index" in cycle
+    assert "PLUGGY_SYNC_LOCK.locked()" in cycle
+    assert "_proventos_sync_state().get('status') == 'running'" in cycle
+    assert "_performance_history_state().get('status') == 'running'" in cycle
     assert scheduler.count("_background_cache_refresh_cycle()") == 1
     assert "PLUGGY_SCHEDULER_STOP.wait(PLUGGY_SCHEDULER_CHECK_SECONDS)" in scheduler
     assert "PLUGGY_SCHEDULER_CHECK_SECONDS = 60" in MAIN
@@ -142,3 +145,19 @@ def test_background_cache_refresh_waits_after_startup_and_then_runs_from_local_s
     assert "BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS = 120" in MAIN
     assert "time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT" in cycle
     assert "_background_cache_refresh_cycle()" in scheduler
+
+
+
+def test_forced_dashboard_quotes_are_fetched_once_and_reused_in_the_payload():
+    portfolio = function_source("carteira")
+    assert "refreshed_quotes = {}" in portfolio
+    assert "refreshed_quotes[ticker] = _cotacao_worker(ticker, True)" in portfolio
+    assert "refreshed_quotes.get(ticker)" in portfolio
+    assert "cotacao(ticker, force_refresh=force_refresh_quotes)" not in portfolio
+
+
+def test_favorite_quote_batches_are_processed_in_sequence():
+    route = MAIN[MAIN.index("@app.route('/api/favoritos/cotacoes')"):MAIN.index("@app.route('/api/consulta-ativos/ranking')")]
+    assert "for row in rows" in route
+    assert "_favorite_asset_quote_worker(row, force_refresh=force_refresh)" in route
+    assert "ThreadPoolExecutor" not in route
