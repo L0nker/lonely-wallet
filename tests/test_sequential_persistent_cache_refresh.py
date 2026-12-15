@@ -55,6 +55,10 @@ def test_pluggy_data_is_persisted_as_financial_records_and_not_just_http_respons
     assert "raw_json" in sync
     assert "pluggy_investment_transactions" in sync
     assert "pluggy_position_snapshots" in sync
+    assert "_wallet_snapshot_store(" in sync
+    assert "'pluggy:item:' + str(item_id)" in sync
+    assert "'pluggy:investments:' + str(item_id)" in sync
+    assert "'pluggy:investment-transactions:' + investment_id" in sync
     assert "last_synced_at" in sync
     assert "transaction_id TEXT PRIMARY KEY" in MAIN
 
