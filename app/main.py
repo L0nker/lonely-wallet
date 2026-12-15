@@ -13565,9 +13565,9 @@ def _favorite_asset_quote_snapshot(item, force_refresh=False):
 
 
 MARKET_OVERVIEW_CONFIG = {
-    'indices': {'url': 'https://investidor10.com.br/indices/', 'seed': 'indices_seed.json', 'ttl': 60},
-    'moedas': {'url': 'https://investidor10.com.br/moedas/', 'seed': 'currencies_seed.json', 'ttl': 60},
-    'commodities': {'url': 'https://investidor10.com.br/commodities/', 'seed': 'commodities_seed.json', 'ttl': 60},
+    'indices': {'url': 'https://investidor10.com.br/indices/', 'seed': 'indices_seed.json', 'ttl': 5 * 60},
+    'moedas': {'url': 'https://investidor10.com.br/moedas/', 'seed': 'currencies_seed.json', 'ttl': 5 * 60},
+    'commodities': {'url': 'https://investidor10.com.br/commodities/', 'seed': 'commodities_seed.json', 'ttl': 5 * 60},
 }
 
 
