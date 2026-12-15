@@ -5716,7 +5716,7 @@ def _run_background_cache_refresh_task(task):
         return {'task': 'benchmarks', 'records': len(result.get('series') or {})}
 
     if task_type == 'patrimony-classifications':
-        response = patrimonio_classificacoes()
+        response = patrimonio_classificacoes(max_external_lookups=1)
         if isinstance(response, tuple):
             response = response[0]
         status = int(getattr(response, 'status_code', 200) or 200)
@@ -5781,6 +5781,8 @@ def _background_cache_refresh_cycle():
             except (TypeError, ValueError):
                 task_index = 0
             task = tasks[task_index]
+            if task[0] == 'dashboard' and DASHBOARD_FULL_REFRESH_LOCK.locked():
+                return False
             task_name = str(task[0]) + (':' + str(task[1]) if task[1] is not None and task[0] != 'favorite' else '')
             if task[0] == 'favorite':
                 task_name = 'favorite:' + str(task[1].get('tipo') or '') + ':' + str(task[1].get('ticker') or '')
@@ -9057,7 +9059,7 @@ def _patrimony_classification_cache_write(connection, ticker, kind, payload, sta
 
 
 @app.route('/api/patrimonio/classificacoes')
-def patrimonio_classificacoes():
+def patrimonio_classificacoes(max_external_lookups=None):
     """Use the wallet's persistent cache; query Investidor10 only for newly added assets."""
     portfolio_response = carteira(use_cached_quotes=True)
     portfolio = portfolio_response.get_json(silent=True) if hasattr(portfolio_response, 'get_json') else {}
@@ -9106,6 +9108,12 @@ def patrimonio_classificacoes():
             fetch_targets.extend(
                 item for item in temporarily_unavailable if item not in fetch_targets
             )
+        if max_external_lookups is not None:
+            try:
+                lookup_limit = max(1, min(20, int(max_external_lookups)))
+            except (TypeError, ValueError):
+                lookup_limit = 1
+            fetch_targets = fetch_targets[:lookup_limit]
 
         headers = {
             'User-Agent': USER_AGENT,
