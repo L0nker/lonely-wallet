@@ -178,7 +178,8 @@ def test_external_providers_use_persisted_rate_gaps_and_provider_retry_cooldowns
     wait = function_source("_provider_wait_for_gap")
     assert "BRAPI_REQUEST_GAP_SECONDS" in wait
     assert "PLUGGY_REQUEST_GAP_SECONDS" in wait
-    assert "0.35 if provider == 'investidor10'" in wait
+    assert "max(4.0, BRAPI_REQUEST_GAP_SECONDS)" in wait
+    assert "gap = 1.0 if has_demo_key else 12.0" in wait
     assert "EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS" in wait
     assert "api_request_log" in wait
     assert "cooldown_until" in wait
@@ -194,3 +195,13 @@ def test_compose_declares_conservative_default_gap_for_unconfigured_providers():
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert 'EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "1.0"' in compose
     assert 'EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "1.0"' in readme
+
+
+
+def test_plan_dependent_provider_gaps_cover_public_brapi_and_coingecko():
+    wait = function_source("_provider_wait_for_gap")
+    assert "has_brapi_token = bool(_brapi_token())" in wait
+    assert "max(4.0, BRAPI_REQUEST_GAP_SECONDS)" in wait
+    assert "has_demo_key = bool(_get_api_token('coingecko'))" in wait
+    assert "gap = 1.0 if has_demo_key else 12.0" in wait
+    assert "EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS" in wait
