@@ -5663,6 +5663,8 @@ def _background_cache_refresh_tasks():
         ('market-overview', 'commodities'),
         # The public ranking page is shared by all four parsed asset categories.
         ('asset-rankings', 'acao'),
+        ('benchmarks', None),
+        ('patrimony-classifications', None),
     ]
     favorites = db().execute(
         'SELECT ticker,tipo,nome,logo,provider FROM watchlist_assets '
@@ -5702,6 +5704,30 @@ def _run_background_cache_refresh_task(task):
         if not result.get('ok'):
             raise RuntimeError(result.get('mensagem') or 'Não foi possível atualizar o cache de rankings.')
         return {'task': 'asset-rankings', 'records': int(result.get('total') or 0)}
+
+    if task_type == 'benchmarks':
+        cached = _wallet_snapshot_get('benchmarks:1990-01-01') or {}
+        age = time.time() - float(cached.get('updated_at') or 0)
+        if isinstance(cached.get('payload'), dict) and age < BENCHMARK_CACHE_TTL:
+            return {'task': 'benchmarks', 'cached': True, 'records': len(cached['payload'].get('series') or {})}
+        result = _build_benchmarks_snapshot()
+        if not isinstance(result, dict) or not result.get('series'):
+            raise RuntimeError('Nenhuma série de benchmark válida foi atualizada.')
+        return {'task': 'benchmarks', 'records': len(result.get('series') or {})}
+
+    if task_type == 'patrimony-classifications':
+        response = patrimonio_classificacoes()
+        if isinstance(response, tuple):
+            response = response[0]
+        status = int(getattr(response, 'status_code', 200) or 200)
+        payload = response.get_json(silent=True) if hasattr(response, 'get_json') else None
+        if status >= 400 or not isinstance(payload, dict) or payload.get('ok') is not True:
+            raise RuntimeError((payload or {}).get('error') or 'Não foi possível conferir o cache das classificações.')
+        return {
+            'task': 'patrimony-classifications',
+            'records': len(payload.get('classificacoes') or {}),
+            'consulted': int(payload.get('ativos_consultados') or 0),
+        }
 
     if task_type == 'favorite':
         result = _favorite_asset_quote_worker(dict(value or {}), force_refresh=False)
