@@ -244,7 +244,8 @@ def test_plan_dependent_provider_gaps_cover_public_brapi_and_coingecko():
     assert "max(BRAPI_SANDBOX_REQUEST_GAP_SECONDS, BRAPI_REQUEST_GAP_SECONDS)" in wait
     assert "has_demo_key = bool(_get_api_token('coingecko'))" in wait
     assert "gap = 1.0 if has_demo_key else COINGECKO_PUBLIC_REQUEST_GAP_SECONDS" in wait
-    assert "COINGECKO_PUBLIC_REQUEST_GAP_SECONDS = float(os.environ.get" in MAIN
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    assert 'COINGECKO_PUBLIC_REQUEST_GAP_SECONDS: "12.0"' in compose
     assert "EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS" in wait
 
 
