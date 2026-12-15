@@ -6493,6 +6493,26 @@ def _investidor10_market_quote(ticker):
         tipo = _asset_type_map().get(symbol)
     except Exception:
         tipo = None
+    if not tipo:
+        try:
+            position_type = db().execute(
+                "SELECT s.asset_type FROM pluggy_position_snapshots s "
+                "JOIN pluggy_items i ON i.item_id=s.item_id "
+                "WHERE i.active=1 AND UPPER(s.ticker)=? "
+                "ORDER BY s.snapshot_at DESC LIMIT 1",
+                (symbol,)
+            ).fetchone()
+            tipo = str(position_type['asset_type'] or '').strip().lower() if position_type else None
+        except (sqlite3.Error, KeyError, TypeError):
+            tipo = None
+    tipo_normalized = unicodedata.normalize('NFKD', str(tipo or '').strip().lower())
+    tipo_normalized = ''.join(ch for ch in tipo_normalized if not unicodedata.combining(ch))
+    tipo = {
+        'acoes': 'acao', 'acao': 'acao', 'fundo imobiliario': 'fii',
+        'fundos imobiliarios': 'fii', 'fundos imobiliarios listados': 'fii',
+        'fii': 'fii', 'etfs': 'etf', 'etf': 'etf', 'bdrs': 'bdr', 'bdr': 'bdr',
+        'stocks': 'stocks', 'reit': 'reit', 'reits': 'reit',
+    }.get(tipo_normalized, tipo_normalized)
     routes = {
         'acao': 'acoes', 'fii': 'fiis', 'etf': 'etfs', 'internacional': 'etfs',
         'bdr': 'bdrs', 'stocks': 'stocks', 'reit': 'reits',
