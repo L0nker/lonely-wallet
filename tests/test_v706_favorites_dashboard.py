@@ -89,7 +89,8 @@ def test_favorites_quote_endpoint_returns_price_currency_source_date_and_stale_s
 def test_quote_refresh_endpoint_is_read_only_and_uses_active_wallet_context():
     route = block_after(MAIN, "@app.route('/api/favoritos/cotacoes')", "@app.route('/api/consulta-ativos/ranking')")
     assert 'SELECT ticker,tipo,nome,logo,provider,created_at,updated_at' in route
-    assert '_map_with_wallet_context' in route
+    assert 'for row in rows' in route
+    assert '_favorite_asset_quote_worker(row, force_refresh=force_refresh)' in route
     assert 'with app.app_context()' in MAIN
     assert 'INSERT INTO' not in route and 'UPDATE ' not in route and 'DELETE FROM' not in route
     assert 'requested_at' in route
