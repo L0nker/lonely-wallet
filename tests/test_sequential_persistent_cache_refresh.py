@@ -122,11 +122,18 @@ def test_browser_keeps_summary_updated_from_the_persistent_snapshot_without_a_ma
     summary = HTML[HTML.index('<section id="page-resumo"'):HTML.index('<section id="page-proventos"')]
     assert "summary-refresh-button" not in summary
     assert 'onclick="refresh()"' not in summary
-    poller = HTML[HTML.index("async function pollDashboardSnapshotCache()"):HTML.index("async function startWalletInitialization()")]
+    poller = HTML[HTML.index("async function pollDashboardSnapshotCache()"):HTML.index("function startDashboardSnapshotPolling()")]
     assert "api('/api/dashboard'" in poller
-    assert "setInterval(pollDashboardSnapshotCache,60*1000)" in poller
+    assert "setInterval(pollDashboardSnapshotCache,60*1000)" in HTML
     assert "dashboardDataRevision" in poller
     assert "render();" in poller
+    initializer = HTML[HTML.index("async function startWalletInitialization()"):HTML.index("startWalletInitialization();")]
+    assert "await detectDashboardBoot();" in initializer
+    assert "api('/api/dashboard'" in initializer
+    assert "cached.cache_info?.cached" in initializer
+    assert "if(!loadedPersistedSnapshot)await refresh();" in initializer
+    assert "startDashboardSnapshotPolling();" in initializer
+    assert "await refresh();" not in initializer
 
 
 
