@@ -47,6 +47,9 @@ class PluggyLocalPollingTests(unittest.TestCase):
         self.assertIn("_pluggy_sync_is_due(local_item['last_attempt_at'], cycle_now)", source)
         self.assertIn("MAX(started_at)", source)
         self.assertIn("No máximo um Item Pluggy", source)
+        self.assertIn("'pluggy:item:' + str(item_id)", ast.get_source_segment(SOURCE, _function("_pluggy_sync_impl")))
+        self.assertIn("'pluggy:investments:' + str(item_id)", ast.get_source_segment(SOURCE, _function("_pluggy_sync_impl")))
+        self.assertIn("'pluggy:investment-transactions:' + investment_id", ast.get_source_segment(SOURCE, _function("_pluggy_sync_impl")))
 
     def test_scheduler_runs_immediately_then_checks_due_items_in_background(self):
         source = ast.get_source_segment(SOURCE, _function("_pluggy_local_scheduler_loop"))
