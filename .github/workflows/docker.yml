@@ -63,6 +63,10 @@ jobs:
       TOKEN_DB_PATH: /tmp/lonely-wallet-ci/tokens.db
       SESSION_SECRET_FILE: /tmp/lonely-wallet-ci/.session.key
       API_KEYS_KEY_FILE: /tmp/lonely-wallet-ci/.api.key
+      # Testes usam respostas simuladas; desativa apenas as esperas para acelerar CI.
+      EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "0"
+      BRAPI_SANDBOX_REQUEST_GAP_SECONDS: "0"
+      COINGECKO_PUBLIC_REQUEST_GAP_SECONDS: "0"
     steps:
       - uses: actions/checkout@v4
       - name: Preparar Python
