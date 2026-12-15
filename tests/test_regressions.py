@@ -989,8 +989,8 @@ class RegressionTests(unittest.TestCase):
             now = wallet.datetime.now(wallet.TZ)
             day = now.date().isoformat()
             snapshot_time = now.replace(hour=8, minute=0, second=0, microsecond=0)
-            sale_time = snapshot_time - datetime.timedelta(hours=2)
-            before_snapshot = sale_time - datetime.timedelta(hours=1)
+            sale_time = snapshot_time + datetime.timedelta(hours=2)
+            before_snapshot = snapshot_time - datetime.timedelta(hours=1)
             self._insert_active_pluggy_market_snapshot(
                 item_id, ticker, 144, 501.12, 403.20,
                 snapshot_time.isoformat(timespec='seconds')
@@ -1018,6 +1018,78 @@ class RegressionTests(unittest.TestCase):
             position = next(item for item in payload['itens'] if item['ticker'] == ticker)
             self.assertEqual(position['quantidade'], 94)
             self.assertAlmostEqual(position['valor_atual'], 263.20, places=2)
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            con.commit()
+
+    def test_pluggy_stale_sync_keeps_manual_sale_until_snapshot_reflects_it(self):
+        with wallet.app.app_context(), \
+             patch.object(wallet, '_refine_pluggy_asset_type', return_value='acao'), \
+             patch.object(wallet, 'cotacao_cacheada', return_value={}):
+            con = wallet.db()
+            ticker = 'SYNCSALE4'
+            item_id = 'regression-stale-sync-sale'
+            con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            now = wallet.datetime.now(wallet.TZ)
+            day = now.date().isoformat()
+            baseline = now.replace(hour=8, minute=0, second=0, microsecond=0)
+            sale_time = baseline + datetime.timedelta(hours=2)
+            self._insert_active_pluggy_market_snapshot(
+                item_id, ticker, 144, 501.12, 403.20,
+                baseline.isoformat(timespec='seconds')
+            )
+            con.execute(
+                """INSERT INTO operacoes(
+                    ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (ticker, 'acao', 'venda', 50, 2.80, day, 0, 'executada',
+                 (sale_time + datetime.timedelta(minutes=1)).isoformat(timespec='seconds'),
+                 sale_time.isoformat(timespec='seconds'), '{}')
+            )
+            con.commit()
+
+            investment_stale = {
+                'id': 'investment-' + ticker, 'type': 'EQUITY', 'subtype': 'STOCK',
+                'code': ticker, 'quantity': 144, 'amountOriginal': 501.12,
+                'balance': 403.20, 'status': 'ACTIVE'
+            }
+            stale_sync_at = baseline + datetime.timedelta(hours=4)
+            wallet._pluggy_fixed_income_snapshot_rows(
+                item_id, [investment_stale], day,
+                stale_sync_at.isoformat(timespec='seconds')
+            )
+            snapshot = con.execute(
+                'SELECT quantity,snapshot_at,baseline_at FROM pluggy_position_snapshots WHERE item_id=?',
+                (item_id,)
+            ).fetchone()
+            self.assertEqual(snapshot['quantity'], 144)
+            self.assertEqual(snapshot['snapshot_at'], stale_sync_at.isoformat(timespec='seconds'))
+            self.assertEqual(snapshot['baseline_at'], baseline.isoformat(timespec='seconds'))
+
+            stale_payload = wallet.carteira(use_cached_quotes=True).get_json()
+            stale_position = next(item for item in stale_payload['itens'] if item['ticker'] == ticker)
+            self.assertEqual(stale_position['quantidade'], 94)
+
+            investment_updated = dict(investment_stale, quantity=94, balance=263.20)
+            updated_sync_at = baseline + datetime.timedelta(hours=8)
+            wallet._pluggy_fixed_income_snapshot_rows(
+                item_id, [investment_updated], day,
+                updated_sync_at.isoformat(timespec='seconds')
+            )
+            operation = con.execute(
+                'SELECT detalhes FROM operacoes WHERE UPPER(ticker)=? AND lower(lado)=?',
+                (ticker, 'venda')
+            ).fetchone()
+            details = wallet.json.loads(operation['detalhes'] or '{}')
+            self.assertEqual(details['pluggy_snapshot_reflected_quantity_delta'], -50.0)
+
+            updated_payload = wallet.carteira(use_cached_quotes=True).get_json()
+            updated_position = next(item for item in updated_payload['itens'] if item['ticker'] == ticker)
+            self.assertEqual(updated_position['quantidade'], 94)
+
+            con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
             con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
             con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
             con.commit()
