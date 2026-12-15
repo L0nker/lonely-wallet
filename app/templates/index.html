@@ -4544,7 +4544,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  </div>
 </div>
 <main>
-<section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="ghost summary-refresh-button" type="button" onclick="refresh()">↻ Atualizar</button><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
+<section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
 <div class="grid stats summary-investor10" id="stats"></div><div class="grid charts"><div class="panel"><div class="panelhead"><h2>Evolução do patrimônio</h2><div class="toolbar"><select id="aportePeriod" aria-label="Período da evolução" onchange="renderEvolutionChart()"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="all">Todo o período</option></select><select id="aporteType" aria-label="Tipo de ativo da evolução" onchange="renderEvolutionChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div></div><div class="chartbox"><canvas id="aporteChart"></canvas></div><div class="chart-footnote">Patrimônio mensal calculado com histórico de preços dos ativos, incluindo ganhos e prejuízos.</div></div><div class="panel allocation-panel"><div class="panelhead"><h2>Ativos na carteira</h2><select id="allocationType" aria-label="Filtrar ativos na carteira" onchange="renderAllocationChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div><div class="allocation-content"><div class="chartbox small"><canvas id="allocationChart"></canvas></div><div id="allocationLegend" class="allocation-legend"></div></div></div></div>
 <div id="positionInsights" class="position-insights"></div><div class="sectionhead summary-assets-head"><h2>Meus ativos <span class="mini" id="summaryAssetCount">(0)</span></h2></div><div id="summaryGroups" class="position-groups summary-position-groups"></div></section>
 <section id="page-proventos" class="page hidden">
@@ -9542,10 +9542,45 @@ async function exportOperations(){
  }catch(error){toast(error.message||'Falha ao exportar lançamentos.')}
 }
 updateDocumentIdentity('resumo');syncBazinAutoYield();
+let dashboardSnapshotPollTimer=null;
+let dashboardSnapshotPollInFlight=false;
+async function pollDashboardSnapshotCache(){
+ const summary=document.getElementById('page-resumo');
+ if(!summary||summary.classList.contains('hidden')||document.visibilityState==='hidden')return;
+ if(dashboardSnapshotPollInFlight||refreshInFlight||dashboardFullRefreshInFlight||mutationRefreshTimer)return;
+ dashboardSnapshotPollInFlight=true;
+ const revisionAtStart=dashboardDataRevision;
+ try{
+  const latest=await api('/api/dashboard',{timeoutMs:20000,cache:'no-store',skipAutoRefresh:true});
+  if(revisionAtStart!==dashboardDataRevision||!dashboardPayloadReady(latest))return;
+  const latestSavedAt=String(latest.cache_info?.saved_at||'');
+  const currentSavedAt=String(state?.cache_info?.saved_at||'');
+  if(!latestSavedAt||latestSavedAt===currentSavedAt)return;
+  if(summary.classList.contains('hidden'))return;
+  state=latest;
+  hydrateDashboardDistributionTargets(state);
+  render();
+  applyPositionColumnPrefs();
+  const updated=document.getElementById('updated');
+  if(updated)updated.textContent='Atualizado automaticamente às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ }catch(error){
+  console.debug('A leitura automática do snapshot do Resumo será repetida no próximo ciclo:',error);
+ }finally{
+  dashboardSnapshotPollInFlight=false;
+ }
+}
+function startDashboardSnapshotPolling(){
+ if(dashboardSnapshotPollTimer)clearInterval(dashboardSnapshotPollTimer);
+ dashboardSnapshotPollTimer=setInterval(pollDashboardSnapshotCache,60*1000);
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')pollDashboardSnapshotCache();
+ });
+}
 async function startWalletInitialization(){
  await detectDashboardBoot();
  await refresh();
- // A sincronização Pluggy é acionada por webhooks ou pela sincronização manual.
+ startDashboardSnapshotPolling();
+ // As fontes externas e os snapshots são renovados pelo agendador local em segundo plano.
 }
 startWalletInitialization();
 
@@ -14988,80 +15023,9 @@ body.light-theme .asset-ranking-footer a:hover{
 }
 </style>
 
-<style id="v7-0-37-mobile-summary-refresh-button-feedback">
-/* Feedback tátil do Atualizar no Resumo. O estado animado também cobre toques rápidos no WebView. */
-#page-resumo .summary-refresh-button{
-  -webkit-tap-highlight-color:transparent;
-  touch-action:manipulation;
-  transition:transform .14s ease,filter .14s ease,background-color .14s ease,border-color .14s ease,box-shadow .14s ease;
-}
-@keyframes summary-refresh-button-feedback{
-  0%{transform:translateY(0) scale(1);filter:brightness(1)}
-  35%{transform:translateY(1px) scale(.97);filter:brightness(1.12);border-color:var(--blue);box-shadow:inset 0 1px 3px rgba(0,0,0,.2)}
-  100%{transform:translateY(0) scale(1);filter:brightness(1)}
-}
-@media(max-width:760px){
-  #page-resumo .summary-refresh-button:active:not(:disabled){
-    transform:translateY(1px) scale(.97)!important;
-    filter:brightness(1.1)!important;
-    background:color-mix(in srgb,var(--blue) 16%,var(--panel2))!important;
-    border-color:var(--blue)!important;
-    box-shadow:inset 0 1px 3px rgba(0,0,0,.2)!important;
-  }
-  #page-resumo .summary-refresh-button.is-press-feedback{
-    animation:summary-refresh-button-feedback .26s ease-out both;
-  }
-  body.light-theme #page-resumo .summary-refresh-button:active:not(:disabled){
-    background:color-mix(in srgb,var(--blue) 10%,#fff)!important;
-    box-shadow:inset 0 1px 3px rgba(31,41,55,.12)!important;
-  }
-  body.light-theme #page-resumo .summary-refresh-button.is-press-feedback{
-    animation:summary-refresh-button-feedback-light .26s ease-out both;
-  }
-}
-@keyframes summary-refresh-button-feedback-light{
-  0%{transform:translateY(0) scale(1);filter:brightness(1)}
-  35%{transform:translateY(1px) scale(.97);filter:brightness(.96);border-color:var(--blue);box-shadow:inset 0 1px 3px rgba(31,41,55,.12)}
-  100%{transform:translateY(0) scale(1);filter:brightness(1)}
-}
-@media(prefers-reduced-motion:reduce){
-  #page-resumo .summary-refresh-button{transition:none!important}
-  #page-resumo .summary-refresh-button.is-press-feedback{animation:none!important}
-}
 
-/* O botão do Resumo recebe o mesmo contorno azul de hover das demais páginas.
-   O seletor explícito preserva os cabeçalhos dos cards, excluídos do hover global. */
-#page-resumo .summary-refresh-button:hover:not(:disabled){
-  border-color:var(--blue)!important;
-  box-shadow:0 0 0 1px color-mix(in srgb,var(--blue) 38%,transparent)!important;
-}
-</style>
 
-<script id="v7-0-37-mobile-summary-refresh-button-feedback-events">
-(()=> {
-  const bindSummaryRefreshFeedback=()=>{
-    const button=document.querySelector('#page-resumo .summary-refresh-button');
-    if(!button||button.dataset.pressFeedbackBound==='1')return;
-    button.dataset.pressFeedbackBound='1';
-    button.addEventListener('pointerdown',event=>{
-      if(button.disabled||event.pointerType==='mouse')return;
-      button.classList.remove('is-press-feedback');
-      void button.offsetWidth;
-      button.classList.add('is-press-feedback');
-    },{passive:true});
-    button.addEventListener('animationend',event=>{
-      if(event.target===button&&event.animationName.startsWith('summary-refresh-button-feedback')){
-        button.classList.remove('is-press-feedback');
-      }
-    });
-  };
-  if(document.readyState==='loading'){
-    document.addEventListener('DOMContentLoaded',bindSummaryRefreshFeedback,{once:true});
-  }else{
-    bindSummaryRefreshFeedback();
-  }
-})();
-</script>
+
 <style id="v7-0-37-semantic-colors-and-remove-actions">
 /* Setas do modal Posições no lucro: mesma semântica do card. */
 .profit-positions-modal .profit-filter .profit-position-arrow.positive {
