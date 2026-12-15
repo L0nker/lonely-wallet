@@ -5642,6 +5642,148 @@ def _pluggy_local_poll_cycle(now=None):
             ACTIVE_WALLET_CONTEXT.reset(context_token)
 
 
+BACKGROUND_CACHE_REFRESH_STATE_KEY = 'background-cache-refresh:v1'
+BACKGROUND_CACHE_REFRESH_LOCK = threading.Lock()
+BACKGROUND_CACHE_REFRESH_WALLET_CURSOR = 0
+
+
+def _background_cache_refresh_tasks():
+    """Build a small, deterministic queue from the wallet's live data footprint.
+
+    Raw HTTP responses are already persisted by _provider_get in api_response_cache.
+    This queue refreshes the parsed/dashboard snapshots that users actually read.
+    """
+    tasks = [
+        ('dashboard', None),
+        ('market-overview', 'indices'),
+        ('market-overview', 'moedas'),
+        ('market-overview', 'commodities'),
+        # The public ranking page is shared by all four parsed asset categories.
+        ('asset-rankings', 'acao'),
+    ]
+    favorites = db().execute(
+        'SELECT ticker,tipo,nome,logo,provider FROM watchlist_assets '
+        'ORDER BY tipo COLLATE NOCASE,ticker COLLATE NOCASE'
+    ).fetchall()
+    tasks.extend(('favorite', dict(row)) for row in favorites)
+    return tasks
+
+
+def _run_background_cache_refresh_task(task):
+    """Refresh exactly one persisted dataset; all outbound HTTP is globally serialized."""
+    task_type, value = task
+    if task_type == 'dashboard':
+        # The full dashboard builds positions, quotes, fixed-income indexers,
+        # confirmed proventos and a new SQLite snapshot. Historical calculations
+        # and dividend synchronization keep their existing durable workers.
+        with app.test_request_context('/api/dashboard?full=1', method='GET'):
+            response = dashboard()
+        if isinstance(response, tuple):
+            response = response[0]
+        status = int(getattr(response, 'status_code', 200) or 200)
+        payload = response.get_json(silent=True) if hasattr(response, 'get_json') else None
+        if status >= 400 or not isinstance(payload, dict) or not isinstance(payload.get('itens'), list):
+            raise RuntimeError('A atualização automática do Resumo não retornou um snapshot válido.')
+        if (payload.get('cache_info') or {}).get('cache_error'):
+            raise RuntimeError('O snapshot do Resumo não pôde ser persistido no SQLite.')
+        return {'task': 'dashboard', 'records': len(payload.get('itens') or [])}
+
+    if task_type == 'market-overview':
+        result = _market_overview_snapshot(str(value), force_refresh=False)
+        if not result.get('ok'):
+            raise RuntimeError(result.get('mensagem') or f'Não foi possível atualizar {value}.')
+        return {'task': 'market-overview:' + str(value), 'records': len(result.get('itens') or [])}
+
+    if task_type == 'asset-rankings':
+        result = _investidor10_asset_rankings_snapshot(str(value), force_refresh=False)
+        if not result.get('ok'):
+            raise RuntimeError(result.get('mensagem') or 'Não foi possível atualizar o cache de rankings.')
+        return {'task': 'asset-rankings', 'records': int(result.get('total') or 0)}
+
+    if task_type == 'favorite':
+        result = _favorite_asset_quote_worker(dict(value or {}), force_refresh=False)
+        return {
+            'task': 'favorite:' + str(value.get('tipo') or '') + ':' + str(value.get('ticker') or ''),
+            'records': 1 if isinstance(result, dict) else 0,
+            'stale': bool(result.get('desatualizada')) if isinstance(result, dict) else True,
+        }
+
+    raise ValueError('Tipo de atualização automática desconhecido: ' + str(task_type))
+
+
+def _background_cache_refresh_cycle():
+    """Run one queued cache task for one wallet per scheduler cycle.
+
+    The cursor is persisted in each wallet's SQLite snapshot table. The process
+    selects only one wallet and one task per minute, then yields until the next
+    Pluggy scheduler tick. This avoids a burst when Docker starts or restarts.
+    """
+    global BACKGROUND_CACHE_REFRESH_WALLET_CURSOR
+    if not BACKGROUND_CACHE_REFRESH_LOCK.acquire(blocking=False):
+        return False
+    context_token = None
+    try:
+        wallet_contexts = _all_wallet_contexts()
+        if not wallet_contexts:
+            return False
+        wallet_index = BACKGROUND_CACHE_REFRESH_WALLET_CURSOR % len(wallet_contexts)
+        wallet_context = wallet_contexts[wallet_index]
+        BACKGROUND_CACHE_REFRESH_WALLET_CURSOR = (wallet_index + 1) % len(wallet_contexts)
+        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+        with app.app_context():
+            tasks = _background_cache_refresh_tasks()
+            if not tasks:
+                return False
+            cached_state = _wallet_snapshot_get(BACKGROUND_CACHE_REFRESH_STATE_KEY) or {}
+            state_payload = cached_state.get('payload') if isinstance(cached_state, dict) else {}
+            state_payload = state_payload if isinstance(state_payload, dict) else {}
+            try:
+                task_index = int(state_payload.get('next_task_index') or 0) % len(tasks)
+            except (TypeError, ValueError):
+                task_index = 0
+            task = tasks[task_index]
+            task_name = str(task[0]) + (':' + str(task[1]) if task[1] is not None and task[0] != 'favorite' else '')
+            if task[0] == 'favorite':
+                task_name = 'favorite:' + str(task[1].get('tipo') or '') + ':' + str(task[1].get('ticker') or '')
+            error = ''
+            result = {}
+            try:
+                result = _run_background_cache_refresh_task(task) or {}
+            except Exception as exc:
+                error = safe_error_text(exc, 220)
+                app.logger.warning(
+                    'Atualização sequencial de cache adiada (%s): %s',
+                    task_name, error
+                )
+            next_index = (task_index + 1) % len(tasks)
+            persisted = _wallet_snapshot_store(
+                BACKGROUND_CACHE_REFRESH_STATE_KEY,
+                {
+                    'schema_version': 1,
+                    'next_task_index': next_index,
+                    'task_count': len(tasks),
+                    'last_task': task_name,
+                    'last_status': 'failed' if error else 'success',
+                    'last_error': error or 'none',
+                    'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
+                    'last_result': result if not error else {},
+                },
+                source='Atualizador sequencial de caches externos'
+            )
+            if not persisted:
+                app.logger.warning('Não foi possível salvar o cursor da atualização automática de caches no SQLite.')
+            elif not error:
+                app.logger.debug('Cache externo atualizado em segundo plano: %s', task_name)
+            return not bool(error)
+    except Exception:
+        app.logger.exception('Falha no ciclo sequencial de atualização dos caches externos.')
+        return False
+    finally:
+        if context_token is not None:
+            ACTIVE_WALLET_CONTEXT.reset(context_token)
+        BACKGROUND_CACHE_REFRESH_LOCK.release()
+
+
 def _pluggy_local_scheduler_loop():
     """Run once immediately and re-check due Items in the background every minute."""
     while not PLUGGY_SCHEDULER_STOP.is_set():
@@ -5649,6 +5791,12 @@ def _pluggy_local_scheduler_loop():
             _pluggy_local_poll_cycle()
         except Exception:
             app.logger.exception('Falha no agendador local da Pluggy.')
+        try:
+            # Um único dataset/carteira por ciclo. O ciclo é compartilhado com
+            # a verificação Pluggy para evitar dois agendadores de rede separados.
+            _background_cache_refresh_cycle()
+        except Exception:
+            app.logger.exception('Falha no atualizador sequencial de caches externos.')
         if PLUGGY_SCHEDULER_STOP.wait(PLUGGY_SCHEDULER_CHECK_SECONDS):
             break
 
