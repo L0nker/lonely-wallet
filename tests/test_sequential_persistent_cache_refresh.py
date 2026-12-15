@@ -215,3 +215,15 @@ def test_plan_dependent_provider_gaps_cover_public_brapi_and_coingecko():
     assert "has_demo_key = bool(_get_api_token('coingecko'))" in wait
     assert "gap = 1.0 if has_demo_key else 12.0" in wait
     assert "EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS" in wait
+
+
+
+def test_proventos_page_has_no_manual_refresh_control_and_sync_remains_automatic():
+    section = HTML[HTML.index('<section id="page-proventos"'):HTML.index('<section id="page-patrimonio"')]
+    assert "syncProventosButton" not in section
+    assert "Atualizar histórico" not in section
+    assert "syncProventosHistory" not in HTML
+    dashboard = function_source("dashboard")
+    assert "_queue_proventos_sync(" in dashboard
+    scheduler = function_source("_pluggy_local_scheduler_loop")
+    assert "_background_cache_refresh_cycle()" in scheduler
