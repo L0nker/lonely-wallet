@@ -4454,13 +4454,54 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
  }
 }
 </style>
+<style id="v7-0-37-mobile-add-launch-shortcut">
+/* Atalho compacto para adicionar lançamentos no cabeçalho mobile. */
+#mobileAddOperationButton{display:none!important}
+@media(max-width:760px){
+ #mobileAddOperationButton{
+  display:inline-flex!important;
+  flex:0 0 36px!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:36px!important;
+  height:36px!important;
+  min-width:36px!important;
+  min-height:36px!important;
+  margin:0!important;
+  padding:7px!important;
+  border:1px solid #2478d4!important;
+  border-radius:9px!important;
+  background:#2478d4!important;
+  color:#fff!important;
+  box-shadow:0 2px 8px #2478d433!important;
+  transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease!important;
+ }
+ #mobileAddOperationButton:hover{background:#1f6fc7!important;border-color:#1f6fc7!important;filter:none!important}
+ #mobileAddOperationButton:active{background:#1a63b5!important;border-color:#1a63b5!important;transform:scale(.95)}
+ #mobileAddOperationButton:focus-visible{outline:2px solid var(--blue)!important;outline-offset:2px}
+ #mobileAddOperationButton svg{display:block;width:21px;height:21px;max-width:none;stroke:#fff!important}
+ body.light-theme #mobileAddOperationButton{background:#2478d4!important;border-color:#2478d4!important;color:#fff!important}
+ #topActions > .primary{display:none!important}
+}
+@media(max-width:380px){
+ #mobileAddOperationButton{
+  flex-basis:32px!important;
+  width:32px!important;
+  height:32px!important;
+  min-width:32px!important;
+  min-height:32px!important;
+  padding:6px!important;
+ }
+ #mobileAddOperationButton svg{width:19px;height:19px}
+}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="columnsModalBack" onclick="if(event.target===this)closeUtilityModal('columnsModalBack')"><div class="modal utility-modal columns-modal"><div class="modalhead"><div><h2>Editar colunas</h2><div class="sub">Adicione ou remova as colunas que deseja visualizar na tabela.</div></div><button class="close" onclick="closeUtilityModal('columnsModalBack')">×</button></div><div id="columnsModalContent" class="columns-modal-content"></div><div class="columns-modal-footer"><button class="text-button" onclick="restorePositionColumns()">Restaurar padrão</button><button class="primary" onclick="savePositionColumns()">Salvar</button></div></div></div>
 
 <div id="loadingScreen" aria-live="polite" aria-label="Carregando sua carteira"><div class="loading-spinner" aria-hidden="true"></div><div class="loading-label">Carregando sua carteira…</div></div>
-<header class="top"><div class="brand"><div class="brand-identity"><button class="mobile-header-menu-toggle utility-btn" id="mobileHeaderMenuToggle" type="button" aria-label="Abrir menu de ações" aria-controls="topActions" aria-expanded="false" onclick="toggleMobileHeaderMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="5.5" r="1.45"/><path d="M9 5.5h11M9 12h11M9 18.5h11"/><circle cx="4" cy="12" r="1.45"/><circle cx="4" cy="18.5" r="1.45"/></svg></button><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><img src="/static/lonely-wallet-favicon.png" alt="" aria-hidden="true" class="brand-icon"></div><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <svg class="investidor10-link-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9v4H3V5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div><div class="topright" id="topActions"><span id="updated" class="mini">Dados da carteira</span>
+<header class="top"><div class="brand"><div class="brand-identity"><button class="mobile-header-menu-toggle utility-btn" id="mobileHeaderMenuToggle" type="button" aria-label="Abrir menu de ações" aria-controls="topActions" aria-expanded="false" onclick="toggleMobileHeaderMenu()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="5.5" r="1.45"/><path d="M9 5.5h11M9 12h11M9 18.5h11"/><circle cx="4" cy="12" r="1.45"/><circle cx="4" cy="18.5" r="1.45"/></svg></button><img src="/static/lonely-wallet-logotype.png" alt="Lonely Wallet" class="brand-logo"><img src="/static/lonely-wallet-favicon.png" alt="" aria-hidden="true" class="brand-icon"></div><div class="wallet-picker" id="walletPicker" data-active-wallet-id="{{ active_wallet_id }}"><button class="wallet-picker-trigger" id="walletPickerTrigger" type="button" aria-haspopup="true" aria-expanded="false" onclick="toggleWalletPicker()"><span id="activeWalletName">{{ active_wallet_name or 'Padrão' }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="wallet-picker-menu" id="walletPickerMenu" hidden><div class="wallet-picker-user">Usuário: <strong>{{ current_username }}</strong></div><div id="walletPickerItems">{% for wallet in wallet_menu %}<button type="button" class="wallet-picker-item{% if wallet.id == active_wallet_id %} active{% endif %}" data-wallet-id="{{ wallet.id }}" onclick="selectWallet(this.dataset.walletId)"><span>{{ wallet.name }}</span>{% if wallet.is_default %}<small>Padrão</small>{% endif %}</button>{% endfor %}</div><div class="wallet-picker-actions"><button type="button" id="createWalletAction" onclick="openWalletEditor('create')">＋ Criar carteira <small>{{ wallet_menu|length }}/3</small></button><button type="button" onclick="openWalletEditor('rename')">✎ Renomear selecionada</button><button type="button" id="deleteWalletAction" class="wallet-delete-action" onclick="deleteSelectedWallet()" hidden>⌫ Excluir selecionada</button></div></div></div><button class="utility-btn mobile-add-operation-btn" id="mobileAddOperationButton" type="button" aria-label="Adicionar lançamento" title="Adicionar lançamento" onclick="openModal('op')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><a class="investidor10-link" href="https://investidor10.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Investidor10 em nova aba">Investidor10 <svg class="investidor10-link-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9v4H3V5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div><div class="topright" id="topActions"><span id="updated" class="mini">Dados da carteira</span>
 <button class="utility-btn" id="privacyToggle" type="button" aria-label="Ocultar valores" data-app-tooltip="Visualizar / ocultar valores" onclick="togglePrivacy()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" data-app-tooltip="Tema claro / escuro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
