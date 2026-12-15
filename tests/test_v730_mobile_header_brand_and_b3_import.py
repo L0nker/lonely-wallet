@@ -13,7 +13,7 @@ def test_mobile_header_uses_compact_icon_menu_and_settings_shortcut():
     assert 'id="settingsShortcut"' in header
     assert 'data-app-tooltip="Configurações"' in header
     assert 'aria-label="Configurações"' in header
-    assert header.index('id="favoritesShortcut"') < header.index('id="settingsShortcut"') < header.index('logout-top-btn')
+    assert header.index('id="favoritesShortcut"') < header.index('id="settingsShortcut"') < header.index('class="primary"') < header.index('logout-top-btn')
     assert "onclick=\"showPage('seguranca')\"" in header
     assert "onclick=\"openModal('op')\"" in header
     assert 'onclick="securityLogout()"' in header
@@ -45,8 +45,13 @@ def test_positions_bar_is_a_two_color_gradient_with_no_third_segment():
     assert 'neutralPct' not in HTML
 
 
-def test_desktop_settings_gear_is_immediately_before_logout_and_uses_project_tooltip():
+def test_desktop_settings_gear_is_immediately_after_favorites_and_uses_project_tooltip():
     header = HTML[HTML.index('<header class="top">'):HTML.index('</header>', HTML.index('<header class="top">'))]
-    assert header.index('id="settingsShortcut"') < header.index('logout-top-btn')
+    favorites_end = header.index('</button>', header.index('id="favoritesShortcut"')) + len('</button>')
+    settings_start = header.index('id="settingsShortcut"')
+    gap = header[favorites_end:settings_start]
+    assert gap.count('<button') == 1
+    assert 'settings-shortcut-btn' in gap
+    assert settings_start < header.index('class="primary"') < header.index('logout-top-btn')
     assert 'data-app-tooltip="Configurações"' in header
     assert 'cursor:help' not in HTML
