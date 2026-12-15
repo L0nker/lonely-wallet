@@ -6199,7 +6199,10 @@ def _quote_updated_at(quote):
     if not isinstance(quote, dict):
         return None
     for key in ('quoteLastUpdated', 'regularMarketTime', 'updatedAt', 'updated_at', 'lastUpdated', 'last_updated', 'date'):
-        normalized = _quote_timestamp(quote.get(key))
+        value = quote.get(key)
+        if isinstance(value, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', value.strip()):
+            return value.strip()
+        normalized = _quote_timestamp(value)
         if normalized:
             return normalized
     return None
