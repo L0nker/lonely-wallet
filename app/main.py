@@ -8887,7 +8887,7 @@ def _prefetch_quotes_parallel(tickers):
 
 
 @app.route('/api/carteira')
-def carteira(use_cached_quotes=False, force_refresh_quotes=False):
+def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_market_quotes=False):
     process_due_operations()
     base_date = snapshot_date_for()
     ticker_rows = db().execute('SELECT DISTINCT ticker FROM operacoes').fetchall()
@@ -8949,7 +8949,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
         kind = (pluggy_position['asset_type'] if pluggy_position else None) or (imported.get('tipo') if imported else None) or (op_kind['tipo'] if op_kind else 'outros')
         # Renda fixa usa o indexador e a data de cada aplicação, não cotação de bolsa.
-        quote = {} if kind == 'renda_fixa' else (refreshed_quotes.get(ticker) or cotacao_cacheada(ticker) if force_refresh_quotes else (cotacao_cacheada(ticker) if use_cached_quotes else cotacao(ticker)))
+        quote = {} if kind == 'renda_fixa' else (cotacao_cacheada(ticker) if (use_cached_quotes or use_cached_market_quotes) else (refreshed_quotes.get(ticker) or cotacao_cacheada(ticker) if force_refresh_quotes else cotacao(ticker)))
         observed_price = _first_positive_price(
             quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
         )
@@ -11977,6 +11977,7 @@ def dashboard():
     # os bancos, credenciais e as últimas cotações persistidas continuam iguais.
     full_refresh = request.args.get('full') == '1'
     current_only = request.args.get('current_only') == '1'
+    cache_only = request.args.get('cache_only') == '1'
     if not full_refresh:
         cached_snapshot = _read_dashboard_snapshot()
         if cached_snapshot:
@@ -12056,7 +12057,8 @@ def dashboard():
         # A primeira etapa força cotações recentes e indexadores, mas não espera
         # sincronização de proventos nem histórico de preços para liberar os valores.
         force_quotes = request.args.get('refresh_quotes') != '0'
-        portfolio_before_sync = carteira(force_refresh_quotes=force_quotes).json
+        portfolio_before_sync = (carteira(use_cached_market_quotes=True).json if cache_only
+                                 else carteira(force_refresh_quotes=force_quotes).json)
         if current_only:
             sync_status = _proventos_sync_cache().get('result') or {
                 'ok': True,
@@ -12068,7 +12070,7 @@ def dashboard():
                 quote_items=portfolio_before_sync.get('itens', []),
                 active_items=portfolio_before_sync.get('itens', [])
             )
-        portfolio = carteira().json
+        portfolio = portfolio_before_sync if cache_only else carteira().json
     else:
         portfolio = carteira(use_cached_quotes=True).json
         sync_status = _queue_proventos_sync(
