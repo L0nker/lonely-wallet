@@ -90,10 +90,14 @@ def test_background_cache_queue_covers_dashboard_market_rankings_and_favorites()
     for kind in ("indices", "moedas", "commodities"):
         assert "('market-overview', '" + kind + "')" in tasks
     assert "('asset-rankings', 'acao')" in tasks
+    assert "('benchmarks', None)" in tasks
+    assert "('patrimony-classifications', None)" in tasks
     assert "('favorite', dict(row))" in tasks
     assert "_market_overview_snapshot" in runner
     assert "_investidor10_asset_rankings_snapshot" in runner
     assert "_favorite_asset_quote_worker" in runner
+    assert "_build_benchmarks_snapshot()" in runner
+    assert "patrimonio_classificacoes()" in runner
     assert "dashboard()" in runner
 
 
