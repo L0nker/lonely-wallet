@@ -1,7 +1,17 @@
 """Quote freshness must use the provider timestamp, not the time our server fetched it."""
+import os
+import tempfile
 from pathlib import Path
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+
+_TEST_DATA = Path(tempfile.mkdtemp(prefix="lonely-wallet-quote-tests-"))
+os.environ.setdefault("ASSETS_DB_PATH", str(_TEST_DATA / "ativos.db"))
+os.environ.setdefault("DB_PATH", str(_TEST_DATA / "legacy.db"))
+os.environ.setdefault("TOKEN_DB_PATH", str(_TEST_DATA / "tokens.db"))
+os.environ.setdefault("DATA_DIR", str(_TEST_DATA / "data"))
+os.environ.setdefault("SESSION_SECRET_FILE", str(_TEST_DATA / ".session.key"))
+os.environ.setdefault("API_KEYS_KEY_FILE", str(_TEST_DATA / ".api.key"))
 
 from app import main as wallet
 
@@ -49,11 +59,15 @@ def test_investidor10_is_a_timestamp_unverified_last_resort_not_a_fresh_quote():
     assert "parse_favorite_asset_quote" in i10
     assert "'quoteLastUpdated': None" in i10
     assert "'quoteIsStale': True" in i10
+    assert "'quoteTimestampUnavailable': True" in i10
     assert "horário não informado" in i10
+    assert "quoteTimestampUnavailable" in MAIN
 
 
 def test_portfolio_exposes_source_fetch_time_and_tooltip_distinguishes_it_from_trade_time():
     assert "'cotacao_ultima_consulta':quote.get('quoteFetchedAt')" in MAIN
+    assert "'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao')" in MAIN
+    assert "timestampUnknown==='sim'" in HTML
     assert "Horário da cotação não informado pela fonte" in HTML
     assert "Último pregão informado pela fonte" in HTML
     assert "Horário da cotação informado pela fonte" in HTML
