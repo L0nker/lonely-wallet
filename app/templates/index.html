@@ -8346,13 +8346,13 @@ function setFavoriteQuoteProgress(message){const el=document.getElementById('fav
 async function loadFavoriteQuotesProgressively(forceQuotes=false){
  if(favoritePageState.quoteLoading)return;
  favoritePageState.quoteLoading=true;
- const batchSize=2;
+ const batchSize=1;
  const total=favoritePageState.items.length;
  if(forceQuotes)favoritePageState.quoteCursor=0;
  favoritePageState.quoteTotal=total;
  let offset=Math.min(favoritePageState.quoteCursor||0,total);
  let completed=offset;
- setFavoriteQuoteProgress(total?`Carregando 2 ativos por vez, com atualização progressiva: ${completed} de ${total} ativos…`:'' );
+ setFavoriteQuoteProgress(total?`Carregando 1 ativo por vez, com atualização progressiva: ${completed} de ${total} ativos…`:'' );
  try{
   while(offset<total){
    const page=document.getElementById('page-favoritos');
