@@ -243,7 +243,8 @@ def test_plan_dependent_provider_gaps_cover_public_brapi_and_coingecko():
     assert "has_brapi_token = bool(_brapi_token())" in wait
     assert "max(BRAPI_SANDBOX_REQUEST_GAP_SECONDS, BRAPI_REQUEST_GAP_SECONDS)" in wait
     assert "has_demo_key = bool(_get_api_token('coingecko'))" in wait
-    assert "gap = 1.0 if has_demo_key else 12.0" in wait
+    assert "gap = 1.0 if has_demo_key else COINGECKO_PUBLIC_REQUEST_GAP_SECONDS" in wait
+    assert "COINGECKO_PUBLIC_REQUEST_GAP_SECONDS = float(os.environ.get" in MAIN
     assert "EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS" in wait
 
 
