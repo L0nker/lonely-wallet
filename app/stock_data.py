@@ -62,7 +62,7 @@ def normalize_stock_timestamp(value):
     if value in (None, ""):
         return ""
     raw = str(value).strip()
-    if re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", raw):
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", raw):
         return raw
     try:
         if isinstance(value, (int, float)) or raw.isdigit():
