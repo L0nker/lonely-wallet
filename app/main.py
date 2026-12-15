@@ -737,6 +737,18 @@ try:
     )
 except (TypeError, ValueError):
     EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS = 1.0
+try:
+    BRAPI_SANDBOX_REQUEST_GAP_SECONDS = min(
+        60.0, max(0.0, float(os.environ.get('BRAPI_SANDBOX_REQUEST_GAP_SECONDS', '4.0')))
+    )
+except (TypeError, ValueError):
+    BRAPI_SANDBOX_REQUEST_GAP_SECONDS = 4.0
+try:
+    COINGECKO_PUBLIC_REQUEST_GAP_SECONDS = min(
+        60.0, max(0.0, float(os.environ.get('COINGECKO_PUBLIC_REQUEST_GAP_SECONDS', '12.0')))
+    )
+except (TypeError, ValueError):
+    COINGECKO_PUBLIC_REQUEST_GAP_SECONDS = 12.0
 BRAPI_REQUEST_LOCK = threading.RLock()
 # Todas as chamadas HTTP externas compartilham este lock: workers de cotações,
 # Pluggy, indicadores e páginas de mercado nunca fazem requisições simultâneas.
@@ -867,7 +879,7 @@ def _provider_wait_for_gap(provider):
             has_brapi_token = bool(_brapi_token())
         except Exception:
             has_brapi_token = False
-        gap = BRAPI_REQUEST_GAP_SECONDS if has_brapi_token else max(4.0, BRAPI_REQUEST_GAP_SECONDS)
+        gap = BRAPI_REQUEST_GAP_SECONDS if has_brapi_token else max(BRAPI_SANDBOX_REQUEST_GAP_SECONDS, BRAPI_REQUEST_GAP_SECONDS)
     elif provider == 'pluggy':
         gap = PLUGGY_REQUEST_GAP_SECONDS
     elif provider == 'coingecko':
@@ -876,7 +888,7 @@ def _provider_wait_for_gap(provider):
             has_demo_key = bool(_get_api_token('coingecko'))
         except Exception:
             has_demo_key = False
-        gap = 1.0 if has_demo_key else 12.0
+        gap = 1.0 if has_demo_key else COINGECKO_PUBLIC_REQUEST_GAP_SECONDS
     else:
         # Inclui o Investidor10 e fontes sem limite público estável conhecido.
         gap = EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS
