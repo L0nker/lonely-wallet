@@ -287,6 +287,8 @@ services:
       BRAPI_REQUEST_GAP_SECONDS: "0.35"
       PLUGGY_REQUEST_GAP_SECONDS: "1.0"
       EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "1.0"
+      BRAPI_SANDBOX_REQUEST_GAP_SECONDS: "4.0"
+      COINGECKO_PUBLIC_REQUEST_GAP_SECONDS: "12.0"
       ASSETS_DB_PATH: /data/ativos.db
       TOKEN_DB_PATH: /data/tokens.db
       USER_DB_PATH: /data/users.db
@@ -320,9 +322,9 @@ O servidor atualiza os caches sem depender de botão ou navegador aberto. O agen
 
 As chamadas HTTP externas são serializadas para não haver consultas concorrentes do servidor. O intervalo entre chamadas é controlado e persistido por provedor:
 
-- brapi com token: `BRAPI_REQUEST_GAP_SECONDS` (padrão do Compose: 0,35 s), com somente uma chamada simultânea. Sem token, o sandbox usa no mínimo 4 s entre chamadas para respeitar o limite de 20/min por IP.
+- brapi com token: `BRAPI_REQUEST_GAP_SECONDS` (padrão do Compose: 0,35 s), com somente uma chamada simultânea. Sem token, o sandbox usa `BRAPI_SANDBOX_REQUEST_GAP_SECONDS` (4 s por padrão) para respeitar o limite de 20/min por IP.
 - Pluggy: `PLUGGY_REQUEST_GAP_SECONDS` (padrão do Compose: 1,0 s), além do máximo de um Item por ciclo e cinco minutos entre tentativas do mesmo Item.
-- CoinGecko sem chave Demo: 12 s entre chamadas. Com chave Demo, 1 s.
+- CoinGecko sem chave Demo: `COINGECKO_PUBLIC_REQUEST_GAP_SECONDS` (12 s por padrão). Com chave Demo, 1 s.
 - Investidor10 e demais provedores: `EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS` (padrão: 1,0 s).
 
 Respostas 429, 408, 425 e 5xx ativam cooldown persistido; quando a fonte envia `Retry-After`, o servidor respeita esse prazo. Durante uma pausa ou indisponibilidade, o último valor válido permanece disponível no cache, identificado como desatualizado quando aplicável. Os intervalos não substituem limites específicos do plano contratado: o provedor continua sendo a autoridade final e seu cooldown tem prioridade.
