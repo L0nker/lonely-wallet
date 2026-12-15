@@ -253,3 +253,68 @@ def test_proventos_page_has_no_manual_refresh_control_and_sync_remains_automatic
     assert "_queue_proventos_sync(" in dashboard
     scheduler = function_source("_pluggy_local_scheduler_loop")
     assert "_background_cache_refresh_cycle()" in scheduler
+
+
+
+def test_external_data_get_calls_use_the_persistent_response_cache():
+    parent = {}
+    for node in ast.walk(TREE):
+        for child in ast.iter_child_nodes(node):
+            parent[child] = node
+
+    def caller_name(node):
+        current = parent.get(node)
+        while current is not None:
+            if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                return current.name
+            current = parent.get(current)
+        return ""
+
+    provider_calls = []
+    json_calls = []
+    for node in ast.walk(TREE):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
+            continue
+        if node.func.id in ("_provider_get", "_provider_json_get"):
+            (provider_calls if node.func.id == "_provider_get" else json_calls).append(node)
+
+    assert provider_calls and json_calls
+    for node in provider_calls:
+        owner = caller_name(node)
+        if owner == "_provider_json_get":
+            # The JSON wrapper forwards the TTL supplied by its caller.
+            continue
+        kwargs = {item.arg: item.value for item in node.keywords if item.arg}
+        assert "cache_ttl" in kwargs, f"_provider_get without TTL at line {node.lineno}"
+        value = kwargs["cache_ttl"]
+        is_zero = isinstance(value, ast.Constant) and value.value == 0
+        if is_zero:
+            # Only Yahoo's short-lived session bootstrap and crumb are
+            # deliberately uncached; they are not financial data responses.
+            assert owner == "_yahoo_quote_summary", (owner, node.lineno)
+
+    for node in json_calls:
+        kwargs = {item.arg: item.value for item in node.keywords if item.arg}
+        assert "cache_ttl" in kwargs, f"_provider_json_get without TTL at line {node.lineno}"
+        value = kwargs["cache_ttl"]
+        assert not (isinstance(value, ast.Constant) and value.value == 0), node.lineno
+
+
+def test_pluggy_get_payloads_are_normalized_into_persistent_wallet_tables():
+    sync = function_source("_pluggy_sync_impl")
+    assert "INSERT INTO pluggy_investments" in sync
+    assert "raw_json" in sync
+    assert "pluggy_investment_transactions" in sync
+    assert "pluggy_position_snapshots" in sync
+    assert "UPDATE pluggy_items SET last_synced_at" in sync
+    assert "INSERT INTO pluggy_sync_runs" in sync
+    assert "_pluggy_request('GET', '/items/' + item_id)" in sync
+    assert "_pluggy_results('/investments', {'itemId':item_id})" in sync
+
+
+def test_benchmarks_endpoint_never_performs_a_full_external_refresh_inline():
+    route = function_source("api_benchmarks")
+    assert "_wallet_snapshot_get('benchmarks:' + cache_key)" in route
+    assert "_build_benchmarks_snapshot(" not in route
+    assert "_queue_benchmarks_refresh(" not in route
+    assert "'atualizacao_automatica': True" in route
