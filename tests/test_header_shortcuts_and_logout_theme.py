@@ -12,13 +12,13 @@ def test_investidor10_header_shortcut_is_removed():
     assert "investidor10Market" not in HTML
 
 
-def test_logout_button_uses_reference_pink_on_desktop_and_mobile():
+def test_logout_button_uses_sampled_burgundy_on_desktop_and_mobile():
     assert '<button class="ghost logout-top-btn"' in HTML
     assert '.top .topright > .logout-top-btn{' in HTML
-    assert 'background:#F17898!important;' in HTML
-    assert 'border-color:#F17898!important;' in HTML
-    assert 'color:#27151B!important;' in HTML
+    assert 'background:#852D43!important;' in HTML
+    assert 'border-color:#852D43!important;' in HTML
+    assert 'color:#FFFFFF!important;' in HTML
     assert '.top .topright > .logout-top-btn:hover:not(:disabled)' in HTML
     # The final override is not scoped to a media query, so desktop and mobile share it.
-    style = HTML[HTML.index('<style id="header-logout-pink-theme">'):]
+    style = HTML[HTML.index('<style id="header-logout-color-theme">'):]
     assert '@media' not in style
