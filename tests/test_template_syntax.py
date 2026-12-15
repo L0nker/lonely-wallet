@@ -22,7 +22,7 @@ def test_mobile_summary_refresh_button_has_visible_touch_feedback():
     end = source.index("</section>", start)
     summary_header = source[start:end]
     assert 'class="ghost summary-refresh-button"' in summary_header
-    assert 'onclick="refresh()"' in summary_header
+    assert 'onclick="refreshManually()"' in summary_header
 
     css_start = source.index('id="v7-0-37-mobile-summary-refresh-button-feedback"')
     css_end = source.index("</style>", css_start)
