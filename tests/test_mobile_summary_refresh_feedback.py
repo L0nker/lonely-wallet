@@ -17,7 +17,7 @@ def test_summary_refresh_button_keeps_its_existing_action_and_single_instance():
         '<div class="grid stats',
     )
     assert summary_header.count('class="ghost summary-refresh-button"') == 1
-    assert 'onclick="refresh()"' in summary_header
+    assert 'onclick="refreshManually()"' in summary_header
 
 
 
@@ -57,3 +57,25 @@ def test_mobile_summary_refresh_pointer_feedback_is_bound_once_and_cleaned_up():
     assert "button.classList.add('is-press-feedback')" in script
     assert "addEventListener('animationend'" in script
     assert "button.classList.remove('is-press-feedback')" in script
+
+
+def test_manual_refresh_shows_loader_immediately_then_refreshes_summary_cache_first():
+    manual = block_after(HTML, "function refreshManually(){", "async function refresh(){")
+    assert manual.index("setDashboardDataWait(") < manual.index("return refresh();")
+    assert "refreshAgainShowWait=true" in manual
+    assert "Atualizando o cache do Resumo" in manual
+    assert "em segundo plano" in manual
+
+    refresh = block_after(HTML, "async function refresh(){", "\\n\\n\\nfunction categoryKeyFromName")
+    assert refresh.index("api('/api/dashboard'") < refresh.index("render();")
+    assert "if(!refreshAgainShowWait)hideDashboardDataWait();" in refresh
+    assert refresh.index("hideDashboardDataWait();") < refresh.index("refreshDashboardInBackground(false)")
+    assert "const queuedManualRefresh=refreshAgainShowWait;" in refresh
+    assert "queuedManualRefresh?refreshManually():refresh()" in refresh
+
+    background = block_after(
+        HTML,
+        "async function refreshDashboardInBackground(showWait=true){",
+        "\\nfunction showChartEmptyState",
+    )
+    assert "api('/api/dashboard?full=1'" in background
