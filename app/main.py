@@ -5701,36 +5701,22 @@ BACKGROUND_CACHE_REFRESH_STARTED_AT = time.monotonic()
 
 def _background_cache_refresh_tasks():
     """Queue one variable external dataset per cycle, in a stable and fair order."""
-    quote_types = {}
-    for row in db().execute(
-        "SELECT ticker,tipo FROM operacoes WHERE status='executada' ORDER BY ticker,id"
-    ).fetchall():
-        quote_types[str(row['ticker'] or '').strip().upper()] = str(row['tipo'] or '').strip().lower()
-
-    base_date = snapshot_date_for()
-    if base_date:
-        for row in db().execute(
-            'SELECT ticker,tipo FROM saldos_importados WHERE data_base=? ORDER BY ticker',
-            (base_date,)
-        ).fetchall():
-            quote_types[str(row['ticker'] or '').strip().upper()] = str(row['tipo'] or '').strip().lower()
-
-    for row in db().execute(
-        "SELECT s.ticker,s.asset_type FROM pluggy_position_snapshots s "
-        "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 ORDER BY s.ticker"
-    ).fetchall():
-        quote_types[str(row['ticker'] or '').strip().upper()] = str(row['asset_type'] or '').strip().lower()
-
+    # This read is deliberately SQLite/memory-only. It identifies the current
+    # positions without starting network lookups.
+    portfolio_response = carteira(use_cached_quotes=True)
+    portfolio_payload = portfolio_response.get_json(silent=True) if hasattr(portfolio_response, 'get_json') else {}
+    portfolio_items = (portfolio_payload or {}).get('itens') or []
     fixed_types = {'renda_fixa', 'tesouro', 'tesouro_direto', 'fundos', 'fundos_de_investimento'}
     portfolio_quote_tasks = [
-        ('portfolio-quote', ticker)
-        for ticker, asset_type in sorted(quote_types.items())
-        if ticker and asset_type not in fixed_types
+        ('portfolio-quote', str(item.get('ticker') or '').strip().upper())
+        for item in portfolio_items
+        if str(item.get('ticker') or '').strip()
+        and str(item.get('tipo') or '').strip().lower() not in fixed_types
     ]
 
     # Rebuild the dashboard after at most five individual ticker updates.
-    # This keeps the visible cache reasonably fresh without building it after
-    # every quote or waiting for an entire large portfolio to finish.
+    # This keeps the visible cache reasonably fresh without rebuilding it after
+    # every quote or waiting for a large portfolio to finish.
     tasks = []
     for position, task in enumerate(portfolio_quote_tasks, start=1):
         tasks.append(task)
