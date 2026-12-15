@@ -5615,16 +5615,25 @@ def _pluggy_local_poll_cycle(now=None):
                 if not _pluggy_is_configured():
                     continue
                 active_items = db().execute(
-                    'SELECT item_id,last_synced_at FROM pluggy_items WHERE active=1 ORDER BY created_at'
+                    """SELECT item_id,last_synced_at,
+                              (SELECT MAX(started_at) FROM pluggy_sync_runs r
+                               WHERE r.item_id=pluggy_items.item_id) AS last_attempt_at
+                       FROM pluggy_items WHERE active=1 ORDER BY created_at"""
                 ).fetchall()
                 for local_item in active_items:
                     item_id = str(local_item['item_id'] or '').strip()
-                    if not item_id or not _pluggy_sync_is_due(local_item['last_synced_at'], cycle_now):
+                    if not item_id:
+                        continue
+                    if not _pluggy_sync_is_due(local_item['last_synced_at'], cycle_now):
+                        continue
+                    # Em uma falha, não repete o mesmo Item no minuto seguinte.
+                    # O intervalo de cinco minutos também vale para tentativas.
+                    if not _pluggy_sync_is_due(local_item['last_attempt_at'], cycle_now):
                         continue
                     # Manual and automatic syncs share the same lock, preventing concurrent imports.
                     if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
                         app.logger.debug('Verificação Pluggy local adiada: já existe uma sincronização em andamento.')
-                        break
+                        return False
                     try:
                         with app.test_request_context(
                             '/api/pluggy/sync', method='POST',
@@ -5650,10 +5659,13 @@ def _pluggy_local_poll_cycle(now=None):
                         app.logger.exception('Falha inesperada durante a verificação local da Pluggy.')
                     finally:
                         PLUGGY_SYNC_LOCK.release()
+                    # No máximo um Item Pluggy é consultado por ciclo do scheduler.
+                    return True
         except Exception:
             app.logger.exception('Não foi possível verificar as conexões Pluggy de uma carteira.')
         finally:
             ACTIVE_WALLET_CONTEXT.reset(context_token)
+    return False
 
 
 BACKGROUND_CACHE_REFRESH_STATE_KEY = 'background-cache-refresh:v1'
@@ -5841,16 +5853,18 @@ def _background_cache_refresh_cycle():
 def _pluggy_local_scheduler_loop():
     """Run once immediately and re-check due Items in the background every minute."""
     while not PLUGGY_SCHEDULER_STOP.is_set():
+        pluggy_work_started = False
         try:
-            _pluggy_local_poll_cycle()
+            pluggy_work_started = bool(_pluggy_local_poll_cycle())
         except Exception:
             app.logger.exception('Falha no agendador local da Pluggy.')
-        try:
-            # Um único dataset/carteira por ciclo. O ciclo é compartilhado com
-            # a verificação Pluggy para evitar dois agendadores de rede separados.
-            _background_cache_refresh_cycle()
-        except Exception:
-            app.logger.exception('Falha no atualizador sequencial de caches externos.')
+        # Uma sincronização Pluggy pode conter várias páginas de API. Nesse
+        # minuto ela consome o ciclo inteiro; o cache externo cede a vez.
+        if not pluggy_work_started:
+            try:
+                _background_cache_refresh_cycle()
+            except Exception:
+                app.logger.exception('Falha no atualizador sequencial de caches externos.')
         if PLUGGY_SCHEDULER_STOP.wait(PLUGGY_SCHEDULER_CHECK_SECONDS):
             break
 
