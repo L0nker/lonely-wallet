@@ -111,13 +111,15 @@ class RegressionTests(unittest.TestCase):
             'itens': [{'ticker': 'ACTIVE4', 'tipo': 'acao', 'valor_atual': 100.0}],
             'resumo': {'investido': 100.0, 'atual': 100.0, 'lucro': 0.0, 'proventos': 12.50}
         }
-        with patch.object(wallet, '_read_dashboard_snapshot', return_value=None), \\
-             patch.object(wallet, 'carteira', side_effect=lambda **kwargs: wallet.jsonify(**portfolio)), \\
-             patch.object(wallet, '_received_proventos_records', return_value=receipts), \\
-             patch.object(wallet, '_pluggy_is_configured', return_value=False), \\
-             patch.object(wallet, 'cotacao', return_value={}), \\
-             patch.object(wallet, 'snapshot_date_for', return_value=None), \\
-             patch.object(wallet, '_write_dashboard_snapshot', return_value=wallet.datetime.now(wallet.TZ).isoformat()):
+        with (
+            patch.object(wallet, '_read_dashboard_snapshot', return_value=None),
+            patch.object(wallet, 'carteira', side_effect=lambda **kwargs: wallet.jsonify(**portfolio)),
+            patch.object(wallet, '_received_proventos_records', return_value=receipts),
+            patch.object(wallet, '_pluggy_is_configured', return_value=False),
+            patch.object(wallet, 'cotacao', return_value={}),
+            patch.object(wallet, 'snapshot_date_for', return_value=None),
+            patch.object(wallet, '_write_dashboard_snapshot', return_value=wallet.datetime.now(wallet.TZ).isoformat())
+        ):
             response = self.client.get('/api/dashboard?full=1&current_only=1&refresh_quotes=0')
 
         self.assertEqual(response.status_code, 200, response.get_data(as_text=True))
@@ -127,6 +129,64 @@ class RegressionTests(unittest.TestCase):
         self.assertEqual(
             sum(row['valor_total'] for row in payload['proventos_dashboard']['recebidos']),
             40.00
+        )
+
+    def test_cached_dashboard_rebuilds_12m_total_from_same_lifetime_receipts(self):
+        today = wallet.datetime.now(wallet.TZ).date()
+        receipts = [
+            {
+                'ticker': 'ACTIVE4', 'tipo': 'Provento', 'tipo_ativo': 'acao',
+                'status': 'Pago', 'data_pagamento': (today - datetime.timedelta(days=30)).isoformat(),
+                'valor_total': 464.16, 'tipo_evento': 'DIVIDENDO', 'origem': 'Pluggy',
+                'pluggy_transaction_id': 'recent-cache-receipt'
+            },
+            {
+                'ticker': 'SOLD4', 'tipo': 'Provento', 'tipo_ativo': 'acao',
+                'status': 'Pago', 'data_pagamento': (today - datetime.timedelta(days=400)).isoformat(),
+                'valor_total': 15.00, 'tipo_evento': 'JCP', 'origem': 'Pluggy',
+                'pluggy_transaction_id': 'old-sold-cache-receipt'
+            },
+            {
+                'ticker': 'FUTURE4', 'tipo': 'Provento', 'tipo_ativo': 'acao',
+                'status': 'Pago', 'data_pagamento': (today + datetime.timedelta(days=1)).isoformat(),
+                'valor_total': 99.00, 'tipo_evento': 'DIVIDENDO', 'origem': 'Pluggy',
+                'pluggy_transaction_id': 'future-cache-receipt'
+            },
+        ]
+        cached_payload = {
+            'itens': [{'ticker': 'ACTIVE4', 'tipo': 'acao', 'valor_atual': 100.0}],
+            'resumo': {'investido': 100.0, 'proventos': 479.16},
+            'proventos_dashboard': {
+                'recebidos': [], 'a_receber': [],
+                'mensal': [], 'total_12m': 499.02,
+                'total_confirmado_12m': 653.69, 'media_mensal': 55.45,
+                'media_mensal_meses': 9
+            }
+        }
+        cache_snapshot = {
+            'payload': cached_payload, 'saved_at': '2026-12-15T09:00:00-03:00',
+            'age_seconds': 600, 'source': 'SQLite'
+        }
+        with (
+            wallet.app.test_request_context('/api/dashboard'),
+            patch.object(wallet, '_read_dashboard_snapshot', return_value=cache_snapshot),
+            patch.object(wallet, '_apply_summary_rebalance_cache', side_effect=lambda payload: payload),
+            patch.object(wallet, '_received_proventos_records', return_value=receipts),
+            patch.object(wallet, '_wallet_snapshot_store'),
+            patch.object(wallet, '_queue_proventos_sync', return_value={'ok': True})
+        ):
+            response = wallet.dashboard()
+
+        payload = response.get_json()
+        self.assertEqual(payload['resumo']['proventos'], 479.16)
+        self.assertEqual(payload['proventos_dashboard']['total_12m'], 464.16)
+        self.assertLessEqual(
+            payload['proventos_dashboard']['total_12m'],
+            payload['resumo']['proventos']
+        )
+        self.assertEqual(
+            sum(row['valor_total'] for row in payload['proventos_dashboard']['recebidos']),
+            479.16
         )
 
     def test_dashboard_route_omits_expired_unpaid_proventos(self):
