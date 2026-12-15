@@ -16,14 +16,12 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertNotIn("'consulta-ativos':'Consulta de ativos'", HTML)
         self.assertNotIn('initStockResearchUi();', HTML)
 
-    def test_investidor10_button_is_next_to_wallet_picker_and_opens_official_site(self):
+    def test_investidor10_header_shortcut_is_removed_and_asset_links_are_preserved(self):
         brand = HTML[HTML.index('<div class="brand">'):HTML.index('id="topActions"', HTML.index('<div class="brand">'))]
         self.assertIn('id="walletPicker"', brand)
-        self.assertIn('class="investidor10-link"', brand)
-        self.assertIn('href="https://investidor10.com.br/"', brand)
-        self.assertIn('target="_blank" rel="noopener noreferrer"', brand)
-        self.assertIn('Investidor10', brand)
-        self.assertLess(brand.index('id="walletPicker"'), brand.index('class="investidor10-link"'))
+        self.assertNotIn('class="investidor10-link"', brand)
+        self.assertIn('mobileAddOperationButton', brand)
+        self.assertIn('function investidor10AssetUrl(ticker,type)', HTML)
 
     def test_portfolio_and_proventos_links_to_investidor10_are_preserved(self):
         self.assertIn('function investidor10AssetUrl(ticker,type)', HTML)
@@ -34,12 +32,6 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         proventos = HTML[proventos_start:proventos_end]
         self.assertIn('investidor10AssetUrl(ticker,assetType)', proventos)
         self.assertIn('target="_blank" rel="noopener noreferrer"', proventos)
-
-    def test_shortcut_has_mobile_and_keyboard_focus_styles(self):
-        css = HTML[HTML.index('<style id="v6-1-30-investidor10-shortcut">'):HTML.index('</style>', HTML.index('<style id="v6-1-30-investidor10-shortcut">'))]
-        self.assertIn('@media(max-width:760px)', css)
-        self.assertIn('@media(max-width:380px)', css)
-        self.assertIn(':focus-visible', css)
 
     def test_other_pages_remain_in_navigation(self):
         nav = HTML[HTML.index('<nav class="nav"'):HTML.index('</nav>', HTML.index('<nav class="nav"')) + 6]
