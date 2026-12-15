@@ -1,6 +1,5 @@
 import os, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, zipfile, contextvars, calendar
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from collections import Counter
 from datetime import date, datetime, time as clock_time, timedelta, timezone
 from decimal import Decimal, localcontext, ROUND_DOWN, ROUND_HALF_UP
@@ -58,33 +57,6 @@ class ProviderCooldownError(RuntimeError):
 def _active_wallet_context():
     value = ACTIVE_WALLET_CONTEXT.get()
     return value if isinstance(value, dict) else None
-
-
-def _invoke_with_wallet_context(wallet_context, function, args, kwargs):
-    """Run an external-data worker with the originating wallet's cache scope.
-
-    Flask request/application contexts and ``g`` are intentionally not copied to
-    worker threads. Credentials must be resolved by the parent request; workers
-    receive immutable headers and only this ContextVar so API cache/log writes
-    stay inside the correct user's wallet database.
-    """
-    context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
-    try:
-        return function(*args, **kwargs)
-    finally:
-        ACTIVE_WALLET_CONTEXT.reset(context_token)
-
-
-def _submit_with_wallet_context(executor, function, *args, **kwargs):
-    wallet_context = _active_wallet_context()
-    return executor.submit(_invoke_with_wallet_context, wallet_context, function, args, kwargs)
-
-
-def _map_with_wallet_context(executor, function, iterable):
-    wallet_context = _active_wallet_context()
-    def invoke(item):
-        return _invoke_with_wallet_context(wallet_context, function, (item,), {})
-    return executor.map(invoke, iterable)
 
 
 def active_db_path():
