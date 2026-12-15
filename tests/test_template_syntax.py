@@ -31,5 +31,7 @@ def test_automatic_summary_cache_polling_is_registered_after_initial_load():
     assert "function startDashboardSnapshotPolling()" in source
     assert "setInterval(pollDashboardSnapshotCache,60*1000)" in source
     initializer = source[source.index("async function startWalletInitialization()"):source.index("startWalletInitialization();")]
-    assert "await refresh();" in initializer
+    assert "api('/api/dashboard'" in initializer
+    assert "cached.cache_info?.cached" in initializer
+    assert "if(!loadedPersistedSnapshot)await refresh();" in initializer
     assert "startDashboardSnapshotPolling();" in initializer
