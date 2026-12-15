@@ -10,31 +10,14 @@ def block_after(text, start, end):
     return text[start_at:end_at]
 
 
-def test_investidor10_shortcut_uses_theme_aware_svg_arrow():
+def test_investidor10_header_shortcut_is_removed_without_removing_asset_integrations():
     brand_start = HTML.index('<div class="brand">')
     brand_end = HTML.index('id="topActions"', brand_start)
     brand = HTML[brand_start:brand_end]
-    link = block_after(brand, '<a class="investidor10-link"', "</a>")
-
-    assert 'href="https://investidor10.com.br/"' in link
-    assert 'target="_blank"' in link
-    assert '<svg class="investidor10-link-icon"' in link
-    assert 'stroke="currentColor"' in link
-    assert "↗" not in link
-
-    investor_css = block_after(
-        HTML,
-        '<style id="v6-1-30-investidor10-shortcut">',
-        "</style>",
-    )
-    light_css = block_after(
-        HTML,
-        '<style id="v6-1-31-investidor10-light-theme-and-tooltip">',
-        "</style>",
-    )
-    assert ".investidor10-link-icon{" in investor_css
-    assert "color:var(--gold)" in investor_css
-    assert "body.light-theme .investidor10-link-icon" in light_css
+    assert 'class="investidor10-link"' not in brand
+    assert 'id="walletPicker"' in brand
+    assert 'id="mobileAddOperationButton"' in brand
+    assert 'function investidor10AssetUrl(ticker,type)' in HTML
 
 
 def test_indices_market_tab_uses_svg_arrow_and_preserves_navigation():
