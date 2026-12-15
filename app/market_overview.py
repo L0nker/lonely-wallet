@@ -313,6 +313,55 @@ def _visible_metric(text, label_pattern, allow_suffix=False, require_percent=Fal
     return _metric_number(match.group(1), match.group(2) if allow_suffix and match.lastindex and match.lastindex >= 2 else '')
 
 
+
+def parse_favorite_asset_quote(html, kind, ticker):
+    """Extract the visible headline quote from an Investidor10 asset page.
+
+    Investidor10 does not publish a verifiable last-trade timestamp in this
+    page section, so the result intentionally contains no quote timestamp.
+    Callers must keep it marked as unverified/stale.
+    """
+    symbol = str(ticker or "").strip().upper()
+    if not symbol or not re.fullmatch(r"[A-Z0-9.-]{1,20}", symbol):
+        return {}
+    parser = _VisibleTextParser()
+    try:
+        parser.feed(html or "")
+        parser.close()
+    except (ValueError, TypeError):
+        return {}
+    text = " ".join("".join(parser.parts).replace("\xa0", " ").split())
+    if not text or not re.search(r"(?<![A-Z0-9])" + re.escape(symbol) + r"(?![A-Z0-9])", text.upper()):
+        return {}
+
+    normalized = unicodedata.normalize("NFKD", text)
+    normalized = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    normalized = re.sub(r"\s+", " ", normalized).casefold()
+    quote_pattern = re.compile(
+        r"cotacao\s+(?:(?P<currency>us\$|r\$|\$)\s*)?"
+        r"(?P<price>\d[\d.]*,\d+|\d+(?:\.\d+)?)"
+        r"(?:\s+(?P<change>[+-]?\d[\d.,]*)\s*%)?",
+        re.IGNORECASE,
+    )
+    match = quote_pattern.search(normalized)
+    if not match:
+        return {}
+    price = _metric_number(match.group("price"))
+    if price is None or price <= 0:
+        return {}
+    currency_token = (match.group("currency") or "").lower()
+    if currency_token == "us$" or (currency_token == "$" and str(kind or "").lower() in ("stocks", "reit")):
+        currency = "USD"
+    else:
+        currency = "BRL"
+    result = {"price": price, "currency": currency, "source": "Investidor10"}
+    change = _metric_number(match.group("change")) if match.group("change") else None
+    if change is not None:
+        result["change_percent"] = change
+    return result
+
+
+
 def parse_favorite_asset_metrics(html, kind):
     """Parse public Investidor10 detail-page metrics for a favorite asset.
 
