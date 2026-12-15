@@ -4548,7 +4548,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="grid stats summary-investor10" id="stats"></div><div class="grid charts"><div class="panel"><div class="panelhead"><h2>Evolução do patrimônio</h2><div class="toolbar"><select id="aportePeriod" aria-label="Período da evolução" onchange="renderEvolutionChart()"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="all">Todo o período</option></select><select id="aporteType" aria-label="Tipo de ativo da evolução" onchange="renderEvolutionChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div></div><div class="chartbox"><canvas id="aporteChart"></canvas></div><div class="chart-footnote">Patrimônio mensal calculado com histórico de preços dos ativos, incluindo ganhos e prejuízos.</div></div><div class="panel allocation-panel"><div class="panelhead"><h2>Ativos na carteira</h2><select id="allocationType" aria-label="Filtrar ativos na carteira" onchange="renderAllocationChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div><div class="allocation-content"><div class="chartbox small"><canvas id="allocationChart"></canvas></div><div id="allocationLegend" class="allocation-legend"></div></div></div></div>
 <div id="positionInsights" class="position-insights"></div><div class="sectionhead summary-assets-head"><h2>Meus ativos <span class="mini" id="summaryAssetCount">(0)</span></h2></div><div id="summaryGroups" class="position-groups summary-position-groups"></div></section>
 <section id="page-proventos" class="page hidden">
-<div class="pagehead"><div><h1>Proventos</h1><div class="sub">Acompanhe dividendos, JCP, rendimentos recebidos e pagamentos anunciados.</div></div><div class="toolbar"><button class="ghost" id="syncProventosButton" type="button" onclick="syncProventosHistory()">↻ Atualizar histórico</button></div></div>
+<div class="pagehead"><div><h1>Proventos</h1><div class="sub">Acompanhe dividendos, JCP, rendimentos recebidos e pagamentos anunciados.</div></div><div class="toolbar"></div></div>
 <div class="earnings-dashboard">
  <aside class="panel earnings-sidebar">
   <div class="earnings-summary">
@@ -8998,27 +8998,6 @@ async function setOperationSide(side){
   }
  }
 }
-async function syncProventosHistory(){
- if(!await appConfirm('Atualizar histórico de proventos','O aplicativo consultará as fontes de proventos ativas em segundo plano e atualizará os eventos disponíveis.','Atualizar histórico'))return;
- const button=document.getElementById('syncProventosButton');
- if(button){button.disabled=true;button.textContent='Sincronizando…';}
- try{
-  let result=await api('/api/proventos/sincronizar',{method:'POST',body:'{}',skipAutoRefresh:true});
-  const signature=String(result.signature||'');
-  for(let attempt=0;attempt<120&&['running','queued'].includes(String(result.status||''));attempt++){
-   await new Promise(resolve=>setTimeout(resolve,1000));
-   const suffix=signature?'?signature='+encodeURIComponent(signature):'';
-   result=await api('/api/proventos/sincronizar/status'+suffix,{skipAutoRefresh:true});
-   if(result.status==='superseded')break;
-  }
-  await refresh();
-  if(result.status==='failed')throw new Error(result.erro||result.mensagem||'Falha ao atualizar proventos.');
-  if(['running','queued'].includes(String(result.status||'')))toast('A sincronização continua em segundo plano. Os dados serão atualizados quando terminar.');
-  else toast(result.mensagem||'Histórico de proventos atualizado.');
- }catch(error){toast(error.message||'Não foi possível atualizar os proventos.')}
- finally{if(button){button.disabled=false;button.textContent='↻ Atualizar histórico';}}
-}
-
 function openModal(type='op'){
  if(type!=='op')return;
  editingOperationId=null;
