@@ -11704,6 +11704,16 @@ def dashboard():
         if cached_snapshot:
             cached_payload = dict(cached_snapshot['payload'])
             cached_payload = _apply_summary_rebalance_cache(cached_payload)
+            # Lucro total usa todos os recebimentos confirmados da vida da carteira,
+            # inclusive de ativos já vendidos, e nunca previsões ou pagamentos futuros.
+            cached_as_of = datetime.now(TZ).date()
+            cached_receipts = _confirmed_received_proventos(
+                _received_proventos_records(), as_of=cached_as_of
+            )
+            cached_summary = cached_payload.setdefault('resumo', {})
+            cached_summary['proventos'] = round(
+                sum(float(row.get('valor_total') or 0) for row in cached_receipts), 2
+            )
             # Enriquecer também snapshots antigos que ainda não carregavam as
             # decisões persistidas evita que o F5 mostre um cálculo transitório.
             _wallet_snapshot_store('dashboard', cached_payload, source='Dashboard + cache de rebalanceamento')
@@ -11755,6 +11765,12 @@ def dashboard():
     # ativos que foram vendidos. Apenas previsões e cards por ativo usam posições atuais.
     # A origem é sempre uma transação Pluggy importada; calendário de APIs não comprova crédito.
     received_records = _confirmed_received_proventos(_received_proventos_records(), as_of=today)
+    # A legenda Dividendos recebidos do card Lucro total é o acumulado histórico
+    # integral, incluindo ativos vendidos. O histórico canônico é confirmado pela
+    # Pluggy e não depende da posição atual de cada ativo.
+    portfolio.setdefault('resumo', {})['proventos'] = round(
+        sum(float(row.get('valor_total') or 0) for row in received_records), 2
+    )
     if active_tickers:
         marks = ','.join('?' for _ in active_tickers)
         pending_rows = [dict(r) for r in db().execute("SELECT * FROM proventos_api WHERE status='A receber' AND UPPER(ticker) IN (" + marks + ") ORDER BY data_pagamento,ticker", tuple(sorted(active_tickers))).fetchall()]
