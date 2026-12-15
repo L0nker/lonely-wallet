@@ -5700,21 +5700,62 @@ BACKGROUND_CACHE_REFRESH_STARTED_AT = time.monotonic()
 
 
 def _background_cache_refresh_tasks():
-    """Build a small, deterministic queue from the wallet's live data footprint.
+    """Queue one variable external dataset per cycle, in a stable and fair order."""
+    quote_types = {}
+    for row in db().execute(
+        "SELECT ticker,tipo FROM operacoes WHERE status='executada' ORDER BY ticker,id"
+    ).fetchall():
+        quote_types[str(row['ticker'] or '').strip().upper()] = str(row['tipo'] or '').strip().lower()
 
-    Raw HTTP responses are already persisted by _provider_get in api_response_cache.
-    This queue refreshes the parsed/dashboard snapshots that users actually read.
-    """
-    tasks = [
-        ('dashboard', None),
+    base_date = snapshot_date_for()
+    if base_date:
+        for row in db().execute(
+            'SELECT ticker,tipo FROM saldos_importados WHERE data_base=? ORDER BY ticker',
+            (base_date,)
+        ).fetchall():
+            quote_types[str(row['ticker'] or '').strip().upper()] = str(row['tipo'] or '').strip().lower()
+
+    for row in db().execute(
+        "SELECT s.ticker,s.asset_type FROM pluggy_position_snapshots s "
+        "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 ORDER BY s.ticker"
+    ).fetchall():
+        quote_types[str(row['ticker'] or '').strip().upper()] = str(row['asset_type'] or '').strip().lower()
+
+    fixed_types = {'renda_fixa', 'tesouro', 'tesouro_direto', 'fundos', 'fundos_de_investimento'}
+    portfolio_quote_tasks = [
+        ('portfolio-quote', ticker)
+        for ticker, asset_type in sorted(quote_types.items())
+        if ticker and asset_type not in fixed_types
+    ]
+
+    # Rebuild the dashboard after at most five individual ticker updates.
+    # This keeps the visible cache reasonably fresh without building it after
+    # every quote or waiting for an entire large portfolio to finish.
+    tasks = []
+    for position, task in enumerate(portfolio_quote_tasks, start=1):
+        tasks.append(task)
+        if position % 5 == 0:
+            tasks.append(('dashboard', None))
+    if portfolio_quote_tasks and len(portfolio_quote_tasks) % 5:
+        tasks.append(('dashboard', None))
+    if not portfolio_quote_tasks:
+        tasks.append(('dashboard', None))
+
+    tasks.extend([
         ('market-overview', 'indices'),
         ('market-overview', 'moedas'),
         ('market-overview', 'commodities'),
         # The public ranking page is shared by all four parsed asset categories.
         ('asset-rankings', 'acao'),
-        ('benchmarks', None),
+        ('benchmark', 'CDI'),
+        ('benchmark', 'IPCA'),
+        ('benchmark', 'IBOV'),
+        ('benchmark', 'IFIX'),
+        ('benchmark', 'SMLL'),
+        ('benchmark', 'IDIV'),
+        ('benchmark', 'IVVB11'),
         ('patrimony-classifications', None),
-    ]
+    ])
     favorites = db().execute(
         'SELECT ticker,tipo,nome,logo,provider FROM watchlist_assets '
         'ORDER BY tipo COLLATE NOCASE,ticker COLLATE NOCASE'
@@ -5726,11 +5767,27 @@ def _background_cache_refresh_tasks():
 def _run_background_cache_refresh_task(task):
     """Refresh exactly one persisted dataset; all outbound HTTP is globally serialized."""
     task_type, value = task
+    if task_type == 'portfolio-quote':
+        ticker = str(value or '').strip().upper()
+        if not ticker:
+            raise ValueError('Ticker vazio na fila de cotações da carteira.')
+        quote = cotacao(ticker, force_refresh=True)
+        price = _first_positive_price(
+            quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+        )
+        return {
+            'task': 'portfolio-quote:' + ticker,
+            'records': 1 if price > 0 else 0,
+            'stale': bool(quote.get('quoteIsStale')),
+            'provider': str(quote.get('quoteProvider') or ''),
+        }
+
     if task_type == 'dashboard':
-        # The full dashboard builds positions, quotes, fixed-income indexers,
-        # confirmed proventos and a new SQLite snapshot. Historical calculations
-        # and dividend synchronization keep their existing durable workers.
-        with app.test_request_context('/api/dashboard?full=1', method='GET'):
+        # Rebuild from already persisted market quotes. External price lookups
+        # are separate queue items and are never fanned out by this task.
+        with app.test_request_context(
+            '/api/dashboard?full=1&refresh_quotes=0&cache_only=1', method='GET'
+        ):
             response = dashboard()
         if isinstance(response, tuple):
             response = response[0]
@@ -5754,15 +5811,16 @@ def _run_background_cache_refresh_task(task):
             raise RuntimeError(result.get('mensagem') or 'Não foi possível atualizar o cache de rankings.')
         return {'task': 'asset-rankings', 'records': int(result.get('total') or 0)}
 
-    if task_type == 'benchmarks':
-        cached = _wallet_snapshot_get('benchmarks:1990-01-01') or {}
+    if task_type == 'benchmark':
+        code = str(value or '').strip().upper()
+        cached = _wallet_snapshot_get('benchmark-series:' + code) or {}
         age = time.time() - float(cached.get('updated_at') or 0)
-        if isinstance(cached.get('payload'), dict) and age < BENCHMARK_CACHE_TTL:
-            return {'task': 'benchmarks', 'cached': True, 'records': len(cached['payload'].get('series') or {})}
-        result = _build_benchmarks_snapshot()
-        if not isinstance(result, dict) or not result.get('series'):
-            raise RuntimeError('Nenhuma série de benchmark válida foi atualizada.')
-        return {'task': 'benchmarks', 'records': len(result.get('series') or {})}
+        if isinstance(cached.get('payload'), dict) and cached.get('payload', {}).get('series') and age < BENCHMARK_CACHE_TTL:
+            return {'task': 'benchmark:' + code, 'cached': True, 'records': len(cached['payload'].get('series') or [])}
+        result = _build_benchmarks_snapshot(only_code=code)
+        if not isinstance(result, dict) or not (result.get('series') or {}).get(code):
+            raise RuntimeError('A série de benchmark ' + code + ' não foi atualizada.')
+        return {'task': 'benchmark:' + code, 'records': len((result['series'] or {}).get(code) or [])}
 
     if task_type == 'patrimony-classifications':
         response = patrimonio_classificacoes(max_external_lookups=1)
