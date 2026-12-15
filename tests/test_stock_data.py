@@ -131,7 +131,7 @@ class StockDataNormalizationTests(unittest.TestCase):
 
     def test_quote_timestamp_keeps_intraday_time_while_candle_dates_remain_date_only(self):
         value = normalize_stock_timestamp(1793404800)
-        self.assertRegex(value, r"^2026-\\d{2}-\\d{2}T")
+        self.assertRegex(value, r"^2026-\d{2}-\d{2}T")
         self.assertTrue(normalize_stock_timestamp("2026-11-28").startswith("2026-11-28"))
         self.assertIn("T12:34:56", normalize_stock_timestamp("2026-11-28T12:34:56Z"))
 
