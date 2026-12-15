@@ -11,7 +11,7 @@ from openpyxl import load_workbook, Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
-from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_investidor10_asset_rankings, parse_investidor10_patrimony_classification
+from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_favorite_asset_quote, parse_investidor10_asset_rankings, parse_investidor10_patrimony_classification
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
@@ -226,6 +226,7 @@ TZ = ZoneInfo('America/Sao_Paulo')
 MARKET_OPEN = clock_time(10, 0)
 MARKET_CLOSE = clock_time(17, 55)
 CACHE, CACHE_TTL = {}, 300
+QUOTE_FRESHNESS_MAX_AGE_SECONDS = 10 * 60
 FAVORITES_QUOTE_CACHE = {}
 FAVORITES_QUOTE_CACHE_LOCK = threading.RLock()
 FAVORITES_QUOTE_CACHE_TTL = 300
@@ -1463,9 +1464,10 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
 
 
 def _brapi_market_cache_ttl():
+    """Cache market quote responses briefly during B3 hours; keep history caches separate."""
     now = datetime.now(TZ)
     if now.weekday() < 5 and MARKET_OPEN <= now.time() <= MARKET_CLOSE:
-        return 30 * 60
+        return 5 * 60
     return 12 * 60 * 60
 
 
@@ -6203,6 +6205,73 @@ def _quote_updated_at(quote):
     return None
 
 
+def _quote_source_age_seconds(quote, now=None):
+    """Age of the provider's actual quote timestamp; date-only values are not intraday timestamps."""
+    if not isinstance(quote, dict):
+        return None
+    raw_value = next((quote.get(key) for key in (
+        'quoteLastUpdated', 'regularMarketTime', 'updatedAt', 'updated_at',
+        'lastUpdated', 'last_updated', 'date'
+    ) if quote.get(key) not in (None, '')), None)
+    if raw_value is None:
+        return None
+    if isinstance(raw_value, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', raw_value.strip()):
+        return None
+    normalized = _quote_timestamp(raw_value)
+    if not normalized:
+        return None
+    try:
+        updated = datetime.fromisoformat(normalized)
+        if updated.tzinfo is None:
+            updated = updated.replace(tzinfo=TZ)
+        current = now or datetime.now(TZ)
+        if current.tzinfo is None:
+            current = current.replace(tzinfo=TZ)
+        return max(0.0, (current.astimezone(TZ) - updated.astimezone(TZ)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _b3_market_session_open(now=None):
+    current = now or datetime.now(TZ)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=TZ)
+    return current.weekday() < 5 and MARKET_OPEN <= current.astimezone(TZ).time() <= MARKET_CLOSE
+
+
+def _quote_is_fresh_for_market(quote, now=None):
+    """Only call a quote fresh during the session when its own source timestamp is <=10 minutes old."""
+    if not isinstance(quote, dict) or not _first_positive_price(
+        quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+    ):
+        return False
+    if quote.get('quoteIsStale'):
+        return False
+    if not _b3_market_session_open(now):
+        return True
+    age = _quote_source_age_seconds(quote, now=now)
+    return age is not None and age <= QUOTE_FRESHNESS_MAX_AGE_SECONDS
+
+
+def _should_use_fallback_quote(current, fallback):
+    """Prefer a verified fresher fallback; I10 is last resort when the primary quote is stale."""
+    fallback_price = _first_positive_price(
+        fallback.get('regularMarketPrice'), fallback.get('close'), fallback.get('price')
+    ) if isinstance(fallback, dict) else 0
+    if fallback_price <= 0:
+        return False
+    if not _first_positive_price(current.get('regularMarketPrice'), current.get('close'), current.get('price')):
+        return True
+    if str(fallback.get('quoteProvider') or '').startswith('Investidor10'):
+        return bool(current.get('quoteIsStale') or not _quote_is_fresh_for_market(current))
+    if _quote_is_fresh_for_market(fallback):
+        return True
+    current_age = _quote_source_age_seconds(current)
+    fallback_age = _quote_source_age_seconds(fallback)
+    return fallback_age is not None and (current_age is None or fallback_age < current_age)
+
+
+
 def _quote_candle_date(value):
     """Retorna o dia de negociação do candle diário Yahoo sem deslocá-lo de fuso."""
     if value in (None, ''):
@@ -6276,7 +6345,9 @@ def _save_last_valid_quote(ticker, quote):
         record = {
             'regularMarketPrice': price,
             'quoteProvider': quote.get('quoteProvider') or 'Provedor de cotação',
-            'quoteLastUpdated': _quote_updated_at(quote) or (None if quote.get('quoteIsStale') else datetime.now(TZ).isoformat(timespec='seconds')),
+            # Never replace a missing source timestamp with the local fetch time.
+            'quoteLastUpdated': _quote_updated_at(quote),
+            'quoteFetchedAt': quote.get('quoteFetchedAt') or datetime.now(TZ).isoformat(timespec='seconds'),
             'longName': quote.get('longName') or quote.get('shortName') or str(ticker).upper(),
         }
         symbol = str(ticker).upper()
@@ -6318,7 +6389,8 @@ def cotacao(ticker, force_refresh=False):
     if brapi_token:
         params['token'] = brapi_token
 
-    # Primeira tentativa: endpoint de cotação individual.
+    # Fonte primária: brapi. Seu carimbo de tempo, e não a hora desta consulta,
+    # determina se a cotação pode ser apresentada como atual durante o pregão.
     try:
         response = _brapi_get(
             f'https://brapi.dev/api/quote/{ticker}',
@@ -6333,8 +6405,8 @@ def cotacao(ticker, force_refresh=False):
     except Exception:
         data = {}
 
-    # Alguns tickers (principalmente FIIs/BDRs) podem não retornar preço
-    # no endpoint individual. Tenta localizar a cotação pela lista da Brapi.
+    # Alguns tickers não retornam preço no endpoint individual. A lista pública
+    # fornece fechamento, não uma cotação intradiária verificável.
     has_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
     if not has_price and ticker:
         try:
@@ -6342,9 +6414,10 @@ def cotacao(ticker, force_refresh=False):
             list_params = {'search': ticker, 'limit': 20, 'sortBy': 'name', 'sortOrder': 'asc'}
             response = _brapi_get(list_url, params=list_params, headers=headers, timeout=8)
             if response.status_code in (401, 403) and headers:
-                # An expired optional token must not block the public latest-close list.
-                response = _brapi_get(list_url, params=list_params,
-                    headers={'User-Agent': USER_AGENT}, timeout=8, cache_ttl=6 * 3600, stale_ttl=7 * 86400)
+                response = _brapi_get(
+                    list_url, params=list_params, headers={'User-Agent': USER_AGENT},
+                    timeout=8, cache_ttl=6 * 3600, stale_ttl=7 * 86400
+                )
             response.raise_for_status()
             stocks = response.json().get('stocks') or []
             def matches_symbol(item):
@@ -6357,68 +6430,122 @@ def cotacao(ticker, force_refresh=False):
                     data['quoteIsStale'] = True
                 list_close = _first_positive_price(match.get('close'), match.get('price'))
                 if list_close > 0 and _first_positive_price(match.get('regularMarketPrice')) <= 0:
-                    # /quote/list returns the latest B3 close for listed FIIs/ETFs too.
                     data['regularMarketPrice'] = list_close
-                    data['quoteProvider'] = 'brapi'
+                    data['quoteProvider'] = 'brapi · último fechamento'
                     data['quoteIsStale'] = True
                     data['quoteLastUpdated'] = _quote_updated_at(match)
         except Exception:
             pass
 
-    # Fontes alternativas configuradas: preço e variação vêm de uma única fonte.
     has_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
-    if not has_price and ticker:
+    # Durante o pregão, tenta outra fonte se não houver carimbo intradiário ou
+    # se a hora informada pela própria fonte já ultrapassou dez minutos.
+    needs_fresh_fallback = _b3_market_session_open() and not _quote_is_fresh_for_market(data)
+    if ticker and (not has_price or needs_fresh_fallback):
         fallback = _fallback_market_quote(ticker)
-        if fallback:
-            data = {**data, **fallback}
-    elif has_price and data.get('quoteIsStale') and not _quote_updated_at(data) and ticker:
-        # Alguns resultados de lista B3 devolvem um fechamento sem a data do candle.
-        # Consulta o Yahoo para obter o fechamento e a data da sessão, sem misturar
-        # preço/variação de fontes diferentes. Fundamentos Brapi são preservados.
-        dated_fallback = _fallback_market_quote(ticker)
-        if dated_fallback and dated_fallback.get('quoteLastUpdated'):
-            quote_fields = {'regularMarketPrice', 'close', 'price', 'regularMarketChangePercent',
-                            'changePercent', 'quoteLastUpdated', 'quoteIsStale', 'quoteProvider',
-                            'regularMarketTime'}
-            for key, value in data.items():
-                if key not in quote_fields and key not in dated_fallback:
-                    dated_fallback[key] = value
-            data = dated_fallback
+        if fallback and _should_use_fallback_quote(data, fallback):
+            preserved = {
+                key: value for key, value in data.items()
+                if key not in {
+                    'regularMarketPrice', 'close', 'price', 'regularMarketChangePercent',
+                    'changePercent', 'quoteLastUpdated', 'quoteIsStale', 'quoteProvider',
+                    'regularMarketTime', 'currency', 'quoteFetchedAt'
+                }
+            }
+            data = {**preserved, **fallback}
 
     has_valid_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
     if has_valid_price:
-        data['quoteLastUpdated'] = _quote_updated_at(data) or data.get('quoteLastUpdated')
+        data['quoteLastUpdated'] = _quote_updated_at(data)
+        data['quoteFetchedAt'] = data.get('quoteFetchedAt') or datetime.now(TZ).isoformat(timespec='seconds')
         if data.get('quoteLastUpdated'):
             try:
                 updated = datetime.fromisoformat(str(data['quoteLastUpdated']))
                 if updated.tzinfo is None:
                     updated = updated.replace(tzinfo=TZ)
-                # Quotes older than five calendar days are last-known closes, not current market quotes.
                 age_days = (datetime.now(TZ) - updated.astimezone(TZ)).total_seconds() / 86400
                 if age_days > 5:
                     data['quoteIsStale'] = True
             except (TypeError, ValueError, OverflowError):
                 pass
+        # No pregão, data sem horário verificável ou acima de dez minutos nunca
+        # recebe o selo de cotação atual. O preço segue visível como referência.
+        if _b3_market_session_open() and not _quote_is_fresh_for_market(data):
+            data['quoteIsStale'] = True
         data['quoteIsStale'] = bool(data.get('quoteIsStale'))
         _save_last_valid_quote(ticker, data)
     else:
-        # Mantém a última cotação realmente observada, mas sempre a identifica como antiga.
         data = _load_last_valid_quote(ticker)
     data = _enrich_quote_fundamentals(ticker, data)
     CACHE[ticker] = (now, data)
     return data
 
 
+def _investidor10_market_quote(ticker):
+    """Investidor10 last-resort quote; its public page has no verifiable trade timestamp."""
+    symbol = str(ticker or '').strip().upper()
+    if not symbol:
+        return {}
+    try:
+        tipo = _asset_type_map().get(symbol)
+    except Exception:
+        tipo = None
+    routes = {
+        'acao': 'acoes', 'fii': 'fiis', 'etf': 'etfs', 'internacional': 'etfs',
+        'bdr': 'bdrs', 'stocks': 'stocks', 'reit': 'reits',
+    }
+    route = routes.get(str(tipo or '').lower())
+    if not route:
+        return {}
+    url = f'https://investidor10.com.br/{route}/{symbol.lower()}/'
+    headers = {
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.7',
+        'Referer': f'https://investidor10.com.br/{route}/',
+    }
+    try:
+        response = _provider_get(
+            'investidor10', url, headers=headers, timeout=12,
+            cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
+        )
+        if not 200 <= int(getattr(response, 'status_code', 0) or 0) < 300:
+            return {}
+        parsed = parse_favorite_asset_quote(getattr(response, 'text', '') or '', tipo, symbol)
+        price = finite_number(parsed.get('price'))
+        if price is None or price <= 0:
+            return {}
+        return {
+            'regularMarketPrice': price,
+            'regularMarketChangePercent': finite_number(parsed.get('change_percent')),
+            'currency': parsed.get('currency') or ('USD' if tipo in ('stocks', 'reit') else 'BRL'),
+            'longName': symbol,
+            'quoteProvider': 'Investidor10 · horário não informado',
+            'quoteLastUpdated': None,
+            'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
+            'quoteIsStale': True,
+        }
+    except Exception as exc:
+        app.logger.debug('Cotação alternativa do Investidor10 indisponível para %s: %s', symbol, safe_error_text(exc, 120))
+        return {}
+
+
 def _fallback_market_quote(ticker):
-    """Busca cotação/variação em provedores alternativos configurados, sem combinar séries."""
+    """Use dated Yahoo data where possible, then Investidor10 as an explicitly unverified fallback."""
     headers = {'User-Agent': USER_AGENT}
-    # HG Brasil: cobertura de ativos B3 conforme o plano.
+    hg_candidate = {}
+    yahoo_candidate = {}
+
+    # HG Brasil pode cobrir ativos B3, mas a resposta só é tratada como atual
+    # quando inclui um timestamp próprio.
     token = _get_api_token('hgbrasil')
     if token:
         try:
-            response = _provider_get('hgbrasil', 'https://api.hgbrasil.com/finance',
+            response = _provider_get(
+                'hgbrasil', 'https://api.hgbrasil.com/finance',
                 params={'key': token, 'symbol': ticker}, headers=headers, timeout=10,
-                cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400)
+                cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
+            )
             response.raise_for_status()
             payload = response.json()
             results = payload.get('results') or {}
@@ -6427,68 +6554,86 @@ def _fallback_market_quote(ticker):
             price = item.get('price') or item.get('close')
             change = item.get('change_percent') or item.get('changePercent')
             if price and float(price) > 0:
-                return {'regularMarketPrice': float(price),
-                        'regularMarketChangePercent': float(change) if change is not None else None,
-                        'longName': item.get('name') or ticker,
-                        'quoteProvider': 'HG Brasil'}
+                updated = _quote_updated_at(item)
+                hg_candidate = {
+                    'regularMarketPrice': float(price),
+                    'regularMarketChangePercent': float(change) if change is not None else None,
+                    'longName': item.get('name') or ticker,
+                    'quoteProvider': 'HG Brasil',
+                    'quoteLastUpdated': updated,
+                    'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
+                    'quoteIsStale': not bool(updated),
+                }
+                if _quote_is_fresh_for_market(hg_candidate):
+                    return hg_candidate
         except (requests.RequestException, ValueError, TypeError, AttributeError):
             pass
 
-    # Yahoo Finance usa sufixo .SA para a maioria dos ativos listados na B3.
-    # Tentamos primeiro o ticker informado quando já tem sufixo; caso contrário,
-    # o símbolo brasileiro é consultado com .SA para não retornar mercado errado.
+    # Yahoo Finance informa regularMarketTime na resposta de metadados quando
+    # disponível. O timestamp é preservado com hora, sem reduzi-lo a uma data.
     yahoo_symbols = [ticker] if '.' in ticker else [ticker + '.SA', ticker]
     for yahoo_symbol in yahoo_symbols:
         try:
-            response = _provider_get('yahoo',
+            response = _provider_get(
+                'yahoo',
                 f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
-                params={'range': '6mo', 'interval': '1d'},
-                headers=headers, timeout=10, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400)
+                params={'range': '5d', 'interval': '1m' if _b3_market_session_open() else '1d'},
+                headers=headers, timeout=10, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
+            )
             response.raise_for_status()
             result = next(iter(response.json().get('chart', {}).get('result') or []), None)
-            if result:
-                meta = result.get('meta') or {}
-                returned_symbol = str(meta.get('symbol') or yahoo_symbol).upper()
-                if returned_symbol != yahoo_symbol.upper():
-                    continue
-                price = _first_positive_price(meta.get('regularMarketPrice'))
-                previous = _first_positive_price(meta.get('chartPreviousClose'), meta.get('previousClose'))
-                quote_time = meta.get('regularMarketTime')
-                candle_date = None
-                stale_close = False
-                candles = ((result.get('indicators') or {}).get('quote') or [{}])[0]
-                closes = candles.get('close') or []
-                timestamps = result.get('timestamp') or []
-                last_index = next((idx for idx in range(len(closes) - 1, -1, -1)
-                                   if _first_positive_price(closes[idx]) > 0), None)
-                if price <= 0 and last_index is not None:
-                    # Suspended or non-traded tickers often return zero in meta but retain historical candles.
-                    price = _first_positive_price(closes[last_index])
-                    quote_time = timestamps[last_index] if last_index < len(timestamps) else quote_time
-                    candle_date = _quote_candle_date(quote_time)
-                    stale_close = True
-                elif quote_time is None and last_index is not None:
-                    quote_time = timestamps[last_index] if last_index < len(timestamps) else None
-                    candle_date = _quote_candle_date(quote_time)
-                updated_at = candle_date or _quote_timestamp(quote_time)
-                if updated_at:
-                    try:
-                        quote_dt = datetime.fromisoformat(updated_at)
-                        stale_close = stale_close or (datetime.now(TZ) - quote_dt).total_seconds() > 5 * 86400
-                    except (TypeError, ValueError, OverflowError):
-                        pass
-                if price > 0:
-                    change = ((price / previous) - 1) * 100 if previous > 0 else None
-                    return {'regularMarketPrice': price,
-                            'regularMarketChangePercent': None if stale_close else change,
-                            'longName': meta.get('longName') or meta.get('shortName') or ticker,
-                            'quoteProvider': 'Yahoo Finance · último fechamento' if stale_close else 'Yahoo Finance',
-                            'quoteIsStale': stale_close,
-                            'quoteLastUpdated': updated_at}
+            if not result:
+                continue
+            meta = result.get('meta') or {}
+            returned_symbol = str(meta.get('symbol') or yahoo_symbol).upper()
+            if returned_symbol != yahoo_symbol.upper():
+                continue
+            price = _first_positive_price(meta.get('regularMarketPrice'))
+            previous = _first_positive_price(meta.get('chartPreviousClose'), meta.get('previousClose'))
+            quote_time = meta.get('regularMarketTime')
+            candle_date = None
+            stale_close = False
+            candles = ((result.get('indicators') or {}).get('quote') or [{}])[0]
+            closes = candles.get('close') or []
+            timestamps = result.get('timestamp') or []
+            last_index = next((
+                idx for idx in range(len(closes) - 1, -1, -1)
+                if _first_positive_price(closes[idx]) > 0
+            ), None)
+            if price <= 0 and last_index is not None:
+                price = _first_positive_price(closes[last_index])
+                quote_time = timestamps[last_index] if last_index < len(timestamps) else quote_time
+                candle_date = _quote_candle_date(quote_time)
+                stale_close = True
+            elif quote_time is None and last_index is not None:
+                quote_time = timestamps[last_index] if last_index < len(timestamps) else None
+                candle_date = _quote_candle_date(quote_time)
+                stale_close = True
+            updated_at = candle_date or _quote_timestamp(quote_time)
+            candidate = {
+                'regularMarketPrice': price,
+                'regularMarketChangePercent': ((price / previous) - 1) * 100 if price > 0 and previous > 0 else None,
+                'longName': meta.get('longName') or meta.get('shortName') or ticker,
+                'quoteProvider': 'Yahoo Finance · último fechamento' if stale_close else 'Yahoo Finance',
+                'quoteIsStale': stale_close,
+                'quoteLastUpdated': updated_at,
+                'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
+                'currency': meta.get('currency') or 'BRL',
+            }
+            if price > 0:
+                yahoo_candidate = candidate
+                if _quote_is_fresh_for_market(candidate):
+                    return candidate
         except (requests.RequestException, ValueError, TypeError, AttributeError):
             continue
-    return {}
 
+    # O Investidor10 não informa o horário de negociação nesta página pública.
+    # Ele pode fornecer um preço de contingência, mas nunca é classificado como
+    # cotação confirmadamente atual dentro da janela de dez minutos.
+    investidor10_candidate = _investidor10_market_quote(ticker)
+    if investidor10_candidate:
+        return investidor10_candidate
+    return yahoo_candidate or hg_candidate
 
 
 def _load_sgs_cache_from_disk():
