@@ -5428,6 +5428,21 @@ def _pluggy_sync_impl():
             item_id = local_item['item_id']
             item = _pluggy_request('GET', '/items/' + item_id)
             investments = _pluggy_results('/investments', {'itemId':item_id})
+            # Além das tabelas relacionais, preserva a resposta externa completa
+            # para auditoria/recuperação após reinício. Respostas vazias nunca
+            # substituem uma fotografia válida anterior.
+            if isinstance(item, dict) and item:
+                _wallet_snapshot_store(
+                    'pluggy:item:' + str(item_id),
+                    {'item': item, 'item_id': str(item_id), 'captured_at': now_text},
+                    source='Pluggy · Item'
+                )
+            if isinstance(investments, list) and investments:
+                _wallet_snapshot_store(
+                    'pluggy:investments:' + str(item_id),
+                    {'item_id': str(item_id), 'items': investments, 'captured_at': now_text},
+                    source='Pluggy · investimentos'
+                )
             summary['items'] += 1
             connector = item.get('connector') or {}
             db().execute(
@@ -5460,6 +5475,17 @@ def _pluggy_sync_impl():
                         str(investment.get('name') or investment.get('type') or investment_id)[:90]
                     )
                 inv_transactions = _pluggy_results('/investments/' + investment_id + '/transactions')
+                if isinstance(inv_transactions, list) and inv_transactions:
+                    _wallet_snapshot_store(
+                        'pluggy:investment-transactions:' + investment_id,
+                        {
+                            'item_id': str(item_id),
+                            'investment_id': investment_id,
+                            'items': inv_transactions,
+                            'captured_at': now_text,
+                        },
+                        source='Pluggy · movimentações de investimento'
+                    )
                 for movement in inv_transactions:
                     summary['investment_transactions'] += 1
                     external_id = str(movement.get('id') or '').strip()
