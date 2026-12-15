@@ -43,13 +43,20 @@ class PluggyLocalPollingTests(unittest.TestCase):
         self.assertIn("_pluggy_sync_is_due(", source)
         self.assertIn("'source':'local_scheduler'", source)
         self.assertIn("_pluggy_sync_impl()", source)
+        self.assertIn("last_attempt_at", source)
+        self.assertIn("_pluggy_sync_is_due(local_item['last_attempt_at'], cycle_now)", source)
+        self.assertIn("MAX(started_at)", source)
+        self.assertIn("No máximo um Item Pluggy", source)
 
     def test_scheduler_runs_immediately_then_checks_due_items_in_background(self):
         source = ast.get_source_segment(SOURCE, _function("_pluggy_local_scheduler_loop"))
         self.assertIn("_pluggy_local_poll_cycle()", source)
+        self.assertIn("pluggy_work_started = bool(_pluggy_local_poll_cycle())", source)
+        self.assertIn("if not pluggy_work_started:", source)
         self.assertIn("PLUGGY_SCHEDULER_STOP.wait(PLUGGY_SCHEDULER_CHECK_SECONDS)", source)
         self.assertIn("_start_pluggy_local_scheduler()", SOURCE)
         self.assertIn("PLUGGY_POLL_INTERVAL_SECONDS = 300", SOURCE)
+        self.assertIn("EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS = 1.0", SOURCE)
 
     def test_automatic_and_manual_sync_share_a_lock(self):
         source = ast.get_source_segment(SOURCE, _function("_pluggy_local_poll_cycle"))
