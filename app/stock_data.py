@@ -56,6 +56,33 @@ def normalize_stock_date(value):
         return ""
 
 
+
+def normalize_stock_timestamp(value):
+    """Preserve an actual provider timestamp; keep daily-candle dates date-only."""
+    if value in (None, ""):
+        return ""
+    raw = str(value).strip()
+    if re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", raw):
+        return raw
+    try:
+        if isinstance(value, (int, float)) or raw.isdigit():
+            stamp = float(value)
+            if stamp > 10_000_000_000:
+                stamp /= 1000.0
+            if stamp > 0:
+                return datetime.fromtimestamp(stamp, timezone.utc).isoformat(timespec="seconds")
+    except (TypeError, ValueError, OSError, OverflowError):
+        pass
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc).isoformat(timespec="seconds")
+    except (TypeError, ValueError, OverflowError):
+        return ""
+
+
+
 def normalize_stock_history(rows):
     if not isinstance(rows, list):
         return []
@@ -402,7 +429,7 @@ def normalize_yahoo_chart(payload, symbol=''):
             'marketCap': finite_number(meta.get('marketCap')),
             'longName': meta.get('longName') or meta.get('shortName') or symbol,
             'currency': meta.get('currency'), 'exchangeName': meta.get('fullExchangeName') or meta.get('exchangeName'),
-            'quoteLastUpdated': normalize_stock_date(meta.get('regularMarketTime')),
+            'quoteLastUpdated': normalize_stock_timestamp(meta.get('regularMarketTime')),
         },
         'history': history, 'profile': {}, 'statistics': {}, 'financial': {}, 'dividends': dividends,
         'raw': {'meta': dict(meta), 'quote': dict(quote), 'events': dict(events),
