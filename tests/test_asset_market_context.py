@@ -6,29 +6,31 @@ MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
 
 class AssetMarketContextRegressionTests(unittest.TestCase):
-    def test_brapi_headers_are_resolved_before_parallel_workers(self):
+    def test_brapi_headers_are_resolved_before_sequential_module_requests(self):
         start = MAIN.index("def _brapi_v2_stock_modules(")
         end = MAIN.index("\ndef _yahoo_quote_summary(", start)
         block = MAIN[start:end]
         self.assertLess(block.index("headers = _variable_brapi_headers()"), block.index("def fetch(item):"))
         fetch_block = block[block.index("def fetch(item):"):]
         self.assertNotIn("_variable_brapi_headers()", fetch_block)
-        self.assertIn("_map_with_wallet_context(executor, fetch, specifications.items())", block)
+        self.assertIn("for item in specifications.items():", block)
+        self.assertIn("fetch(item)", block)
+        self.assertNotIn("ThreadPoolExecutor", block)
 
-    def test_market_worker_context_is_propagated_without_flask_g(self):
-        self.assertIn("def _invoke_with_wallet_context(wallet_context, function, args, kwargs):", MAIN)
-        helper = MAIN[MAIN.index("def _invoke_with_wallet_context("):MAIN.index("def active_db_path(")]
-        self.assertIn("ACTIVE_WALLET_CONTEXT.set(wallet_context)", helper)
-        self.assertIn("Flask request/application contexts and ``g`` are intentionally not copied", helper)
-        self.assertIn("def _submit_with_wallet_context(", helper)
-        self.assertIn("def _map_with_wallet_context(", helper)
+    def test_all_provider_modules_run_sequentially_without_worker_pools(self):
+        self.assertNotIn("ThreadPoolExecutor", MAIN)
+        self.assertNotIn("as_completed", MAIN)
+        self.assertNotIn("_map_with_wallet_context", MAIN)
+        self.assertNotIn("_submit_with_wallet_context", MAIN)
+        self.assertIn("with EXTERNAL_HTTP_REQUEST_LOCK:", MAIN)
         for name, next_name in (("def _fii_detail(", "def _merge_missing_market_fields("),
                                 ("def _stock_market_detail(", "def _yahoo_market_detail(")):
             start = MAIN.index(name)
             end = MAIN.index(next_name, start)
             block = MAIN[start:end]
-            if "ThreadPoolExecutor" in block:
-                self.assertTrue("_submit_with_wallet_context" in block or "_map_with_wallet_context" in block)
+            self.assertNotIn("ThreadPoolExecutor", block)
+            self.assertNotIn("as_completed", block)
+
 
     def test_stock_date_normalizer_is_imported_for_fii_reference_dates(self):
         imports = MAIN[:MAIN.index("app = Flask(")]
