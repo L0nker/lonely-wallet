@@ -5762,6 +5762,14 @@ def _background_cache_refresh_cycle():
         BACKGROUND_CACHE_REFRESH_WALLET_CURSOR = (wallet_index + 1) % len(wallet_contexts)
         context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
         with app.app_context():
+            # Não inicia outro dataset enquanto os workers duráveis do Resumo
+            # ou uma sincronização Pluggy ainda estiverem trabalhando.
+            if PLUGGY_SYNC_LOCK.locked():
+                return False
+            if _proventos_sync_state().get('status') == 'running':
+                return False
+            if _performance_history_state().get('status') == 'running':
+                return False
             tasks = _background_cache_refresh_tasks()
             if not tasks:
                 return False
