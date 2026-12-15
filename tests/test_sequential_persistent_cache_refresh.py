@@ -97,8 +97,10 @@ def test_background_cache_queue_covers_dashboard_market_rankings_and_favorites()
     assert "_investidor10_asset_rankings_snapshot" in runner
     assert "_favorite_asset_quote_worker" in runner
     assert "_build_benchmarks_snapshot()" in runner
-    assert "patrimonio_classificacoes()" in runner
+    assert "patrimonio_classificacoes(max_external_lookups=1)" in runner
     assert "dashboard()" in runner
+    classifications = function_source("patrimonio_classificacoes")
+    assert "fetch_targets = fetch_targets[:lookup_limit]" in classifications
 
 
 def test_background_cache_scheduler_runs_one_task_and_persists_its_cursor():
@@ -111,6 +113,7 @@ def test_background_cache_scheduler_runs_one_task_and_persists_its_cursor():
     assert "_wallet_snapshot_store(" in cycle
     assert "'next_task_index': next_index" in cycle
     assert "PLUGGY_SYNC_LOCK.locked()" in cycle
+    assert "DASHBOARD_FULL_REFRESH_LOCK.locked()" in cycle
     assert "_proventos_sync_state().get('status') == 'running'" in cycle
     assert "_performance_history_state().get('status') == 'running'" in cycle
     assert scheduler.count("_background_cache_refresh_cycle()") == 1
