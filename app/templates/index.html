@@ -4544,7 +4544,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  </div>
 </div>
 <main>
-<section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="ghost summary-refresh-button" type="button" onclick="refresh()">↻ Atualizar</button><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
+<section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="ghost summary-refresh-button" type="button" onclick="refreshManually()">↻ Atualizar</button><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
 <div class="grid stats summary-investor10" id="stats"></div><div class="grid charts"><div class="panel"><div class="panelhead"><h2>Evolução do patrimônio</h2><div class="toolbar"><select id="aportePeriod" aria-label="Período da evolução" onchange="renderEvolutionChart()"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="all">Todo o período</option></select><select id="aporteType" aria-label="Tipo de ativo da evolução" onchange="renderEvolutionChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div></div><div class="chartbox"><canvas id="aporteChart"></canvas></div><div class="chart-footnote">Patrimônio mensal calculado com histórico de preços dos ativos, incluindo ganhos e prejuízos.</div></div><div class="panel allocation-panel"><div class="panelhead"><h2>Ativos na carteira</h2><select id="allocationType" aria-label="Filtrar ativos na carteira" onchange="renderAllocationChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div><div class="allocation-content"><div class="chartbox small"><canvas id="allocationChart"></canvas></div><div id="allocationLegend" class="allocation-legend"></div></div></div></div>
 <div id="positionInsights" class="position-insights"></div><div class="sectionhead summary-assets-head"><h2>Meus ativos <span class="mini" id="summaryAssetCount">(0)</span></h2></div><div id="summaryGroups" class="position-groups summary-position-groups"></div></section>
 <section id="page-proventos" class="page hidden">
@@ -4851,7 +4851,7 @@ function persistSummaryExpandedAssetGroups(){
 }
 let summaryDraggedCategory="";
 let distributionItems=[],distributionDirty=false;const distributionColors=['#4b91f5','#7df0b2','#ffdc65','#ff7181','#54d5ef','#bd9af4','#e8a56b','#6fc4a8','#b9c3d3'];
-let refreshInFlight=null,mutationRefreshTimer=null,refreshAgain=false;
+let refreshInFlight=null,mutationRefreshTimer=null,refreshAgain=false,refreshAgainShowWait=false;
 function scheduleMutationRefresh(){
  if(mutationRefreshTimer)clearTimeout(mutationRefreshTimer);
  mutationRefreshTimer=setTimeout(()=>{
@@ -5069,6 +5069,12 @@ function showDashboardDataError(message){const overlay=document.getElementById('
 function chart(id,type,data,options={}){if(!document.getElementById(id))return;clearChartEmptyState(id);if(charts[id])charts[id].destroy();const finalOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#b8c1ce',boxWidth:9,font:{size:11}}}},scales:type==='bar'?{x:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}},y:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}}}:{},...options};if(type==='doughnut'||type==='pie'){finalOptions.plugins={...(finalOptions.plugins||{}),tooltip:{...(finalOptions.plugins?.tooltip||{}),enabled:false,external:renderFloatingDoughnutTooltip}};}charts[id]=new Chart(document.getElementById(id),{type,data,options:finalOptions});applyChartTheme(charts[id]);}
 function stat(label,value,sub='',color=''){return `<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div><div class="mini">${sub}</div></div>`}
 function rowEmpty(cols,msg='Nenhum registro encontrado.'){return `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`}
+function refreshManually(){
+ // A sobreposição precisa aparecer no próprio clique, antes da primeira chamada de rede.
+ if(refreshInFlight)refreshAgainShowWait=true;
+ setDashboardDataWait('Atualizando o cache do Resumo. Assim que o Resumo estiver disponível, cotações, proventos e histórico continuarão sendo atualizados em segundo plano.',true);
+ return refresh();
+}
 async function refresh(){
  const alreadyHasDashboard=dashboardPayloadReady(state);
  if(!alreadyHasDashboard){
@@ -5097,14 +5103,14 @@ async function refresh(){
    if(hasCompleteCache){
     render();
     applyPositionColumnPrefs();
-    hideDashboardDataWait();
+    if(!refreshAgainShowWait)hideDashboardDataWait();
     finishInitialDashboardLoading();
     const updated=document.getElementById('updated');
     const cacheDate=state.cache_info.saved_at?new Date(state.cache_info.saved_at).toLocaleString('pt-BR'):'';
     if(updated)updated.textContent=cacheDate?'Atualizado em '+cacheDate+' · Atualizando…':'Cache local · Atualizando…';
     refreshDashboardInBackground(false);
    }else if(alreadyHasDashboard){
-    hideDashboardDataWait();
+    if(!refreshAgainShowWait)hideDashboardDataWait();
     finishInitialDashboardLoading();
     refreshDashboardInBackground(false);
    }else{
@@ -5126,7 +5132,12 @@ async function refresh(){
  try{return await refreshInFlight;}
  finally{
   refreshInFlight=null;
-  if(refreshAgain){refreshAgain=false;Promise.resolve().then(()=>refresh());}
+  if(refreshAgain){
+   const queuedManualRefresh=refreshAgainShowWait;
+   refreshAgain=false;
+   refreshAgainShowWait=false;
+   Promise.resolve().then(()=>queuedManualRefresh?refreshManually():refresh());
+  }
  }
 }
 
