@@ -308,15 +308,15 @@ Quando o Chart.js oficial não está disponível ou não passa na verificação,
 
 ## Cache persistente e atualização automática
 
-O servidor atualiza os caches sem depender de botão ou navegador aberto. O agendador local percorre um conjunto de dados por ciclo e persiste seu cursor no SQLite de cada carteira para continuar de onde parou após reinício.
+O servidor atualiza os caches sem depender de botão ou navegador aberto. O agendador local percorre uma única tarefa por ciclo de 60 segundos e persiste seu cursor no SQLite de cada carteira para continuar de onde parou após reinício. Cotações da carteira e benchmarks são divididos por ticker/série; após até cinco cotações individuais, o Resumo é reconstruído usando os valores já persistidos, sem repetir consultas externas.
 
 - Resumo, posições, totais, operações, proventos e histórico patrimonial usam snapshots SQLite.
 - Respostas HTTP de provedores externos são guardadas em `api_response_cache`, com validade e janela de uso de cache antigo para contingência.
 - Favoritos mantêm cotações e indicadores em cache SQLite por ativo.
 - Benchmarks, classificações do Patrimônio e páginas de mercado têm snapshots próprios.
-- A atualização automática aguarda a sincronização Pluggy, a fila de proventos e o histórico patrimonial antes de iniciar outro conjunto de dados.
+- A fila automática não inicia outra tarefa enquanto houver sincronização Pluggy, atualização de proventos ou reconstrução do histórico patrimonial em andamento. Quando um Item Pluggy precisa sincronizar, ele usa o ciclo do agendador e os caches externos aguardam.
 - A sincronização Pluggy continua automática e local, com intervalo mínimo de cinco minutos por Item; apenas um Item é processado por ciclo do agendador.
-- O Resumo aberto no navegador lê o snapshot local e verifica novas versões em segundo plano. Não há botão de atualização manual no Resumo.
+- O Resumo e Proventos leem o snapshot local e verificam novas versões em segundo plano. Não há botões de atualização manual nessas páginas.
 
 ### Respeito aos limites das fontes externas
 
@@ -429,7 +429,7 @@ A página **Resumo** apresenta a visão consolidada da carteira:
 - gráfico de evolução do patrimônio;
 - composição atual por classe de ativo;
 - grupos de posições e seus detalhes;
-- atalhos para atualizar valores e adicionar um lançamento.
+- atalhos para adicionar um lançamento.
 
 Os filtros de período e classe ajudam a analisar recortes diferentes da carteira. Valores dependem da qualidade e disponibilidade das cotações, do histórico e dos dados importados. Uma posição sem histórico ou sem cotação disponível pode aparecer com cobertura parcial ou sem cálculo de algum indicador.
 
@@ -444,7 +444,7 @@ Principais áreas:
 - **Histórico mensal:** consolidação dos valores por mês e ano.
 - **Meus proventos:** lista de eventos com tipo, status, data-com, data de pagamento, quantidade e valores.
 - **Distribuição:** detalhamento por ativo ou classe.
-- **Atualizar histórico:** solicita uma nova verificação dos eventos disponíveis, respeitando cache, limites e intervalos dos provedores.
+- **Atualização automática:** eventos de proventos são verificados e persistidos em segundo plano pelo servidor, sem botão manual. A sincronização respeita o cache, os limites e os intervalos dos provedores.
 
 #### Como interpretar os status
 
