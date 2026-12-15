@@ -5706,7 +5706,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   }],
   ['quantidade','Quant.',i=>`<td data-col="quantidade">${Number(i.quantidade).toLocaleString('pt-BR',{maximumFractionDigits:4})}</td>`],
   ['preco_medio','Preço Médio',i=>`<td data-col="preco_medio">${brl(i.preco_medio)}</td>`],
-  ['preco_atual','Preço Atual',i=>{const hasReference=Boolean(i.cotacao_referencia_disponivel||i.cotacao_disponivel);const priceText=hasReference&&Number(i.preco_atual)>0?`<span class="price-update-tooltip-trigger" data-hint="${escapeHTML(quoteUpdatedHint(i.cotacao_ultima_atualizacao,i.cotacao_ultima_consulta,i.cotacao_origem,i.cotacao_horario_nao_informado))}" aria-label="${escapeHTML(quoteUpdatedHint(i.cotacao_ultima_atualizacao,i.cotacao_ultima_consulta,i.cotacao_origem,i.cotacao_horario_nao_informado))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${brl(i.preco_atual)}</span>`:(i.tipo==='renda_fixa'?(i.aviso_calculo==='Indexador ou taxa não informado'?'Informe o indexador':'Cálculo indisponível'):'Sem cotação');return `<td data-col="preco_atual">${priceText}${i.tipo==='renda_fixa'&&i.cotacao_disponivel?`<div class="mini">${i.valor_atual_origem==='Indexador'?'Calculado pelo indexador':i.valor_atual_origem==='Saldo atual informado pela instituição'?'Saldo informado pela instituição':''}</div>`:''}</td>`;}],
+  ['preco_atual','Preço Atual',i=>{const hasReference=Boolean(i.cotacao_referencia_disponivel||i.cotacao_disponivel);const priceText=hasReference&&Number(i.preco_atual)>0?`<span class="price-update-tooltip-trigger" data-hint="${escapeHTML(quoteUpdatedHint(i.cotacao_ultima_atualizacao,i.cotacao_ultima_consulta,i.cotacao_horario_nao_informado))}" aria-label="${escapeHTML(quoteUpdatedHint(i.cotacao_ultima_atualizacao,i.cotacao_ultima_consulta,i.cotacao_horario_nao_informado))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${brl(i.preco_atual)}</span>`:(i.tipo==='renda_fixa'?(i.aviso_calculo==='Indexador ou taxa não informado'?'Informe o indexador':'Cálculo indisponível'):'Sem cotação');return `<td data-col="preco_atual">${priceText}${i.tipo==='renda_fixa'&&i.cotacao_disponivel?`<div class="mini">${i.valor_atual_origem==='Indexador'?'Calculado pelo indexador':i.valor_atual_origem==='Saldo atual informado pela instituição'?'Saldo informado pela instituição':''}</div>`:''}</td>`;}],
   ['preco_alvo','Meu Preço-Alvo',i=>`<td data-col="preco_alvo">—</td>`],
   ['preco_graham','Preço Justo (Graham)',i=>`<td data-col="preco_graham">—</td>`],
   ['preco_teto_bazin','Preço-teto (Bazin)',i=>`<td data-col="preco_teto_bazin">${i.preco_teto_bazin?brl(i.preco_teto_bazin):'—'}</td>`],
@@ -5875,23 +5875,17 @@ function moveIdealBalanceTooltip(event,el){
  if(tip && document.activeElement!==el)showIdealBalanceTooltip(event,el);
 }
 
-function quoteUpdatedHint(value,fetchedAt,source,timestampUnknown){
- const sourceLabel=source?String(source):'Fonte não identificada';
- if(timestampUnknown==='sim'||timestampUnknown===true)value=null;
- if(!value){
-  if(fetchedAt){
-   const fetched=new Date(String(fetchedAt));
-   if(!Number.isNaN(fetched.getTime()))return `Horário da cotação não informado pela fonte. Última consulta a ${sourceLabel}: ${fetched.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}`;
-  }
-  return 'A fonte não informou o horário da última cotação';
- }
- const raw=String(value);
- // Datas sem hora identificam somente o pregão, não uma cotação intradiária.
+function quoteUpdatedHint(value,fetchedAt,timestampUnknown){
+ const timestamp=(timestampUnknown==='sim'||timestampUnknown===true)?fetchedAt:(value||fetchedAt);
+ if(!timestamp)return 'Data e horário indisponíveis';
+ const raw=String(timestamp);
  const dayOnly=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
- if(dayOnly)return `Último pregão informado pela fonte: ${dayOnly[3]}/${dayOnly[2]}/${dayOnly[1]}. Horário intradiário não disponível.`;
+ if(dayOnly)return `${dayOnly[3]}/${dayOnly[2]}/${dayOnly[1]}`;
  const parsed=new Date(raw);
- if(Number.isNaN(parsed.getTime()))return 'A fonte retornou um horário de cotação inválido';
- return `Horário da cotação informado pela fonte: ${parsed.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}`;
+ if(Number.isNaN(parsed.getTime()))return 'Data e horário indisponíveis';
+ const dateText=parsed.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
+ const timeText=parsed.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ return `${dateText} às ${timeText}`;
 }
 
 function variationMoneyHint(item,change){
