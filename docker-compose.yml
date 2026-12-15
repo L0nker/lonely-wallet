@@ -27,6 +27,7 @@ services:
       BRAPI_MAX_TICKERS_PER_REQUEST: "1"
       BRAPI_REQUEST_GAP_SECONDS: "0.35"
       PLUGGY_REQUEST_GAP_SECONDS: "1.0"
+      EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "1.0"
       ASSETS_DB_PATH: /data/ativos.db
       TOKEN_DB_PATH: /data/tokens.db
       USER_DB_PATH: /data/users.db
