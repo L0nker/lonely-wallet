@@ -286,6 +286,7 @@ services:
       BRAPI_MAX_TICKERS_PER_REQUEST: "1"
       BRAPI_REQUEST_GAP_SECONDS: "0.35"
       PLUGGY_REQUEST_GAP_SECONDS: "1.0"
+      EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "1.0"
       ASSETS_DB_PATH: /data/ativos.db
       TOKEN_DB_PATH: /data/tokens.db
       USER_DB_PATH: /data/users.db
@@ -302,6 +303,29 @@ Use o arquivo completo distribuído no projeto. O trecho acima é apenas uma vis
 O container executa `/srv/scripts/healthcheck.py` a cada 30 segundos, com timeout de 5 segundos, três tentativas e período inicial de 40 segundos. O healthcheck consulta `http://127.0.0.1:8080/api/health` e verifica a disponibilidade da aplicação, dos bancos e do motor de gráficos.
 
 Quando o Chart.js oficial não está disponível ou não passa na verificação, mas o renderer alternativo está operacional, a API pode informar `degraded`. Esse estado é diferente de `unhealthy`: a aplicação pode continuar utilizável, mas os gráficos estarão no modo alternativo.
+
+## Cache persistente e atualização automática
+
+O servidor atualiza os caches sem depender de botão ou navegador aberto. O agendador local percorre um conjunto de dados por ciclo e persiste seu cursor no SQLite de cada carteira para continuar de onde parou após reinício.
+
+- Resumo, posições, totais, operações, proventos e histórico patrimonial usam snapshots SQLite.
+- Respostas HTTP de provedores externos são guardadas em `api_response_cache`, com validade e janela de uso de cache antigo para contingência.
+- Favoritos mantêm cotações e indicadores em cache SQLite por ativo.
+- Benchmarks, classificações do Patrimônio e páginas de mercado têm snapshots próprios.
+- A atualização automática aguarda a sincronização Pluggy, a fila de proventos e o histórico patrimonial antes de iniciar outro conjunto de dados.
+- A sincronização Pluggy continua automática e local, com intervalo mínimo de cinco minutos por Item; apenas um Item é processado por ciclo do agendador.
+- O Resumo aberto no navegador lê o snapshot local e verifica novas versões em segundo plano. Não há botão de atualização manual no Resumo.
+
+### Respeito aos limites das fontes externas
+
+As chamadas HTTP externas são serializadas para não haver consultas concorrentes do servidor. O intervalo entre chamadas é controlado e persistido por provedor:
+
+- brapi: `BRAPI_REQUEST_GAP_SECONDS` (padrão do Compose: 0,35 s).
+- Pluggy: `PLUGGY_REQUEST_GAP_SECONDS` (padrão do Compose: 1,0 s).
+- Investidor10: intervalo interno de 0,35 s.
+- Demais provedores: `EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS` (padrão: 1,0 s).
+
+Respostas 429, 408, 425 e 5xx ativam cooldown persistido; quando a fonte envia `Retry-After`, o servidor respeita esse prazo. Durante uma pausa ou indisponibilidade, o último valor válido permanece disponível no cache, identificado como desatualizado quando aplicável. Os intervalos não substituem limites específicos do plano contratado: o provedor continua sendo a autoridade final e seu cooldown tem prioridade.
 
 ## Primeiro acesso, usuários e carteiras
 
