@@ -14126,11 +14126,10 @@ def favorite_asset_quotes():
     except (TypeError, ValueError):
         offset = 0
     try:
-        # Keep the server-side batch deliberately small: each asset may require
-        # a quote plus history/fundamental lookups from one or more providers.
-        limit = min(2, max(1, int(request.args.get('limit', 2))))
+        # Um ativo por lote. Cada favorito pode consultar cotação, histórico e fundamentos.
+        limit = min(1, max(1, int(request.args.get('limit', 1))))
     except (TypeError, ValueError):
-        limit = 2
+        limit = 1
     total = int(db().execute('SELECT COUNT(*) FROM watchlist_assets').fetchone()[0] or 0)
     rows = [dict(row) for row in db().execute(
         'SELECT ticker,tipo,nome,logo,provider,created_at,updated_at '
