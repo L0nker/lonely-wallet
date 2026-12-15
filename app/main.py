@@ -11714,6 +11714,47 @@ def dashboard():
             cached_summary['proventos'] = round(
                 sum(float(row.get('valor_total') or 0) for row in cached_receipts), 2
             )
+            # Rebuild the 12-month total from the same canonical lifetime receipt
+            # list. Cached dashboard values may predate a Pluggy receipt import.
+            cached_prov_dash = cached_payload.setdefault('proventos_dashboard', {})
+            cached_upcoming = _filter_current_future_proventos(
+                cached_prov_dash.get('a_receber') or [], as_of=cached_as_of
+            )
+            cached_prov_dash['recebidos'] = sorted(
+                cached_receipts,
+                key=lambda row: str(row.get('data_pagamento') or ''),
+                reverse=True
+            )
+            cached_prov_dash['a_receber'] = sorted(
+                cached_upcoming, key=lambda row: str(row.get('data_pagamento') or '')
+            )
+            cached_month_keys = []
+            cached_month_cursor = date(cached_as_of.year, cached_as_of.month, 1)
+            for _ in range(11):
+                cached_month_cursor = (
+                    cached_month_cursor.replace(day=1) - timedelta(days=1)
+                ).replace(day=1)
+            for _ in range(12):
+                cached_month_keys.append(cached_month_cursor.strftime('%Y-%m'))
+                cached_month_cursor = (
+                    cached_month_cursor.replace(day=28) + timedelta(days=4)
+                ).replace(day=1)
+            cached_received_by_month = _confirmed_received_proventos_by_month(
+                cached_receipts, cached_month_keys, as_of=cached_as_of
+            )
+            cached_monthly_average = _received_proventos_monthly_average(
+                cached_received_by_month, cached_month_keys
+            )
+            cached_prov_dash['mensal'] = _build_proventos_monthly_values(
+                cached_month_keys, cached_received_by_month,
+                upcoming=cached_upcoming, as_of=cached_as_of
+            )
+            cached_prov_dash['total_12m'] = cached_monthly_average['total']
+            cached_prov_dash['media_mensal'] = cached_monthly_average['average']
+            cached_prov_dash['media_mensal_meses'] = cached_monthly_average['months']
+            cached_prov_dash['total_confirmado_12m'] = _confirmed_proventos_total_12m(
+                cached_monthly_average['total'], cached_upcoming, as_of=cached_as_of
+            )
             # Enriquecer também snapshots antigos que ainda não carregavam as
             # decisões persistidas evita que o F5 mostre um cálculo transitório.
             _wallet_snapshot_store('dashboard', cached_payload, source='Dashboard + cache de rebalanceamento')
