@@ -171,3 +171,26 @@ def test_favorite_quote_batches_are_processed_in_sequence():
     assert "for row in rows" in route
     assert "_favorite_asset_quote_worker(row, force_refresh=force_refresh)" in route
     assert "ThreadPoolExecutor" not in route
+
+
+
+def test_external_providers_use_persisted_rate_gaps_and_provider_retry_cooldowns():
+    wait = function_source("_provider_wait_for_gap")
+    assert "BRAPI_REQUEST_GAP_SECONDS" in wait
+    assert "PLUGGY_REQUEST_GAP_SECONDS" in wait
+    assert "0.35 if provider == 'investidor10'" in wait
+    assert "EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS" in wait
+    assert "api_request_log" in wait
+    assert "cooldown_until" in wait
+    assert "ProviderCooldownError" in wait
+    provider = function_source("_provider_get")
+    assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in provider
+    assert "_provider_set_cooldown(provider" in provider
+    assert "response.headers.get('Retry-After')" in provider
+
+
+def test_compose_declares_conservative_default_gap_for_unconfigured_providers():
+    compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert 'EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "1.0"' in compose
+    assert 'EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "1.0"' in readme
