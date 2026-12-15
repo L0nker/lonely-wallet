@@ -54,7 +54,7 @@ A interface web é responsiva e pode ser aberta pelo navegador do celular ou tab
 
 ### Navegação
 
-- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição e Rankings. Commodities, Moedas e Índices ficam em abas dentro de Rankings; Configurações é acessada pela engrenagem no cabeçalho. O atalho Investidor10 fica ao lado do seletor de carteira.
+- Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição e Rankings. Commodities, Moedas e Índices ficam em abas dentro de Rankings; Configurações é acessada pela engrenagem no cabeçalho. O cabeçalho mantém o seletor de carteira e os controles essenciais, sem um atalho externo separado para o Investidor10.
 - As trocas de páginas deslizam lateralmente conforme a direção da navegação. Modais, menus, sugestões, seletor de carteiras e painéis internos usam entradas curtas e leves; a animação não espera o carregamento dos dados e respeita a preferência do sistema por movimento reduzido.
 - Em telas mobile, o cabeçalho mostra somente o ícone da carteira. O botão de menu agrupa privacidade, tema claro/escuro, Favoritos, Configurações, novo lançamento e saída; a mesma interação funciona em retrato e em paisagem em celulares com tela sensível ao toque.
 - Na página Lançamentos, a ação **Importar tabela da B3** fica ao lado de **Editar importações da B3**, mantendo a importação no contexto de operações. A importação não aparece no menu global mobile.
@@ -145,7 +145,6 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 | **Favoritos** | Consulta de ativos favoritos e calculadoras automáticas Bazin e Graham, sem formulários de cálculo manual. |
 | **Rankings** | Classificação de ativos e abas de consulta de Commodities, Moedas e Índices. |
 | **Configurações** | Integrações e APIs, credenciais, conexões Pluggy, usuários, PIN e controles da conta. |
-| **Atalho Investidor10** | Acesso direto ao site oficial do Investidor10 em nova aba, ao lado do seletor Minha Carteira. |
 | **Segurança** | Usuários com username + PIN, cadastro controlado de contas, alteração de usuário/PIN e bloqueio da sessão. |
 | **Carteiras personalizadas** | Até três carteiras por usuário, com dados financeiros e conexões bancárias Pluggy independentes; credenciais de API compartilhadas entre carteiras do mesmo usuário. |
 
