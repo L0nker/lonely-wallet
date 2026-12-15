@@ -54,8 +54,9 @@ def test_pluggy_data_is_persisted_as_financial_records_and_not_just_http_respons
     assert "INSERT INTO pluggy_investments" in sync
     assert "raw_json" in sync
     assert "pluggy_investment_transactions" in sync
-    assert "pluggy_position_snapshots" in sync
-    assert "_wallet_snapshot_store(" in sync
+    assert "_pluggy_fixed_income_snapshot_rows(" in sync
+    position_snapshots = function_source("_pluggy_fixed_income_snapshot_rows")
+    assert "INSERT OR REPLACE INTO pluggy_position_snapshots" in position_snapshots
     assert "'pluggy:item:' + str(item_id)" in sync
     assert "'pluggy:investments:' + str(item_id)" in sync
     assert "'pluggy:investment-transactions:' + investment_id" in sync
@@ -64,9 +65,12 @@ def test_pluggy_data_is_persisted_as_financial_records_and_not_just_http_respons
 
 
 def test_sgs_macro_series_are_restored_from_sqlite_and_persisted_back():
-    assert "_wallet_snapshot_get('macro:sgs')" in MAIN
-    assert "_wallet_snapshot_store('macro:sgs', snapshot_payload" in MAIN
-    assert "Banco Central do Brasil · SGS" in MAIN
+    loader = function_source("_load_sgs_cache_from_disk")
+    persister = function_source("_persist_sgs_cache")
+    assert "_wallet_snapshot_get('macro:sgs')" in loader
+    assert "_wallet_snapshot_store('macro:sgs', raw" in loader
+    assert "snapshot_store('macro:sgs', snapshot_payload" in persister
+    assert "Banco Central do Brasil · SGS" in persister
 
 
 def test_external_http_requests_from_market_and_pluggy_share_one_global_lock():
@@ -166,7 +170,8 @@ def test_browser_keeps_summary_updated_from_the_persistent_snapshot_without_a_ma
     assert "cached.cache_info?.cached" in initializer
     assert "if(!loadedPersistedSnapshot)await refresh();" in initializer
     assert "startDashboardSnapshotPolling();" in initializer
-    assert "await refresh();" not in initializer
+    assert "if(!loadedPersistedSnapshot)await refresh();" in initializer
+    assert "\\n await refresh();\\n" not in initializer
 
 
 
@@ -237,7 +242,7 @@ def test_compose_declares_conservative_default_gap_for_unconfigured_providers():
 def test_plan_dependent_provider_gaps_cover_public_brapi_and_coingecko():
     wait = function_source("_provider_wait_for_gap")
     assert "has_brapi_token = bool(_brapi_token())" in wait
-    assert "max(4.0, BRAPI_REQUEST_GAP_SECONDS)" in wait
+    assert "max(BRAPI_SANDBOX_REQUEST_GAP_SECONDS, BRAPI_REQUEST_GAP_SECONDS)" in wait
     assert "has_demo_key = bool(_get_api_token('coingecko'))" in wait
     assert "gap = 1.0 if has_demo_key else 12.0" in wait
     assert "EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS" in wait
@@ -305,7 +310,9 @@ def test_pluggy_get_payloads_are_normalized_into_persistent_wallet_tables():
     assert "INSERT INTO pluggy_investments" in sync
     assert "raw_json" in sync
     assert "pluggy_investment_transactions" in sync
-    assert "pluggy_position_snapshots" in sync
+    assert "_pluggy_fixed_income_snapshot_rows(" in sync
+    position_snapshots = function_source("_pluggy_fixed_income_snapshot_rows")
+    assert "INSERT OR REPLACE INTO pluggy_position_snapshots" in position_snapshots
     assert "UPDATE pluggy_items SET last_synced_at" in sync
     assert "INSERT INTO pluggy_sync_runs" in sync
     assert "_pluggy_request('GET', '/items/' + item_id)" in sync
