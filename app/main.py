@@ -2139,6 +2139,7 @@ def init_db():
       amount_original REAL NOT NULL DEFAULT 0,
       balance REAL NOT NULL DEFAULT 0,
       snapshot_at TEXT NOT NULL,
+      baseline_at TEXT NOT NULL DEFAULT '',
       PRIMARY KEY(item_id,investment_id)
     );
     CREATE INDEX IF NOT EXISTS idx_pluggy_position_snapshots_ticker ON pluggy_position_snapshots(ticker);
@@ -2197,6 +2198,14 @@ def init_db():
     # distribuicao_alvo continua ativa e o histórico financeiro de proventos e
     # operações é preservado.
     _drop_retired_feature_tables(con)
+
+    # Keep the original Pluggy position checkpoint separately from the last sync
+    # time. Manual operations entered after that checkpoint remain local overlays
+    # until a later provider snapshot or transaction confirms them.
+    snapshot_columns = {row[1] for row in con.execute('PRAGMA table_info(pluggy_position_snapshots)').fetchall()}
+    if 'baseline_at' not in snapshot_columns:
+        con.execute("ALTER TABLE pluggy_position_snapshots ADD COLUMN baseline_at TEXT NOT NULL DEFAULT ''")
+    con.execute("UPDATE pluggy_position_snapshots SET baseline_at=snapshot_at WHERE baseline_at='' OR baseline_at IS NULL")
 
     # Preserve all Pluggy history and account cache across restarts and upgrades.
     columns = [row[1] for row in con.execute('PRAGMA table_info(operacoes)').fetchall()]
@@ -4737,6 +4746,8 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
         'SELECT * FROM pluggy_position_snapshots WHERE item_id=?', (item_id,)
     ).fetchall()]
     current_investment_ids = {str(row.get('id') or '') for row in investments}
+    previous_by_investment = {str(row.get('investment_id') or ''): row for row in previous_snapshots}
+    current_market_quantities = {}
     db().execute("DELETE FROM operacoes WHERE detalhes LIKE ?", ('%' + origin_tag + '%',))
     db().execute('DELETE FROM pluggy_position_snapshots WHERE item_id=?', (item_id,))
     for investment in investments:
@@ -4786,11 +4797,14 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             if status in ('RETIRADA_TOTAL', 'TOTAL_WITHDRAWAL', 'CLOSED', 'INACTIVE'):
                 quantity = 0.0
             if symbol:
+                current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0) + quantity
+                previous = previous_by_investment.get(investment_id) or {}
+                baseline_at = str(previous.get('baseline_at') or previous.get('snapshot_at') or now_text)
                 db().execute(
                     "INSERT OR REPLACE INTO pluggy_position_snapshots "
-                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at) "
-                    "VALUES(?,?,?,?,?,?,?,?)",
-                    (item_id, investment_id, symbol, asset_type, quantity, principal, balance, now_text)
+                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?)",
+                    (item_id, investment_id, symbol, asset_type, quantity, principal, balance, now_text, baseline_at)
                 )
                 market_count += 1
             continue
@@ -4798,12 +4812,15 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             status = str(investment.get('status') or '').upper()
             symbol = _pluggy_ticker(investment)
             if status in ('RETIRADA_TOTAL', 'TOTAL_WITHDRAWAL', 'CLOSED', 'INACTIVE') and symbol:
+                previous = previous_by_investment.get(investment_id) or {}
+                baseline_at = str(previous.get('baseline_at') or previous.get('snapshot_at') or now_text)
                 db().execute(
                     "INSERT OR REPLACE INTO pluggy_position_snapshots "
-                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at) "
-                    "VALUES(?,?,?,?,?,?,?,?)",
-                    (item_id, investment_id, symbol, asset_type, 0.0, 0.0, 0.0, now_text)
+                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?)",
+                    (item_id, investment_id, symbol, asset_type, 0.0, 0.0, 0.0, now_text, baseline_at)
                 )
+                current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0)
                 market_count += 1
             continue
         db().execute(
@@ -4816,12 +4833,15 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
     # reaparecer por compras antigas: grava uma posição encerrada para aquele id.
     for old in previous_snapshots:
         if old['investment_id'] not in current_investment_ids:
+            baseline_at = str(old.get('baseline_at') or old.get('snapshot_at') or now_text)
             db().execute(
                 "INSERT OR REPLACE INTO pluggy_position_snapshots "
-                "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at) "
-                "VALUES(?,?,?,?,?,?,?,?)",
-                (item_id, old['investment_id'], old['ticker'], old['asset_type'], 0.0, 0.0, 0.0, now_text)
+                "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
+                "VALUES(?,?,?,?,?,?,?,?,?)",
+                (item_id, old['investment_id'], old['ticker'], old['asset_type'], 0.0, 0.0, 0.0, now_text, baseline_at)
             )
+            current_market_quantities[str(old['ticker']).upper()] = current_market_quantities.get(str(old['ticker']).upper(), 0.0)
+    _pluggy_mark_snapshot_reflected_operations(previous_snapshots, current_market_quantities, now_text)
     return fixed_count, market_count, skipped_fixed
 
 
@@ -7598,56 +7618,101 @@ def _timestamp_after(value, reference):
 
 
 def _operation_after_pluggy_snapshot(row, snapshot_at):
-    """Detect ledger operations not represented by a Pluggy position checkpoint."""
-    snapshot_day = str(snapshot_at or '')[:10]
-    operation_day = str(row['data'] or '')[:10]
-    if not snapshot_day or not operation_day:
-        return False
-    if operation_day > snapshot_day:
-        return True
-    if operation_day < snapshot_day:
-        return False
-
+    """Return whether a local ledger operation is newer than the durable checkpoint."""
     try:
         details = json.loads(row['detalhes'] or '{}')
         if not isinstance(details, dict):
             details = {}
     except (TypeError, ValueError):
         details = {}
-    is_pluggy_import = str(details.get('origem') or '').strip().lower() == 'pluggy'
+    if str(details.get('origem') or '').strip().lower() == 'pluggy':
+        # Provider-confirmed transactions are already represented in its latest
+        # position snapshot and must never be applied a second time.
+        return False
+    if details.get('pluggy_snapshot_reflected_at'):
+        # A later provider position change has already absorbed this local trade.
+        return False
 
-    execution_at = str(row['data_execucao'] or '').strip()
     registered_at = str(row['data_registro'] or '').strip()
-    if is_pluggy_import:
-        # Imported Pluggy operations are already represented by the provider
-        # checkpoint unless their execution timestamp is strictly newer.
-        return bool(execution_at) and _timestamp_after(execution_at, snapshot_at)
+    execution_at = str(row['data_execucao'] or '').strip()
+    return (
+        (bool(registered_at) and _timestamp_after(registered_at, snapshot_at))
+        or (bool(execution_at) and _timestamp_after(execution_at, snapshot_at))
+    )
 
-    # A manually entered operation dated on the checkpoint day must be applied
-    # even when the provider timestamp is later: the position snapshot can be
-    # stale relative to a manual ledger entry. Avoid double-counting if the same
-    # trade was also imported from Pluggy.
-    try:
-        candidates = db().execute(
-            "SELECT lado,quantidade,detalhes FROM operacoes "
-            "WHERE UPPER(ticker)=UPPER(?) AND data=? AND status='executada' AND lado=?",
-            (row['ticker'], row['data'], row['lado'])
+
+def _pluggy_mark_snapshot_reflected_operations(previous_snapshots, current_quantities, now_text):
+    """Mark local BUY/SELL rows absorbed by a newer provider quantity checkpoint."""
+    previous_by_ticker = {}
+    for row in previous_snapshots or []:
+        ticker = str(row.get('ticker') or '').strip().upper()
+        if not ticker:
+            continue
+        entry = previous_by_ticker.setdefault(ticker, {'quantity': 0.0, 'baselines': []})
+        entry['quantity'] += max(0.0, float(row.get('quantity') or 0))
+        baseline = str(row.get('baseline_at') or row.get('snapshot_at') or '').strip()
+        if baseline:
+            entry['baselines'].append(baseline)
+
+    for ticker, previous in previous_by_ticker.items():
+        baselines = previous['baselines']
+        if not baselines:
+            continue
+        baseline_at = min(baselines)
+        previous_quantity = float(previous['quantity'] or 0)
+        current_quantity = max(0.0, float((current_quantities or {}).get(ticker, 0.0) or 0))
+        delta = current_quantity - previous_quantity
+        tolerance = max(0.0001, previous_quantity * 0.0001)
+        if abs(delta) <= tolerance:
+            continue
+
+        rows = db().execute(
+            "SELECT * FROM operacoes WHERE UPPER(ticker)=? AND status='executada' ORDER BY data,id",
+            (ticker,)
         ).fetchall()
-    except (sqlite3.Error, KeyError, IndexError):
-        candidates = []
-    target_quantity = float(row['quantidade'] or 0)
-    for candidate in candidates:
-        try:
-            candidate_details = json.loads(candidate['detalhes'] or '{}')
-            if not isinstance(candidate_details, dict):
+        pending = {'compra': [], 'venda': []}
+        for row in rows:
+            try:
+                details = json.loads(row['detalhes'] or '{}')
+                if not isinstance(details, dict):
+                    details = {}
+            except (TypeError, ValueError):
+                details = {}
+            if str(details.get('origem') or '').strip().lower() == 'pluggy':
                 continue
-        except (TypeError, ValueError):
-            continue
-        if str(candidate_details.get('origem') or '').strip().lower() != 'pluggy':
-            continue
-        if abs(float(candidate['quantidade'] or 0) - target_quantity) <= 1e-8:
-            return False
-    return True
+            if details.get('pluggy_snapshot_reflected_at'):
+                continue
+            registered_at = str(row['data_registro'] or '').strip()
+            execution_at = str(row['data_execucao'] or '').strip()
+            if not (
+                (registered_at and _timestamp_after(registered_at, baseline_at))
+                or (execution_at and _timestamp_after(execution_at, baseline_at))
+            ):
+                continue
+            side = str(row['lado'] or '').strip().lower()
+            if side not in pending:
+                continue
+            pending[side].append((row, details, max(0.0, float(row['quantidade'] or 0))))
+
+        buys = sum(quantity for _row, _details, quantity in pending['compra'])
+        sells = sum(quantity for _row, _details, quantity in pending['venda'])
+        reflected_sides = []
+        if buys > tolerance and sells > tolerance:
+            if abs(delta - (buys - sells)) <= max(tolerance, (buys + sells) * 0.0001):
+                reflected_sides = ['compra', 'venda']
+        elif sells > tolerance and delta < 0 and abs(delta) + tolerance >= sells:
+            reflected_sides = ['venda']
+        elif buys > tolerance and delta > 0 and delta + tolerance >= buys:
+            reflected_sides = ['compra']
+
+        for side in reflected_sides:
+            for row, details, _quantity in pending[side]:
+                details['pluggy_snapshot_reflected_at'] = str(now_text or datetime.now(TZ).isoformat(timespec='seconds'))
+                details['pluggy_snapshot_reflected_quantity_delta'] = round(delta, 6)
+                db().execute(
+                    'UPDATE operacoes SET detalhes=? WHERE id=?',
+                    (json.dumps(details, ensure_ascii=False), int(row['id']))
+                )
 
 
 def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
@@ -7672,7 +7737,8 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
     # Pluggy's latest position is a checkpoint. Reapply only operations that
     # happened after that checkpoint or manual operations recorded after it.
     pluggy = db().execute(
-        "SELECT MAX(s.snapshot_at) AS snapshot_at, SUM(s.quantity) AS quantity "
+        "SELECT MIN(CASE WHEN s.baseline_at<>'' THEN s.baseline_at ELSE s.snapshot_at END) AS snapshot_at, "
+        "SUM(s.quantity) AS quantity "
         "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
         "WHERE i.active=1 AND UPPER(s.ticker)=?", (symbol,)
     ).fetchone()
