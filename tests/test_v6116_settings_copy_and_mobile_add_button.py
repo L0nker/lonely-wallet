@@ -24,11 +24,11 @@ def test_mobile_hides_only_duplicate_summary_add_operation_button():
     mobile_css = HTML[css_start:css_end]
     assert "@media (max-width: 760px)" in mobile_css
     assert "#page-resumo .summary-mobile-duplicate-action { display: none !important; }" in mobile_css
-    # Header action and summary refresh control remain present.
+    # Header action remains available; the manual summary refresh control is removed.
     header = HTML[HTML.index('<header class="top"'):HTML.index('</header>')]
     summary = HTML[HTML.index('<section id="page-resumo"'):HTML.index('<section id="page-proventos"')]
     assert 'onclick="openModal(\'op\')"' in header
-    assert 'onclick="refresh()"' in summary
+    assert 'onclick="refresh()"' not in summary
 
 
 def test_permissions_and_backend_are_not_changed_by_copy_removal():
