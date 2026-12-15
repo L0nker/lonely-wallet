@@ -125,26 +125,27 @@ def test_commodities_icons_have_theme_aware_contrast_in_dark_and_light_modes():
     assert 'object-fit:contain!important' in html
 
 
-def test_favorites_quotes_endpoint_supports_small_server_side_batches():
+def test_favorites_quotes_endpoint_processes_one_asset_per_server_side_batch():
     route = block_after(MAIN, "@app.route('/api/favoritos/cotacoes')", "@app.route('/api/consulta-ativos/ranking')")
     assert "request.args.get('offset', 0)" in route
-    assert "request.args.get('limit', 2)" in route
-    assert "min(2, max(1" in route
+    assert "request.args.get('limit', 1)" in route
+    assert "min(1, max(1" in route
     assert 'LIMIT ? OFFSET ?' in route
-    assert 'max_workers=min(2, len(rows))' in route
+    assert "_favorite_asset_quote_worker(row, force_refresh=force_refresh)" in route
+    assert "for row in rows" in route
     assert 'has_more=next_offset < total' in route
 
 
 def test_favorites_frontend_refreshes_quotes_and_indicators_progressively():
     block = block_after(HTML, 'function applyFavoriteQuoteBatch(', 'async function searchFavoriteAssets(')
-    assert 'const batchSize=2' in block
+    assert 'const batchSize=1' in block
     assert 'favoritePageState.quoteCursor' in block
     assert 'next_offset' in block
     assert 'setTimeout(resolve,180)' in block
-    assert 'const batchSize=2' in block
+    assert 'const batchSize=1' in block
     assert 'renderFavoriteGroups()' in block
     assert 'Atualizando cotações e indicadores:' in block
-    assert 'Carregando 2 ativos por vez' in block
+    assert 'Carregando 1 ativo por vez' in block
     # Existing valid metrics survive later partial or empty provider responses.
     assert "if(value!==null&&value!==undefined&&value!==''" in block
 
