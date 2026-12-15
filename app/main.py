@@ -757,6 +757,14 @@ try:
     BRAPI_REQUEST_GAP_SECONDS = min(5.0, max(0.0, float(os.environ.get('BRAPI_REQUEST_GAP_SECONDS', '0.35'))))
 except (TypeError, ValueError):
     BRAPI_REQUEST_GAP_SECONDS = 0.35
+try:
+    # Fontes sem intervalo próprio configurado usam um intervalo conservador
+    # entre chamadas. Provedores com limite específico mantêm sua configuração.
+    EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS = min(
+        10.0, max(0.0, float(os.environ.get('EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS', '1.0')))
+    )
+except (TypeError, ValueError):
+    EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS = 1.0
 BRAPI_REQUEST_LOCK = threading.RLock()
 # Todas as chamadas HTTP externas compartilham este lock: workers de cotações,
 # Pluggy, indicadores e páginas de mercado nunca fazem requisições simultâneas.
@@ -880,7 +888,12 @@ def _api_cache_record_hit(provider, stale=False):
 
 def _provider_wait_for_gap(provider):
     # Persiste o intervalo entre chamadas para evitar rajadas após reinícios.
-    gap = BRAPI_REQUEST_GAP_SECONDS if provider == 'brapi' else (PLUGGY_REQUEST_GAP_SECONDS if provider == 'pluggy' else (0.35 if provider == 'investidor10' else 0.0))
+    gap = (
+        BRAPI_REQUEST_GAP_SECONDS if provider == 'brapi'
+        else PLUGGY_REQUEST_GAP_SECONDS if provider == 'pluggy'
+        else 0.35 if provider == 'investidor10'
+        else EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS
+    )
     if gap <= 0 and provider not in ('brapi', 'pluggy'):
         return
     connection = None
