@@ -9525,7 +9525,10 @@ let dashboardSnapshotPollTimer=null;
 let dashboardSnapshotPollInFlight=false;
 async function pollDashboardSnapshotCache(){
  const summary=document.getElementById('page-resumo');
- if(!summary||summary.classList.contains('hidden')||document.visibilityState==='hidden')return;
+ const proventos=document.getElementById('page-proventos');
+ const summaryVisible=Boolean(summary&&!summary.classList.contains('hidden'));
+ const proventosVisible=Boolean(proventos&&!proventos.classList.contains('hidden'));
+ if((!summaryVisible&&!proventosVisible)||document.visibilityState==='hidden')return;
  if(dashboardSnapshotPollInFlight||refreshInFlight||dashboardFullRefreshInFlight||mutationRefreshTimer)return;
  dashboardSnapshotPollInFlight=true;
  const revisionAtStart=dashboardDataRevision;
@@ -9535,15 +9538,20 @@ async function pollDashboardSnapshotCache(){
   const latestSavedAt=String(latest.cache_info?.saved_at||'');
   const currentSavedAt=String(state?.cache_info?.saved_at||'');
   if(!latestSavedAt||latestSavedAt===currentSavedAt)return;
-  if(summary.classList.contains('hidden'))return;
+  if((summary&&!summaryVisible)||(proventos&&!proventosVisible))return;
   state=latest;
   hydrateDashboardDistributionTargets(state);
-  render();
-  applyPositionColumnPrefs();
-  const updated=document.getElementById('updated');
-  if(updated)updated.textContent='Atualizado automaticamente às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  if(summaryVisible){
+   render();
+   applyPositionColumnPrefs();
+   const updated=document.getElementById('updated');
+   if(updated)updated.textContent='Atualizado automaticamente às '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+  }
+  if(proventosVisible&&typeof renderProventosDashboard==='function'){
+   renderProventosDashboard();
+  }
  }catch(error){
-  console.debug('A leitura automática do snapshot do Resumo será repetida no próximo ciclo:',error);
+  console.debug('A leitura automática do snapshot do Resumo/Proventos será repetida no próximo ciclo:',error);
  }finally{
   dashboardSnapshotPollInFlight=false;
  }
