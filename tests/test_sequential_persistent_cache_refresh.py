@@ -1,0 +1,122 @@
+"""Durable external-data cache and one-at-a-time background refresh contracts."""
+import ast
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+TREE = ast.parse(MAIN)
+
+
+def function_source(name):
+    node = next(
+        item for item in TREE.body
+        if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == name
+    )
+    return ast.get_source_segment(MAIN, node)
+
+
+def test_provider_get_persists_every_successful_external_response_in_sqlite():
+    provider = function_source("_provider_get")
+    schema = MAIN[MAIN.index("CREATE TABLE IF NOT EXISTS api_response_cache"):MAIN.index("CREATE TABLE IF NOT EXISTS api_request_log")]
+    assert "EXTERNAL_HTTP_REQUEST_LOCK" in provider
+    assert "requests.get(" in provider
+    assert "_api_cache_row(cache_key)" in provider
+    assert "_api_cache_store(cache_key, provider, endpoint, response.content" in provider
+    assert "payload BLOB" in schema
+    assert "fetched_at REAL" in schema
+    assert "stale_until REAL" in schema
+
+
+def test_wallet_dashboard_and_page_snapshots_are_durable_in_wallet_sqlite():
+    writer = function_source("_write_dashboard_snapshot")
+    store = function_source("_wallet_snapshot_store")
+    assert "_wallet_snapshot_store('dashboard', payload" in writer
+    for sidecar in ("positions", "calculated-totals", "proventos-dashboard", "operations-history", "historical-data"):
+        assert sidecar in writer
+    assert "CREATE TABLE IF NOT EXISTS wallet_snapshot_cache" in MAIN
+    assert "INSERT INTO wallet_snapshot_cache" in store
+    assert "source TEXT NOT NULL DEFAULT ''" in MAIN
+
+
+def test_favorite_quotes_have_a_persistent_per_asset_cache():
+    schema = MAIN[MAIN.index("CREATE TABLE IF NOT EXISTS favorite_market_cache"):MAIN.index("CREATE INDEX IF NOT EXISTS idx_favorite_market_cache_updated")]
+    getter = function_source("_favorite_market_cache_get")
+    writer = function_source("_favorite_market_cache_store")
+    assert "PRIMARY KEY(tipo,ticker)" in schema
+    assert "SELECT payload_json,updated_at FROM favorite_market_cache" in getter
+    assert "INSERT INTO favorite_market_cache" in writer
+    assert "WHERE EXISTS" in writer
+
+
+def test_pluggy_data_is_persisted_as_financial_records_and_not_just_http_responses():
+    sync = function_source("_pluggy_sync_impl")
+    assert "INSERT INTO pluggy_investments" in sync
+    assert "raw_json" in sync
+    assert "pluggy_investment_transactions" in sync
+    assert "pluggy_position_snapshots" in sync
+    assert "last_synced_at" in sync
+    assert "transaction_id TEXT PRIMARY KEY" in MAIN
+
+
+def test_sgs_macro_series_are_restored_from_sqlite_and_persisted_back():
+    assert "_wallet_snapshot_get('macro:sgs')" in MAIN
+    assert "_wallet_snapshot_store('macro:sgs', snapshot_payload" in MAIN
+    assert "Banco Central do Brasil · SGS" in MAIN
+
+
+def test_external_http_requests_from_market_and_pluggy_share_one_global_lock():
+    provider = function_source("_provider_get")
+    auth = function_source("_pluggy_api_key")
+    pluggy_request = function_source("_pluggy_request")
+    assert "EXTERNAL_HTTP_REQUEST_LOCK = threading.RLock()" in MAIN
+    assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in provider
+    assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in auth
+    assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in pluggy_request
+
+
+def test_portfolio_quote_refresh_is_sequential_not_four_parallel_workers():
+    portfolio = function_source("carteira")
+    assert "for ticker in market_tickers:" in portfolio
+    assert "_cotacao_worker(ticker, True)" in portfolio
+    assert "ThreadPoolExecutor" not in portfolio
+    assert "max_workers=4" not in portfolio
+
+
+def test_background_cache_queue_covers_dashboard_market_rankings_and_favorites():
+    tasks = function_source("_background_cache_refresh_tasks")
+    runner = function_source("_run_background_cache_refresh_task")
+    assert "('dashboard', None)" in tasks
+    for kind in ("indices", "moedas", "commodities"):
+        assert "('market-overview', '" + kind + "')" in tasks
+    assert "('asset-rankings', 'acao')" in tasks
+    assert "('favorite', dict(row))" in tasks
+    assert "_market_overview_snapshot" in runner
+    assert "_investidor10_asset_rankings_snapshot" in runner
+    assert "_favorite_asset_quote_worker" in runner
+    assert "dashboard()" in runner
+
+
+def test_background_cache_scheduler_runs_one_task_and_persists_its_cursor():
+    cycle = function_source("_background_cache_refresh_cycle")
+    scheduler = function_source("_pluggy_local_scheduler_loop")
+    assert "BACKGROUND_CACHE_REFRESH_LOCK.acquire(blocking=False)" in cycle
+    assert "_all_wallet_contexts()" in cycle
+    assert "_wallet_snapshot_get(BACKGROUND_CACHE_REFRESH_STATE_KEY)" in cycle
+    assert "_run_background_cache_refresh_task(task)" in cycle
+    assert "_wallet_snapshot_store(" in cycle
+    assert "'next_task_index': next_index" in cycle
+    assert scheduler.count("_background_cache_refresh_cycle()") == 1
+    assert "PLUGGY_SCHEDULER_STOP.wait(PLUGGY_SCHEDULER_CHECK_SECONDS)" in scheduler
+    assert "PLUGGY_SCHEDULER_CHECK_SECONDS = 60" in MAIN
+
+
+def test_browser_keeps_summary_updated_from_the_persistent_snapshot_without_a_manual_button():
+    summary = HTML[HTML.index('<section id="page-resumo"'):HTML.index('<section id="page-proventos"')]
+    assert "summary-refresh-button" not in summary
+    assert 'onclick="refresh()"' not in summary
+    poller = HTML[HTML.index("async function pollDashboardSnapshotCache()"):HTML.index("async function startWalletInitialization()")]
+    assert "api('/api/dashboard'" in poller
+    assert "setInterval(pollDashboardSnapshotCache,60*1000)" in poller
+    assert "dashboardDataRevision" in poller
+    assert "render();" in poller
