@@ -761,6 +761,7 @@ BRAPI_REQUEST_LOCK = threading.RLock()
 # Todas as chamadas HTTP externas compartilham este lock: workers de cotações,
 # Pluggy, indicadores e páginas de mercado nunca fazem requisições simultâneas.
 EXTERNAL_HTTP_REQUEST_LOCK = threading.RLock()
+DASHBOARD_FULL_REFRESH_LOCK = threading.Lock()
 _PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'yahoo', 'bcb', 'ibge', 'fred', 'coingecko')}
 _API_CACHE_CLEANUP_LOCK = threading.Lock()
 _API_CACHE_LAST_CLEANUP = 0.0
@@ -5645,6 +5646,8 @@ def _pluggy_local_poll_cycle(now=None):
 BACKGROUND_CACHE_REFRESH_STATE_KEY = 'background-cache-refresh:v1'
 BACKGROUND_CACHE_REFRESH_LOCK = threading.Lock()
 BACKGROUND_CACHE_REFRESH_WALLET_CURSOR = 0
+BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS = 120
+BACKGROUND_CACHE_REFRESH_STARTED_AT = time.monotonic()
 
 
 def _background_cache_refresh_tasks():
@@ -5719,6 +5722,8 @@ def _background_cache_refresh_cycle():
     Pluggy scheduler tick. This avoids a burst when Docker starts or restarts.
     """
     global BACKGROUND_CACHE_REFRESH_WALLET_CURSOR
+    if time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT < BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS:
+        return False
     if not BACKGROUND_CACHE_REFRESH_LOCK.acquire(blocking=False):
         return False
     context_token = None
@@ -11848,7 +11853,35 @@ def runtime_status():
     return jsonify(boot_id=BOOT_ID, version=APP_VERSION)
 
 
+def _serialize_dashboard_full_refresh(view):
+    """Prevent the browser and the server scheduler from rebuilding the same dashboard concurrently."""
+    def wrapped(*args, **kwargs):
+        if request.args.get('full') != '1':
+            return view(*args, **kwargs)
+        if not DASHBOARD_FULL_REFRESH_LOCK.acquire(blocking=False):
+            cached_snapshot = _read_dashboard_snapshot()
+            if cached_snapshot and isinstance(cached_snapshot.get('payload'), dict):
+                payload = dict(cached_snapshot['payload'])
+                payload['cache_info'] = {
+                    'cached': True,
+                    'stale': True,
+                    'needs_refresh': True,
+                    'source': cached_snapshot.get('source') or 'SQLite',
+                    'saved_at': cached_snapshot.get('saved_at') or '',
+                    'age_seconds': cached_snapshot.get('age_seconds') or 0,
+                }
+                return jsonify(payload)
+            return jsonify(erro='A atualização completa da carteira já está em andamento. A primeira leitura será repetida automaticamente.'), 503
+        try:
+            return view(*args, **kwargs)
+        finally:
+            DASHBOARD_FULL_REFRESH_LOCK.release()
+    wrapped.__name__ = getattr(view, '__name__', 'dashboard')
+    return wrapped
+
+
 @app.route('/api/dashboard')
+@_serialize_dashboard_full_refresh
 def dashboard():
     # O último dashboard totalmente processado é reaproveitado no F5 quando
     # os bancos, credenciais e as últimas cotações persistidas continuam iguais.
