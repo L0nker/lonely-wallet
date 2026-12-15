@@ -758,6 +758,9 @@ try:
 except (TypeError, ValueError):
     BRAPI_REQUEST_GAP_SECONDS = 0.35
 BRAPI_REQUEST_LOCK = threading.RLock()
+# Todas as chamadas HTTP externas compartilham este lock: workers de cotações,
+# Pluggy, indicadores e páginas de mercado nunca fazem requisições simultâneas.
+EXTERNAL_HTTP_REQUEST_LOCK = threading.RLock()
 _PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'yahoo', 'bcb', 'ibge', 'fred', 'coingecko')}
 _API_CACHE_CLEANUP_LOCK = threading.Lock()
 _API_CACHE_LAST_CLEANUP = 0.0
@@ -1395,7 +1398,8 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
                 return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True)
             return _synthetic_api_response(503, 'Não foi possível registrar o consumo da API com segurança; a chamada externa foi bloqueada.', url, retry_after=300)
         try:
-            response = requests.get(url, params=params, headers=headers, timeout=timeout)
+            with EXTERNAL_HTTP_REQUEST_LOCK:
+                response = requests.get(url, params=params, headers=headers, timeout=timeout)
         except requests.RequestException:
             _api_update_request_status(request_id, 0)
             _provider_set_cooldown(provider, 30, 0, 'network_error')
@@ -4514,11 +4518,12 @@ def _pluggy_api_key(force=False):
         if not request_id:
             raise RuntimeError('Não foi possível registrar a chamada Pluggy com segurança.')
         try:
-            response = requests.post(
-                'https://api.pluggy.ai/auth',
-                json={'clientId': credentials['client_id'], 'clientSecret': credentials['client_secret']},
-                timeout=25
-            )
+            with EXTERNAL_HTTP_REQUEST_LOCK:
+                response = requests.post(
+                    'https://api.pluggy.ai/auth',
+                    json={'clientId': credentials['client_id'], 'clientSecret': credentials['client_secret']},
+                    timeout=25
+                )
         except requests.RequestException:
             _api_update_request_status(request_id, 0)
             _provider_set_cooldown('pluggy', 30, 0, 'network_error')
@@ -4545,7 +4550,8 @@ def _pluggy_request(method, path, params=None, force_auth=False):
             if not request_id:
                 raise RuntimeError('Não foi possível registrar a chamada Pluggy com segurança.')
             try:
-                result = requests.request(method, url, headers={'X-API-KEY': current_key, 'Accept': 'application/json'}, params=params, timeout=35)
+                with EXTERNAL_HTTP_REQUEST_LOCK:
+                    result = requests.request(method, url, headers={'X-API-KEY': current_key, 'Accept': 'application/json'}, params=params, timeout=35)
             except requests.RequestException:
                 _api_update_request_status(request_id, 0)
                 _provider_set_cooldown('pluggy', 30, 0, 'network_error')
@@ -8671,14 +8677,15 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
             quote_types[str(row['ticker']).upper()] = str(row['asset_type'] or '').strip().lower()
         market_tickers = [ticker for ticker in sorted(tickers) if quote_types.get(ticker) != 'renda_fixa']
         if market_tickers:
-            with ThreadPoolExecutor(max_workers=4) as quote_pool:
-                quote_jobs = [quote_pool.submit(contextvars.copy_context().run, _cotacao_worker, ticker, True) for ticker in market_tickers]
-                for quote_job in as_completed(quote_jobs):
-                    try:
-                        quote_job.result()
-                    except Exception:
-                        # cotacao() preserva a última cotação válida quando uma fonte falha.
-                        pass
+            # Atualiza um ativo por vez. Além de limitar o uso de CPU/memória,
+            # a trava EXTERNAL_HTTP_REQUEST_LOCK serializa as chamadas entre
+            # todos os provedores e workers em segundo plano.
+            for ticker in market_tickers:
+                try:
+                    _cotacao_worker(ticker, True)
+                except Exception:
+                    # cotacao() preserva a última cotação válida quando uma fonte falha.
+                    continue
     itens=[]; invested=actual=received=0.0
     receipt_totals = received_proventos_by_ticker(tickers)
     for ticker in sorted(tickers):
