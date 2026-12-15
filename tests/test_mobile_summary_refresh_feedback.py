@@ -66,7 +66,7 @@ def test_manual_refresh_shows_loader_immediately_then_refreshes_summary_cache_fi
     assert "Atualizando o cache do Resumo" in manual
     assert "em segundo plano" in manual
 
-    refresh = block_after(HTML, "async function refresh(){", "\\n\\n\\nfunction categoryKeyFromName")
+    refresh = block_after(HTML, "async function refresh(){", "function categoryKeyFromName")
     assert refresh.index("api('/api/dashboard'") < refresh.index("render();")
     assert "if(!refreshAgainShowWait)hideDashboardDataWait();" in refresh
     assert refresh.index("hideDashboardDataWait();") < refresh.index("refreshDashboardInBackground(false)")
@@ -76,6 +76,6 @@ def test_manual_refresh_shows_loader_immediately_then_refreshes_summary_cache_fi
     background = block_after(
         HTML,
         "async function refreshDashboardInBackground(showWait=true){",
-        "\\nfunction showChartEmptyState",
+        "function showChartEmptyState",
     )
     assert "api('/api/dashboard?full=1'" in background
