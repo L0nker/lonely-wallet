@@ -168,10 +168,9 @@ def test_browser_keeps_summary_updated_from_the_persistent_snapshot_without_a_ma
     assert "await detectDashboardBoot();" in initializer
     assert "api('/api/dashboard'" in initializer
     assert "cached.cache_info?.cached" in initializer
-    assert "if(!loadedPersistedSnapshot)await refresh();" in initializer
+    assert initializer.count("if(!loadedPersistedSnapshot)await refresh();") == 1
+    assert initializer.count("await refresh();") == 1
     assert "startDashboardSnapshotPolling();" in initializer
-    assert "if(!loadedPersistedSnapshot)await refresh();" in initializer
-    assert "\\n await refresh();\\n" not in initializer
 
 
 
