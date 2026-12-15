@@ -3,6 +3,7 @@ import unittest
 from app.stock_data import (
     finite_number,
     normalize_stock_date,
+    normalize_stock_timestamp,
     normalize_stock_dividends,
     normalize_stock_history,
     normalize_stock_payload,
@@ -126,6 +127,13 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertEqual(normalize_stock_date("2026-11-28T03:00:00.000Z"), "2026-11-28")
         self.assertEqual(normalize_stock_date("2026-11-28"), "2026-11-28")
         self.assertTrue(normalize_stock_date(1793404800).startswith("2026-"))
+
+
+    def test_quote_timestamp_keeps_intraday_time_while_candle_dates_remain_date_only(self):
+        value = normalize_stock_timestamp(1793404800)
+        self.assertRegex(value, r"^2026-\\d{2}-\\d{2}T")
+        self.assertTrue(normalize_stock_timestamp("2026-11-28").startswith("2026-11-28"))
+        self.assertIn("T12:34:56", normalize_stock_timestamp("2026-11-28T12:34:56Z"))
 
     def test_invalid_or_empty_payload_is_safe(self):
         normalized = normalize_stock_payload({})
