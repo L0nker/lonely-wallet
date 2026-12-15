@@ -8842,6 +8842,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
         tickers.update(str(row[0]).upper() for row in db().execute(
             'SELECT ticker FROM saldos_importados WHERE data_base=?', (base_date,)
         ).fetchall())
+    refreshed_quotes = {}
     if force_refresh_quotes and tickers:
         quote_types = {}
         for row in db().execute("SELECT ticker,tipo FROM operacoes WHERE status='executada' ORDER BY id").fetchall():
@@ -8856,15 +8857,14 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
             quote_types[str(row['ticker']).upper()] = str(row['asset_type'] or '').strip().lower()
         market_tickers = [ticker for ticker in sorted(tickers) if quote_types.get(ticker) != 'renda_fixa']
         if market_tickers:
-            # Atualiza um ativo por vez. Além de limitar o uso de CPU/memória,
-            # a trava EXTERNAL_HTTP_REQUEST_LOCK serializa as chamadas entre
-            # todos os provedores e workers em segundo plano.
+            # Atualiza um ativo por vez. Reaproveita cada resposta no payload
+            # para evitar uma segunda chamada ao mesmo provedor na montagem.
             for ticker in market_tickers:
                 try:
-                    _cotacao_worker(ticker, True)
+                    refreshed_quotes[ticker] = _cotacao_worker(ticker, True)
                 except Exception:
                     # cotacao() preserva a última cotação válida quando uma fonte falha.
-                    continue
+                    refreshed_quotes[ticker] = cotacao_cacheada(ticker)
     itens=[]; invested=actual=received=0.0
     receipt_totals = received_proventos_by_ticker(tickers)
     for ticker in sorted(tickers):
@@ -8891,7 +8891,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False):
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
         kind = (pluggy_position['asset_type'] if pluggy_position else None) or (imported.get('tipo') if imported else None) or (op_kind['tipo'] if op_kind else 'outros')
         # Renda fixa usa o indexador e a data de cada aplicação, não cotação de bolsa.
-        quote = {} if kind == 'renda_fixa' else (cotacao_cacheada(ticker) if use_cached_quotes else cotacao(ticker, force_refresh=force_refresh_quotes))
+        quote = {} if kind == 'renda_fixa' else (refreshed_quotes.get(ticker) or cotacao_cacheada(ticker) if force_refresh_quotes else (cotacao_cacheada(ticker) if use_cached_quotes else cotacao(ticker)))
         observed_price = _first_positive_price(
             quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
         )
@@ -14131,10 +14131,11 @@ def favorite_asset_quotes():
                        has_more=False, next_offset=offset,
                        requested_at=datetime.now(TZ).isoformat(timespec='seconds'))
     try:
-        with ThreadPoolExecutor(max_workers=min(2, len(rows))) as executor:
-            results = list(_map_with_wallet_context(
-                executor, lambda row: _favorite_asset_quote_worker(row, force_refresh=force_refresh), rows
-            ))
+        # Lote executado em sequência: um favorito consulta fontes externas por vez.
+        results = [
+            _favorite_asset_quote_worker(row, force_refresh=force_refresh)
+            for row in rows
+        ]
     except Exception as exc:
         app.logger.exception('Falha ao atualizar lote de cotações da lista de favoritos.')
         return jsonify(ok=False, erro='Não foi possível consultar este lote de favoritos: '
