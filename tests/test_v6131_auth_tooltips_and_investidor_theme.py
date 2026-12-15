@@ -32,21 +32,11 @@ class AuthTooltipsAndInvestorThemeTests(unittest.TestCase):
         self.assertIn("var(--red)", AUTH)
         self.assertIn("aria-describedby", AUTH)
 
-    def test_investidor10_shortcut_has_no_native_title_tooltip(self):
-        match = re.search(r'<a class="investidor10-link"[^>]*>', INDEX)
-        self.assertIsNotNone(match)
-        self.assertNotRegex(match.group(0), r'\btitle\s*=')
-        self.assertIn('href="https://investidor10.com.br/"', match.group(0))
-        self.assertIn('target="_blank"', match.group(0))
-
-    def test_investidor10_shortcut_matches_wallet_picker_in_light_theme(self):
-        self.assertIn("body.light-theme .investidor10-link", INDEX)
-        self.assertIn("html.light-theme .investidor10-link", INDEX)
-        rule = INDEX[INDEX.index("body.light-theme .investidor10-link,html.light-theme .investidor10-link"):]
-        rule = rule[:rule.index("</style>")]
-        self.assertIn("background:var(--panel)!important", rule)
-        self.assertIn("border-color:var(--line)!important", rule)
-        self.assertIn("color:var(--text)!important", rule)
+    def test_investidor10_header_shortcut_is_removed(self):
+        brand = INDEX[INDEX.index('<div class="brand">'):INDEX.index('id="topActions"', INDEX.index('<div class="brand">'))]
+        self.assertNotIn('class="investidor10-link"', brand)
+        self.assertIn('id="walletPicker"', brand)
+        self.assertIn('mobileAddOperationButton', brand)
 
     def test_release_metadata_is_consistent(self):
         self.assertTrue(VERSION)
