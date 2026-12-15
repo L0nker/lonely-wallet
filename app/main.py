@@ -8850,19 +8850,16 @@ def _cotacao_worker(symbol, force_refresh=False):
 
 
 def _prefetch_quotes_parallel(tickers):
-    """Consulta cotações em paralelo; o cliente brapi serializa o tráfego no limite gratuito."""
+    """Aquece o cache de cotações em sequência, respeitando o intervalo da brapi."""
     symbols = sorted({str(t or '').strip().upper() for t in tickers if str(t or '').strip()})
     now = time.time()
     pending = [s for s in symbols if s not in CACHE or now - CACHE[s][0] >= CACHE_TTL]
-    if not pending:
-        return
-    with ThreadPoolExecutor(max_workers=min(8, len(pending))) as pool:
-        futures = [pool.submit(contextvars.copy_context().run, _cotacao_worker, symbol) for symbol in pending]
-        for future in as_completed(futures):
-            try:
-                future.result()
-            except Exception:
-                pass
+    for symbol in pending:
+        try:
+            _cotacao_worker(symbol)
+        except Exception:
+            # Uma falha individual não impede o cache dos próximos ativos.
+            continue
 
 
 @app.route('/api/carteira')
@@ -14547,28 +14544,25 @@ def _fii_detail(symbol, period):
     module_status = {}
     stale = False
     if advanced_allowed:
-        with ThreadPoolExecutor(max_workers=6) as executor:
-            futures = {
-                _submit_with_wallet_context(executor, _variable_market_response, 'brapi', url, params, headers, 16, ttl, stale_ttl): key
-                for key, (url, params, ttl, stale_ttl) in requests_to_make.items()
+        # Cada módulo usa a mesma fila HTTP e o mesmo intervalo persistente da brapi.
+        for key, (url, params, ttl, stale_ttl) in requests_to_make.items():
+            try:
+                payload, is_stale, error = _variable_market_response(
+                    'brapi', url, params, headers, 16, ttl, stale_ttl
+                )
+            except Exception as exc:
+                payload, is_stale, error = {}, False, safe_error_text(exc, 140)
+            results[key] = payload if isinstance(payload, dict) else {}
+            stale = stale or is_stale
+            module_status[key] = {
+                'available': bool(payload), 'stale': bool(is_stale), 'error': error or '',
+                'source': 'brapi',
             }
-            for future in as_completed(futures):
-                key = futures[future]
-                try:
-                    payload, is_stale, error = future.result()
-                except Exception as exc:
-                    payload, is_stale, error = {}, False, safe_error_text(exc, 140)
-                results[key] = payload if isinstance(payload, dict) else {}
-                stale = stale or is_stale
-                module_status[key] = {
-                    'available': bool(payload), 'stale': bool(is_stale), 'error': error or '',
-                    'source': 'brapi',
-                }
-                if error:
-                    if error in ('HTTP 401', 'HTTP 403'):
-                        warnings.append(f'O módulo {key} não foi liberado pela credencial/plano brapi (HTTP {error.split()[-1]}).')
-                    else:
-                        warnings.append(f'Não foi possível consultar o módulo {key}: {error}.')
+            if error:
+                if error in ('HTTP 401', 'HTTP 403'):
+                    warnings.append(f'O módulo {key} não foi liberado pela credencial/plano brapi (HTTP {error.split()[-1]}).')
+                else:
+                    warnings.append(f'Não foi possível consultar o módulo {key}: {error}.')
 
         # Se um token configurado não tiver permissão FII Pro, tenta a rota
         # pública sem autenticação para os dois FIIs que a brapi documenta como
@@ -15002,14 +14996,18 @@ def _brapi_v2_stock_modules(symbol, include_statements=True):
             headers=headers, timeout=16,
             cache_ttl=12 * 3600, stale_ttl=30 * 86400)
         return key, payload, stale, error
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        for key, payload, stale, error in _map_with_wallet_context(executor, fetch, specifications.items()):
-            data = _brapi_v2_result_data(payload or {}, symbol)
-            raw[key] = payload if isinstance(payload, dict) else {}
-            results[key] = data
-            statuses[key] = {
-                'available': bool(data), 'stale': bool(stale), 'error': error or '', 'source': 'brapi v2'
-            }
+    for item in specifications.items():
+        key = item[0]
+        try:
+            _key, payload, stale, error = fetch(item)
+        except Exception as exc:
+            payload, stale, error = {}, False, safe_error_text(exc, 140)
+        data = _brapi_v2_result_data(payload or {}, symbol)
+        raw[key] = payload if isinstance(payload, dict) else {}
+        results[key] = data
+        statuses[key] = {
+            'available': bool(data), 'stale': bool(stale), 'error': error or '', 'source': 'brapi v2'
+        }
     profile = results.pop('profile', {})
     statistics = results.pop('statistics', {})
     financial = results.pop('financial', {})
@@ -15081,16 +15079,20 @@ def _yahoo_quote_summary(symbol):
 
         responses, raw, status = {}, {}, {}
         stale_any = False
-        with ThreadPoolExecutor(max_workers=6) as executor:
-            for key, result, payload, is_stale, error in _map_with_wallet_context(executor, request_group, specifications.items()):
-                responses[key] = result if isinstance(result, dict) else {}
-                raw[key] = payload if isinstance(payload, dict) else {}
-                status[key] = {
-                    'available': bool(result), 'stale': bool(is_stale),
-                    'error': error or '', 'source': 'Yahoo Finance · quoteSummary',
-                    'modules': specifications[key],
-                }
-                stale_any = stale_any or bool(is_stale)
+        for item in specifications.items():
+            key = item[0]
+            try:
+                _key, result, payload, is_stale, error = request_group(item)
+            except Exception as exc:
+                result, payload, is_stale, error = {}, {}, False, safe_error_text(exc, 140)
+            responses[key] = result if isinstance(result, dict) else {}
+            raw[key] = payload if isinstance(payload, dict) else {}
+            status[key] = {
+                'available': bool(result), 'stale': bool(is_stale),
+                'error': error or '', 'source': 'Yahoo Finance · quoteSummary',
+                'modules': specifications[key],
+            }
+            stale_any = stale_any or bool(is_stale)
 
         profile = _merge_missing_market_fields(
             responses.get('profile', {}).get('assetProfile') or {},
@@ -15167,30 +15169,25 @@ def _stock_market_detail(tipo, symbol, period):
         ('financial', 'financialData'),
     ]
     if tipo != 'acao':
-        with ThreadPoolExecutor(max_workers=3) as executor:
-            future_map = {
-                _submit_with_wallet_context(executor, _variable_market_response, 'brapi', endpoint,
-                                            {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400): (key, module_name)
-                for key, module_name in v1_specs
-            }
-            for future in as_completed(future_map):
-                key, module_name = future_map[future]
-                try:
-                    module_payload, module_stale, module_error = future.result()
-                except Exception as exc:
-                    module_payload, module_stale, module_error = {}, False, safe_error_text(exc, 140)
-                module_data = normalize_stock_payload(module_payload or {})
-                target = {'profile': module_data.get('profile'), 'statistics': module_data.get('statistics'),
-                          'financial': module_data.get('financial')}[key]
-                if key == 'profile':
-                    profile = _merge_missing_market_fields(profile, target or {})
-                elif key == 'statistics':
-                    statistics = _merge_missing_market_fields(statistics, target or {})
-                else:
-                    financial = _merge_missing_market_fields(financial, target or {})
-                module_raw[key] = module_payload if isinstance(module_payload, dict) else {}
-                module_status[key] = {'available': bool(target), 'stale': bool(module_stale),
-                                      'error': module_error or '', 'source': 'brapi v1'}
+        for key, module_name in v1_specs:
+            try:
+                module_payload, module_stale, module_error = _variable_market_response(
+                    'brapi', endpoint, {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400
+                )
+            except Exception as exc:
+                module_payload, module_stale, module_error = {}, False, safe_error_text(exc, 140)
+            module_data = normalize_stock_payload(module_payload or {})
+            target = {'profile': module_data.get('profile'), 'statistics': module_data.get('statistics'),
+                      'financial': module_data.get('financial')}[key]
+            if key == 'profile':
+                profile = _merge_missing_market_fields(profile, target or {})
+            elif key == 'statistics':
+                statistics = _merge_missing_market_fields(statistics, target or {})
+            else:
+                financial = _merge_missing_market_fields(financial, target or {})
+            module_raw[key] = module_payload if isinstance(module_payload, dict) else {}
+            module_status[key] = {'available': bool(target), 'stale': bool(module_stale),
+                                  'error': module_error or '', 'source': 'brapi v1'}
     else:
         # Ações: os endpoints v2 retornam cada família de dados isoladamente.
         v2_profile, v2_statistics, v2_financial, v2_statements, v2_status, v2_raw = _brapi_v2_stock_modules(symbol, True)
@@ -15205,31 +15202,26 @@ def _stock_market_detail(tipo, symbol, period):
         fallback_specs = [('profile', 'summaryProfile'), ('statistics', 'defaultKeyStatistics'), ('financial', 'financialData')]
         missing = [item for item in fallback_specs if not {'profile': profile, 'statistics': statistics, 'financial': financial}[item[0]]]
         if missing:
-            with ThreadPoolExecutor(max_workers=3) as executor:
-                future_map = {
-                    _submit_with_wallet_context(executor, _variable_market_response, 'brapi', endpoint,
-                                                {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400): (key, module_name)
-                    for key, module_name in missing
-                }
-                for future in as_completed(future_map):
-                    key, _module_name = future_map[future]
-                    try:
-                        module_payload, module_stale, module_error = future.result()
-                    except Exception as exc:
-                        module_payload, module_stale, module_error = {}, False, safe_error_text(exc, 140)
-                    module_data = normalize_stock_payload(module_payload or {})
-                    target = {'profile': module_data.get('profile'), 'statistics': module_data.get('statistics'),
-                              'financial': module_data.get('financial')}[key]
-                    if key == 'profile':
-                        profile = _merge_missing_market_fields(profile, target or {})
-                    elif key == 'statistics':
-                        statistics = _merge_missing_market_fields(statistics, target or {})
-                    else:
-                        financial = _merge_missing_market_fields(financial, target or {})
-                    module_raw[key + '_v1_fallback'] = module_payload if isinstance(module_payload, dict) else {}
-                    module_status[key + '_v1_fallback'] = {'available': bool(target), 'stale': bool(module_stale),
-                                                           'error': module_error or '', 'source': 'brapi v1'}
-                    stale = stale or module_stale
+            for key, module_name in missing:
+                try:
+                    module_payload, module_stale, module_error = _variable_market_response(
+                        'brapi', endpoint, {'modules': module_name}, headers, 14, 12 * 3600, 30 * 86400
+                    )
+                except Exception as exc:
+                    module_payload, module_stale, module_error = {}, False, safe_error_text(exc, 140)
+                module_data = normalize_stock_payload(module_payload or {})
+                target = {'profile': module_data.get('profile'), 'statistics': module_data.get('statistics'),
+                          'financial': module_data.get('financial')}[key]
+                if key == 'profile':
+                    profile = _merge_missing_market_fields(profile, target or {})
+                elif key == 'statistics':
+                    statistics = _merge_missing_market_fields(statistics, target or {})
+                else:
+                    financial = _merge_missing_market_fields(financial, target or {})
+                module_raw[key + '_v1_fallback'] = module_payload if isinstance(module_payload, dict) else {}
+                module_status[key + '_v1_fallback'] = {'available': bool(target), 'stale': bool(module_stale),
+                                                       'error': module_error or '', 'source': 'brapi v1'}
+                stale = stale or module_stale
 
     # Para ações, tenta também a API v1 de demonstrativos de forma independente
     # por família. Não permite que um demonstrativo bloqueado apague os outros.
@@ -15240,25 +15232,20 @@ def _stock_market_detail(tipo, symbol, period):
             'cashflowHistory': 'cashflowHistory',
             'valueAddedHistory': 'valueAddedHistory',
         }
-        with ThreadPoolExecutor(max_workers=4) as executor:
-            futures = {
-                _submit_with_wallet_context(executor, _variable_market_response, 'brapi', endpoint,
-                                            {'modules': module_name}, headers, 16, 12 * 3600, 30 * 86400): key
-                for key, module_name in statement_modules.items()
-            }
-            for future in as_completed(futures):
-                key = futures[future]
-                try:
-                    statement_payload, statement_stale, statement_error = future.result()
-                except Exception as exc:
-                    statement_payload, statement_stale, statement_error = {}, False, safe_error_text(exc, 140)
-                statement_data = normalize_stock_payload(statement_payload or {}).get('statements') or {}
-                if statement_data:
-                    statements = _merge_missing_market_fields(statements, statement_data)
-                module_raw['statement_' + key] = statement_payload if isinstance(statement_payload, dict) else {}
-                module_status[key] = {'available': bool(statement_data), 'stale': bool(statement_stale),
-                                      'error': statement_error or '', 'source': 'brapi v1'}
-                stale = stale or statement_stale
+        for key, module_name in statement_modules.items():
+            try:
+                statement_payload, statement_stale, statement_error = _variable_market_response(
+                    'brapi', endpoint, {'modules': module_name}, headers, 16, 12 * 3600, 30 * 86400
+                )
+            except Exception as exc:
+                statement_payload, statement_stale, statement_error = {}, False, safe_error_text(exc, 140)
+            statement_data = normalize_stock_payload(statement_payload or {}).get('statements') or {}
+            if statement_data:
+                statements = _merge_missing_market_fields(statements, statement_data)
+            module_raw['statement_' + key] = statement_payload if isinstance(statement_payload, dict) else {}
+            module_status[key] = {'available': bool(statement_data), 'stale': bool(statement_stale),
+                                  'error': statement_error or '', 'source': 'brapi v1'}
+            stale = stale or statement_stale
 
     # Complemento Yahoo quoteSummary: acrescenta perfil, indicadores e finanças
     # ausentes para ativos B3 e também para Stocks/REITs, sem substituir a brapi.
