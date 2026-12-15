@@ -57,7 +57,7 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertIn(f'version: "{version}"', COMPOSE)
         self.assertIn(f'v={version}', COMPOSE)
         self.assertNotIn('Destaques da versão', README)
-        self.assertIn('Atalho Investidor10', README)
+        self.assertNotIn('Atalho Investidor10', README)
         self.assertNotIn('### 7. Consulta de ativos', README)
 
 
