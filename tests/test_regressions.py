@@ -1027,7 +1027,7 @@ class RegressionTests(unittest.TestCase):
              patch.object(wallet, '_refine_pluggy_asset_type', return_value='acao'), \
              patch.object(wallet, 'cotacao_cacheada', return_value={}):
             con = wallet.db()
-            ticker = 'SYNCSALE4'
+            ticker = 'SYNC4'
             item_id = 'regression-stale-sync-sale'
             con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
             con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
