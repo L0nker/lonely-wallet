@@ -6508,7 +6508,8 @@ def _investidor10_market_quote(ticker):
                 (symbol,)
             ).fetchone()
             tipo = str(position_type['asset_type'] or '').strip().lower() if position_type else None
-        except (sqlite3.Error, KeyError, TypeError):
+        except Exception:
+            # Outside Flask request/app contexts, keep the alternate source optional.
             tipo = None
     tipo_normalized = unicodedata.normalize('NFKD', str(tipo or '').strip().lower())
     tipo_normalized = ''.join(ch for ch in tipo_normalized if not unicodedata.combining(ch))
