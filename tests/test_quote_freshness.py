@@ -27,9 +27,11 @@ def test_quote_age_uses_provider_timestamp_and_enforces_ten_minute_session_windo
     old = (now - timedelta(minutes=11)).isoformat(timespec="seconds")
 
     assert wallet._b3_market_session_open(now)
-    assert wallet._quote_source_age_seconds({"quoteLastUpdated": recent}, now) == 300
-    assert wallet._quote_is_fresh_for_market({"quoteLastUpdated": recent}, now)
-    assert not wallet._quote_is_fresh_for_market({"quoteLastUpdated": old}, now)
+    recent_quote = {"regularMarketPrice": 10.0, "quoteLastUpdated": recent}
+    old_quote = {"regularMarketPrice": 10.0, "quoteLastUpdated": old}
+    assert wallet._quote_source_age_seconds(recent_quote, now) == 300
+    assert wallet._quote_is_fresh_for_market(recent_quote, now)
+    assert not wallet._quote_is_fresh_for_market(old_quote, now)
     assert not wallet._quote_is_fresh_for_market({"quoteLastUpdated": "2026-12-15"}, now)
     assert not wallet._quote_is_fresh_for_market(
         {"quoteLastUpdated": recent, "quoteIsStale": True}, now
