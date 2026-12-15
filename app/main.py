@@ -11537,7 +11537,7 @@ def _benchmark_latest_month(points):
 
 
 
-def _build_benchmarks_snapshot():
+def _build_benchmarks_snapshot(only_code=None):
     """Build benchmark series from official/market providers; never interpolate."""
     today = datetime.now(TZ).date()
     # A página de Rentabilidade precisa disponibilizar o histórico integral de cada
@@ -11548,6 +11548,10 @@ def _build_benchmarks_snapshot():
     end = today
     cache_key = requested_start.isoformat()
     cached = BENCHMARK_CACHE.get(cache_key)
+    single_code = str(only_code or '').strip().upper()
+    allowed_codes = {'CDI', 'IPCA', 'IBOV', 'IFIX', 'SMLL', 'IDIV', 'IVVB11'}
+    if single_code and single_code not in allowed_codes:
+        raise ValueError('Benchmark inválido para atualização sequencial.')
 
     series = {}
     source_map = {}
@@ -11556,53 +11560,55 @@ def _build_benchmarks_snapshot():
     unavailable = []
 
     # CDI/IPCA oficiais do BCB. O IPCA é mensal e só possui competências já divulgadas.
-    try:
-        cdi_data = _benchmark_monthly_bcb('CDI', start, end)
-    except (requests.RequestException, ValueError, TypeError):
-        cdi_data = None
-    if cdi_data:
-        series['CDI'] = cdi_data
-        source_map['CDI'] = 'Banco Central do Brasil · SGS 12'
-        metadata['CDI'] = {'source': source_map['CDI'], 'last_available': _benchmark_latest_month(cdi_data), 'observations': len(cdi_data)}
-    else:
-        unavailable.append('CDI')
+    if single_code in ('', 'CDI'):
+        try:
+            cdi_data = _benchmark_monthly_bcb('CDI', start, end)
+        except (requests.RequestException, ValueError, TypeError):
+            cdi_data = None
+        if cdi_data:
+            series['CDI'] = cdi_data
+            source_map['CDI'] = 'Banco Central do Brasil · SGS 12'
+            metadata['CDI'] = {'source': source_map['CDI'], 'last_available': _benchmark_latest_month(cdi_data), 'observations': len(cdi_data)}
+        else:
+            unavailable.append('CDI')
 
-    try:
-        ipca_bcb = _benchmark_monthly_bcb('IPCA', start, end)
-    except (requests.RequestException, ValueError, TypeError):
-        ipca_bcb = None
-    try:
-        ipca_ibge = _benchmark_monthly_ibge_ipca(start, end)
-    except (requests.RequestException, ValueError, TypeError, KeyError):
-        ipca_ibge = None
-    if ipca_bcb:
-        series['IPCA'] = ipca_bcb
-        source_map['IPCA'] = 'Banco Central do Brasil · SGS 433'
-    elif ipca_ibge:
-        series['IPCA'] = ipca_ibge
-        source_map['IPCA'] = 'IBGE · SIDRA tabela 1737, variável 63'
-    else:
-        unavailable.append('IPCA')
-    if series.get('IPCA'):
-        metadata['IPCA'] = {
-            'source': source_map['IPCA'],
-            'last_available': _benchmark_latest_month(series['IPCA']),
-            'observations': len(series['IPCA']),
-            'note': 'O mês corrente só aparece depois da divulgação oficial do IPCA.'
-        }
-    if ipca_bcb and ipca_ibge:
-        bcb_map = {item['mes']: float(item['valor']) for item in ipca_bcb}
-        ibge_map = {item['mes']: float(item['valor']) for item in ipca_ibge}
-        overlap = sorted(set(bcb_map).intersection(ibge_map))
-        if overlap:
-            last_overlap = overlap[-1]
-            difference = abs(bcb_map[last_overlap] - ibge_map[last_overlap])
-            validation['IPCA'] = {
-                'status': 'conferido' if difference <= 0.02 else 'divergencia',
-                'mes': last_overlap,
-                'diferenca_pontos_percentuais': round(difference, 4),
-                'sources': ['BCB SGS 433', 'IBGE SIDRA 1737/63']
+    if single_code in ('', 'IPCA'):
+        try:
+            ipca_bcb = _benchmark_monthly_bcb('IPCA', start, end)
+        except (requests.RequestException, ValueError, TypeError):
+            ipca_bcb = None
+        try:
+            ipca_ibge = _benchmark_monthly_ibge_ipca(start, end)
+        except (requests.RequestException, ValueError, TypeError, KeyError):
+            ipca_ibge = None
+        if ipca_bcb:
+            series['IPCA'] = ipca_bcb
+            source_map['IPCA'] = 'Banco Central do Brasil · SGS 433'
+        elif ipca_ibge:
+            series['IPCA'] = ipca_ibge
+            source_map['IPCA'] = 'IBGE · SIDRA tabela 1737, variável 63'
+        else:
+            unavailable.append('IPCA')
+        if series.get('IPCA'):
+            metadata['IPCA'] = {
+                'source': source_map['IPCA'],
+                'last_available': _benchmark_latest_month(series['IPCA']),
+                'observations': len(series['IPCA']),
+                'note': 'O mês corrente só aparece depois da divulgação oficial do IPCA.'
             }
+        if ipca_bcb and ipca_ibge:
+            bcb_map = {item['mes']: float(item['valor']) for item in ipca_bcb}
+            ibge_map = {item['mes']: float(item['valor']) for item in ipca_ibge}
+            overlap = sorted(set(bcb_map).intersection(ibge_map))
+            if overlap:
+                last_overlap = overlap[-1]
+                difference = abs(bcb_map[last_overlap] - ibge_map[last_overlap])
+                validation['IPCA'] = {
+                    'status': 'conferido' if difference <= 0.02 else 'divergencia',
+                    'mes': last_overlap,
+                    'diferenca_pontos_percentuais': round(difference, 4),
+                    'sources': ['BCB SGS 433', 'IBGE SIDRA 1737/63']
+                }
 
     dadosb3_token = _get_api_token('dadosb3')
     hg_token = _get_api_token('hgbrasil')
@@ -11623,7 +11629,12 @@ def _build_benchmarks_snapshot():
     }
     hg_symbols = {'IBOV': 'BVSP', 'IFIX': 'IFIX'}
 
-    for code in ('IBOV', 'IFIX', 'SMLL', 'IDIV', 'IVVB11'):
+    market_codes = (
+        ('IBOV', 'IFIX', 'SMLL', 'IDIV', 'IVVB11')
+        if not single_code else
+        ((single_code,) if single_code in ('IBOV', 'IFIX', 'SMLL', 'IDIV', 'IVVB11') else ())
+    )
+    for code in market_codes:
         candidates = []
         sample_candidate = None
 
@@ -11712,6 +11723,19 @@ def _build_benchmarks_snapshot():
     }
     # Se uma fonte falhar em uma atualização, mantenha a última série válida
     # em vez de apagar a série ou substituir seu valor por indisponível.
+    for benchmark_code, benchmark_series in series.items():
+        if benchmark_series:
+            _wallet_snapshot_store(
+                'benchmark-series:' + benchmark_code,
+                {
+                    'code': benchmark_code,
+                    'series': benchmark_series,
+                    'source': source_map.get(benchmark_code) or '',
+                    'meta': metadata.get(benchmark_code) or {},
+                    'updated_at': datetime.now(TZ).isoformat(timespec='seconds'),
+                },
+                source='Série persistente de benchmark · ' + benchmark_code
+            )
     previous = _wallet_snapshot_get('benchmarks:' + cache_key)
     if previous and isinstance(previous.get('payload'), dict):
         prior_payload = previous['payload']
