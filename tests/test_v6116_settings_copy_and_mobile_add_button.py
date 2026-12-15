@@ -28,7 +28,7 @@ def test_mobile_hides_only_duplicate_summary_add_operation_button():
     header = HTML[HTML.index('<header class="top"'):HTML.index('</header>')]
     summary = HTML[HTML.index('<section id="page-resumo"'):HTML.index('<section id="page-proventos"')]
     assert 'onclick="openModal(\'op\')"' in header
-    assert 'onclick="refresh()"' in summary
+    assert 'onclick="refreshManually()"' in summary
 
 
 def test_permissions_and_backend_are_not_changed_by_copy_removal():
