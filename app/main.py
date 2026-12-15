@@ -860,12 +860,26 @@ def _api_cache_record_hit(provider, stale=False):
 
 def _provider_wait_for_gap(provider):
     # Persiste o intervalo entre chamadas para evitar rajadas após reinícios.
-    gap = (
-        BRAPI_REQUEST_GAP_SECONDS if provider == 'brapi'
-        else PLUGGY_REQUEST_GAP_SECONDS if provider == 'pluggy'
-        else 0.35 if provider == 'investidor10'
-        else EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS
-    )
+    if provider == 'brapi':
+        # O sandbox sem token tem limite de 20 chamadas/min por IP.
+        # Com token, a concorrência continua serializada e respeita a cota do plano.
+        try:
+            has_brapi_token = bool(_brapi_token())
+        except Exception:
+            has_brapi_token = False
+        gap = BRAPI_REQUEST_GAP_SECONDS if has_brapi_token else max(4.0, BRAPI_REQUEST_GAP_SECONDS)
+    elif provider == 'pluggy':
+        gap = PLUGGY_REQUEST_GAP_SECONDS
+    elif provider == 'coingecko':
+        # API pública: 5–15 chamadas/min. Demo autenticada: até 100/min.
+        try:
+            has_demo_key = bool(_get_api_token('coingecko'))
+        except Exception:
+            has_demo_key = False
+        gap = 1.0 if has_demo_key else 12.0
+    else:
+        # Inclui o Investidor10 e fontes sem limite público estável conhecido.
+        gap = EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS
     if gap <= 0 and provider not in ('brapi', 'pluggy'):
         return
     connection = None
