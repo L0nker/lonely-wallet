@@ -11803,28 +11803,50 @@ def _build_benchmarks_snapshot(only_code=None):
 @app.route('/api/benchmarks')
 def api_benchmarks():
     # A página nunca dispara uma coleta histórica completa durante a navegação.
-    # O atualizador local renova uma série por ciclo e persiste cada resultado.
+    # A validade é calculada por série, pois o atualizador as renova em rodízio.
     cache_key = '1990-01-01'
+    codes = ['CDI', 'IPCA', 'IBOV', 'IFIX', 'SMLL', 'IDIV', 'IVVB11']
     cached = _wallet_snapshot_get('benchmarks:' + cache_key)
     if cached and isinstance(cached.get('payload'), dict):
-        age = max(0, time.time() - float(cached.get('updated_at') or 0))
         payload = dict(cached['payload'])
+        now = time.time()
+        series_ages = []
+        missing_series = []
+        oldest_updated_at = None
+        for code in codes:
+            series_cache = _wallet_snapshot_get('benchmark-series:' + code)
+            if not series_cache or not isinstance(series_cache.get('payload'), dict):
+                missing_series.append(code)
+                series_ages.append(max(0, now - float(cached.get('updated_at') or 0)))
+                continue
+            updated_at = float(series_cache.get('updated_at') or 0)
+            age = max(0, now - updated_at)
+            series_ages.append(age)
+            if not oldest_updated_at or updated_at < oldest_updated_at:
+                oldest_updated_at = updated_at
+            if age >= BENCHMARK_CACHE_TTL:
+                missing_series.append(code)
+        oldest_age = max(series_ages or [0])
+        stale = bool(missing_series or oldest_age >= BENCHMARK_CACHE_TTL)
         payload['cache_info'] = {
             'persistido': True,
-            'stale': age >= BENCHMARK_CACHE_TTL,
-            'atualizando': age >= BENCHMARK_CACHE_TTL,
-            'updated_at': datetime.fromtimestamp(cached.get('updated_at') or time.time(), TZ).isoformat(timespec='seconds'),
-            'age_seconds': int(age),
+            'stale': stale,
+            'atualizando': stale,
+            'updated_at': datetime.fromtimestamp(
+                oldest_updated_at or cached.get('updated_at') or now, TZ
+            ).isoformat(timespec='seconds'),
+            'age_seconds': int(oldest_age),
+            'series_pendentes': missing_series,
             'atualizacao_automatica': True,
         }
-        BENCHMARK_CACHE[cache_key] = {'time': float(cached.get('updated_at') or time.time()), 'data': payload}
+        BENCHMARK_CACHE[cache_key] = {'time': now - oldest_age, 'data': payload}
         return jsonify(payload)
-    codes = ['CDI', 'IPCA', 'IBOV', 'IFIX', 'SMLL', 'IDIV', 'IVVB11']
     return jsonify(
         series={}, unavailable=codes, source={}, meta={}, validation={},
         start='1990-01-01', end=datetime.now(TZ).date().isoformat(),
         updated_at=None,
-        cache_info={'persistido': False, 'stale': True, 'atualizando': True, 'atualizacao_automatica': True},
+        cache_info={'persistido': False, 'stale': True, 'atualizando': True,
+                    'series_pendentes': codes, 'atualizacao_automatica': True},
     )
 
 def _performance_history_signature(inputs):
