@@ -38,14 +38,66 @@ def test_quote_age_uses_provider_timestamp_and_enforces_ten_minute_session_windo
     )
 
 
-def test_market_quote_cache_is_five_minutes_during_b3_session():
+def test_market_quote_cache_uses_the_refresh_delay_of_the_authenticated_brapi_plan():
     cache_policy = MAIN[
-        MAIN.index("def _brapi_market_cache_ttl():"):
-        MAIN.index("def _brapi_get(", MAIN.index("def _brapi_market_cache_ttl():"))
+        MAIN.index("BRAPI_PLAN_MARKET_DELAYS ="):
+        MAIN.index("def _brapi_get(", MAIN.index("BRAPI_PLAN_MARKET_DELAYS ="))
     ]
-    assert "return 5 * 60" in cache_policy
-    assert "return 30 * 60" not in cache_policy
+    assert "'free': 30 * 60" in cache_policy
+    assert "'startup': 15 * 60" in cache_policy
+    assert "'pro': 5 * 60" in cache_policy
+    assert "'business': 5 * 60" in cache_policy
+    assert "cache_ttl=quote_cache_ttl" in MAIN[
+        MAIN.index("def cotacao(ticker, force_refresh=False):"):
+        MAIN.index("def _investidor10_market_quote(ticker):")
+    ]
     assert "QUOTE_FRESHNESS_MAX_AGE_SECONDS = 10 * 60" in MAIN
+
+
+def test_quote_cache_interval_respects_remaining_monthly_quota_and_portfolio_size():
+    now = datetime(2026, 12, 16, 14, 0, tzinfo=ZoneInfo("America/Sao_Paulo"))
+    window_end = (now + timedelta(days=30)).isoformat()
+    free = wallet._brapi_quote_cache_ttl_for_usage(
+        {"planName": "free", "remainingUsage": 1000,
+         "usageWindow": {"end": window_end}},
+        asset_count=20, now=now, token_configured=True
+    )
+    startup = wallet._brapi_quote_cache_ttl_for_usage(
+        {"planName": "startup", "remainingUsage": 150000,
+         "usageWindow": {"end": window_end}},
+        asset_count=20, now=now, token_configured=True
+    )
+    pro = wallet._brapi_quote_cache_ttl_for_usage(
+        {"planName": "pro", "remainingUsage": 500000,
+         "usageWindow": {"end": window_end}},
+        asset_count=20, now=now, token_configured=True
+    )
+    assert free > startup > pro
+    assert free >= 30 * 60
+    assert startup >= 15 * 60
+    assert pro >= 5 * 60
+
+
+def test_quote_cache_pauses_until_quota_window_reopens_when_no_requests_remain():
+    now = datetime(2026, 12, 16, 14, 0, tzinfo=ZoneInfo("America/Sao_Paulo"))
+    available_at = (now + timedelta(hours=6)).isoformat()
+    ttl = wallet._brapi_quote_cache_ttl_for_usage(
+        {"planName": "free", "remainingUsage": 0,
+         "usageWindow": {"end": (now + timedelta(days=10)).isoformat(),
+                         "availableAt": available_at}},
+        asset_count=15, now=now, token_configured=True
+    )
+    assert ttl >= 6 * 60 * 60
+
+
+def test_public_sandbox_uses_provider_delay_without_assuming_monthly_authenticated_quota():
+    now = datetime(2026, 12, 16, 14, 0, tzinfo=ZoneInfo("America/Sao_Paulo"))
+    ttl = wallet._brapi_quote_cache_ttl_for_usage(
+        {"planName": "free", "remainingUsage": None,
+         "usageWindow": {}},
+        asset_count=20, now=now, token_configured=False
+    )
+    assert ttl == 30 * 60
 
 
 def test_investidor10_is_a_timestamp_unverified_last_resort_not_a_fresh_quote():
