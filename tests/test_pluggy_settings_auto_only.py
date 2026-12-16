@@ -94,3 +94,27 @@ def test_removed_pluggy_connections_are_offered_for_cleanup_only_while_data_rema
     cleaner = HTML[cleaner_start:cleaner_end]
     assert "window.pluggyConnectionsPendingClear||[]" in cleaner
     assert "Não há conexões removidas com dados pendentes de limpeza." in cleaner
+def test_adding_pluggy_item_queues_an_immediate_background_sync():
+    helper_start = MAIN.index("def _start_pluggy_item_sync_after_add(")
+    helper_end = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])", helper_start)
+    helper = MAIN[helper_start:helper_end]
+    assert "threading.Thread(" in helper
+    assert "target=run_sync" in helper
+    assert "PLUGGY_SYNC_LOCK.acquire()" in helper
+    assert "'source': 'connection_added'" in helper
+    assert "_pluggy_sync_impl()" in helper
+    assert "PLUGGY_SYNC_LOCK.release()" in helper
+
+    route_start = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])")
+    route_end = MAIN.index("@app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])", route_start)
+    route = MAIN[route_start:route_end]
+    assert "_start_pluggy_item_sync_after_add(item_id)" in route
+    assert "sync_started=bool(sync_started)" in route
+
+
+def test_pluggy_add_ui_reports_immediate_background_sync():
+    start = HTML.index("async function addPluggyItem(){")
+    end = HTML.index("\nfunction pluggyManagerIsOpen(", start)
+    add_ui = HTML[start:end]
+    assert "const result=await api('/api/pluggy/items'" in add_ui
+    assert "result.sync_started?'Conexão adicionada. Sincronização iniciada em segundo plano.'" in add_ui
