@@ -5214,10 +5214,10 @@ def _pluggy_average_purchase_price(ticker):
 
 
 def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_text):
-    """Converte posições sincronizadas em lançamentos por classe.
+    """Atualiza snapshots de renda variável e fundos negociáveis.
 
-    Renda fixa só entra quando a Pluggy fornece os dados contratuais mínimos.
-    Posições incompletas são ignoradas para não criar um ativo sem indexador/taxa.
+    Títulos individuais classificados como renda_fixa são excluídos mesmo
+    quando a Pluggy informa saldo, indexador e taxa completos.
     """
     if not snapshot_date:
         return 0, 0, 0
@@ -5241,97 +5241,9 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
         principal = float(investment.get('amountOriginal') or investment.get('amountInvested') or balance)
         details = investment.get('details') if isinstance(investment.get('details'), dict) else {}
         if asset_type == 'renda_fixa':
-            if balance <= 0 or principal <= 0:
-                continue
-            indexer = str(
-                investment.get('rateType') or investment.get('indexer') or investment.get('indexerName') or
-                details.get('rateType') or details.get('indexer') or details.get('indexerName') or ''
-            ).strip().upper()
-            indexer_info = str(
-                investment.get('indexerAdditionalInfo') or details.get('indexerAdditionalInfo') or ''
-            ).strip().upper()
-            if not indexer and indexer_info:
-                indexer_tokens = ('IPCA-15', 'IPCA', 'IGP-M', 'IGPM', 'IGP-DI', 'IGPDI',
-                                  'CDI', 'SELIC', 'INPC', 'INCC', 'TR', 'IPC-FIPE',
-                                  'POUPANCA', 'DOLAR', 'EURO')
-                indexer = next((token for token in indexer_tokens if token in indexer_info), '')
-            rate = (
-                investment.get('rate') if investment.get('rate') not in (None, '') else
-                investment.get('percentage') if investment.get('percentage') not in (None, '') else
-                details.get('rate') if details.get('rate') not in (None, '') else
-                details.get('percentage') if details.get('percentage') not in (None, '') else None
-            )
-            fixed_annual_rate = (
-                investment.get('fixedAnnualRate') if investment.get('fixedAnnualRate') not in (None, '') else
-                details.get('fixedAnnualRate')
-            )
-            if not indexer and fixed_annual_rate not in (None, ''):
-                indexer = 'PREFIXADO'
-                rate = fixed_annual_rate
-            elif not indexer and rate not in (None, ''):
-                indexer = 'PREFIXADO'
-            elif indexer and indexer != 'PREFIXADO' and rate in (None, ''):
-                # For indexed products, a missing percentage means 100% of the index.
-                rate = 100.0
-            maturity = _pluggy_date(
-                investment.get('maturityDate') or investment.get('dueDate') or
-                details.get('maturityDate') or details.get('dueDate')
-            )
-            # Sem indexador e taxa não há cálculo confiável de evolução do título.
-            if not indexer or rate in (None, ''):
-                skipped_fixed += 1
-                continue
-            try:
-                rate = float(str(rate).replace(',', '.'))
-                if not math.isfinite(rate) or rate < 0:
-                    raise ValueError('Taxa inválida')
-            except (TypeError, ValueError):
-                skipped_fixed += 1
-                continue
-            symbol = 'RF' + re.sub(r'[^A-Z0-9]', '', investment_id.upper())[:18]
-            quantity, price = 1.0, principal
-            name = str(investment.get('name') or investment.get('subtype') or 'Renda fixa')
-            application_date = _pluggy_date(
-                investment.get('purchaseDate') or investment.get('issueDate') or
-                investment.get('applicationDate') or investment.get('investmentDate') or
-                investment.get('startDate') or investment.get('appliedAt') or
-                details.get('purchaseDate') or details.get('issueDate') or
-                details.get('applicationDate') or details.get('investmentDate') or
-                details.get('startDate') or details.get('appliedAt')
-            )
-            issuer = str(investment.get('issuer') or investment.get('issuerName') or
-                         details.get('issuer') or details.get('issuerName') or '').strip()
-            rate_periodicity = str(
-                investment.get('ratePeriodicity') or details.get('ratePeriodicity') or ''
-            ).strip().upper()
-            rate_suffix = {
-                'ANNUAL': 'a.a.', 'ANUAL': 'a.a.', 'YEARLY': 'a.a.',
-                'MONTHLY': 'a.m.', 'MENSAL': 'a.m.',
-                'SEMIANNUAL': 'a.s.', 'SEMESTRAL': 'a.s.', 'SEMESTERLY': 'a.s.',
-                'DAILY': 'a.d.', 'DIARIA': 'a.d.'
-            }.get(rate_periodicity, 'a.a.' if indexer == 'PREFIXADO' else '')
-            rate_text = (f'{rate:g} {rate_suffix}'.strip() if rate_suffix else f'{rate:g}')
-            if indexer != 'PREFIXADO' and fixed_annual_rate not in (None, ''):
-                spread = float(fixed_annual_rate)
-                if not math.isfinite(spread) or spread < 0:
-                    skipped_fixed += 1
-                    continue
-                # Pluggy's rate/rateType are the index share; fixedAnnualRate
-                # is an additional contractual spread, not a replacement.
-                spread_suffix = rate_suffix or 'a.a.'
-                rate_text = f'{rate:g}% {indexer} + {spread:g} {spread_suffix}'
-            form = 'Híbrido' if indexer_info and '+' in indexer_info else (
-                'Pré-fixado' if indexer == 'PREFIXADO' else
-                'Pós-fixado' if indexer else ''
-            )
-            contract = {'origem': 'Pluggy', 'pluggy_snapshot': origin_tag, 'investment_id': investment_id,
-                        'nome': name, 'emissor': issuer, 'titulo': str(investment.get('subtype') or details.get('subtype') or ''),
-                        'data_aplicacao': application_date, 'indexador': indexer, 'taxa': rate_text,
-                        'forma': form, 'periodicidade_taxa': rate_periodicity,
-                        'vencimento': maturity, 'saldo_atual': balance,
-                        'subtipo': investment.get('subtype') or '',
-                        'isento_imposto': investment.get('taxExempt')}
-            fixed_count += 1
+            # Títulos individuais de renda fixa não são importados para a carteira.
+            # O snapshot anterior desta conexão já foi removido acima.
+            continue
         elif (
             asset_type in ('acao', 'fii', 'etf', 'bdr', 'fundo', 'stocks', 'internacional', 'cripto', 'reit')
             or (asset_type == 'outros' and str(investment.get('type') or '').strip().upper() in ('EQUITY', 'ETF'))
@@ -5591,9 +5503,7 @@ def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, as
     return canonical_id
 
 def _pluggy_import_investment_transaction(item_id, investment, movement, now_text):
-    external_id = str(movement.get('id') or '').strip()
-    if not external_id:
-        return 'sem_id'
+    asset_type = _refine_pluggy_asset_type(investment)
     ticker = _pluggy_ticker(investment)
     trade_date = _pluggy_date(movement.get('tradeDate') or movement.get('date'))
     movement_type = str(movement.get('type') or '').upper()
@@ -5601,6 +5511,22 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     unit_value = abs(float(movement.get('value') or 0))
     amount = abs(float(movement.get('amount') or movement.get('netAmount') or (qty * unit_value)))
     description = str(movement.get('description') or movement_type)
+    if asset_type == 'renda_fixa':
+        external_id=str(movement.get('id') or '').strip()
+        if external_id:
+            prior=db().execute('SELECT import_state FROM pluggy_investment_transactions WHERE transaction_id=?',(external_id,)).fetchone()
+            if not prior:
+                db().execute(
+                    """INSERT INTO pluggy_investment_transactions
+                       (transaction_id,item_id,investment_id,ticker,transaction_date,description,movement_type,
+                        quantity,unit_value,amount,import_state,imported_operation_id,raw_json,updated_at)
+                       VALUES(?,?,?,?,?,?,?,?,?,?, 'fixed_income_ignored',NULL,?,?)
+                       ON CONFLICT(transaction_id) DO NOTHING""",
+                    (external_id,item_id,str(investment.get('id') or ''),ticker,trade_date,description,
+                     movement_type,qty,unit_value,amount,json.dumps(movement,ensure_ascii=False),now_text)
+                )
+        return 'fixed_income_ignored'
+
     state = 'imported_only'
     imported_operation_id = None
 
@@ -5756,6 +5682,66 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
 
 
 
+
+def _pluggy_clear_fixed_income_imports(item_id, investments, now_text):
+    """Remove imports antigos de renda fixa criados pela Pluggy, preservando manuais/B3."""
+    fixed_ids=set()
+    for investment in investments or []:
+        investment_id=str(investment.get('id') or '').strip()
+        if investment_id and _refine_pluggy_asset_type(investment)=='renda_fixa':
+            fixed_ids.add(investment_id)
+    for row in db().execute(
+        'SELECT investment_id,raw_json FROM pluggy_investments WHERE item_id=?',(str(item_id),)
+    ).fetchall():
+        investment_id=str(row['investment_id'] or '').strip()
+        try: investment=json.loads(row['raw_json'] or '{}')
+        except (TypeError,ValueError): investment={}
+        if investment_id and isinstance(investment,dict) and _refine_pluggy_asset_type(investment)=='renda_fixa':
+            fixed_ids.add(investment_id)
+    if not fixed_ids:
+        return {'operations':0,'dividends':0,'transactions':0}
+    marks=','.join('?' for _ in fixed_ids)
+    rows=db().execute(
+        'SELECT transaction_id,imported_operation_id,import_state FROM pluggy_investment_transactions '
+        'WHERE item_id=? AND investment_id IN ('+marks+')',
+        [str(item_id),*sorted(fixed_ids)]
+    ).fetchall()
+    removed_operations=removed_dividends=0
+    for row in rows:
+        external_id=str(row['transaction_id'] or '')
+        operation_id=row['imported_operation_id']
+        if operation_id:
+            operation=db().execute('SELECT id,detalhes FROM operacoes WHERE id=?',(int(operation_id),)).fetchone()
+            if operation:
+                try: details=json.loads(operation['detalhes'] or '{}')
+                except (TypeError,ValueError): details={}
+                if (isinstance(details,dict) and details.get('origem')=='Pluggy'
+                        and str(details.get('item_id') or '')==str(item_id)
+                        and str(details.get('pluggy_transaction_id') or '')==external_id):
+                    removed_operations+=db().execute('DELETE FROM operacoes WHERE id=?',(int(operation_id),)).rowcount
+        event=db().execute(
+            "SELECT target_id FROM pluggy_imported_events WHERE external_id=? AND event_type='provento'",
+            (external_id,)
+        ).fetchone()
+        if event:
+            target_id=event['target_id']
+            if row['import_state']=='imported_provento' and target_id is not None:
+                other_links=db().execute(
+                    "SELECT COUNT(*) FROM pluggy_imported_events WHERE event_type='provento' AND target_id=? AND external_id<>?",
+                    (int(target_id),external_id)
+                ).fetchone()[0]
+                if int(other_links or 0)==0:
+                    removed_dividends+=db().execute('DELETE FROM proventos WHERE id=?',(int(target_id),)).rowcount
+            # Conciliação com provento manual/B3 perde só o vínculo Pluggy.
+            db().execute("DELETE FROM pluggy_imported_events WHERE external_id=? AND event_type='provento'",(external_id,))
+        db().execute(
+            "UPDATE pluggy_investment_transactions SET import_state='fixed_income_ignored',"
+            "imported_operation_id=NULL,updated_at=? WHERE transaction_id=?",
+            (str(now_text or datetime.now(TZ).isoformat(timespec='seconds')),external_id)
+        )
+    return {'operations':removed_operations,'dividends':removed_dividends,'transactions':len(rows)}
+
+
 @app.route('/api/pluggy/state', methods=['GET'])
 def pluggy_state():
     items = db().execute(
@@ -5802,6 +5788,7 @@ def _start_pluggy_item_sync_after_add(item_id):
     def run_sync():
         context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
         try:
+            _pluggy_set_connection_progress(item_id,12,'Na fila para sincronização')
             with app.app_context():
                 # Serialize with the local scheduler and other Pluggy sync requests.
                 # Waiting here queues this Item without starting concurrent API work.
@@ -5815,6 +5802,7 @@ def _start_pluggy_item_sync_after_add(item_id):
                         (str(item_id),)
                     ).fetchone()
                     if not current or int(current['active'] or 0) != 1:
+                        _pluggy_set_connection_progress(item_id,12,'Conexão não está ativa',status='failed',error='A conexão foi removida antes da sincronização.')
                         app.logger.info(
                             'Sincronização imediata Pluggy ignorada: Item removido antes do início.'
                         )
@@ -5823,10 +5811,12 @@ def _start_pluggy_item_sync_after_add(item_id):
                     # added, do not perform the same synchronization a second time.
                     last_attempt = str(current['last_attempt_at'] or '')
                     if last_attempt and last_attempt[:19] >= queued_at[:19]:
+                        _pluggy_set_connection_progress(item_id,100,'A sincronização já havia sido iniciada',status='completed')
                         app.logger.info(
                             'Sincronização imediata Pluggy dispensada: o Item já teve uma tentativa recente.'
                         )
                         return
+                    _pluggy_set_connection_progress(item_id,15,'Consultando a instituição')
                     with app.test_request_context(
                         '/api/pluggy/sync', method='POST',
                         json={'item_id': str(item_id), 'source': 'connection_added'}
@@ -5837,11 +5827,14 @@ def _start_pluggy_item_sync_after_add(item_id):
                     response_data = response.get_json(silent=True) if hasattr(response, 'get_json') else {}
                     if status_code >= 400 or (isinstance(response_data, dict) and response_data.get('ok') is False):
                         message = (response_data or {}).get('erro') or (response_data or {}).get('error') or f'HTTP {status_code}'
+                        current=_pluggy_get_connection_progress(item_id)
+                        _pluggy_set_connection_progress(item_id,current.get('progress',15),'Falha na sincronização',status='failed',error=safe_error_text(message,180))
                         app.logger.warning(
                             'Sincronização imediata Pluggy não concluída para o Item recém-adicionado: %s',
                             safe_error_text(message, 160)
                         )
                     else:
+                        _pluggy_set_connection_progress(item_id,100,'Conexão sincronizada',status='completed')
                         summary = (response_data or {}).get('summary') or {}
                         app.logger.info(
                             'Sincronização imediata Pluggy concluída para o Item recém-adicionado: %s investimento(s), %s movimentação(ões).',
@@ -5850,7 +5843,9 @@ def _start_pluggy_item_sync_after_add(item_id):
                         )
                 finally:
                     PLUGGY_SYNC_LOCK.release()
-        except Exception:
+        except Exception as exc:
+            current=_pluggy_get_connection_progress(item_id)
+            _pluggy_set_connection_progress(item_id,current.get('progress',15),'Falha na sincronização',status='failed',error=safe_error_text(exc,180))
             app.logger.exception('Falha inesperada ao iniciar a sincronização imediata do Item Pluggy recém-adicionado.')
         finally:
             ACTIVE_WALLET_CONTEXT.reset(context_token)
@@ -5871,8 +5866,10 @@ def pluggy_add_item():
     label = str(payload.get('label') or '').strip()[:100]
     if not re.fullmatch(r'[0-9a-fA-F-]{20,50}', item_id):
         return json_error('Informe um itemId válido copiado do Dashboard da Pluggy.')
+    _pluggy_set_connection_progress(item_id,3,'Validando itemId',reset=True)
     try:
         item = _pluggy_request('GET', '/items/' + item_id)
+        _pluggy_set_connection_progress(item_id,8,'Conexão validada')
         connector = item.get('connector') or {}
         connector_name = str(connector.get('name') or item.get('connectorName') or 'MeuPluggy')
         status = str(item.get('status') or 'UNKNOWN')
@@ -5895,11 +5892,14 @@ def pluggy_add_item():
         if was_disconnected:
             db().execute('DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,))
         db().commit()
+        _pluggy_set_connection_progress(item_id,10,'Conexão cadastrada')
         try:
             sync_started = _start_pluggy_item_sync_after_add(item_id)
         except Exception:
             sync_started = False
             app.logger.exception('Não foi possível enfileirar a sincronização imediata da conexão Pluggy recém-adicionada.')
+        if not sync_started:
+            _pluggy_set_connection_progress(item_id,100,'Conexão cadastrada. A sincronização automática fará uma nova tentativa.',status='completed')
         return jsonify(
             ok=True,
             item={'item_id':item_id,'label':label or connector_name,'connector_name':connector_name,'status':status},
@@ -5911,9 +5911,15 @@ def pluggy_add_item():
         detail = ''
         try: detail = (exc.response.json() or {}).get('message') or (exc.response.json() or {}).get('code') or ''
         except Exception: pass
-        return json_error('Não foi possível validar o itemId na Pluggy. HTTP %s %s' % (code, safe_error_text(detail, 100)), 400)
+        message='Não foi possível validar o itemId na Pluggy. HTTP %s %s' % (code,safe_error_text(detail,100))
+        current=_pluggy_get_connection_progress(item_id)
+        _pluggy_set_connection_progress(item_id,current.get('progress',3),'Falha ao validar conexão',status='failed',error=message)
+        return json_error(message,400)
     except Exception as exc:
-        return json_error('Falha ao validar conexão Pluggy: ' + safe_error_text(exc, 120), 400)
+        message='Falha ao validar conexão Pluggy: '+safe_error_text(exc,120)
+        current=_pluggy_get_connection_progress(item_id)
+        _pluggy_set_connection_progress(item_id,current.get('progress',3),'Falha ao validar conexão',status='failed',error=message)
+        return json_error(message,400)
 
 
 @app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])
@@ -6068,6 +6074,41 @@ def pluggy_remove_item(item_id):
 PLUGGY_SYNC_LOCK = threading.Lock()
 
 
+PLUGGY_CONNECTION_PROGRESS = {}
+PLUGGY_CONNECTION_PROGRESS_LOCK = threading.RLock()
+
+
+def _pluggy_set_connection_progress(item_id, progress, phase, status='running', error='', reset=False):
+    key=(active_scope_key(),str(item_id or ''))
+    now_text=datetime.now(TZ).isoformat(timespec='seconds')
+    try: value=max(0,min(100,int(progress)))
+    except (TypeError,ValueError,OverflowError): value=0
+    with PLUGGY_CONNECTION_PROGRESS_LOCK:
+        previous={} if reset else dict(PLUGGY_CONNECTION_PROGRESS.get(key) or {})
+        if previous and status=='running' and previous.get('status')=='running':
+            value=max(value,int(previous.get('progress') or 0))
+        if status=='completed': value=100
+        record={
+            'item_id':str(item_id or ''),'progress':value,'phase':str(phase or ''),
+            'status':str(status or 'running'),'error':str(error or ''),
+            'started_at':previous.get('started_at') or now_text,'updated_at':now_text
+        }
+        PLUGGY_CONNECTION_PROGRESS[key]=record
+        return dict(record)
+
+
+def _pluggy_get_connection_progress(item_id):
+    key=(active_scope_key(),str(item_id or ''))
+    with PLUGGY_CONNECTION_PROGRESS_LOCK:
+        record=dict(PLUGGY_CONNECTION_PROGRESS.get(key) or {})
+    return record or {'item_id':str(item_id or ''),'progress':0,'phase':'Aguardando início','status':'pending','error':''}
+
+
+@app.route('/api/pluggy/items/<item_id>/progress', methods=['GET'])
+def pluggy_item_progress(item_id):
+    return jsonify(_pluggy_get_connection_progress(item_id))
+
+
 @app.route('/api/pluggy/sync', methods=['POST'])
 def pluggy_sync():
     if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
@@ -6107,6 +6148,9 @@ def _pluggy_finish_failed_run(sync_run_id, error):
 def _pluggy_sync_impl():
     payload = request.get_json(silent=True) or {}
     requested_item_id = str(payload.get('item_id') or '').strip()
+    connection_progress_item_id = requested_item_id if str(payload.get('source') or '') == 'connection_added' else ''
+    if connection_progress_item_id:
+        _pluggy_set_connection_progress(connection_progress_item_id,15,'Iniciando sincronização')
     if requested_item_id:
         all_items = db().execute(
             'SELECT * FROM pluggy_items WHERE active=1 AND item_id=? ORDER BY created_at',
@@ -6137,8 +6181,13 @@ def _pluggy_sync_impl():
         summary['b3_duplicates_reconciled'] = _reconcile_existing_pluggy_b3_duplicates()
         for local_item in items:
             item_id = local_item['item_id']
+            if connection_progress_item_id:
+                _pluggy_set_connection_progress(item_id,20,'Consultando a instituição')
             item = _pluggy_request('GET', '/items/' + item_id)
             investments = _pluggy_results('/investments', {'itemId':item_id})
+            total_investments = len(investments) if isinstance(investments,list) else 0
+            if connection_progress_item_id:
+                _pluggy_set_connection_progress(item_id,25,f'Investimentos encontrados: {total_investments}')
             # Além das tabelas relacionais, preserva a resposta externa completa
             # para auditoria/recuperação após reinício. Respostas vazias nunca
             # substituem uma fotografia válida anterior.
@@ -6162,7 +6211,11 @@ def _pluggy_sync_impl():
                  str(item.get('status') or ''), str(item.get('consentExpiresAt') or ''),
                  now_text, item_id)
             )
-            for investment in investments:
+            for investment_index, investment in enumerate(investments,start=1):
+                if connection_progress_item_id:
+                    current_progress=25+int(55*(investment_index-1)/max(1,total_investments))
+                    _pluggy_set_connection_progress(item_id,current_progress,
+                        f'Importando investimentos ({investment_index}/{total_investments})')
                 investment_id = str(investment.get('id') or '')
                 if not investment_id: continue
                 db().execute(
@@ -6180,7 +6233,8 @@ def _pluggy_sync_impl():
                      str(investment.get('status') or ''),json.dumps(investment,ensure_ascii=False),now_text)
                 )
                 summary['investments'] += 1
-                if _refine_pluggy_asset_type(investment) == 'outros':
+                asset_type = _refine_pluggy_asset_type(investment)
+                if asset_type == 'outros':
                     summary['warnings'].append(
                         'Tipo de investimento não reconhecido pela classificação automática: ' +
                         str(investment.get('name') or investment.get('type') or investment_id)[:90]
@@ -6200,6 +6254,9 @@ def _pluggy_sync_impl():
                 for movement in inv_transactions:
                     summary['investment_transactions'] += 1
                     external_id = str(movement.get('id') or '').strip()
+                    if asset_type == 'renda_fixa':
+                        _pluggy_import_investment_transaction(item_id,investment,movement,now_text)
+                        continue
                     prior = db().execute(
                         'SELECT import_state,imported_operation_id,raw_json FROM pluggy_investment_transactions WHERE transaction_id=?',
                         (external_id,)
@@ -6230,6 +6287,16 @@ def _pluggy_sync_impl():
                     "UPDATE pluggy_sync_runs SET last_investment_id=? WHERE run_id=? AND status='running'",
                     (investment_id, sync_run_id + ':' + str(item_id))
                 )
+                if connection_progress_item_id:
+                    done_progress=25+int(55*investment_index/max(1,total_investments))
+                    _pluggy_set_connection_progress(item_id,done_progress,
+                        f'Investimentos processados ({investment_index}/{total_investments})')
+            fixed_cleanup=_pluggy_clear_fixed_income_imports(item_id,investments,now_text)
+            summary['fixed_income_transactions_ignored']=int(fixed_cleanup.get('transactions') or 0)
+            summary['fixed_income_operations_removed']=int(fixed_cleanup.get('operations') or 0)
+            summary['fixed_income_dividends_removed']=int(fixed_cleanup.get('dividends') or 0)
+            if connection_progress_item_id:
+                _pluggy_set_connection_progress(item_id,86,'Consolidando posições de renda variável')
             pluggy_snapshot_date = snapshot_date_for() or datetime.now(TZ).date().isoformat()
             snapshot_fixed, snapshot_market, skipped_fixed = _pluggy_fixed_income_snapshot_rows(
                 item_id, investments, pluggy_snapshot_date, now_text
@@ -6239,6 +6306,8 @@ def _pluggy_sync_impl():
             summary['fixed_income_skipped_missing_data'] = summary.get('fixed_income_skipped_missing_data', 0) + skipped_fixed
             if skipped_fixed:
                 summary['warnings'].append(f'{skipped_fixed} posição(ões) de renda fixa não importada(s): faltam indexador ou taxa contratual.')
+            if connection_progress_item_id:
+                _pluggy_set_connection_progress(item_id,92,'Salvando dados importados')
             db().execute('UPDATE pluggy_items SET last_synced_at=?,updated_at=? WHERE item_id=?',
                          (now_text,now_text,item_id))
             db().execute(
@@ -6306,6 +6375,8 @@ def _pluggy_sync_impl():
         _pluggy_finish_failed_run(sync_run_id, exc)
         app.logger.exception('Falha durante sincronização Pluggy; os checkpoints concluídos foram preservados e a próxima execução poderá retomar pelos IDs externos já importados.')
         return json_error('Falha na sincronização Pluggy: ' + safe_error_text(exc, 140), 400)
+    if connection_progress_item_id:
+        _pluggy_set_connection_progress(connection_progress_item_id,95,'Atualizando o Resumo')
     # Após confirmar os registros, reconstrói imediatamente o snapshot persistente
     # do Resumo com cotações já armazenadas. A fila sequencial continua responsável
     # por renovar cotações externas, sem deixar a interface presa ao dashboard antigo.
@@ -6326,6 +6397,8 @@ def _pluggy_sync_impl():
         summary['proventos_sync'] = _queue_proventos_sync(force=False, quote_items=current_items, active_items=current_items)
     except Exception as dividend_exc:
         summary['warnings'].append('Não foi possível atualizar proventos após a sincronização: ' + safe_error_text(dividend_exc, 120))
+    if connection_progress_item_id:
+        _pluggy_set_connection_progress(connection_progress_item_id,99,'Finalizando conexão')
     return jsonify(ok=True, summary=summary, synced_at=now_text)
 
 

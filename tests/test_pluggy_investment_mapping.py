@@ -63,61 +63,39 @@ class PluggyInvestmentMappingTests(unittest.TestCase):
         self.assertEqual(helpers["_pluggy_asset_type"](fund), "fundo")
         self.assertEqual(helpers["_pluggy_ticker"](fund), "FND11222333000144")
 
-    def test_official_fixed_income_rate_type_creates_a_portfolio_position(self):
+    def test_official_fixed_income_rate_type_is_not_imported_into_the_portfolio(self):
         con = _connection()
         helpers = _load_pluggy_helpers(con)
         investment = {
-            "id": "cdb-123",
-            "type": "FIXED_INCOME",
-            "subtype": "CDB",
-            "name": "CDB Nubank 100% CDI",
-            "issuer": "Nubank",
-            "quantity": 1,
-            "amountOriginal": 1000,
-            "balance": 1050,
-            "rate": 100,
-            "rateType": "CDI",
+            "id": "cdb-123", "type": "FIXED_INCOME", "subtype": "CDB",
+            "name": "CDB Nubank 100% CDI", "issuer": "Nubank",
+            "quantity": 1, "amountOriginal": 1000, "balance": 1050,
+            "rate": 100, "rateType": "CDI",
             "purchaseDate": "2025-01-20T00:00:00.000Z",
-            "dueDate": "2027-01-20T00:00:00.000Z",
-            "status": "ACTIVE",
+            "dueDate": "2027-01-20T00:00:00.000Z", "status": "ACTIVE",
         }
         counts = helpers["_pluggy_fixed_income_snapshot_rows"](
             "item-123", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
         )
-        self.assertEqual(counts, (1, 0, 0))
-        row = con.execute("SELECT ticker,tipo,detalhes FROM operacoes").fetchone()
-        details = json.loads(row["detalhes"])
-        self.assertEqual(row["tipo"], "renda_fixa")
-        self.assertEqual(details["indexador"], "CDI")
-        self.assertEqual(float(details["taxa"]), 100.0)
-        self.assertEqual(details["data_aplicacao"], "2025-01-20")
-        self.assertEqual(details["nome"], "CDB Nubank 100% CDI")
+        self.assertEqual(counts, (0, 0, 0))
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0], 0)
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM pluggy_position_snapshots").fetchone()[0], 0)
 
-    def test_fixed_annual_rate_without_rate_type_is_treated_as_prefixado(self):
+    def test_fixed_income_prefixed_rate_is_not_imported(self):
         con = _connection()
         helpers = _load_pluggy_helpers(con)
         investment = {
-            "id": "cdb-prefixado",
-            "type": "FIXED_INCOME",
-            "subtype": "CDB",
-            "name": "CDB Prefixado",
-            "quantity": 1,
-            "amountOriginal": 1000,
-            "balance": 1100,
-            "fixedAnnualRate": 12.5,
-            "ratePeriodicity": "ANNUAL",
-            "issueDate": "2025-02-01T00:00:00.000Z",
+            "id": "cdb-prefixado", "type": "FIXED_INCOME", "subtype": "CDB",
+            "name": "CDB Prefixado", "quantity": 1, "amountOriginal": 1000,
+            "balance": 1100, "fixedAnnualRate": 12.5,
+            "ratePeriodicity": "ANNUAL", "issueDate": "2025-02-01T00:00:00.000Z",
             "status": "ACTIVE",
         }
         counts = helpers["_pluggy_fixed_income_snapshot_rows"](
             "item-456", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
         )
-        self.assertEqual(counts, (1, 0, 0))
-        row = con.execute("SELECT detalhes FROM operacoes").fetchone()
-        details = json.loads(row["detalhes"])
-        self.assertEqual(details["indexador"], "PREFIXADO")
-        self.assertEqual(details["taxa"], "12.5 a.a.")
-        self.assertEqual(details["data_aplicacao"], "2025-02-01")
+        self.assertEqual(counts, (0, 0, 0))
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0], 0)
 
     def test_cnpj_mutual_fund_creates_a_position_snapshot(self):
         con = _connection()
@@ -152,32 +130,22 @@ if __name__ == "__main__":
 
 
 
-def test_hybrid_fixed_income_keeps_index_rate_and_fixed_annual_spread():
+def test_hybrid_fixed_income_is_not_imported_even_with_complete_contract_data():
     con = _connection()
     helpers = _load_pluggy_helpers(con)
     investment = {
-        "id": "cdb-hybrid",
-        "type": "FIXED_INCOME",
-        "subtype": "CDB",
-        "name": "CDB 100% CDI + 5%",
-        "quantity": 1,
-        "amountOriginal": 1000,
-        "balance": 1150,
-        "rate": 100,
-        "rateType": "CDI",
-        "fixedAnnualRate": 5,
-        "ratePeriodicity": "ANNUAL",
-        "issueDate": "2025-02-01T00:00:00.000Z",
+        "id": "cdb-hybrid", "type": "FIXED_INCOME", "subtype": "CDB",
+        "name": "CDB 100% CDI + 5%", "quantity": 1, "amountOriginal": 1000,
+        "balance": 1150, "rate": 100, "rateType": "CDI", "fixedAnnualRate": 5,
+        "ratePeriodicity": "ANNUAL", "issueDate": "2025-02-01T00:00:00.000Z",
         "status": "ACTIVE",
     }
     counts = helpers["_pluggy_fixed_income_snapshot_rows"](
         "item-hybrid", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
     )
-    assert counts == (1, 0, 0)
-    row = con.execute("SELECT detalhes FROM operacoes").fetchone()
-    details = json.loads(row["detalhes"])
-    assert details["indexador"] == "CDI"
-    assert details["taxa"] == "100% CDI + 5 a.a."
+    assert counts == (0, 0, 0)
+    assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
+    assert con.execute("SELECT COUNT(*) FROM pluggy_position_snapshots").fetchone()[0] == 0
 
 
 def test_semiannual_rate_periodicity_is_supported():

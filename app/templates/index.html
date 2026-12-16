@@ -8066,6 +8066,10 @@ function renderAPIProviders(){
   <div class="divider" style="margin:14px 0"></div><h4>Adicionar conexão MeuPluggy</h4>
   <div class="mini">No plano pessoal, conecte suas instituições no MeuPluggy e cadastre aqui o itemId de cada conexão.</div>
   <div class="api-credential-fields"><label class="mini">Nome da conexão<input id="pluggyItemLabel" type="text" placeholder="Ex.: Nubank"></label><label class="mini">itemId<input id="pluggyItemId" type="text" placeholder="Cole o itemId copiado do Dashboard"></label></div>
+  <div id="pluggyConnectionProgress" class="pluggy-connection-progress" role="status" aria-live="polite" hidden>
+   <div class="pluggy-connection-progress-meta"><span id="pluggyConnectionProgressLabel">Preparando conexão</span><strong id="pluggyConnectionProgressPercent">0%</strong></div>
+   <div id="pluggyConnectionProgressTrack" class="pluggy-connection-progress-track" role="progressbar" aria-label="Progresso da conexão Pluggy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="pluggyConnectionProgressFill" class="pluggy-connection-progress-fill"></span></div>
+  </div>
   <div class="api-provider-actions"><button class="primary" type="button" onclick="addPluggyItem()">Adicionar conexão</button><a class="ghost pluggy-open-button" href="https://meu.pluggy.ai/" target="_blank" rel="noopener noreferrer">Abrir MeuPluggy ${mobileSafeArrowSvg('up-right')}</a><button id="pluggyManageToggle" class="ghost pluggy-manage-button" type="button" onclick="togglePluggyManager()" aria-expanded="false" aria-controls="pluggyManageModal">Gerenciar API</button></div>
   <div id="pluggyManageModal" class="pluggy-manager-inline" style="display:none">
    <div class="pluggy-manager-dialog" role="region" aria-labelledby="pluggyManagerTitle">
@@ -8134,17 +8138,68 @@ async function loadPluggyState(){
   }
  }catch(error){host.textContent=error.message||'Não foi possível carregar as conexões Pluggy.';}
 }
+function setPluggyConnectionProgress(percent,label,status='running'){
+ const root=document.getElementById('pluggyConnectionProgress');
+ const fill=document.getElementById('pluggyConnectionProgressFill');
+ const track=document.getElementById('pluggyConnectionProgressTrack');
+ const labelNode=document.getElementById('pluggyConnectionProgressLabel');
+ const percentNode=document.getElementById('pluggyConnectionProgressPercent');
+ if(!root||!fill||!track||!labelNode||!percentNode)return;
+ const value=Math.max(0,Math.min(100,Math.round(Number(percent)||0)));
+ root.hidden=false;
+ root.classList.toggle('is-error',status==='failed');
+ fill.style.width=value+'%';
+ fill.dataset.progress=String(value);
+ track.setAttribute('aria-valuenow',String(value));
+ labelNode.textContent=label||'Processando conexão';
+ percentNode.textContent=value+'%';
+}
+async function waitForPluggyConnectionProgress(itemId){
+ const startedAt=Date.now();
+ while(Date.now()-startedAt<15*60*1000){
+  const state=await api('/api/pluggy/items/'+encodeURIComponent(itemId)+'/progress',{skipAutoRefresh:true});
+  setPluggyConnectionProgress(state.progress,state.phase,state.status);
+  if(state.status==='completed')return state;
+  if(state.status==='failed')throw new Error(state.error||state.phase||'A sincronização da conexão falhou.');
+  await new Promise(resolve=>setTimeout(resolve,650));
+ }
+ const label=document.getElementById('pluggyConnectionProgressLabel');
+ if(label)label.textContent='A sincronização continua em segundo plano.';
+ return {status:'running',timed_out:true};
+}
 async function addPluggyItem(){
  const itemId=document.getElementById('pluggyItemId')?.value.trim()||'';
  const label=document.getElementById('pluggyItemLabel')?.value.trim()||'';
  if(!itemId){toast('Cole o itemId copiado do Dashboard Pluggy.');return;}
  if(!await appConfirm('Adicionar conexão MeuPluggy','A conexão será registrada localmente para sincronização de contas e movimentações.','Adicionar conexão'))return;
+ const addButton=Array.from(document.querySelectorAll('#apiPluggyGrid button')).find(button=>button.getAttribute('onclick')==='addPluggyItem()');
+ if(addButton)addButton.disabled=true;
+ setPluggyConnectionProgress(0,'Validando itemId');
  try{
   const result=await api('/api/pluggy/items',{method:'POST',body:JSON.stringify({item_id:itemId,label}),skipAutoRefresh:true});
-  document.getElementById('pluggyItemId').value='';document.getElementById('pluggyItemLabel').value='';
+  document.getElementById('pluggyItemId').value='';
+  document.getElementById('pluggyItemLabel').value='';
+  let progress;
+  if(result.sync_started){
+   progress=await waitForPluggyConnectionProgress(result.item.item_id);
+  }else{
+   setPluggyConnectionProgress(100,'Conexão cadastrada. A sincronização automática fará uma nova tentativa.','completed');
+   progress={status:'completed'};
+  }
   await loadPluggyState();
-  toast(result.sync_started?'Conexão adicionada. Sincronização iniciada em segundo plano.':'Conexão adicionada. A sincronização automática fará uma nova tentativa.');
- }catch(error){toast(error.message||'Não foi possível adicionar a conexão.');}
+  if(progress.timed_out){
+   toast('Conexão adicionada. A sincronização continua em segundo plano.');
+  }else{
+   toast('Conexão adicionada e sincronizada.');
+   setTimeout(()=>{const root=document.getElementById('pluggyConnectionProgress');if(root)root.hidden=true;},2200);
+  }
+ }catch(error){
+  const current=Number(document.getElementById('pluggyConnectionProgressFill')?.dataset.progress||0);
+  setPluggyConnectionProgress(current,error.message||'Não foi possível adicionar a conexão.','failed');
+  toast(error.message||'Não foi possível adicionar a conexão.');
+ }finally{
+  if(addButton)addButton.disabled=false;
+ }
 }
 
 function pluggyManagerIsOpen(panel){
@@ -11588,6 +11643,14 @@ body.privacy-mode .variation-money-floating-tooltip{filter:blur(7px)!important}
 <style id="v4-2-11-inline-pluggy-theme-contrast">
 /* O gerenciamento Pluggy fica no fluxo normal da área Open Finance, logo após os controles. */
 .pluggy-manager-inline{display:none;width:100%;max-width:100%;margin:14px 0 4px;}
+.pluggy-connection-progress{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--panel2);box-sizing:border-box;}
+.pluggy-connection-progress[hidden]{display:none!important;}
+.pluggy-connection-progress-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font-size:12px;color:var(--muted);}
+.pluggy-connection-progress-meta strong{flex:0 0 auto;color:var(--blue);font-variant-numeric:tabular-nums;}
+.pluggy-connection-progress-track{height:9px;border-radius:999px;overflow:hidden;background:var(--line);}
+.pluggy-connection-progress-fill{display:block;width:0;height:100%;border-radius:inherit;background:var(--blue);transition:width .28s ease;}
+.pluggy-connection-progress.is-error{border-color:var(--red);}
+.pluggy-connection-progress.is-error .pluggy-connection-progress-meta strong{color:var(--red);}
 .pluggy-manager-inline .pluggy-manager-dialog{width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:16px!important;border-radius:12px!important;box-shadow:0 8px 24px rgba(0,0,0,.16)!important;}
 .pluggy-manager-inline .pluggy-manager-header{margin-bottom:12px;padding-bottom:10px;}
 .pluggy-manager-inline .pluggy-manager-content.pluggy-settings-stack{grid-template-columns:minmax(0,1fr)!important;}

@@ -115,9 +115,30 @@ def test_adding_pluggy_item_queues_an_immediate_background_sync():
     assert "sync_started=bool(sync_started)" in route
 
 
-def test_pluggy_add_ui_reports_immediate_background_sync():
+def test_pluggy_add_ui_reports_real_background_sync_progress():
     start = HTML.index("async function addPluggyItem(){")
     end = HTML.index("\nfunction pluggyManagerIsOpen(", start)
     add_ui = HTML[start:end]
     assert "const result=await api('/api/pluggy/items'" in add_ui
-    assert "result.sync_started?'Conexão adicionada. Sincronização iniciada em segundo plano.'" in add_ui
+    assert "waitForPluggyConnectionProgress(result.item.item_id)" in add_ui
+    assert 'id="pluggyConnectionProgressTrack"' in HTML
+    assert "A sincronização continua em segundo plano." in add_ui
+
+
+
+def test_connection_progress_is_persisted_in_process_and_exposed_by_the_server():
+    assert "PLUGGY_CONNECTION_PROGRESS = {}" in MAIN
+    assert "def _pluggy_set_connection_progress(" in MAIN
+    assert "def _pluggy_get_connection_progress(" in MAIN
+    assert "@app.route('/api/pluggy/items/<item_id>/progress', methods=['GET'])" in MAIN
+    assert "done_progress=25+int(55*investment_index" in MAIN
+    assert "connection_progress_item_id,95,'Atualizando o Resumo'" in MAIN
+
+
+def test_fixed_income_transactions_are_ignored_and_old_imports_are_cleaned():
+    importer=MAIN[MAIN.index("def _pluggy_import_investment_transaction("):MAIN.index("\n\n@app.route('/api/pluggy/state'",MAIN.index("def _pluggy_import_investment_transaction("))]
+    assert "if asset_type == 'renda_fixa':" in importer
+    assert "return 'fixed_income_ignored'" in importer
+    sync=MAIN[MAIN.index("def _pluggy_sync_impl():"):MAIN.index("# Local-only polling:")]
+    assert "_pluggy_clear_fixed_income_imports(item_id,investments,now_text)" in sync
+    assert "if asset_type == 'renda_fixa':" in sync

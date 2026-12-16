@@ -1,0 +1,35 @@
+"""Regression checks for the Pluggy income filter and connection progress UI."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+
+
+def test_connection_form_has_accessible_zero_to_one_hundred_progress_bar():
+    assert 'id="pluggyConnectionProgress"' in HTML
+    assert 'id="pluggyConnectionProgressTrack"' in HTML
+    assert 'role="progressbar"' in HTML
+    assert 'aria-valuemin="0"' in HTML
+    assert 'aria-valuemax="100"' in HTML
+    assert "function setPluggyConnectionProgress(" in HTML
+    assert "async function waitForPluggyConnectionProgress(" in HTML
+
+
+def test_progress_endpoint_exposes_the_background_sync_state():
+    assert "PLUGGY_CONNECTION_PROGRESS = {}" in MAIN
+    assert "def _pluggy_set_connection_progress(" in MAIN
+    assert "def _pluggy_get_connection_progress(" in MAIN
+    assert "@app.route('/api/pluggy/items/<item_id>/progress', methods=['GET'])" in MAIN
+    helper=MAIN[MAIN.index("def _pluggy_set_connection_progress("):MAIN.index("def _pluggy_get_connection_progress(")]
+    assert "active_scope_key()" in helper
+    assert "PLUGGY_CONNECTION_PROGRESS_LOCK" in helper
+
+
+def test_fixed_income_is_not_imported_and_old_imports_are_cleaned():
+    importer=MAIN[MAIN.index("def _pluggy_import_investment_transaction("):MAIN.index("\n\n@app.route('/api/pluggy/state'",MAIN.index("def _pluggy_import_investment_transaction("))]
+    assert "if asset_type == 'renda_fixa':" in importer
+    assert "return 'fixed_income_ignored'" in importer
+    sync=MAIN[MAIN.index("def _pluggy_sync_impl():"):MAIN.index("# Local-only polling:")]
+    assert "_pluggy_clear_fixed_income_imports(item_id,investments,now_text)" in sync
+    assert "fixed_income_transactions_ignored" in sync
