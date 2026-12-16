@@ -1034,16 +1034,20 @@ def _reconcile_market_position_values(payload):
         items.append(item)
 
     result['itens'] = items
+
+    def nonnegative_amount(value):
+        try:
+            number = float(value or 0)
+        except (TypeError, ValueError):
+            return 0.0
+        return max(0.0, number) if math.isfinite(number) else 0.0
+
     if isinstance(payload.get('resumo'), dict):
         invested_total = round(sum(
-            max(0.0, float(item.get('investido') or 0))
-            for item in items
-            if math.isfinite(float(item.get('investido') or 0))
+            nonnegative_amount(item.get('investido')) for item in items
         ), 2)
         current_total = round(sum(
-            max(0.0, float(item.get('valor_atual') or 0))
-            for item in items
-            if math.isfinite(float(item.get('valor_atual') or 0))
+            nonnegative_amount(item.get('valor_atual')) for item in items
         ), 2)
         summary = dict(payload.get('resumo') or {})
         summary.update({
@@ -1059,12 +1063,8 @@ def _reconcile_market_position_values(payload):
         allocation = {}
         for item in items:
             key = str(item.get('tipo') or 'outros')
-            try:
-                value = float(item.get('valor_atual') or 0)
-            except (TypeError, ValueError):
-                value = 0.0
-            if math.isfinite(value):
-                allocation[key] = round(allocation.get(key, 0.0) + max(0.0, value), 2)
+            value = nonnegative_amount(item.get('valor_atual'))
+            allocation[key] = round(allocation.get(key, 0.0) + value, 2)
         result['alocacao'] = allocation
     return result
 
