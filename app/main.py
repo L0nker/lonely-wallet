@@ -1539,11 +1539,232 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
         return response
 
 
+BRAPI_ACCOUNT_USAGE_CACHE_KEY = 'brapi-account-usage:v1'
+BRAPI_ACCOUNT_USAGE_CACHE_TTL_SECONDS = 6 * 60 * 60
+BRAPI_QUOTE_BUDGET_SHARE = 0.70
+BRAPI_PLAN_MARKET_DELAYS = {
+    'free': 30 * 60,
+    'startup': 15 * 60,
+    'pro': 5 * 60,
+    'business': 5 * 60,
+}
+
+
+def _brapi_account_usage_snapshot():
+    """Read the authenticated BRAPI plan and remaining quota, cached durably for six hours."""
+    token = _brapi_token()
+    if not token:
+        return {
+            'usage': {'planName': 'free', 'planLimit': 1000, 'currentUsage': 0,
+                      'remainingUsage': None, 'usageWindow': {}},
+            'token_configured': False,
+            'assumed': True,
+        }
+
+    fingerprint = hashlib.sha256(token.encode('utf-8')).hexdigest()[:20]
+    cached = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY)
+    cached_payload = cached.get('payload') if cached and isinstance(cached.get('payload'), dict) else {}
+    matching_cache = cached_payload.get('token_fingerprint') == fingerprint
+    if (matching_cache and
+            time.time() - float(cached.get('updated_at') or 0) < BRAPI_ACCOUNT_USAGE_CACHE_TTL_SECONDS):
+        payload = dict(cached_payload)
+        payload['usage'] = _brapi_usage_adjust_local_requests(
+            payload.get('usage') or {}, float(cached.get('updated_at') or 0)
+        )
+        return payload
+
+    try:
+        response = _brapi_get(
+            'https://brapi.dev/api/v2/user/usage',
+            headers={'Authorization': f'Bearer {token}'},
+            timeout=10,
+            cache_ttl=BRAPI_ACCOUNT_USAGE_CACHE_TTL_SECONDS,
+            stale_ttl=24 * 60 * 60,
+        )
+        response.raise_for_status()
+        usage = response.json().get('usage')
+        if not isinstance(usage, dict):
+            raise ValueError('A BRAPI não retornou o objeto de uso da conta.')
+        payload = {
+            'usage': usage,
+            'token_fingerprint': fingerprint,
+            'token_configured': True,
+            'assumed': False,
+        }
+        _wallet_snapshot_store(
+            BRAPI_ACCOUNT_USAGE_CACHE_KEY, payload,
+            source='brapi · plano e consumo da conta'
+        )
+        cached_after_write = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or {}
+        saved = cached_after_write.get('payload') if isinstance(cached_after_write, dict) else payload
+        saved = dict(saved or payload)
+        saved['usage'] = _brapi_usage_adjust_local_requests(
+            saved.get('usage') or usage,
+            float(cached_after_write.get('updated_at') or time.time())
+        )
+        return saved
+    except Exception as exc:
+        # Keep the last verified plan when the usage endpoint is temporarily
+        # unavailable. A failed usage check must not trigger aggressive polling.
+        if matching_cache:
+            _wallet_snapshot_store(
+                BRAPI_ACCOUNT_USAGE_CACHE_KEY, cached_payload,
+                source='brapi · último plano válido'
+            )
+            refreshed = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or cached
+            payload = dict(refreshed.get('payload') or cached_payload)
+            payload['usage'] = _brapi_usage_adjust_local_requests(
+                payload.get('usage') or {},
+                float(refreshed.get('updated_at') or time.time())
+            )
+            app.logger.debug('Uso da conta brapi indisponível; mantendo o último plano válido: %s', safe_error_text(exc, 120))
+            return payload
+
+        now = datetime.now(TZ)
+        fallback = {
+            'usage': {
+                'planName': 'free', 'planLimit': 1000, 'currentUsage': 0,
+                'remainingUsage': 1000,
+                'usageWindow': {
+                    'type': 'rolling-30d',
+                    'start': now.isoformat(timespec='seconds'),
+                    'end': (now + timedelta(days=30)).isoformat(timespec='seconds'),
+                    'availableAt': None,
+                },
+                'subscriptionPeriod': {'start': None, 'end': None},
+            },
+            'token_fingerprint': fingerprint,
+            'token_configured': True,
+            'assumed': True,
+        }
+        _wallet_snapshot_store(
+            BRAPI_ACCOUNT_USAGE_CACHE_KEY, fallback,
+            source='brapi · política conservadora de plano gratuito'
+        )
+        return fallback
+
+
+def _brapi_usage_adjust_local_requests(usage, snapshot_updated_at):
+    """Subtract BRAPI calls made by this wallet after its last usage snapshot."""
+    result = dict(usage or {})
+    remaining = result.get('remainingUsage')
+    if remaining is None:
+        return result
+    try:
+        remaining = max(0, int(remaining))
+    except (TypeError, ValueError):
+        return result
+    connection = None
+    try:
+        connection = _api_cache_connection()
+        row = connection.execute(
+            'SELECT COUNT(*) FROM api_request_log WHERE provider=? AND requested_at>?',
+            ('brapi', float(snapshot_updated_at or 0))
+        ).fetchone()
+        local_calls = int(row[0] or 0) if row else 0
+        result['remainingUsage'] = max(0, remaining - local_calls)
+    except sqlite3.Error:
+        # Do not guess away quota. The 30% reserve below covers calls that
+        # cannot be observed in this wallet's local request log.
+        result['remainingUsage'] = max(0, int(remaining * (1 - BRAPI_QUOTE_BUDGET_SHARE)))
+        result['_local_usage_unavailable'] = True
+    finally:
+        if connection is not None:
+            connection.close()
+    return result
+
+
+def _brapi_usage_datetime(value, fallback=None):
+    try:
+        parsed = datetime.fromisoformat(str(value or '').strip().replace('Z', '+00:00'))
+        return parsed.replace(tzinfo=TZ) if parsed.tzinfo is None else parsed.astimezone(TZ)
+    except (TypeError, ValueError, OverflowError):
+        return fallback
+
+
+def _brapi_quote_cache_ttl_for_usage(usage, asset_count=1, now=None, token_configured=True):
+    """Choose the shortest refresh cache that respects plan delay and remaining monthly quota."""
+    usage = usage if isinstance(usage, dict) else {}
+    plan = str(usage.get('planName') or 'free').strip().lower()
+    minimum_delay = BRAPI_PLAN_MARKET_DELAYS.get(plan, BRAPI_PLAN_MARKET_DELAYS['free'])
+    if not token_configured:
+        return minimum_delay
+
+    try:
+        remaining = usage.get('remainingUsage')
+        if remaining is None:
+            limit = int(usage.get('planLimit') or 0)
+            consumed = int(usage.get('currentUsage') or 0)
+            remaining = max(0, limit - consumed) if limit > 0 else None
+        else:
+            remaining = max(0, int(remaining))
+    except (TypeError, ValueError):
+        remaining = None
+    if remaining is None:
+        return minimum_delay
+
+    current = now or datetime.now(TZ)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=TZ)
+    window = usage.get('usageWindow') if isinstance(usage.get('usageWindow'), dict) else {}
+    end = _brapi_usage_datetime(
+        window.get('end'),
+        _brapi_usage_datetime(
+            (usage.get('subscriptionPeriod') or {}).get('end')
+            if isinstance(usage.get('subscriptionPeriod'), dict) else None,
+            current + timedelta(days=30)
+        )
+    )
+    remaining_window = max(0.0, (end - current).total_seconds())
+    if remaining <= 0:
+        available_at = _brapi_usage_datetime(window.get('availableAt'), end)
+        wait = max(0.0, (available_at - current).total_seconds())
+        return max(minimum_delay, int(math.ceil(wait or 24 * 60 * 60)))
+
+    # Estimate B3 trading time left in the quota window, not 24-hour wall time.
+    # 6.5 hours/day and five sessions/week are conservative for the cash market.
+    trading_seconds = remaining_window * (5 / 7) * (6.5 / 24)
+    budgeted_quote_calls = max(1, int(math.floor(remaining * BRAPI_QUOTE_BUDGET_SHARE)))
+    positions = max(1, int(asset_count or 1))
+    quota_interval = int(math.ceil(trading_seconds * positions / budgeted_quote_calls))
+    return max(minimum_delay, quota_interval)
+
+
+def _brapi_market_asset_count():
+    """Count active market positions without making any external request."""
+    fixed_types = ('renda_fixa', 'tesouro', 'tesouro_direto', 'fundos', 'fundos_de_investimento')
+    try:
+        rows = db().execute(
+            "SELECT ticker FROM operacoes WHERE status='executada' AND LOWER(tipo) NOT IN (?,?,?,?,?) "
+            "UNION SELECT s.ticker FROM pluggy_position_snapshots s "
+            "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 "
+            "AND LOWER(s.asset_type) NOT IN (?,?,?,?,?) "
+            "UNION SELECT ticker FROM saldos_importados WHERE data_base=(SELECT MAX(data_base) FROM saldos_importados)",
+            (*fixed_types, *fixed_types)
+        ).fetchall()
+        return max(1, len({str(row[0] or '').strip().upper() for row in rows if str(row[0] or '').strip()}))
+    except (sqlite3.Error, RuntimeError):
+        return 1
+
+
+def _brapi_portfolio_quote_cache_ttl(ticker=None):
+    usage_snapshot = _brapi_account_usage_snapshot()
+    usage = usage_snapshot.get('usage') if isinstance(usage_snapshot, dict) else {}
+    return _brapi_quote_cache_ttl_for_usage(
+        usage,
+        asset_count=_brapi_market_asset_count(),
+        token_configured=bool(usage_snapshot.get('token_configured')),
+    )
+
+
 def _brapi_market_cache_ttl():
-    """Cache market quote responses briefly during B3 hours; keep history caches separate."""
+    """Return the quote delay allowed by the authenticated BRAPI plan; history caches stay separate."""
     now = datetime.now(TZ)
     if now.weekday() < 5 and MARKET_OPEN <= now.time() <= MARKET_CLOSE:
-        return 5 * 60
+        usage_snapshot = _brapi_account_usage_snapshot()
+        usage = usage_snapshot.get('usage') if isinstance(usage_snapshot, dict) else {}
+        plan = str((usage or {}).get('planName') or 'free').strip().lower()
+        return BRAPI_PLAN_MARKET_DELAYS.get(plan, BRAPI_PLAN_MARKET_DELAYS['free'])
     return 12 * 60 * 60
 
 
@@ -5846,6 +6067,62 @@ def _run_background_cache_refresh_task(task):
             'provider': str(quote.get('quoteProvider') or ''),
         }
 
+    if task_type == 'portfolio-quotes-round':
+        tickers = sorted({
+            str(symbol or '').strip().upper()
+            for symbol in (value or []) if str(symbol or '').strip()
+        })
+        updated = stale = failed = 0
+        for ticker in tickers:
+            try:
+                quote = cotacao(ticker, force_refresh=True)
+                price = _first_positive_price(
+                    quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+                )
+                if price > 0:
+                    updated += 1
+                    stale += int(bool(quote.get('quoteIsStale')))
+                else:
+                    failed += 1
+            except Exception as exc:
+                failed += 1
+                app.logger.warning(
+                    'Cotação adiada para %s durante a atualização sequencial da carteira: %s',
+                    ticker, safe_error_text(exc, 140)
+                )
+
+        # Persist the round timestamp even after isolated ticker errors: a failed
+        # upstream request must not cause a retry storm on the following minute.
+        round_payload = {
+            'schema_version': 1,
+            'tickers': len(tickers),
+            'updated': updated,
+            'stale': stale,
+            'failed': failed,
+            'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
+        }
+        _wallet_snapshot_store(
+            'portfolio-quote-round:v1', round_payload,
+            source='Atualização sequencial das cotações da carteira'
+        )
+
+        dashboard_result = {}
+        try:
+            if not DASHBOARD_FULL_REFRESH_LOCK.locked():
+                dashboard_result = _run_background_cache_refresh_task(('dashboard', None))
+        except Exception as exc:
+            app.logger.warning(
+                'Cotações atualizadas, mas o snapshot do Resumo será reconstruído depois: %s',
+                safe_error_text(exc, 160)
+            )
+        return {
+            'task': 'portfolio-quotes-round',
+            'records': updated,
+            'stale': stale,
+            'failed': failed,
+            'dashboard_updated': not bool(dashboard_result.get('cached', False)),
+        }
+
     if task_type == 'dashboard':
         # Rebuild from already persisted market quotes. External price lookups
         # are separate queue items and are never fanned out by this task.
@@ -5861,7 +6138,11 @@ def _run_background_cache_refresh_task(task):
             raise RuntimeError('A atualização automática do Resumo não retornou um snapshot válido.')
         if (payload.get('cache_info') or {}).get('cache_error'):
             raise RuntimeError('O snapshot do Resumo não pôde ser persistido no SQLite.')
-        return {'task': 'dashboard', 'records': len(payload.get('itens') or [])}
+        return {
+            'task': 'dashboard',
+            'records': len(payload.get('itens') or []),
+            'cached': bool((payload.get('cache_info') or {}).get('cached')),
+        }
 
     if task_type == 'market-overview':
         result = _market_overview_snapshot(str(value), force_refresh=False)
@@ -5947,16 +6228,48 @@ def _background_cache_refresh_cycle():
             cached_state = _wallet_snapshot_get(BACKGROUND_CACHE_REFRESH_STATE_KEY) or {}
             state_payload = cached_state.get('payload') if isinstance(cached_state, dict) else {}
             state_payload = state_payload if isinstance(state_payload, dict) else {}
-            try:
-                task_index = int(state_payload.get('next_task_index') or 0) % len(tasks)
-            except (TypeError, ValueError):
-                task_index = 0
-            task = tasks[task_index]
+
+            quote_tasks = [item for item in tasks if item[0] == 'portfolio-quote']
+            quote_tickers = [str(item[1]).strip().upper() for item in quote_tasks if item[1]]
+            quote_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+            last_quote_round = float(quote_round.get('updated_at') or 0)
+            quote_round_interval = _brapi_portfolio_quote_cache_ttl()
+            quote_round_due = bool(quote_tickers) and (
+                not last_quote_round or time.time() - last_quote_round >= quote_round_interval
+            )
+
+            # Portfolio quotes are treated as one logical dataset. Every ticker
+            # is queried sequentially, never in parallel, and only as often as
+            # the account plan and remaining monthly quota allow.
+            if quote_round_due:
+                task = ('portfolio-quotes-round', quote_tickers)
+                task_index = int(state_payload.get('next_task_index') or 0)
+                next_index = task_index
+                task_count = len(tasks)
+            else:
+                other_tasks = [
+                    item for item in tasks
+                    if item[0] not in ('portfolio-quote', 'dashboard')
+                ]
+                if not quote_tickers:
+                    other_tasks = [item for item in tasks if item[0] != 'portfolio-quote']
+                if not other_tasks:
+                    return False
+                try:
+                    task_index = int(state_payload.get('next_task_index') or 0) % len(other_tasks)
+                except (TypeError, ValueError):
+                    task_index = 0
+                task = other_tasks[task_index]
+                next_index = (task_index + 1) % len(other_tasks)
+                task_count = len(other_tasks)
+
             if task[0] == 'dashboard' and DASHBOARD_FULL_REFRESH_LOCK.locked():
                 return False
-            task_name = str(task[0]) + (':' + str(task[1]) if task[1] is not None and task[0] != 'favorite' else '')
+            task_name = str(task[0]) + (':' + str(task[1]) if task[1] is not None and task[0] not in ('favorite', 'portfolio-quotes-round') else '')
             if task[0] == 'favorite':
                 task_name = 'favorite:' + str(task[1].get('tipo') or '') + ':' + str(task[1].get('ticker') or '')
+            if task[0] == 'portfolio-quotes-round':
+                task_name = 'portfolio-quotes-round (' + str(len(task[1] or [])) + ' ativos)'
             error = ''
             result = {}
             try:
@@ -5967,13 +6280,12 @@ def _background_cache_refresh_cycle():
                     'Atualização sequencial de cache adiada (%s): %s',
                     task_name, error
                 )
-            next_index = (task_index + 1) % len(tasks)
             persisted = _wallet_snapshot_store(
                 BACKGROUND_CACHE_REFRESH_STATE_KEY,
                 {
                     'schema_version': 1,
                     'next_task_index': next_index,
-                    'task_count': len(tasks),
+                    'task_count': task_count,
                     'last_task': task_name,
                     'last_status': 'failed' if error else 'success',
                     'last_error': error or 'none',
@@ -6475,9 +6787,12 @@ def cotacao(ticker, force_refresh=False):
     # Fonte primária: brapi. Seu carimbo de tempo, e não a hora desta consulta,
     # determina se a cotação pode ser apresentada como atual durante o pregão.
     try:
+        quote_cache_ttl = _brapi_portfolio_quote_cache_ttl(ticker)
         response = _brapi_get(
             f'https://brapi.dev/api/quote/{ticker}',
-            params=params, headers=headers, timeout=8
+            params=params, headers=headers, timeout=8,
+            cache_ttl=quote_cache_ttl,
+            stale_ttl=max(7 * 86400, quote_cache_ttl * 4)
         )
         response.raise_for_status()
         results = response.json().get('results') or []
