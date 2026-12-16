@@ -20,5 +20,5 @@ def test_logout_button_uses_sampled_burgundy_on_desktop_and_mobile():
     assert 'color:#FFFFFF!important;' in HTML
     assert '.top .topright > .logout-top-btn:hover:not(:disabled)' in HTML
     # The final override is not scoped to a media query, so desktop and mobile share it.
-    style = HTML[HTML.index('<style id="header-logout-color-theme">'):]
+    style = HTML.split('<style id="header-logout-color-theme">', 1)[1].split("</style>", 1)[0]
     assert '@media' not in style
