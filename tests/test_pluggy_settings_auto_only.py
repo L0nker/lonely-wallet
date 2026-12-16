@@ -66,3 +66,31 @@ def test_pluggy_imported_data_cleanup_only_targets_removed_connections():
     assert "filter(item=>Number(item.active)!==1)" in cleaner
     assert "const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId)" in cleaner
     assert "Os registros removidos e as credenciais serão preservados." in cleaner
+
+def test_removed_pluggy_connections_are_offered_for_cleanup_only_while_data_remains():
+    state_start = MAIN.index("@app.route('/api/pluggy/state', methods=['GET'])")
+    state_end = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])", state_start)
+    state_query = MAIN[state_start:state_end]
+    for table in (
+        'pluggy_investments',
+        'pluggy_investment_transactions',
+        'pluggy_position_snapshots',
+        'pluggy_transactions',
+        'pluggy_accounts',
+    ):
+        assert f'FROM {table}' in state_query
+    assert 'AS imported_data_count' in state_query
+
+    loader_start = HTML.index("async function loadPluggyState(){")
+    loader_end = HTML.index("\nasync function addPluggyItem(){", loader_start)
+    loader = HTML[loader_start:loader_end]
+    assert "removedConnectionsPendingClear=removedConnections.filter(item=>Number(item.imported_data_count||0)>0)" in loader
+    assert "window.pluggyConnectionsPendingClear=removedConnectionsPendingClear" in loader
+    assert "removedConnectionsPendingClear.map(item=>" in loader
+    assert "Todas as conexões removidas com dados" in loader
+
+    cleaner_start = HTML.index("async function clearPluggyImportedData(){")
+    cleaner_end = HTML.index("\nasync function removePluggyItem(itemId){", cleaner_start)
+    cleaner = HTML[cleaner_start:cleaner_end]
+    assert "window.pluggyConnectionsPendingClear||[]" in cleaner
+    assert "Não há conexões removidas com dados pendentes de limpeza." in cleaner
