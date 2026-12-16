@@ -149,3 +149,54 @@ class PluggyInvestmentMappingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_hybrid_fixed_income_keeps_index_rate_and_fixed_annual_spread():
+    con = _connection()
+    helpers = _load_pluggy_helpers(con)
+    investment = {
+        "id": "cdb-hybrid",
+        "type": "FIXED_INCOME",
+        "subtype": "CDB",
+        "name": "CDB 100% CDI + 5%",
+        "quantity": 1,
+        "amountOriginal": 1000,
+        "balance": 1150,
+        "rate": 100,
+        "rateType": "CDI",
+        "fixedAnnualRate": 5,
+        "ratePeriodicity": "ANNUAL",
+        "issueDate": "2025-02-01T00:00:00.000Z",
+        "status": "ACTIVE",
+    }
+    counts = helpers["_pluggy_fixed_income_snapshot_rows"](
+        "item-hybrid", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
+    )
+    self.assertEqual(counts, (1, 0, 0))
+    row = con.execute("SELECT detalhes FROM operacoes").fetchone()
+    details = json.loads(row["detalhes"])
+    self.assertEqual(details["indexador"], "CDI")
+    self.assertEqual(details["taxa"], "100% CDI + 5 a.a.")
+
+
+def test_semiannual_rate_periodicity_is_supported():
+    tree = ast.parse(MAIN)
+    nodes = [
+        node for node in tree.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name in ("_fixed_income_rate_periodicity", "_fixed_income_periodic_daily_factor")
+    ]
+    from decimal import Decimal, ROUND_DOWN, ROUND_HALF_UP, localcontext
+    namespace = {
+        "unicodedata": __import__("unicodedata"),
+        "re": re,
+        "Decimal": Decimal,
+        "ROUND_DOWN": ROUND_DOWN,
+        "ROUND_HALF_UP": ROUND_HALF_UP,
+        "localcontext": localcontext,
+    }
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), "app/main.py", "exec"), namespace)
+    periodicity = namespace["_fixed_income_rate_periodicity"]("5% ao semestre")
+    self.assertEqual(periodicity, "semiannual")
+    self.assertGreater(namespace["_fixed_income_periodic_daily_factor"](5, periodicity), 0)
