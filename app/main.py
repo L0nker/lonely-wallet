@@ -305,6 +305,86 @@ def _checkpoint_dashboard_cache_sources():
                 connection.close()
 
 
+def _migrate_legacy_pluggy_market_valuations(payload):
+    """Replace legacy Pluggy-as-market-price values in persisted dashboard snapshots."""
+    if not isinstance(payload, dict) or not isinstance(payload.get('itens'), list):
+        return payload
+    migrated = dict(payload)
+    items = []
+    changed = False
+    for original in payload.get('itens') or []:
+        if not isinstance(original, dict):
+            continue
+        item = dict(original)
+        kind = str(item.get('tipo') or '').strip().lower()
+        source = str(item.get('valor_atual_origem') or item.get('cotacao_origem') or '')
+        is_legacy_balance = source.startswith((
+            'Pluggy · saldo institucional',
+            'Pluggy · último saldo institucional',
+        ))
+        if kind == 'renda_fixa' or not is_legacy_balance:
+            items.append(item)
+            continue
+        ticker = str(item.get('ticker') or '').strip().upper()
+        try:
+            quantity = max(0.0, float(item.get('quantidade') or 0))
+            average = max(0.0, float(item.get('preco_medio') or 0))
+            invested = max(0.0, float(item.get('investido') or quantity * average))
+            dividends = max(0.0, float(item.get('proventos') or 0))
+        except (TypeError, ValueError, OverflowError):
+            quantity = average = invested = dividends = 0.0
+        cached = _wallet_snapshot_get('quote:' + ticker) if ticker else None
+        quote = cached.get('payload') if cached and isinstance(cached.get('payload'), dict) else {}
+        market_price = _first_positive_price(
+            quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+        )
+        if market_price > 0:
+            variation_value = (market_price - average) * quantity
+            variation_pct = round((market_price / average - 1) * 100, 2) if average > 0 else None
+            result_value = round(quantity * market_price, 2)
+            item.update({
+                'preco_atual': round(market_price, 8),
+                'valor_atual': result_value,
+                'cotacao_disponivel': False,
+                'cotacao_desatualizada': True,
+                'cotacao_referencia_disponivel': True,
+                'valor_atual_origem': quote.get('quoteProvider') or 'Última cotação válida (cache persistente)',
+                'cotacao_origem': quote.get('quoteProvider') or 'Última cotação válida (cache persistente)',
+                'cotacao_ultima_atualizacao': quote.get('quoteLastUpdated'),
+                'cotacao_ultima_consulta': quote.get('quoteFetchedAt'),
+                'cotacao_horario_nao_informado': 'sim' if quote.get('quoteTimestampUnavailable') else 'nao',
+                'variacao_valor': round(variation_value, 2),
+                'variacao_pct': variation_pct,
+                'lucro': round(variation_value + dividends, 2),
+                'lucro_pct': round((variation_value + dividends) / invested * 100, 2) if invested > 0 else None,
+                'rentabilidade_parcial': False,
+            })
+        else:
+            fallback_value = round(quantity * average, 2)
+            item.update({
+                'preco_atual': None,
+                'valor_atual': fallback_value,
+                'cotacao_disponivel': False,
+                'cotacao_desatualizada': False,
+                'cotacao_referencia_disponivel': False,
+                'valor_atual_origem': 'Custo médio · aguardando cotação atual',
+                'cotacao_origem': 'Custo médio · aguardando cotação atual',
+                'cotacao_ultima_atualizacao': None,
+                'cotacao_ultima_consulta': None,
+                'variacao_valor': None,
+                'variacao_pct': None,
+                'lucro': None,
+                'lucro_pct': None,
+                'rentabilidade_parcial': True,
+            })
+        items.append(item)
+        changed = True
+    if not changed:
+        return payload
+    migrated['itens'] = items
+    return _reconcile_market_position_values(migrated)
+
+
 def _read_dashboard_snapshot():
     """Load the last complete wallet snapshot from SQLite, even when stale.
 
@@ -315,7 +395,11 @@ def _read_dashboard_snapshot():
     if cached:
         payload = cached.get('payload') or {}
         if isinstance(payload, dict) and isinstance(payload.get('itens'), list):
+            original_payload = payload
+            payload = _migrate_legacy_pluggy_market_valuations(payload)
             payload = _reconcile_market_position_values(payload)
+            if payload is not original_payload:
+                _wallet_snapshot_store('dashboard', payload, source='Migração de valuation para cotação de mercado')
             updated_at = float(cached.get('updated_at') or 0)
             return {
                 'payload': payload,
@@ -336,6 +420,7 @@ def _read_dashboard_snapshot():
         payload = record.get('payload')
         if not isinstance(payload, dict) or not isinstance(payload.get('itens'), list):
             return None
+        payload = _migrate_legacy_pluggy_market_valuations(payload)
         payload = _reconcile_market_position_values(payload)
         saved_epoch = float(record.get('saved_at_epoch') or time.time())
         _wallet_snapshot_store('dashboard', payload, source='Migração do cache JSON')
@@ -1131,9 +1216,27 @@ def _wallet_snapshot_store(cache_key, payload, source=''):
                 ticker = str(item.get('ticker') or '').strip().upper()
                 previous = old_items.get(ticker, {})
                 current = _snapshot_merge_valid(previous, item) if previous else dict(item)
-                # Distinguish a retained quote from a fresh quote. The old
-                # number remains usable, but its provenance is explicitly stale.
-                if previous and item.get('preco_atual') in (None, '') and previous.get('preco_atual') not in (None, ''):
+                previous_source = str(previous.get('valor_atual_origem') or previous.get('cotacao_origem') or '')
+                previous_is_legacy_pluggy_balance = previous_source.startswith((
+                    'Pluggy · saldo institucional',
+                    'Pluggy · último saldo institucional',
+                ))
+                if previous_is_legacy_pluggy_balance:
+                    # Clear every derived market field from the former incorrect
+                    # Pluggy valuation, including explicit nulls from a no-quote
+                    # refresh. The Pluggy balance is not a market quotation.
+                    for field in (
+                        'preco_atual', 'valor_atual', 'lucro', 'lucro_pct',
+                        'variacao_valor', 'variacao_pct', 'cotacao_ultima_atualizacao',
+                        'cotacao_ultima_consulta', 'cotacao_referencia_disponivel',
+                        'cotacao_disponivel', 'cotacao_desatualizada',
+                        'rentabilidade_parcial', 'valor_atual_origem', 'cotacao_origem',
+                    ):
+                        if field in item:
+                            current[field] = item[field]
+                # Distinguish a retained quote from a fresh quote. Preserve old
+                # valuations only when they were actual market-price snapshots.
+                if previous and not previous_is_legacy_pluggy_balance and item.get('preco_atual') in (None, '') and previous.get('preco_atual') not in (None, ''):
                     # Keep the complete last valid market valuation, not the
                     # temporary cost-average fallback produced by a failed quote.
                     for field in ('preco_atual', 'valor_atual', 'lucro', 'lucro_pct',
@@ -9504,27 +9607,6 @@ def _prefetch_quotes_parallel(tickers):
             continue
 
 
-PLUGGY_MARKET_SNAPSHOT_MAX_AGE_SECONDS = 24 * 60 * 60
-
-
-def _pluggy_market_snapshot_is_fresh(snapshot_at, now=None):
-    """A posição institucional só substitui a cotação de mercado quando recente."""
-    normalized = _quote_timestamp(snapshot_at)
-    if not normalized:
-        return False
-    try:
-        captured = datetime.fromisoformat(normalized)
-        current = now or datetime.now(TZ)
-        if captured.tzinfo is None:
-            captured = captured.replace(tzinfo=TZ)
-        if current.tzinfo is None:
-            current = current.replace(tzinfo=TZ)
-        age = (current.astimezone(TZ) - captured.astimezone(TZ)).total_seconds()
-        return -300 <= age <= PLUGGY_MARKET_SNAPSHOT_MAX_AGE_SECONDS
-    except (TypeError, ValueError, OverflowError):
-        return False
-
-
 @app.route('/api/carteira')
 def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_market_quotes=False):
     process_due_operations()
@@ -9596,48 +9678,14 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         market_quote_available = observed_price > 0 and not quote_is_stale
         stale_quote_available = observed_price > 0 and quote_is_stale
         imported_price = float(imported.get('preco_base') or 0) if imported else 0.0
-        snapshot_balance = float(pluggy_position['balance'] or 0) if pluggy_position else 0.0
-        pluggy_snapshot_date = str(pluggy_position['snapshot_at'] or '')[:10] if pluggy_position else ''
-        pluggy_snapshot_is_base = bool(
-            pluggy_snapshot_date and pluggy_snapshot_date <= datetime.now(TZ).date().isoformat()
-            and (not base_date or pluggy_snapshot_date > base_date)
-        )
-        if pluggy_snapshot_is_base and snapshot_quantity > 1e-8:
-            snapshot_balance = max(0.0, snapshot_balance * qty / snapshot_quantity)
-        snapshot_balance_available = (
-            pluggy_snapshot_is_base and math.isfinite(snapshot_balance) and snapshot_balance > 0
-        )
-        snapshot_is_fresh = bool(
-            pluggy_position and _pluggy_market_snapshot_is_fresh(
-                pluggy_position['oldest_snapshot_at'] or pluggy_position['snapshot_at']
-            )
-        )
-        # Uma fotografia recente da corretora representa melhor o saldo efetivo
-        # da posição do que uma cotação externa independente. A referência
-        # unitária é derivada do próprio saldo institucional e da quantidade.
-        snapshot_balance_used = bool(
-            snapshot_balance_available and snapshot_is_fresh and snapshot_quantity > 1e-8
-        )
-        if snapshot_balance_used:
-            price = snapshot_balance / qty if qty > 0 else 0.0
-            value = qty * price
-            quote_source = 'Pluggy · saldo institucional da corretora'
-        elif market_quote_available:
+        # O Investidor10 mantém o preço médio separado da cotação atual.
+        # O valor de mercado da renda variável é sempre quantidade × cotação.
+        # O saldo da Pluggy serve para reconciliar posições, nunca para fabricar
+        # um preço unitário nem para substituir uma cotação de mercado.
+        if market_quote_available or stale_quote_available:
             price = observed_price
             value = qty * price
             quote_source = quote.get('quoteProvider') or 'brapi'
-        elif stale_quote_available:
-            # Última cotação conhecida prevalece sobre uma fotografia institucional
-            # antiga, mas continua identificada como referência desatualizada.
-            price = observed_price
-            value = qty * price
-            quote_source = quote.get('quoteProvider') or 'Última cotação salva'
-        elif snapshot_balance_available:
-            # Sem cotação utilizável, mantém o último saldo institucional elegível.
-            value = snapshot_balance
-            price = value / qty if qty > 0 else 0.0
-            quote_source = 'Pluggy · último saldo institucional (desatualizado)'
-            snapshot_balance_used = True
         elif imported_price > 0:
             price = imported_price
             value = qty * price
@@ -9647,8 +9695,8 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             value = qty * price
             quote_source = 'Custo médio (estimativa sem cotação atual)'
         quote_available = market_quote_available
-        price_reference_available = market_quote_available or stale_quote_available or snapshot_balance_used
-        valuation_price = price if snapshot_balance_used else observed_price
+        price_reference_available = market_quote_available or stale_quote_available
+        valuation_price = observed_price
         dividends = float(receipt_totals.get(ticker, 0.0))
         divs = (quote.get('dividendsData') or {}).get('cashDividends',[])[:12]
         annual_div = sum(float(x.get('rate') or 0) for x in divs)
@@ -9698,7 +9746,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         # Variação individual: crescimento bruto do capital, antes de tributos/descontos.
         # Rentabilidade da renda fixa: crescimento líquido estimado após IOF/IR.
         # Nas demais classes, preserva-se a regra de preço + proventos recebidos.
-        has_usable_valuation = price_reference_available or snapshot_balance_available or (kind == 'renda_fixa' and fixed_calc_ok)
+        has_usable_valuation = price_reference_available or (kind == 'renda_fixa' and fixed_calc_ok)
         if kind == 'renda_fixa' and fixed_calc_ok:
             variation_value = value - cost
             variation_pct, profitability_pct = _fixed_income_return_percentages(
@@ -9725,7 +9773,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             display_price = valuation_price
         else:
             display_price = None
-        itens.append({'ticker':ticker,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':(pluggy_position['snapshot_at'] if snapshot_balance_used and pluggy_position else quote.get('quoteLastUpdated')),'cotacao_ultima_consulta':(pluggy_position['snapshot_at'] if snapshot_balance_used and pluggy_position else quote.get('quoteFetchedAt')),'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
+        itens.append({'ticker':ticker,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
     allocation={}
     for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
     payload = {
