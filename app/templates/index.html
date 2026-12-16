@@ -5788,7 +5788,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryVariationAvailable=cat.key==='renda_fixa'?fixedIncomeVariation!==null:validVariationItems.length>0;
   const categoryValuedCount=allCategoryItems.filter(item=>verifiedPositionCurrentValue(item)!==null).length;
   const categoryUnvaluedCount=allCategoryItems.length-categoryValuedCount;
-  const categoryTitleMarkup=`<span class="asset-category-title" ${summaryMode?'style="grid-column:1;"':''}><span class="asset-category-icon">${cat.icon}</span>${cat.name}${summaryMode&&!summaryHasQuantityColumn?`<small class="asset-category-count-inline">${allCategoryItems.length} ativos</small>`:''}</span>`;
+  const categoryTitleMarkup=`<span class="asset-category-title"><span class="asset-category-icon">${cat.icon}</span>${cat.name}${summaryMode&&!summaryHasQuantityColumn?`<small class="summary-desktop-asset-count">(${allCategoryItems.length})</small>`:''}</span>`;
   const totalValueLabel=!allCategoryItems.length||categoryValuedCount?brl(total):'Dados incompletos';
   const fixedIncomeRealTooltip=fixedIncomeDiscountSummary.complete
    ? `Valor total com desconto\n${brl(fixedIncomeDiscountSummary.total)}`
@@ -5808,11 +5808,11 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryProfitabilityMarkup=profitability===null
    ? '<span class="category-empty-pill">-</span>'
    : `<span class="variation-pill ${profitability>=0?'positive':'negative'} profitability-money-trigger" data-hint="${escapeHTML(categoryProfitabilityHint)}" aria-label="${escapeHTML(categoryProfitabilityHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" onclick="event.stopPropagation()" tabindex="0">${mobileSafeArrowSvg(profitability>=0?'up-right':'down-right')} ${pct(profitability)}</span>`;
-  const assetsMetricMarkup=summaryMode&&!summaryHasQuantityColumn?'':`<span class="asset-category-metric metric-assets" ${summaryMode?`style="grid-column:${summaryHeaderColumns.assets};"`:''}>Ativos<b>${allCategoryItems.length}</b></span>`;
-  const categoryMetrics=`${categoryTitleMarkup}${assetsMetricMarkup}<span class="asset-category-metric metric-total" ${summaryMode?`style="grid-column:${summaryHeaderColumns.total};"`:''}>Valor total${totalValueMarkup}</span><span class="asset-category-metric metric-variation" ${summaryMode?`style="grid-column:${summaryHeaderColumns.variation};"`:''}>Variação<b>${categoryVariationMarkup}</b></span><span class="asset-category-metric metric-profitability" ${summaryMode?`style="grid-column:${summaryHeaderColumns.profitability};"`:''}>Rentabilidade<b>${categoryProfitabilityMarkup}</b></span><span class="asset-category-metric metric-allocation" ${summaryMode?`style="grid-column:${summaryHeaderColumns.allocation};"`:''}>% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron" ${summaryMode?`style="grid-column:${widthKeys.length};"`:''}>⌄</span>`;
+  const assetsMetricMarkup=`<span class="asset-category-metric metric-assets">Ativos<b>${allCategoryItems.length}</b></span>`;
+  const categoryMetrics=`${categoryTitleMarkup}${assetsMetricMarkup}<span class="asset-category-metric metric-total">Valor total${totalValueMarkup}</span><span class="asset-category-metric metric-variation">Variação<b>${categoryVariationMarkup}</b></span><span class="asset-category-metric metric-profitability">Rentabilidade<b>${categoryProfitabilityMarkup}</b></span><span class="asset-category-metric metric-allocation">% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron">⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >${mobileSafeArrowSvg('up','position-move-icon')}</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >${mobileSafeArrowSvg('down','position-move-icon')}</button>`:''}</div>`;
   const header=summaryMode
-   ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle summary-column-aligned" style="--summary-column-grid:${summaryColumnGridTemplate}" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
+   ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle summary-column-aligned" data-summary-has-quantity="${summaryHasQuantityColumn?'true':'false'}" style="--summary-column-grid:${summaryColumnGridTemplate};--summary-col-assets:${summaryHeaderColumns.assets||2};--summary-col-total:${summaryHeaderColumns.total};--summary-col-variation:${summaryHeaderColumns.variation};--summary-col-profitability:${summaryHeaderColumns.profitability};--summary-col-allocation:${summaryHeaderColumns.allocation};--summary-col-chevron:${widthKeys.length}" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
    : `<div class="position-category-head">${moveControls}<button type="button" class="asset-category-head position-group-toggle" onclick='toggleAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`;
   return `<section class="asset-category ${expanded?'':'collapsed'} ${summaryMode?'summary-draggable-category':''}" ${summaryMode?`data-category-key="${cat.key}"`:!summaryMode?`data-category-key="${cat.key}"`:``}>${header}<div class="asset-category-body">${body}${summaryMode&&expanded?summaryCategoryPagination(cat.key,categoryPages,categoryPage):''}</div></section>`;
  }).join('');
@@ -5830,22 +5830,23 @@ function alignCategoryMoveControls(hostId){
  });
 }
 function syncSummaryCategoryColumnScroll(hostId){
- if(hostId!=='summaryGroups')return;
+ if(hostId!=='summaryGroups'||window.innerWidth<761)return;
  const host=document.getElementById(hostId);
  if(!host)return;
  host.querySelectorAll('.asset-category').forEach(section=>{
   const header=section.querySelector('.summary-category-head');
   const tableWrap=section.querySelector('.asset-category-body .tablewrap');
-  if(!header||!tableWrap)return;
+  if(!header||!tableWrap||header.dataset.columnSyncBound==='1')return;
   const sync=(source,target)=>{
    const next=source.scrollLeft;
    if(Math.abs(target.scrollLeft-next)>1)target.scrollLeft=next;
   };
   header.addEventListener('scroll',()=>sync(header,tableWrap),{passive:true});
   tableWrap.addEventListener('scroll',()=>sync(tableWrap,header),{passive:true});
+  header.dataset.columnSyncBound='1';
  });
 }
-window.addEventListener('resize',()=>requestAnimationFrame(()=>alignCategoryMoveControls('summaryGroups')));
+window.addEventListener('resize',()=>requestAnimationFrame(()=>{alignCategoryMoveControls('summaryGroups');syncSummaryCategoryColumnScroll('summaryGroups');}));
 
 function idealBalanceHint(assetValue,share,ideal,totalPortfolio){
  const value=Math.max(0,Number(assetValue||0));
@@ -15411,45 +15412,44 @@ html.light-theme body::-webkit-scrollbar-thumb{
 }
 </style>
 <style id="v7-0-37-summary-category-column-alignment">
-/* Cabeçalhos de classe usam a mesma grade proporcional da tabela aberta. */
+/* O alinhamento especial existe somente no desktop. O mobile conserva o grid original. */
+.summary-desktop-asset-count{display:none!important}
 @media (min-width: 761px) {
   #summaryGroups .summary-category-head {
-    display: block !important; position: relative !important; width: 100% !important;
-    min-width: 0 !important; padding: 0 !important; overflow-x: auto !important;
-    overflow-y: hidden !important; scrollbar-width: none !important;
+    display:block!important;position:relative!important;width:100%!important;min-width:0!important;
+    padding:0!important;overflow-x:auto!important;overflow-y:hidden!important;scrollbar-width:none!important;
   }
-  #summaryGroups .summary-category-head::-webkit-scrollbar { display: none !important; height: 0 !important; }
-  #summaryGroups .summary-category-head > .position-category-move {
-    position: absolute !important; left: 6px !important; top: 50% !important;
-    transform: translateY(-50%) !important; z-index: 5 !important;
-    display: flex !important; flex-direction: column !important; align-items: center !important;
-    justify-content: center !important; gap: 3px !important; width: 28px !important;
-    margin: 0 !important; padding: 0 !important;
+  #summaryGroups .summary-category-head::-webkit-scrollbar{display:none!important;height:0!important}
+  #summaryGroups .summary-category-head>.position-category-move{
+    position:absolute!important;left:6px!important;top:50%!important;transform:translateY(-50%)!important;
+    z-index:5!important;display:flex!important;flex-direction:column!important;align-items:center!important;
+    justify-content:center!important;gap:3px!important;width:28px!important;margin:0!important;padding:0!important;
   }
-  #summaryGroups .summary-category-head > .summary-category-toggle.summary-column-aligned {
-    display: grid !important; grid-template-columns: var(--summary-column-grid) !important;
-    gap: 0 !important; align-items: center !important; box-sizing: border-box !important;
-    width: 100% !important; min-width: 1420px !important; max-width: none !important;
-    margin: 0 !important; padding: 15px 0 !important;
+  #summaryGroups .summary-category-head>.summary-category-toggle.summary-column-aligned{
+    display:grid!important;grid-template-columns:var(--summary-column-grid)!important;gap:0!important;
+    align-items:center!important;box-sizing:border-box!important;width:100%!important;min-width:1420px!important;
+    max-width:none!important;margin:0!important;padding:15px 0!important;
   }
-  #summaryGroups .summary-category-toggle.summary-column-aligned > .asset-category-title {
-    grid-column: 1 !important; justify-self: stretch !important; min-width: 0 !important;
-    padding: 0 8px 0 42px !important;
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.asset-category-title{
+    grid-column:1!important;justify-self:stretch!important;min-width:0!important;padding:0 8px 0 42px!important;
   }
-  #summaryGroups .summary-category-toggle.summary-column-aligned > .asset-category-metric {
-    display: flex !important; flex-direction: column !important; align-items: flex-end !important;
-    justify-content: center !important; justify-self: stretch !important; width: 100% !important;
-    min-width: 0 !important; padding: 0 8px !important; text-align: right !important;
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.summary-desktop-asset-count{
+    display:inline!important;margin-left:7px!important;color:var(--muted)!important;font-size:10px!important;font-weight:500!important;
   }
-  #summaryGroups .summary-category-toggle.summary-column-aligned > .asset-category-metric b {
-    width: 100% !important; text-align: right !important;
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.metric-assets{grid-column:var(--summary-col-assets)!important}
+  #summaryGroups .summary-category-toggle.summary-column-aligned[data-summary-has-quantity="false"]>.metric-assets{display:none!important}
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.metric-total{grid-column:var(--summary-col-total)!important}
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.metric-variation{grid-column:var(--summary-col-variation)!important}
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.metric-profitability{grid-column:var(--summary-col-profitability)!important}
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.metric-allocation{grid-column:var(--summary-col-allocation)!important}
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.asset-category-metric{
+    display:flex!important;flex-direction:column!important;align-items:flex-end!important;justify-content:center!important;
+    justify-self:stretch!important;width:100%!important;min-width:0!important;padding:0 8px!important;text-align:right!important;
   }
-  #summaryGroups .summary-category-toggle.summary-column-aligned > .asset-category-chevron {
-    justify-self: end !important; padding-right: 8px !important; text-align: right !important;
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.asset-category-metric b{width:100%!important;text-align:right!important}
+  #summaryGroups .summary-category-toggle.summary-column-aligned>.asset-category-chevron{
+    grid-column:var(--summary-col-chevron)!important;justify-self:end!important;padding-right:8px!important;text-align:right!important;
   }
 }
-  #summaryGroups .summary-category-count-inline {
-    margin-left: 8px; font-size: 10px; font-weight: 500; color: var(--muted); white-space: nowrap;
-  }
 </style>
 </body></html>
