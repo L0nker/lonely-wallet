@@ -1367,5 +1367,50 @@ class RegressionTests(unittest.TestCase):
             con.commit()
 
 
+
+
+    def test_pluggy_snapshot_on_same_day_as_balance_base_is_used_and_replays_later_manual_trade(self):
+        with wallet.app.app_context(), patch.object(wallet, 'cotacao_cacheada', return_value={}):
+            con = wallet.db()
+            ticker = 'SAMEBASE4'
+            item_id = 'regression-pluggy-same-global-base'
+            con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
+            con.execute("DELETE FROM saldos_importados WHERE UPPER(ticker)=?", ('BASEMARKER4',))
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            now = wallet.datetime.now(wallet.TZ)
+            day = now.date().isoformat()
+            snapshot_time = now.replace(hour=8, minute=0, second=0, microsecond=0)
+            sale_time = snapshot_time + datetime.timedelta(hours=2)
+            # Another asset creates a global imported-balance base for this same day.
+            con.execute(
+                "INSERT INTO saldos_importados(ticker,tipo,quantidade,preco_medio,preco_base,data_base,nome,origem) VALUES(?,?,?,?,?,?,?,?)",
+                ('BASEMARKER4','acao',1,10,10,day,'Base marker','Teste')
+            )
+            self._insert_active_pluggy_market_snapshot(
+                item_id, ticker, 100, 1000, 950,
+                snapshot_time.isoformat(timespec='seconds')
+            )
+            con.execute(
+                """INSERT INTO operacoes(
+                    ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (ticker, 'acao', 'venda', 10, 9.50, day, 0, 'executada',
+                 (sale_time + datetime.timedelta(minutes=1)).isoformat(timespec='seconds'),
+                 sale_time.isoformat(timespec='seconds'), '{}')
+            )
+            con.commit()
+
+            payload = wallet.carteira(use_cached_quotes=True).get_json()
+            position = next(item for item in payload['itens'] if item['ticker'] == ticker)
+            self.assertEqual(position['quantidade'], 90)
+            self.assertAlmostEqual(position['valor_atual'], 855.00, places=2)
+
+            con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
+            con.execute("DELETE FROM saldos_importados WHERE UPPER(ticker)=?", ('BASEMARKER4',))
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            con.commit()
+
 if __name__ == '__main__':
     unittest.main()
