@@ -18,7 +18,7 @@ def _mobile_asset_options_block():
 def test_asset_options_button_is_right_aligned_on_mobile_cards(viewport_width):
     # These viewport sizes all use the existing mobile card breakpoint.
     assert viewport_width <= 760
-    block = _mobile_asset_options_block()
+    block = _mobile_asset_options_block().split("mobile-asset-options-right-alignment", 1)[1]
 
     cell = block.split(
         '#summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="opcoes"]{',
