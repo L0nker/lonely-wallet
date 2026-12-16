@@ -1019,7 +1019,9 @@ def _reconcile_market_position_values(payload):
         kind = str(item.get('tipo') or '').strip().lower()
         if kind != 'renda_fixa':
             try:
-                quantity = float(item.get('quantidade') or 0)
+                quantity_raw = item.get('quantidade')
+                quantity = (float(quantity_raw) if quantity_raw not in (None, '')
+                            else float('nan'))
                 price = float(item.get('preco_atual') or 0)
             except (TypeError, ValueError):
                 quantity = price = float('nan')
