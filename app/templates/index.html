@@ -8105,17 +8105,19 @@ async function loadPluggyState(){
   const allConnections=Array.isArray(data.items)?data.items:[];
   const activeConnections=allConnections.filter(item=>Number(item.active)===1);
   const removedConnections=allConnections.filter(item=>Number(item.active)!==1);
+  const removedConnectionsPendingClear=removedConnections.filter(item=>Number(item.imported_data_count||0)>0);
   window.pluggyConnections=allConnections;
+  window.pluggyConnectionsPendingClear=removedConnectionsPendingClear;
   const clearSelect=document.getElementById('pluggyClearItemSelect');
   if(clearSelect){
    const previous=clearSelect.value;
    const options=['<option value="">Selecione uma conexão removida</option>'];
-   if(removedConnections.length){
-    options.push('<option value="__all__">Todas as conexões removidas</option>');
-    options.push(...removedConnections.map(item=>'<option value="'+escapeHTML(item.item_id)+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+' · removida</option>'));
+   if(removedConnectionsPendingClear.length){
+    options.push('<option value="__all__">Todas as conexões removidas com dados</option>');
+    options.push(...removedConnectionsPendingClear.map(item=>'<option value="'+escapeHTML(item.item_id)+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+' · removida</option>'));
    }
    clearSelect.innerHTML=options.join('');
-   if(previous==='__all__'&&removedConnections.length||removedConnections.some(item=>item.item_id===previous))clearSelect.value=previous;
+   if(previous==='__all__'&&removedConnectionsPendingClear.length||removedConnectionsPendingClear.some(item=>item.item_id===previous))clearSelect.value=previous;
   }
   if(!activeConnections.length){
    host.innerHTML='Nenhuma conexão ativa. Adicione o itemId do MeuPluggy para cadastrar uma nova conexão.';
@@ -8174,9 +8176,9 @@ async function clearPluggyImportedData(){
  const select=document.getElementById('pluggyClearItemSelect'),itemId=select?.value||'';
  if(!itemId){toast('Selecione uma conexão removida ou escolha todas.');return;}
  const all=itemId==='__all__';
- const removedConnections=(window.pluggyConnections||[]).filter(item=>Number(item.active)!==1);
+ const removedConnections=(window.pluggyConnectionsPendingClear||[]);
  const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId);
- if(!connections.length){toast('Não há conexões removidas disponíveis para limpar.');return;}
+ if(!connections.length){toast('Não há conexões removidas com dados pendentes de limpeza.');return;}
  const label=all?'todas as conexões removidas':(select.options[select.selectedIndex]?.text||'conexão removida');
  if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. Os registros removidos e as credenciais serão preservados. Lançamentos manuais ou conciliados com a B3 não serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
  try{
