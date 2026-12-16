@@ -12801,6 +12801,17 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
   #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="saldo_liquido_estimado"]{font-weight:750!important;font-variant-numeric:tabular-nums}
   #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td:last-child{border-bottom:0!important}
   #summaryGroups .asset-category .data.proportional-assets-table tbody tr:hover>td{background:transparent!important}
+  /* mobile-asset-options-right-alignment: ações da ficha sempre no extremo direito. */
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="opcoes"]{
+    justify-content:flex-end!important;text-align:right!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="opcoes"]::before{
+    margin-left:auto!important;text-align:right!important;
+  }
+  #summaryGroups .asset-category .data.proportional-assets-table tbody tr>td[data-col="opcoes"] .asset-options-trigger{
+    flex:0 0 auto!important;width:auto!important;min-width:0!important;max-width:100%!important;
+    margin-left:0!important;margin-right:0!important;
+  }
 }
 @media (min-width: 480px) and (max-width: 760px){
   #summaryGroups .asset-category .data.proportional-assets-table tbody tr{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:0 9px!important}
