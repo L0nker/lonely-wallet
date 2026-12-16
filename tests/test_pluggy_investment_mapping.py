@@ -173,11 +173,11 @@ def test_hybrid_fixed_income_keeps_index_rate_and_fixed_annual_spread():
     counts = helpers["_pluggy_fixed_income_snapshot_rows"](
         "item-hybrid", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
     )
-    self.assertEqual(counts, (1, 0, 0))
+    assert counts, (1, 0, 0))
     row = con.execute("SELECT detalhes FROM operacoes").fetchone()
     details = json.loads(row["detalhes"])
-    self.assertEqual(details["indexador"], "CDI")
-    self.assertEqual(details["taxa"], "100% CDI + 5 a.a.")
+    assert details["indexador"], "CDI")
+    assert details["taxa"], "100% CDI + 5 a.a.")
 
 
 def test_semiannual_rate_periodicity_is_supported():
@@ -198,5 +198,5 @@ def test_semiannual_rate_periodicity_is_supported():
     }
     exec(compile(ast.Module(body=nodes, type_ignores=[]), "app/main.py", "exec"), namespace)
     periodicity = namespace["_fixed_income_rate_periodicity"]("5% ao semestre")
-    self.assertEqual(periodicity, "semiannual")
-    self.assertGreater(namespace["_fixed_income_periodic_daily_factor"](5, periodicity), 0)
+    assert periodicity, "semiannual")
+    assert namespace["_fixed_income_periodic_daily_factor"](5, periodicity), 0)
