@@ -160,6 +160,7 @@ O usuário consegue distinguir a referência temporal da cotação do momento em
 ### Alterações implementadas
 
 - Removido o atalho independente do Investidor10 do cabeçalho.
+- Restaurado o atalho azul de Adicionar lançamento no cabeçalho mobile, preservando o padrão visual validado para esse controle.
 - Atualizada a cor do botão Sair para o tom bordô `#852D43`.
 - Movido o botão de Configurações para ficar imediatamente à direita de Favoritos.
 - Simplificada a apresentação do indicador de status do cache em segundo plano.
