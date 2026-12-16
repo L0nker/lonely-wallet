@@ -5743,10 +5743,16 @@ def pluggy_state():
            (SELECT COUNT(*) FROM pluggy_investments v WHERE v.item_id=i.item_id) AS investments_count,
            (SELECT COUNT(*) FROM pluggy_investment_transactions vtx WHERE vtx.item_id=i.item_id) AS investment_transactions_count,
            (
-             (SELECT COUNT(*) FROM pluggy_position_snapshots ps WHERE ps.item_id=i.item_id AND ps.quantity>0) +
-             (SELECT COUNT(*) FROM operacoes op
-              WHERE op.status='executada' AND op.lado='compra'
-                AND op.detalhes LIKE '%' || ('PluggySnapshot:' || i.item_id) || '%')
+             SELECT COUNT(*) FROM (
+               SELECT UPPER(ps.ticker) AS ticker
+               FROM pluggy_position_snapshots ps
+               WHERE ps.item_id=i.item_id AND ps.quantity>0
+               UNION
+               SELECT UPPER(op.ticker) AS ticker
+               FROM operacoes op
+               WHERE op.status='executada' AND op.lado='compra'
+                 AND op.detalhes LIKE '%' || ('PluggySnapshot:' || i.item_id) || '%'
+             ) AS registered_positions
            ) AS portfolio_positions_count,
            (
              (SELECT COUNT(*) FROM pluggy_investments v WHERE v.item_id=i.item_id) +
