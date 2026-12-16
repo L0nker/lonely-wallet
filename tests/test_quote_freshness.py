@@ -70,7 +70,7 @@ def test_portfolio_exposes_source_fetch_time_and_tooltip_distinguishes_it_from_t
     assert "'cotacao_ultima_consulta':quote.get('quoteFetchedAt')" in MAIN
     assert "'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao')" in MAIN
     assert "timestampUnknown==='sim'" in HTML
-    assert "return `${dateText} às ${timeText}`" in HTML
+    assert "return `Atualizado: ${dateText} às ${timeText}`" in HTML
     assert "Horário da cotação não informado pela fonte" not in HTML
     assert "Último pregão informado pela fonte" not in HTML
     assert "Horário da cotação informado pela fonte" not in HTML
