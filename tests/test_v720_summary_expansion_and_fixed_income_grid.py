@@ -20,11 +20,25 @@ def test_positions_page_group_expansion_is_restored_and_persisted_in_local_stora
     assert "persistPositionAssetGroups();" in toggle
 
 
-def test_summary_category_header_uses_one_shared_grid_for_all_classes():
-    block = HTML.split('<style id="v7-0-21-summary-category-alignment">', 1)[1].split("</style>", 1)[0]
-    assert ".summary-position-groups .summary-category-toggle," in block
-    assert "grid-template-columns:minmax(150px,1.25fr) repeat(5,minmax(76px,.7fr)) 26px" in block
-    assert "fixed-income-category-head" not in block
+def test_summary_category_header_uses_the_asset_table_column_weights():
+    block = HTML.split('<style id="v7-0-37-summary-category-column-alignment">', 1)[1].split("</style>", 1)[0]
+    renderer = HTML[HTML.index("function renderPositionGroups("):HTML.index("\nfunction alignCategoryMoveControls(", HTML.index("function renderPositionGroups("))]
+    assert "grid-template-columns:var(--summary-column-grid)!important" in block
+    assert "min-width:1420px!important" in block
+    assert "const summaryColumnGridTemplate=widthKeys.map" in renderer
+    assert "grid-column:${summaryHeaderColumns.assets}" in renderer
+    assert "grid-column:${summaryHeaderColumns.total}" in renderer
+    assert "grid-column:${summaryHeaderColumns.variation}" in renderer
+    assert "grid-column:${summaryHeaderColumns.profitability}" in renderer
+    assert "grid-column:${summaryHeaderColumns.allocation}" in renderer
+    assert "text-align:right!important" in block
+
+
+def test_price_update_tooltip_labels_the_quote_update_datetime():
+    helper = HTML[HTML.index("function quoteUpdatedHint("):HTML.index("\n}", HTML.index("function quoteUpdatedHint("))]
+    assert "Atualizado: data e horário indisponíveis" in helper
+    assert "`Atualizado: ${dateText}`" in helper
+    assert "`Atualizado: ${dateText} às ${timeText}`" in helper
 
 
 def test_summary_insights_exclude_fixed_income_but_keep_diagnostics_for_other_classes():
