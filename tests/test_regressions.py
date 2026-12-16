@@ -1392,6 +1392,10 @@ class RegressionTests(unittest.TestCase):
                 snapshot_time.isoformat(timespec='seconds')
             )
             con.execute(
+                "UPDATE pluggy_position_snapshots SET baseline_at=? WHERE item_id=?",
+                ((snapshot_time - datetime.timedelta(days=7)).isoformat(timespec='seconds'), item_id)
+            )
+            con.execute(
                 """INSERT INTO operacoes(
                     ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes
                 ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
