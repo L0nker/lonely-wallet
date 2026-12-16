@@ -8982,13 +8982,16 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
     # Pluggy's latest position is a checkpoint. Reapply only operations that
     # happened after that checkpoint or manual operations recorded after it.
     pluggy = db().execute(
-        "SELECT MIN(CASE WHEN s.baseline_at<>'' THEN s.baseline_at ELSE s.snapshot_at END) AS snapshot_at, "
-        "SUM(s.quantity) AS quantity "
+        "SELECT MIN(CASE WHEN s.baseline_at<>'' THEN s.baseline_at ELSE s.snapshot_at END) AS baseline_at, "
+        "MAX(s.snapshot_at) AS latest_snapshot_at, SUM(s.quantity) AS quantity "
         "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
         "WHERE i.active=1 AND UPPER(s.ticker)=?", (symbol,)
     ).fetchone()
-    pluggy_snapshot_at = str(pluggy['snapshot_at'] or '') if pluggy else ''
-    pluggy_date = pluggy_snapshot_at[:10]
+    # baseline_at controls which local trades must be replayed; latest_snapshot_at
+    # controls whether the provider position is newer than the global balance base.
+    pluggy_snapshot_at = str(pluggy['baseline_at'] or '') if pluggy else ''
+    pluggy_latest_at = str(pluggy['latest_snapshot_at'] or pluggy_snapshot_at) if pluggy else ''
+    pluggy_date = pluggy_latest_at[:10]
     if pluggy_date and pluggy_date <= cutoff and (not base_date or pluggy_date >= base_date):
         quantity = float(pluggy['quantity'] or 0)
         clauses = ['UPPER(ticker)=?', "status='executada'", 'data<=?']
