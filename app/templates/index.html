@@ -8102,13 +8102,32 @@ async function loadPluggyState(){
  const host=document.getElementById('pluggyState');if(!host)return;
  try{
   const data=await api('/api/pluggy/state',{skipAutoRefresh:true});
-  window.pluggyConnections=data.items||[];
-  const clearSelect=document.getElementById('pluggyClearItemSelect');if(clearSelect){const previous=clearSelect.value;clearSelect.innerHTML='<option value="">Selecione a conexão</option><option value="__all__">Todas as conexões</option>'+window.pluggyConnections.map(item=>`<option value="${escapeHTML(item.item_id)}">${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</option>`).join('');if(previous==='__all__'||window.pluggyConnections.some(item=>item.item_id===previous))clearSelect.value=previous;}
-  if(!data.items||!data.items.length){host.innerHTML='Nenhuma conexão cadastrada. Adicione o itemId do MeuPluggy.';return;}
-  host.innerHTML=data.items.map(item=>{const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';return `<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>${escapeHTML(item.label||item.connector_name||'MeuPluggy')}</strong><div><span class="api-status-pill ${statusClass}">${diagnostic}</span></div><div class="mini">Status da conexão: ${escapeHTML(item.status||'Desconhecido')} · ${investments} investimentos · ${investmentTransactions} movimentações de investimento${synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):''}</div></div><div class="pluggy-item-actions"><button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="${escapeHTML(item.item_id)}">Remover</button></div></div>`;}).join('');
+  const allConnections=Array.isArray(data.items)?data.items:[];
+  const activeConnections=allConnections.filter(item=>Number(item.active)===1);
+  const removedConnections=allConnections.filter(item=>Number(item.active)!==1);
+  window.pluggyConnections=allConnections;
+  const clearSelect=document.getElementById('pluggyClearItemSelect');
+  if(clearSelect){
+   const previous=clearSelect.value;
+   const options=['<option value="">Selecione uma conexão removida</option>'];
+   if(removedConnections.length){
+    options.push('<option value="__all__">Todas as conexões removidas</option>');
+    options.push(...removedConnections.map(item=>'<option value="'+escapeHTML(item.item_id)+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+' · removida</option>'));
+   }
+   clearSelect.innerHTML=options.join('');
+   if(previous==='__all__'&&removedConnections.length||removedConnections.some(item=>item.item_id===previous))clearSelect.value=previous;
+  }
+  if(!activeConnections.length){
+   host.innerHTML='Nenhuma conexão ativa. Adicione o itemId do MeuPluggy para cadastrar uma nova conexão.';
+  }else{
+   host.innerHTML=activeConnections.map(item=>{
+    const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=hasData?'Dados recebidos':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=hasData?'configured':synced?'':'warning';
+    const lastSynced=synced?' · Última sincronização '+new Date(item.last_synced_at).toLocaleString('pt-BR'):'';
+    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div><span class="api-status-pill '+statusClass+'">'+diagnostic+'</span></div><div class="mini">Status da conexão: '+escapeHTML(item.status||'Desconhecido')+' · '+investments+' investimentos · '+investmentTransactions+' movimentações de investimento'+lastSynced+'</div></div><div class="pluggy-item-actions"><button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Remover</button></div></div>';
+   }).join('');
+  }
   const invHost=document.getElementById('pluggyInvestments');
   if(invHost){
-   const inv=data.investments||[];
    invHost.innerHTML='';
   }
  }catch(error){host.textContent=error.message||'Não foi possível carregar as conexões Pluggy.';}
@@ -8153,11 +8172,13 @@ function closePluggyManager(){
 }
 async function clearPluggyImportedData(){
  const select=document.getElementById('pluggyClearItemSelect'),itemId=select?.value||'';
- if(!itemId){toast('Selecione uma conexão ou escolha todas.');return;}
- const all=itemId==='__all__',connections=all?(window.pluggyConnections||[]):(window.pluggyConnections||[]).filter(item=>item.item_id===itemId);
- if(!connections.length){toast('Não há conexões para limpar.');return;}
- const label=all?'todas as conexões':(select.options[select.selectedIndex]?.text||'conexão selecionada');
- if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. As conexões e credenciais serão mantidas. Lançamentos manuais ou conciliados com a B3 não serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
+ if(!itemId){toast('Selecione uma conexão removida ou escolha todas.');return;}
+ const all=itemId==='__all__';
+ const removedConnections=(window.pluggyConnections||[]).filter(item=>Number(item.active)!==1);
+ const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId);
+ if(!connections.length){toast('Não há conexões removidas disponíveis para limpar.');return;}
+ const label=all?'todas as conexões removidas':(select.options[select.selectedIndex]?.text||'conexão removida');
+ if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. Os registros removidos e as credenciais serão preservados. Lançamentos manuais ou conciliados com a B3 não serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
  try{
   let operations=0,dividends=0;
   for(const connection of connections){
@@ -8170,11 +8191,10 @@ async function clearPluggyImportedData(){
  }catch(error){toast(error.message||'Não foi possível limpar todos os dados selecionados.');await loadPluggyState();}
 }
 async function removePluggyItem(itemId){
- if(!await appConfirm('Desativar conexão MeuPluggy','A conexão será desativada localmente. Os dados já importados serão preservados no SQLite.','Desativar conexão'))return;
- try{await api('/api/pluggy/items/'+encodeURIComponent(itemId),{method:'DELETE',skipAutoRefresh:true});await loadPluggyState();toast('Conexão desativada.');}
+ if(!await appConfirm('Remover conexão MeuPluggy','A conexão deixará de participar das sincronizações automáticas. Os dados importados serão preservados e ficarão disponíveis na seção Excluir dados importados.','Remover conexão'))return;
+ try{await api('/api/pluggy/items/'+encodeURIComponent(itemId),{method:'DELETE',skipAutoRefresh:true});await loadPluggyState();toast('Conexão removida da lista ativa.');}
  catch(error){toast(error.message);}
 }
-
 async function savePluggyCredentials(){
  const clientId=document.getElementById('apiClientId_pluggy')?.value.trim()||'',clientSecret=document.getElementById('apiClientSecret_pluggy')?.value.trim()||'';
  if(!clientId||!clientSecret){toast('Informe o Client ID e o Client Secret da Pluggy.');return;}
