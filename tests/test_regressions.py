@@ -1186,10 +1186,10 @@ class RegressionTests(unittest.TestCase):
             self.assertEqual(position['quantidade'], 91)
             self.assertIsNone(position['preco_atual'])
             self.assertAlmostEqual(position['investido'], 1277.64, places=2)
-            self.assertAlmostEqual(position['valor_atual'], 1277.64, places=2)
+            self.assertAlmostEqual(position['valor_atual'], 1201.23, places=2)
             self.assertFalse(position['cotacao_disponivel'])
             self.assertFalse(position['cotacao_referencia_disponivel'])
-            self.assertEqual(position['valor_atual_origem'], 'Custo médio (estimativa sem cotação atual)')
+            self.assertEqual(position['valor_atual_origem'], 'Saldo institucional da Pluggy (referência sem cotação)')
 
             con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
             con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
