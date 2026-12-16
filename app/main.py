@@ -5289,8 +5289,9 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
                 investment.get('ratePeriodicity') or details.get('ratePeriodicity') or ''
             ).strip().upper()
             rate_suffix = {
-                'ANNUAL': 'a.a.', 'ANUAL': 'a.a.', 'MONTHLY': 'a.m.',
-                'MENSAL': 'a.m.', 'SEMIANNUAL': 'a.s.', 'SEMESTRAL': 'a.s.',
+                'ANNUAL': 'a.a.', 'ANUAL': 'a.a.', 'YEARLY': 'a.a.',
+                'MONTHLY': 'a.m.', 'MENSAL': 'a.m.',
+                'SEMIANNUAL': 'a.s.', 'SEMESTRAL': 'a.s.', 'SEMESTERLY': 'a.s.',
                 'DAILY': 'a.d.', 'DIARIA': 'a.d.'
             }.get(rate_periodicity, 'a.a.' if indexer == 'PREFIXADO' else '')
             rate_text = (f'{rate:g} {rate_suffix}'.strip() if rate_suffix else f'{rate:g}')
@@ -7721,9 +7722,9 @@ def _fixed_income_rate_periodicity(rate_text, default='annual'):
         return 'daily'
     if re.search(r'(?:\bA\.?M\.?\b|AO\s+MES|MENSAL)', normalized):
         return 'monthly'
-    if re.search(r'(?:\bA\.?S\.?\b|AO\s+SEMESTRE|SEMESTRAL)', normalized):
+    if re.search(r'(?:\bA\.?S\.?\b|AO\s+SEMESTRE|SEMESTRAL|SEMESTERLY)', normalized):
         return 'semiannual'
-    if re.search(r'(?:\bA\.?A\.?\b|AO\s+ANO|ANUAL)', normalized):
+    if re.search(r'(?:\bA\.?A\.?\b|AO\s+ANO|ANUAL|YEARLY)', normalized):
         return 'annual'
     return default if default in ('annual', 'monthly', 'semiannual', 'daily') else 'annual'
 
