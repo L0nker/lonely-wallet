@@ -5503,6 +5503,9 @@ def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, as
     return canonical_id
 
 def _pluggy_import_investment_transaction(item_id, investment, movement, now_text):
+    external_id = str(movement.get('id') or '').strip()
+    if not external_id:
+        return 'sem_id'
     asset_type = _refine_pluggy_asset_type(investment)
     ticker = _pluggy_ticker(investment)
     trade_date = _pluggy_date(movement.get('tradeDate') or movement.get('date'))
@@ -5512,19 +5515,20 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     amount = abs(float(movement.get('amount') or movement.get('netAmount') or (qty * unit_value)))
     description = str(movement.get('description') or movement_type)
     if asset_type == 'renda_fixa':
-        external_id=str(movement.get('id') or '').strip()
-        if external_id:
-            prior=db().execute('SELECT import_state FROM pluggy_investment_transactions WHERE transaction_id=?',(external_id,)).fetchone()
-            if not prior:
-                db().execute(
-                    """INSERT INTO pluggy_investment_transactions
-                       (transaction_id,item_id,investment_id,ticker,transaction_date,description,movement_type,
-                        quantity,unit_value,amount,import_state,imported_operation_id,raw_json,updated_at)
-                       VALUES(?,?,?,?,?,?,?,?,?,?, 'fixed_income_ignored',NULL,?,?)
-                       ON CONFLICT(transaction_id) DO NOTHING""",
-                    (external_id,item_id,str(investment.get('id') or ''),ticker,trade_date,description,
-                     movement_type,qty,unit_value,amount,json.dumps(movement,ensure_ascii=False),now_text)
-                )
+        prior=db().execute(
+            'SELECT import_state FROM pluggy_investment_transactions WHERE transaction_id=?',
+            (external_id,)
+        ).fetchone()
+        if not prior:
+            db().execute(
+                """INSERT INTO pluggy_investment_transactions
+                   (transaction_id,item_id,investment_id,ticker,transaction_date,description,movement_type,
+                    quantity,unit_value,amount,import_state,imported_operation_id,raw_json,updated_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?, 'fixed_income_ignored',NULL,?,?)
+                   ON CONFLICT(transaction_id) DO NOTHING""",
+                (external_id,item_id,str(investment.get('id') or ''),ticker,trade_date,description,
+                 movement_type,qty,unit_value,amount,json.dumps(movement,ensure_ascii=False),now_text)
+            )
         return 'fixed_income_ignored'
 
     state = 'imported_only'

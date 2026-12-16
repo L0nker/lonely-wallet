@@ -33,3 +33,14 @@ def test_fixed_income_is_not_imported_and_old_imports_are_cleaned():
     sync=MAIN[MAIN.index("def _pluggy_sync_impl():"):MAIN.index("# Local-only polling:")]
     assert "_pluggy_clear_fixed_income_imports(item_id,investments,now_text)" in sync
     assert "fixed_income_transactions_ignored" in sync
+
+
+
+def test_investment_transaction_importer_keeps_the_external_id_guard_for_all_asset_classes():
+    start = MAIN.index("def _pluggy_import_investment_transaction(")
+    end = MAIN.index("\n\n@app.route('/api/pluggy/state'", start)
+    importer = MAIN[start:end]
+    assert "external_id = str(movement.get('id') or '').strip()" in importer
+    assert "if not external_id:" in importer
+    assert "return 'sem_id'" in importer
+    assert "if asset_type == 'renda_fixa':" in importer
