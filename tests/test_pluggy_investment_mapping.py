@@ -1,0 +1,151 @@
+"""Regression tests for Pluggy's documented investment payload fields."""
+import ast
+import json
+import re
+import sqlite3
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+
+
+def _load_pluggy_helpers(connection):
+    tree = ast.parse(MAIN)
+    names = {
+        "_pluggy_asset_type",
+        "_pluggy_ticker",
+        "_pluggy_fixed_income_snapshot_rows",
+    }
+    nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
+    namespace = {
+        "re": re,
+        "json": json,
+        "math": __import__("math"),
+        "db": lambda: connection,
+        "_pluggy_date": lambda value: str(value)[:10] if value else None,
+        "_pluggy_mark_snapshot_reflected_operations": lambda *_args: None,
+    }
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), "app/main.py", "exec"), namespace)
+    namespace["_refine_pluggy_asset_type"] = namespace["_pluggy_asset_type"]
+    return namespace
+
+
+def _connection():
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+        CREATE TABLE pluggy_position_snapshots (
+            item_id TEXT NOT NULL, investment_id TEXT NOT NULL, ticker TEXT NOT NULL,
+            asset_type TEXT NOT NULL, quantity REAL NOT NULL, amount_original REAL NOT NULL,
+            balance REAL NOT NULL, snapshot_at TEXT NOT NULL, baseline_at TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE operacoes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, tipo TEXT NOT NULL,
+            lado TEXT NOT NULL, quantidade REAL NOT NULL, preco REAL NOT NULL, data TEXT NOT NULL,
+            custos REAL NOT NULL, status TEXT NOT NULL, data_registro TEXT NOT NULL,
+            data_execucao TEXT NOT NULL, detalhes TEXT NOT NULL
+        );
+    """)
+    return con
+
+
+class PluggyInvestmentMappingTests(unittest.TestCase):
+    def test_official_mutual_fund_subtype_is_not_misclassified_as_fixed_income(self):
+        helpers = _load_pluggy_helpers(_connection())
+        fund = {
+            "id": "fund-123",
+            "type": "MUTUAL_FUND",
+            "subtype": "FIXED_INCOME_FUND",
+            "code": "11.222.333/0001-44",
+            "name": "Fundo de Renda Fixa",
+        }
+        self.assertEqual(helpers["_pluggy_asset_type"](fund), "fundo")
+        self.assertEqual(helpers["_pluggy_ticker"](fund), "FND11222333000144")
+
+    def test_official_fixed_income_rate_type_creates_a_portfolio_position(self):
+        con = _connection()
+        helpers = _load_pluggy_helpers(con)
+        investment = {
+            "id": "cdb-123",
+            "type": "FIXED_INCOME",
+            "subtype": "CDB",
+            "name": "CDB Nubank 100% CDI",
+            "issuer": "Nubank",
+            "quantity": 1,
+            "amountOriginal": 1000,
+            "balance": 1050,
+            "rate": 100,
+            "rateType": "CDI",
+            "purchaseDate": "2025-01-20T00:00:00.000Z",
+            "dueDate": "2027-01-20T00:00:00.000Z",
+            "status": "ACTIVE",
+        }
+        counts = helpers["_pluggy_fixed_income_snapshot_rows"](
+            "item-123", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
+        )
+        self.assertEqual(counts, (1, 0, 0))
+        row = con.execute("SELECT ticker,tipo,detalhes FROM operacoes").fetchone()
+        details = json.loads(row["detalhes"])
+        self.assertEqual(row["tipo"], "renda_fixa")
+        self.assertEqual(details["indexador"], "CDI")
+        self.assertEqual(float(details["taxa"]), 100.0)
+        self.assertEqual(details["data_aplicacao"], "2025-01-20")
+        self.assertEqual(details["nome"], "CDB Nubank 100% CDI")
+
+    def test_fixed_annual_rate_without_rate_type_is_treated_as_prefixado(self):
+        con = _connection()
+        helpers = _load_pluggy_helpers(con)
+        investment = {
+            "id": "cdb-prefixado",
+            "type": "FIXED_INCOME",
+            "subtype": "CDB",
+            "name": "CDB Prefixado",
+            "quantity": 1,
+            "amountOriginal": 1000,
+            "balance": 1100,
+            "fixedAnnualRate": 12.5,
+            "ratePeriodicity": "ANNUAL",
+            "issueDate": "2025-02-01T00:00:00.000Z",
+            "status": "ACTIVE",
+        }
+        counts = helpers["_pluggy_fixed_income_snapshot_rows"](
+            "item-456", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
+        )
+        self.assertEqual(counts, (1, 0, 0))
+        row = con.execute("SELECT detalhes FROM operacoes").fetchone()
+        details = json.loads(row["detalhes"])
+        self.assertEqual(details["indexador"], "PREFIXADO")
+        self.assertEqual(details["taxa"], "12.5 a.a.")
+        self.assertEqual(details["data_aplicacao"], "2025-02-01")
+
+    def test_cnpj_mutual_fund_creates_a_position_snapshot(self):
+        con = _connection()
+        helpers = _load_pluggy_helpers(con)
+        fund = {
+            "id": "fund-123",
+            "type": "MUTUAL_FUND",
+            "subtype": "FIXED_INCOME_FUND",
+            "code": "11.222.333/0001-44",
+            "name": "Fundo de Renda Fixa",
+            "quantity": 2.5,
+            "amountOriginal": 1000,
+            "balance": 1150,
+            "value": 460,
+            "status": "ACTIVE",
+        }
+        counts = helpers["_pluggy_fixed_income_snapshot_rows"](
+            "item-789", [fund], "2026-12-16", "2026-12-16T12:00:00-03:00"
+        )
+        self.assertEqual(counts, (0, 1, 0))
+        row = con.execute(
+            "SELECT ticker,asset_type,quantity,balance FROM pluggy_position_snapshots"
+        ).fetchone()
+        self.assertEqual(row["ticker"], "FND11222333000144")
+        self.assertEqual(row["asset_type"], "fundo")
+        self.assertEqual(row["quantity"], 2.5)
+        self.assertEqual(row["balance"], 1150)
+
+
+if __name__ == "__main__":
+    unittest.main()
