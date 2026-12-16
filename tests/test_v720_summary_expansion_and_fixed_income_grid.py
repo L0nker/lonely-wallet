@@ -47,10 +47,10 @@ def test_asset_table_header_and_rows_share_one_column_group_for_all_categories()
     renderer = HTML[HTML.index("function renderPositionGroups("):HTML.index("\nfunction alignCategoryMoveControls(", HTML.index("function renderPositionGroups("))]
     assert "const widthKeys=[...shown.map(([key])=>key),'opcoes'];" in renderer
     assert "const proportionalCols=`<colgroup>${widthKeys.map" in renderer
-    assert "<table class=\\\"data proportional-assets-table\\\"" in renderer
+    assert '<table class="data proportional-assets-table"' in renderer
     assert "${proportionalCols}<thead>" in renderer
     assert "${shown.map(([,label,renderCell])=>renderCell(i)" in renderer
-    assert "<th data-col=\\\"opcoes\\\">Opções</th>" in renderer
+    assert '<th data-col="opcoes">Opções</th>' in renderer
 
 
 def test_desktop_asset_table_headers_and_rows_use_identical_cell_padding():
