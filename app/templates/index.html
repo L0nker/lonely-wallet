@@ -5763,27 +5763,32 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const widthTotal=widthKeys.reduce((sum,key)=>sum+(columnWeights[key]||.9),0);
   const summaryColumnGridTemplate=widthKeys.map(key=>`${columnWeights[key]||.9}fr`).join(' ');
   const usedSummaryHeaderColumns=new Set([0,widthKeys.length-1]);
-  const resolveSummaryHeaderColumn=preferredKeys=>{
-   let index=preferredKeys.map(key=>widthKeys.indexOf(key)).find(candidate=>candidate>0&&candidate<widthKeys.length-1&&!usedSummaryHeaderColumns.has(candidate));
-   if(index===undefined)index=widthKeys.findIndex((key,candidate)=>candidate>0&&candidate<widthKeys.length-1&&!usedSummaryHeaderColumns.has(candidate));
-   if(index<0)return Math.max(1,widthKeys.length-1);
-   usedSummaryHeaderColumns.add(index);
-   return index+1;
+  const preferredSummaryHeaderColumns={
+   assets:['quantidade'],
+   total:['valor_atual','saldo_liquido_estimado'],
+   variation:['variacao_dia','variacao_pct'],
+   profitability:['lucro_pct'],
+   allocation:['portfolioPct']
   };
-  const summaryHeaderColumns={
-   assets:resolveSummaryHeaderColumn(['quantidade']),
-   total:resolveSummaryHeaderColumn(['valor_atual','saldo_liquido_estimado']),
-   variation:resolveSummaryHeaderColumn(['variacao_dia','variacao_pct']),
-   profitability:resolveSummaryHeaderColumn(['lucro_pct']),
-   allocation:resolveSummaryHeaderColumn(['portfolioPct'])
-  };
+  const summaryHeaderColumns={};
+  Object.entries(preferredSummaryHeaderColumns).forEach(([metric,preferredKeys])=>{
+   const index=preferredKeys.map(key=>widthKeys.indexOf(key)).find(candidate=>candidate>0&&candidate<widthKeys.length-1&&!usedSummaryHeaderColumns.has(candidate));
+   if(index!==undefined){summaryHeaderColumns[metric]=index+1;usedSummaryHeaderColumns.add(index);}
+  });
+  ['total','variation','profitability','allocation'].forEach(metric=>{
+   if(summaryHeaderColumns[metric])return;
+   const index=widthKeys.findIndex((key,candidate)=>candidate>0&&candidate<widthKeys.length-1&&!usedSummaryHeaderColumns.has(candidate));
+   if(index>=0){summaryHeaderColumns[metric]=index+1;usedSummaryHeaderColumns.add(index);}
+   else summaryHeaderColumns[metric]=Math.max(1,widthKeys.length-1);
+  });
+  const summaryHasQuantityColumn=widthKeys.includes('quantidade');
   const proportionalCols=`<colgroup>${widthKeys.map(key=>`<col style="width:${((columnWeights[key]||.9)/widthTotal*100).toFixed(3)}%">`).join('')}</colgroup>`;
   const body=items.length?`<div class="tablewrap"><table class="data proportional-assets-table" data-position-table ${summaryMode&&cat.key==='renda_fixa'?'data-fixed-income-summary="true"':''}>${proportionalCols}<thead><tr>${shown.map(([key,label])=>{const sort=positionSortState[cat.key]||{key:'valor_atual',direction:'desc'};const active=sort.key===key;const arrow=active?(sort.direction==='desc'?'▼':'▲'):'';return `<th data-col="${key}" class="position-sort-th"><button type="button" class="position-sort-button ${active?'is-sorted':''}" onclick='sortPositionAssets(${jsArg(cat.key)},${jsArg(key)})'  title="Ordenar por ${escapeHTML(label)}">${label}<span class="position-sort-indicator" aria-hidden="true">${arrow}</span></button></th>`;}).join('')}<th data-col="opcoes">Opções</th></tr></thead><tbody>${items.map(i=>`<tr>${shown.map(([,label,renderCell])=>renderCell(i).replace('<td ',`<td data-label="${escapeHTML(label)}" `)).join('')}<td data-col="opcoes" data-label="Opções" class="asset-options-cell"><button type="button" class="asset-options-trigger" aria-label="Opções de ${escapeHTML(i.ticker)}" onclick='openAssetMenu(event,${jsArg(i.ticker)})'>•••</button></td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">${summaryMode&&allCategoryItems.length?"Os ativos desta classe estão em outra página.":"Nenhum ativo cadastrado nesta categoria."}</div>`;
   const categoryVariation=cat.key==='renda_fixa'?fixedIncomeVariation:variation;
   const categoryVariationAvailable=cat.key==='renda_fixa'?fixedIncomeVariation!==null:validVariationItems.length>0;
   const categoryValuedCount=allCategoryItems.filter(item=>verifiedPositionCurrentValue(item)!==null).length;
   const categoryUnvaluedCount=allCategoryItems.length-categoryValuedCount;
-  const categoryTitleMarkup=`<span class="asset-category-title" ${summaryMode?'style="grid-column:1;"':''}><span class="asset-category-icon">${cat.icon}</span>${cat.name}</span>`;
+  const categoryTitleMarkup=`<span class="asset-category-title" ${summaryMode?'style="grid-column:1;"':''}><span class="asset-category-icon">${cat.icon}</span>${cat.name}${summaryMode&&!summaryHasQuantityColumn?`<small class="asset-category-count-inline">${allCategoryItems.length} ativos</small>`:''}</span>`;
   const totalValueLabel=!allCategoryItems.length||categoryValuedCount?brl(total):'Dados incompletos';
   const fixedIncomeRealTooltip=fixedIncomeDiscountSummary.complete
    ? `Valor total com desconto\n${brl(fixedIncomeDiscountSummary.total)}`
@@ -5803,7 +5808,8 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const categoryProfitabilityMarkup=profitability===null
    ? '<span class="category-empty-pill">-</span>'
    : `<span class="variation-pill ${profitability>=0?'positive':'negative'} profitability-money-trigger" data-hint="${escapeHTML(categoryProfitabilityHint)}" aria-label="${escapeHTML(categoryProfitabilityHint.replace(/\n/g,' · '))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" onclick="event.stopPropagation()" tabindex="0">${mobileSafeArrowSvg(profitability>=0?'up-right':'down-right')} ${pct(profitability)}</span>`;
-  const categoryMetrics=`${categoryTitleMarkup}<span class="asset-category-metric metric-assets" ${summaryMode?`style="grid-column:${summaryHeaderColumns.assets};"`:''}>Ativos<b>${allCategoryItems.length}</b></span><span class="asset-category-metric metric-total" ${summaryMode?`style="grid-column:${summaryHeaderColumns.total};"`:''}>Valor total${totalValueMarkup}</span><span class="asset-category-metric metric-variation" ${summaryMode?`style="grid-column:${summaryHeaderColumns.variation};"`:''}>Variação<b>${categoryVariationMarkup}</b></span><span class="asset-category-metric metric-profitability" ${summaryMode?`style="grid-column:${summaryHeaderColumns.profitability};"`:''}>Rentabilidade<b>${categoryProfitabilityMarkup}</b></span><span class="asset-category-metric metric-allocation" ${summaryMode?`style="grid-column:${summaryHeaderColumns.allocation};"`:''}>% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron" ${summaryMode?`style="grid-column:${widthKeys.length};"`:''}>⌄</span>`;
+  const assetsMetricMarkup=summaryMode&&!summaryHasQuantityColumn?'':`<span class="asset-category-metric metric-assets" ${summaryMode?`style="grid-column:${summaryHeaderColumns.assets};"`:''}>Ativos<b>${allCategoryItems.length}</b></span>`;
+  const categoryMetrics=`${categoryTitleMarkup}${assetsMetricMarkup}<span class="asset-category-metric metric-total" ${summaryMode?`style="grid-column:${summaryHeaderColumns.total};"`:''}>Valor total${totalValueMarkup}</span><span class="asset-category-metric metric-variation" ${summaryMode?`style="grid-column:${summaryHeaderColumns.variation};"`:''}>Variação<b>${categoryVariationMarkup}</b></span><span class="asset-category-metric metric-profitability" ${summaryMode?`style="grid-column:${summaryHeaderColumns.profitability};"`:''}>Rentabilidade<b>${categoryProfitabilityMarkup}</b></span><span class="asset-category-metric metric-allocation" ${summaryMode?`style="grid-column:${summaryHeaderColumns.allocation};"`:''}>% na carteira<b>${Math.round(portfolioPct)}% / ${hasTarget?Math.round(ideal)+'%':'meta não configurada'}</b></span><span class="asset-category-chevron" ${summaryMode?`style="grid-column:${widthKeys.length};"`:''}>⌄</span>`;
   const moveControls=`<div class="position-category-move">${categoryIndex>0?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para cima" aria-label="Mover ${cat.name} para cima" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},-1)' >${mobileSafeArrowSvg('up','position-move-icon')}</button>`:''}${categoryIndex<visibleCategories.length-1?`<button type="button" class="position-category-arrow" data-tip="Mover ${cat.name} para baixo" aria-label="Mover ${cat.name} para baixo" onclick='event.stopPropagation();${summaryMode?'moveSummaryCategory':'movePositionCategory'}(${jsArg(cat.key)},1)' >${mobileSafeArrowSvg('down','position-move-icon')}</button>`:''}</div>`;
   const header=summaryMode
    ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle summary-column-aligned" style="--summary-column-grid:${summaryColumnGridTemplate}" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
@@ -15442,5 +15448,8 @@ html.light-theme body::-webkit-scrollbar-thumb{
     justify-self: end !important; padding-right: 8px !important; text-align: right !important;
   }
 }
+  #summaryGroups .summary-category-count-inline {
+    margin-left: 8px; font-size: 10px; font-weight: 500; color: var(--muted); white-space: nowrap;
+  }
 </style>
 </body></html>
