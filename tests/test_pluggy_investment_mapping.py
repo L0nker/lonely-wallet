@@ -200,3 +200,5 @@ def test_semiannual_rate_periodicity_is_supported():
     periodicity = namespace["_fixed_income_rate_periodicity"]("5% ao semestre")
     assert periodicity, "semiannual")
     assert namespace["_fixed_income_periodic_daily_factor"](5, periodicity), 0)
+
+# Regression coverage for official Pluggy field mappings and rate composition.
