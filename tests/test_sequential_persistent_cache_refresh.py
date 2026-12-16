@@ -326,3 +326,27 @@ def test_benchmarks_endpoint_never_performs_a_full_external_refresh_inline():
     assert "_build_benchmarks_snapshot(" not in route
     assert "_queue_benchmarks_refresh(" not in route
     assert "'atualizacao_automatica': True" in route
+
+
+def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
+    cycle = function_source("_background_cache_refresh_cycle")
+    runner = function_source("_run_background_cache_refresh_task")
+    assert "quote_round_due" in cycle
+    assert "_brapi_portfolio_quote_cache_ttl()" in cycle
+    assert "('portfolio-quotes-round', quote_tickers)" in cycle
+    assert "task[0] not in ('portfolio-quote', 'dashboard')" in cycle
+    assert "for ticker in tickers:" in runner
+    assert "cotacao(ticker, force_refresh=True)" in runner
+    assert "'portfolio-quote-round:v1'" in runner
+    assert "_wallet_snapshot_store(" in runner
+    assert "DASHBOARD_FULL_REFRESH_LOCK.locked()" in runner
+
+
+def test_portfolio_quote_round_does_not_run_quote_requests_in_parallel():
+    runner = function_source("_run_background_cache_refresh_task")
+    round_start = runner.index("if task_type == 'portfolio-quotes-round':")
+    round_end = runner.index("if task_type == 'dashboard':", round_start)
+    quote_round = runner[round_start:round_end]
+    assert "for ticker in tickers:" in quote_round
+    assert "ThreadPoolExecutor" not in quote_round
+    assert "requests.get(" not in quote_round
