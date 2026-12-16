@@ -1126,6 +1126,44 @@ class RegressionTests(unittest.TestCase):
             con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
             con.commit()
 
+    def test_stale_market_quote_sets_position_balance_from_quantity_times_displayed_price(self):
+        with wallet.app.app_context(), \
+             patch.object(wallet, 'cotacao_cacheada', return_value={
+                 'regularMarketPrice': 13.01,
+                 'quoteIsStale': True,
+                 'quoteLastUpdated': '2026-12-15',
+                 'quoteProvider': 'brapi'
+             }):
+            con = wallet.db()
+            ticker = 'STALEPRICE4'
+            item_id = 'regression-stale-price-balance'
+            con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            now = wallet.datetime.now(wallet.TZ)
+            snapshot_at = now.replace(hour=8, minute=0, second=0, microsecond=0)
+            self._insert_active_pluggy_market_snapshot(
+                item_id, ticker, 91, 1277.64, 1201.20,
+                snapshot_at.isoformat(timespec='seconds')
+            )
+            con.commit()
+
+            payload = wallet.carteira(use_cached_quotes=True).get_json()
+            position = next(item for item in payload['itens'] if item['ticker'] == ticker)
+            self.assertEqual(position['quantidade'], 91)
+            self.assertEqual(position['preco_atual'], 13.01)
+            self.assertAlmostEqual(position['valor_atual'], 91 * 13.01, places=2)
+            self.assertAlmostEqual(
+                position['valor_atual'],
+                position['quantidade'] * position['preco_atual'],
+                places=2
+            )
+            self.assertEqual(position['valor_atual_origem'], 'brapi')
+
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            con.commit()
+
     def test_pluggy_stale_sync_keeps_manual_sale_until_snapshot_reflects_it(self):
         with wallet.app.app_context(), \
              patch.object(wallet, '_refine_pluggy_asset_type', return_value='acao'), \
