@@ -315,6 +315,7 @@ def _read_dashboard_snapshot():
     if cached:
         payload = cached.get('payload') or {}
         if isinstance(payload, dict) and isinstance(payload.get('itens'), list):
+            payload = _reconcile_market_position_values(payload)
             updated_at = float(cached.get('updated_at') or 0)
             return {
                 'payload': payload,
@@ -335,6 +336,7 @@ def _read_dashboard_snapshot():
         payload = record.get('payload')
         if not isinstance(payload, dict) or not isinstance(payload.get('itens'), list):
             return None
+        payload = _reconcile_market_position_values(payload)
         saved_epoch = float(record.get('saved_at_epoch') or time.time())
         _wallet_snapshot_store('dashboard', payload, source='Migração do cache JSON')
         return {
@@ -997,6 +999,76 @@ def _snapshot_merge_valid(old, new):
     return new
 
 
+def _reconcile_market_position_values(payload):
+    """Keep every visible market balance tied to its displayed quote and quantity.
+
+    Persistent dashboard snapshots can outlive a quote refresh. Reconcile each
+    variable-income position before rendering or persisting it so an old
+    institutional balance cannot disagree with the currently displayed quote.
+    Fixed-income balances remain governed by their indexer/institutional logic.
+    """
+    if not isinstance(payload, dict) or not isinstance(payload.get('itens'), list):
+        return payload
+
+    result = dict(payload)
+    items = []
+    for source in payload.get('itens') or []:
+        if not isinstance(source, dict):
+            continue
+        item = dict(source)
+        kind = str(item.get('tipo') or '').strip().lower()
+        if kind != 'renda_fixa':
+            try:
+                quantity = float(item.get('quantidade') or 0)
+                price = float(item.get('preco_atual') or 0)
+            except (TypeError, ValueError):
+                quantity = price = float('nan')
+            has_displayed_quote = bool(
+                item.get('cotacao_referencia_disponivel')
+                or item.get('cotacao_disponivel')
+                or item.get('cotacao_desatualizada')
+            )
+            if (has_displayed_quote and math.isfinite(quantity) and quantity >= 0
+                    and math.isfinite(price) and price > 0):
+                item['valor_atual'] = round(quantity * price, 2)
+        items.append(item)
+
+    result['itens'] = items
+    if isinstance(payload.get('resumo'), dict):
+        invested_total = round(sum(
+            max(0.0, float(item.get('investido') or 0))
+            for item in items
+            if math.isfinite(float(item.get('investido') or 0))
+        ), 2)
+        current_total = round(sum(
+            max(0.0, float(item.get('valor_atual') or 0))
+            for item in items
+            if math.isfinite(float(item.get('valor_atual') or 0))
+        ), 2)
+        summary = dict(payload.get('resumo') or {})
+        summary.update({
+            'investido': invested_total,
+            'atual': current_total,
+            'lucro': round(current_total - invested_total, 2),
+            'lucro_pct': round((current_total / invested_total - 1) * 100, 2)
+                          if invested_total else 0.0,
+            'ativos': len(items),
+        })
+        result['resumo'] = summary
+    if isinstance(payload.get('alocacao'), dict):
+        allocation = {}
+        for item in items:
+            key = str(item.get('tipo') or 'outros')
+            try:
+                value = float(item.get('valor_atual') or 0)
+            except (TypeError, ValueError):
+                value = 0.0
+            if math.isfinite(value):
+                allocation[key] = round(allocation.get(key, 0.0) + max(0.0, value), 2)
+        result['alocacao'] = allocation
+    return result
+
+
 def _wallet_snapshot_get(cache_key):
     """Read a durable last-valid snapshot from this user's active wallet DB."""
     connection = None
@@ -1100,6 +1172,8 @@ def _wallet_snapshot_store(cache_key, payload, source=''):
             # Sidecars keep the variable datasets addressable by domain as well.
         else:
             merged = _snapshot_merge_valid(old, payload)
+        if str(cache_key) == 'dashboard':
+            merged = _reconcile_market_position_values(merged)
         encoded = json.dumps(merged, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
         now = time.time()
         connection.execute(
@@ -9291,7 +9365,17 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         itens.append({'ticker':ticker,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2),'preco_atual':round(display_price,2) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
     allocation={}
     for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
-    return jsonify(itens=itens,resumo={'investido':round(invested,2),'atual':round(actual,2),'lucro':round(actual-invested,2),'lucro_pct':round((actual/invested-1)*100,2) if invested else 0,'proventos':round(received,2),'ativos':len(itens)},alocacao=allocation)
+    payload = {
+        'itens': itens,
+        'resumo': {
+            'investido': round(invested, 2), 'atual': round(actual, 2),
+            'lucro': round(actual - invested, 2),
+            'lucro_pct': round((actual / invested - 1) * 100, 2) if invested else 0,
+            'proventos': round(received, 2), 'ativos': len(itens)
+        },
+        'alocacao': allocation
+    }
+    return jsonify(**_reconcile_market_position_values(payload))
 
 
 def _patrimony_classification_cache_read(connection, ticker, kind):
