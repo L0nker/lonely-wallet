@@ -8989,12 +8989,12 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
     ).fetchone()
     pluggy_snapshot_at = str(pluggy['snapshot_at'] or '') if pluggy else ''
     pluggy_date = pluggy_snapshot_at[:10]
-    if pluggy_date and pluggy_date <= cutoff and (not base_date or pluggy_date > base_date):
+    if pluggy_date and pluggy_date <= cutoff and (not base_date or pluggy_date >= base_date):
         quantity = float(pluggy['quantity'] or 0)
         clauses = ['UPPER(ticker)=?', "status='executada'", 'data<=?']
         params = [symbol, cutoff]
         if base_date:
-            clauses.append('data>?')
+            clauses.append('data>=?')
             params.append(base_date)
         if excluded:
             clauses.append('id NOT IN (' + ','.join('?' for _ in excluded) + ')')
@@ -9962,7 +9962,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         pluggy_snapshot_date = str(pluggy_position['snapshot_at'] or '')[:10] if pluggy_position else ''
         pluggy_snapshot_is_base = bool(
             pluggy_snapshot_date and pluggy_snapshot_date <= datetime.now(TZ).date().isoformat()
-            and (not base_date or pluggy_snapshot_date > base_date)
+            and (not base_date or pluggy_snapshot_date >= base_date)
         )
         if pluggy_snapshot_is_base and snapshot_quantity > 1e-8:
             # Se houve venda local depois da fotografia, ajusta o saldo institucional
