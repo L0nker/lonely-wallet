@@ -119,7 +119,7 @@ def test_investidor10_is_a_timestamp_unverified_last_resort_not_a_fresh_quote():
 
 
 def test_portfolio_exposes_source_fetch_time_and_tooltip_distinguishes_it_from_trade_time():
-    assert "'cotacao_ultima_consulta':quote.get('quoteFetchedAt')" in MAIN
+    assert "'cotacao_ultima_consulta':(pluggy_position['snapshot_at'] if snapshot_balance_used and pluggy_position else quote.get('quoteFetchedAt'))" in MAIN
     assert "'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao')" in MAIN
     assert "timestampUnknown==='sim'" in HTML
     assert "return `Atualizado: ${dateText} às ${timeText}`" in HTML
