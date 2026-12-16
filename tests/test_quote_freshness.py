@@ -126,3 +126,151 @@ def test_portfolio_exposes_source_fetch_time_and_tooltip_distinguishes_it_from_t
     assert "Horário da cotação não informado pela fonte" not in HTML
     assert "Último pregão informado pela fonte" not in HTML
     assert "Horário da cotação informado pela fonte" not in HTML
+
+
+
+def test_fallback_comparison_uses_the_newest_market_timestamp_not_a_fresh_response():
+    current = {
+        "regularMarketPrice": 10.0,
+        "quoteProvider": "brapi",
+        "quoteLastUpdated": "2026-12-16T14:10:00-03:00",
+    }
+    older_fallback = {
+        "regularMarketPrice": 11.0,
+        "quoteProvider": "Yahoo Finance",
+        "quoteLastUpdated": "2026-12-16T14:08:00-03:00",
+        "quoteFetchedAt": "2026-12-16T14:20:00-03:00",
+    }
+    newer_fallback = {
+        "regularMarketPrice": 12.0,
+        "quoteProvider": "HG Brasil",
+        "quoteLastUpdated": "2026-12-16T14:12:00-03:00",
+        "quoteFetchedAt": "2026-12-16T14:12:01-03:00",
+    }
+    undated_fallback = {
+        "regularMarketPrice": 13.0,
+        "quoteProvider": "Investidor10 · horário não informado",
+        "quoteLastUpdated": None,
+        "quoteTimestampUnavailable": True,
+        "quoteFetchedAt": "2026-12-16T14:30:00-03:00",
+    }
+
+    assert wallet._should_use_fallback_quote(current, older_fallback) is False
+    assert wallet._should_use_fallback_quote(current, newer_fallback) is True
+    assert wallet._should_use_fallback_quote(current, undated_fallback) is False
+    assert wallet._should_use_fallback_quote(
+        {"regularMarketPrice": 10.0, "quoteProvider": "brapi"},
+        newer_fallback,
+    ) is True
+
+
+def test_fallback_checks_hg_yahoo_symbols_and_investidor10_then_selects_latest_market_time(monkeypatch):
+    tz = ZoneInfo("America/Sao_Paulo")
+    old_time = int(datetime(2026, 12, 16, 14, 5, tzinfo=tz).timestamp())
+    sa_time = int(datetime(2026, 12, 16, 14, 11, tzinfo=tz).timestamp())
+    plain_time = int(datetime(2026, 12, 16, 14, 14, tzinfo=tz).timestamp())
+    provider_calls = []
+    investidor10_calls = []
+
+    class FakeResponse:
+        status_code = 200
+        def __init__(self, payload):
+            self._payload = payload
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return self._payload
+
+    def fake_provider_get(provider, url, **kwargs):
+        provider_calls.append((provider, url))
+        if provider == "hgbrasil":
+            return FakeResponse({
+                "results": {"stocks": {"ABCD": {
+                    "price": 10.0, "lastUpdated": "2026-12-16T14:05:00-03:00"
+                }}}
+            })
+        if provider == "yahoo":
+            is_plain = url.rstrip("/").endswith("/ABCD")
+            stamp = plain_time if is_plain else sa_time
+            price = 13.0 if is_plain else 12.0
+            symbol = "ABCD" if is_plain else "ABCD.SA"
+            return FakeResponse({"chart": {"result": [{
+                "meta": {
+                    "symbol": symbol, "regularMarketPrice": price,
+                    "regularMarketTime": stamp, "previousClose": 10.0,
+                    "currency": "BRL",
+                },
+                "timestamp": [stamp],
+                "indicators": {"quote": [{"close": [price]}]},
+            }]}})
+        raise AssertionError(f"Provider inesperado: {provider}")
+
+    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "hg-token")
+    monkeypatch.setattr(wallet, "_provider_get", fake_provider_get)
+    monkeypatch.setattr(wallet, "_brapi_market_cache_ttl", lambda: 0)
+    monkeypatch.setattr(wallet, "_b3_market_session_open", lambda: False)
+
+    def investidor10_quote(ticker):
+        investidor10_calls.append(ticker)
+        return {
+            "regularMarketPrice": 99.0,
+            "quoteProvider": "Investidor10 · horário não informado",
+            "quoteLastUpdated": None,
+            "quoteTimestampUnavailable": True,
+            "quoteIsStale": True,
+        }
+
+    monkeypatch.setattr(wallet, "_investidor10_market_quote", investidor10_quote)
+
+    quote = wallet._fallback_market_quote("ABCD")
+    assert [provider for provider, _ in provider_calls] == ["hgbrasil", "yahoo", "yahoo"]
+    assert investidor10_calls == ["ABCD"]
+    assert quote["regularMarketPrice"] == 13.0
+    assert quote["quoteProvider"] == "Yahoo Finance"
+    assert quote["quoteLastUpdated"] == wallet._quote_timestamp(plain_time)
+
+
+def test_cotacao_checks_secondary_apis_even_when_brapi_already_has_a_price(monkeypatch):
+    ticker = "QFRESH3"
+    fallback_calls = []
+    now = datetime(2026, 12, 16, 14, 20, tzinfo=ZoneInfo("America/Sao_Paulo"))
+    current_stamp = (now - timedelta(minutes=3)).isoformat(timespec="seconds")
+    older_stamp = (now - timedelta(minutes=8)).isoformat(timespec="seconds")
+
+    class FakeResponse:
+        status_code = 200
+        headers = {}
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {"results": [{
+                "symbol": ticker,
+                "regularMarketPrice": 10.5,
+                "quoteLastUpdated": current_stamp,
+                "quoteProvider": "brapi",
+            }]}
+
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "")
+    monkeypatch.setattr(wallet, "_brapi_portfolio_quote_cache_ttl", lambda _ticker: 0)
+    monkeypatch.setattr(wallet, "_brapi_get", lambda *args, **kwargs: FakeResponse())
+    monkeypatch.setattr(wallet, "_fallback_market_quote", lambda symbol: (
+        fallback_calls.append(symbol) or {
+            "regularMarketPrice": 10.8,
+            "quoteProvider": "Yahoo Finance",
+            "quoteLastUpdated": older_stamp,
+            "quoteFetchedAt": now.isoformat(timespec="seconds"),
+        }
+    ))
+    monkeypatch.setattr(wallet, "_enrich_quote_fundamentals", lambda _ticker, quote: quote)
+    monkeypatch.setattr(wallet, "_save_last_valid_quote", lambda _ticker, _quote: None)
+    monkeypatch.setattr(wallet, "_b3_market_session_open", lambda _now=None: False)
+    monkeypatch.setitem(wallet.CACHE, ticker, (0, {}))
+
+    try:
+        quote = wallet.cotacao(ticker, force_refresh=True)
+    finally:
+        wallet.CACHE.pop(ticker, None)
+
+    assert fallback_calls == [ticker]
+    assert quote["regularMarketPrice"] == 10.5
+    assert quote["quoteProvider"] == "brapi"

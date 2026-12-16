@@ -7099,6 +7099,20 @@ def _quote_updated_at(quote):
     return None
 
 
+def _quote_timestamp_epoch(quote):
+    """Return the market timestamp as epoch seconds; never substitute the fetch time."""
+    updated_at = _quote_updated_at(quote)
+    if not updated_at:
+        return None
+    try:
+        parsed = datetime.fromisoformat(str(updated_at).strip().replace('Z', '+00:00'))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=TZ)
+        return parsed.timestamp()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
 def _quote_source_age_seconds(quote, now=None):
     """Age of the provider's actual quote timestamp; date-only values are not intraday timestamps."""
     if not isinstance(quote, dict) or quote.get('quoteTimestampUnavailable'):
@@ -7148,21 +7162,35 @@ def _quote_is_fresh_for_market(quote, now=None):
 
 
 def _should_use_fallback_quote(current, fallback):
-    """Prefer a verified fresher fallback; I10 is last resort when the primary quote is stale."""
+    """Use a fallback only when its actual market timestamp is newer.
+
+    A fresh response from a secondary API is not necessarily a newer quote.
+    Fetch time is intentionally excluded because it only says when this server
+    contacted the provider, not when the market price was observed.
+    """
+    current = current if isinstance(current, dict) else {}
+    fallback = fallback if isinstance(fallback, dict) else {}
     fallback_price = _first_positive_price(
         fallback.get('regularMarketPrice'), fallback.get('close'), fallback.get('price')
-    ) if isinstance(fallback, dict) else 0
+    )
     if fallback_price <= 0:
         return False
-    if not _first_positive_price(current.get('regularMarketPrice'), current.get('close'), current.get('price')):
+    current_price = _first_positive_price(
+        current.get('regularMarketPrice'), current.get('close'), current.get('price')
+    )
+    if current_price <= 0:
         return True
-    if str(fallback.get('quoteProvider') or '').startswith('Investidor10'):
-        return bool(current.get('quoteIsStale') or not _quote_is_fresh_for_market(current))
-    if _quote_is_fresh_for_market(fallback):
+    fallback_timestamp = _quote_timestamp_epoch(fallback)
+    if fallback_timestamp is None:
+        # An undated response (including Investidor10) cannot displace a quote
+        # that is already available, even when that older source was just fetched.
+        return False
+    current_timestamp = _quote_timestamp_epoch(current)
+    if current_timestamp is None:
         return True
-    current_age = _quote_source_age_seconds(current)
-    fallback_age = _quote_source_age_seconds(fallback)
-    return fallback_age is not None and (current_age is None or fallback_age < current_age)
+    return fallback_timestamp > current_timestamp
+
+
 
 
 
@@ -7338,11 +7366,10 @@ def cotacao(ticker, force_refresh=False):
         except Exception:
             pass
 
-    has_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
-    # Durante o pregão, tenta outra fonte se não houver carimbo intradiário ou
-    # se a hora informada pela própria fonte já ultrapassou dez minutos.
-    needs_fresh_fallback = _b3_market_session_open() and not _quote_is_fresh_for_market(data)
-    if ticker and (not has_price or needs_fresh_fallback):
+    # Compare all secondary providers on every quote refresh, even when BRAPI
+    # already returned a price. Provider caches and plan-specific TTLs prevent
+    # this from becoming an unbounded series of external requests.
+    if ticker:
         fallback = _fallback_market_quote(ticker)
         if fallback and _should_use_fallback_quote(data, fallback):
             preserved = {
@@ -7350,7 +7377,8 @@ def cotacao(ticker, force_refresh=False):
                 if key not in {
                     'regularMarketPrice', 'close', 'price', 'regularMarketChangePercent',
                     'changePercent', 'quoteLastUpdated', 'quoteIsStale', 'quoteProvider',
-                    'regularMarketTime', 'currency', 'quoteFetchedAt'
+                    'regularMarketTime', 'currency', 'quoteFetchedAt',
+                    'quoteTimestampUnavailable'
                 }
             }
             data = {**preserved, **fallback}
@@ -7455,13 +7483,14 @@ def _investidor10_market_quote(ticker):
 
 
 def _fallback_market_quote(ticker):
-    """Use dated Yahoo data where possible, then Investidor10 as an explicitly unverified fallback."""
+    """Check HG Brasil, Yahoo Finance and Investidor10; return the newest dated quote."""
     headers = {'User-Agent': USER_AGENT}
     hg_candidate = {}
     yahoo_candidate = {}
+    yahoo_candidates = []
 
-    # HG Brasil pode cobrir ativos B3, mas a resposta só é tratada como atual
-    # quando inclui um timestamp próprio.
+    # HG Brasil may cover B3 assets. Keep its candidate for comparison instead
+    # of returning early when it looks fresh: Yahoo may have a newer market stamp.
     token = _get_api_token('hgbrasil')
     if token:
         try:
@@ -7488,13 +7517,11 @@ def _fallback_market_quote(ticker):
                     'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
                     'quoteIsStale': not bool(updated),
                 }
-                if _quote_is_fresh_for_market(hg_candidate):
-                    return hg_candidate
         except (requests.RequestException, ValueError, TypeError, AttributeError):
             pass
 
-    # Yahoo Finance informa regularMarketTime na resposta de metadados quando
-    # disponível. O timestamp é preservado com hora, sem reduzi-lo a uma data.
+    # Check both the B3 suffix and the unsuffixed symbol when applicable.
+    # A valid response from the first symbol must not prevent checking the second.
     yahoo_symbols = [ticker] if '.' in ticker else [ticker + '.SA', ticker]
     for yahoo_symbol in yahoo_symbols:
         try:
@@ -7546,18 +7573,31 @@ def _fallback_market_quote(ticker):
             }
             if price > 0:
                 yahoo_candidate = candidate
-                if _quote_is_fresh_for_market(candidate):
-                    return candidate
+                yahoo_candidates.append(candidate)
         except (requests.RequestException, ValueError, TypeError, AttributeError):
             continue
 
-    # O Investidor10 não informa o horário de negociação nesta página pública.
-    # Ele pode fornecer um preço de contingência, mas nunca é classificado como
-    # cotação confirmadamente atual dentro da janela de dez minutos.
+    # Always inspect Investidor10 too, but its public page omits the trade time.
+    # It is deliberately excluded from timestamp comparisons and remains the
+    # last resort when no dated Yahoo/HG quote is available.
     investidor10_candidate = _investidor10_market_quote(ticker)
-    if investidor10_candidate:
-        return investidor10_candidate
-    return yahoo_candidate or hg_candidate
+
+    dated_candidates = [
+        candidate for candidate in [hg_candidate, *yahoo_candidates]
+        if _first_positive_price(
+            candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')
+        ) > 0 and _quote_timestamp_epoch(candidate) is not None
+    ]
+    if dated_candidates:
+        return max(dated_candidates, key=lambda candidate: _quote_timestamp_epoch(candidate))
+
+    # No source time: don't fabricate recency from quoteFetchedAt. Keep the
+    # provider fallback order deterministic and mark these candidates stale.
+    if yahoo_candidate:
+        return yahoo_candidate
+    if hg_candidate:
+        return hg_candidate
+    return investidor10_candidate or {}
 
 
 def _load_sgs_cache_from_disk():
