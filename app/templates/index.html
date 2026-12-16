@@ -15372,4 +15372,64 @@ html.light-theme body::-webkit-scrollbar-thumb{
  outline-offset:2px!important;
 }
 </style>
+<style id="v7-0-37-proportional-asset-table-alignment">
+/* Cabeçalho e células compartilham o mesmo colgroup, padding e eixo de alinhamento no desktop. */
+@media (min-width: 761px) {
+  .asset-category .data.proportional-assets-table {
+    border-collapse: collapse !important;
+    border-spacing: 0 !important;
+  }
+  .asset-category .data.proportional-assets-table thead th,
+  .asset-category .data.proportional-assets-table tbody td {
+    box-sizing: border-box !important;
+    padding: 12px clamp(5px, .55vw, 10px) !important;
+    vertical-align: middle !important;
+  }
+  .asset-category .data.proportional-assets-table thead th:not([data-col="ticker"]),
+  .asset-category .data.proportional-assets-table tbody td:not([data-col="ticker"]) {
+    text-align: center !important;
+  }
+  .asset-category .data.proportional-assets-table thead th[data-col="ticker"],
+  .asset-category .data.proportional-assets-table tbody td[data-col="ticker"] {
+    padding: 12px 8px 12px 20px !important;
+    text-align: left !important;
+  }
+  .asset-category .data.proportional-assets-table thead th[data-col="ticker"] .position-sort-button {
+    justify-content: flex-start !important;
+    text-align: left !important;
+  }
+  .asset-category .data.proportional-assets-table tbody td[data-col="ticker"] .asset-name-cell {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+  }
+  .asset-category .data.proportional-assets-table tbody td[data-col="ticker"] .asset-name-text {
+    text-align: left !important;
+  }
+  .asset-category .data.proportional-assets-table thead th[data-col="opcoes"],
+  .asset-category .data.proportional-assets-table tbody td[data-col="opcoes"] {
+    padding: 12px 2px !important;
+    text-align: center !important;
+  }
+  .asset-category .data.proportional-assets-table .position-sort-button {
+    position: relative !important;
+    box-sizing: border-box !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+  .asset-category .data.proportional-assets-table .position-sort-indicator {
+    position: absolute !important;
+    top: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    display: grid !important;
+    place-items: center !important;
+    min-width: 8px !important;
+    margin: 0 !important;
+  }
+}
+</style>
 </body></html>
