@@ -1126,7 +1126,7 @@ class RegressionTests(unittest.TestCase):
             con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
             con.commit()
 
-    def test_recent_pluggy_snapshot_is_preferred_over_market_quote(self):
+    def test_recent_pluggy_snapshot_does_not_override_market_quote(self):
         with wallet.app.app_context(), \
              patch.object(wallet, 'cotacao_cacheada', return_value={
                  'regularMarketPrice': 13.01,
@@ -1151,19 +1151,85 @@ class RegressionTests(unittest.TestCase):
             payload = wallet.carteira(use_cached_quotes=True).get_json()
             position = next(item for item in payload['itens'] if item['ticker'] == ticker)
             self.assertEqual(position['quantidade'], 91)
-            self.assertAlmostEqual(position['preco_atual'], 1201.23 / 91, places=8)
-            self.assertAlmostEqual(position['valor_atual'], 1201.23, places=2)
+            self.assertEqual(position['preco_atual'], 13.01)
+            self.assertAlmostEqual(position['valor_atual'], 91 * 13.01, places=2)
             self.assertAlmostEqual(
                 position['valor_atual'],
                 position['quantidade'] * position['preco_atual'],
                 places=2
             )
             self.assertTrue(position['cotacao_disponivel'])
-            self.assertEqual(position['valor_atual_origem'], 'Pluggy · saldo institucional da corretora')
+            self.assertEqual(position['valor_atual_origem'], 'brapi')
 
             con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
             con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
             con.commit()
+
+    def test_pluggy_balance_is_not_used_as_variable_asset_price_when_quote_is_missing(self):
+        with wallet.app.app_context(), patch.object(wallet, 'cotacao_cacheada', return_value={}):
+            con = wallet.db()
+            ticker = 'NOQUOTE4'
+            item_id = 'regression-no-quote-pluggy-balance'
+            con.execute("DELETE FROM operacoes WHERE UPPER(ticker)=?", (ticker,))
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            now = wallet.datetime.now(wallet.TZ)
+            snapshot_at = now.replace(hour=8, minute=0, second=0, microsecond=0)
+            self._insert_active_pluggy_market_snapshot(
+                item_id, ticker, 91, 1277.64, 1201.23,
+                snapshot_at.isoformat(timespec='seconds')
+            )
+            con.commit()
+
+            payload = wallet.carteira(use_cached_quotes=True).get_json()
+            position = next(item for item in payload['itens'] if item['ticker'] == ticker)
+            self.assertEqual(position['quantidade'], 91)
+            self.assertIsNone(position['preco_atual'])
+            self.assertAlmostEqual(position['investido'], 1277.64, places=2)
+            self.assertAlmostEqual(position['valor_atual'], 1277.64, places=2)
+            self.assertFalse(position['cotacao_disponivel'])
+            self.assertFalse(position['cotacao_referencia_disponivel'])
+            self.assertEqual(position['valor_atual_origem'], 'Custo médio (estimativa sem cotação atual)')
+
+            con.execute("DELETE FROM pluggy_position_snapshots WHERE item_id=?", (item_id,))
+            con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
+            con.commit()
+
+    def test_legacy_pluggy_market_valuation_is_migrated_to_saved_market_quote(self):
+        legacy = {
+            'itens': [{
+                'ticker': 'LEGACY4', 'tipo': 'acao', 'quantidade': 10,
+                'preco_medio': 10.0, 'preco_atual': 12.01, 'investido': 100.0,
+                'valor_atual': 120.10, 'proventos': 0.0, 'lucro': 20.10,
+                'cotacao_disponivel': True, 'cotacao_referencia_disponivel': True,
+                'valor_atual_origem': 'Pluggy · saldo institucional da corretora',
+                'cotacao_origem': 'Pluggy · saldo institucional da corretora',
+            }],
+            'resumo': {'investido': 100.0, 'atual': 120.10, 'lucro': 20.10, 'ativos': 1},
+            'alocacao': {'acao': 120.10},
+        }
+        quote_snapshot = {
+            'payload': {
+                'regularMarketPrice': 11.25,
+                'quoteProvider': 'brapi',
+                'quoteLastUpdated': '2026-12-16T12:00:00-03:00',
+                'quoteFetchedAt': '2026-12-16T12:01:00-03:00',
+                'quoteTimestampUnavailable': False,
+            }
+        }
+        with wallet.app.app_context(), patch.object(
+            wallet, '_wallet_snapshot_get', return_value=quote_snapshot
+        ):
+            migrated = wallet._migrate_legacy_pluggy_market_valuations(legacy)
+
+        position = migrated['itens'][0]
+        self.assertAlmostEqual(position['preco_atual'], 11.25, places=8)
+        self.assertAlmostEqual(position['valor_atual'], 112.50, places=2)
+        self.assertEqual(position['valor_atual_origem'], 'brapi')
+        self.assertTrue(position['cotacao_desatualizada'])
+        self.assertFalse(position['cotacao_disponivel'])
+        self.assertEqual(migrated['resumo']['atual'], 112.50)
+        self.assertEqual(migrated['alocacao']['acao'], 112.50)
 
     def test_old_pluggy_snapshot_does_not_override_fresh_market_quote(self):
         with wallet.app.app_context(), \
