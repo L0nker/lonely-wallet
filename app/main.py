@@ -5643,6 +5643,13 @@ def pluggy_state():
         """SELECT i.*,
            (SELECT COUNT(*) FROM pluggy_investments v WHERE v.item_id=i.item_id) AS investments_count,
            (SELECT COUNT(*) FROM pluggy_investment_transactions vtx WHERE vtx.item_id=i.item_id) AS investment_transactions_count,
+           (
+             (SELECT COUNT(*) FROM pluggy_investments v WHERE v.item_id=i.item_id) +
+             (SELECT COUNT(*) FROM pluggy_investment_transactions vtx WHERE vtx.item_id=i.item_id) +
+             (SELECT COUNT(*) FROM pluggy_position_snapshots ps WHERE ps.item_id=i.item_id) +
+             (SELECT COUNT(*) FROM pluggy_transactions tx WHERE tx.item_id=i.item_id) +
+             (SELECT COUNT(*) FROM pluggy_accounts a WHERE a.item_id=i.item_id)
+           ) AS imported_data_count,
            (SELECT MAX(r.started_at) FROM pluggy_sync_runs r WHERE r.item_id=i.item_id) AS last_attempt_at,
            (SELECT r.status FROM pluggy_sync_runs r WHERE r.item_id=i.item_id ORDER BY r.started_at DESC LIMIT 1) AS last_sync_status,
            (SELECT r.error FROM pluggy_sync_runs r WHERE r.item_id=i.item_id ORDER BY r.started_at DESC LIMIT 1) AS last_sync_error
