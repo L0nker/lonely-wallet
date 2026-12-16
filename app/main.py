@@ -9678,14 +9678,31 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         market_quote_available = observed_price > 0 and not quote_is_stale
         stale_quote_available = observed_price > 0 and quote_is_stale
         imported_price = float(imported.get('preco_base') or 0) if imported else 0.0
+        snapshot_balance = float(pluggy_position['balance'] or 0) if pluggy_position else 0.0
+        pluggy_snapshot_date = str(pluggy_position['snapshot_at'] or '')[:10] if pluggy_position else ''
+        pluggy_snapshot_is_base = bool(
+            pluggy_snapshot_date and pluggy_snapshot_date <= datetime.now(TZ).date().isoformat()
+            and (not base_date or pluggy_snapshot_date > base_date)
+        )
+        if pluggy_snapshot_is_base and snapshot_quantity > 1e-8:
+            # Se houve venda local depois da fotografia, ajusta o saldo institucional
+            # proporcionalmente à quantidade que ainda permanece na carteira.
+            snapshot_balance = max(0.0, snapshot_balance * qty / snapshot_quantity)
+        snapshot_balance_available = (
+            pluggy_snapshot_is_base and math.isfinite(snapshot_balance) and snapshot_balance > 0
+        )
         # O Investidor10 mantém o preço médio separado da cotação atual.
-        # O valor de mercado da renda variável é sempre quantidade × cotação.
-        # O saldo da Pluggy serve para reconciliar posições, nunca para fabricar
-        # um preço unitário nem para substituir uma cotação de mercado.
+        # Havendo cotação, o valor de mercado é sempre quantidade × cotação.
+        # Sem cotação, o saldo institucional pode ser mostrado apenas como
+        # referência de posição, nunca convertido em preço unitário.
         if market_quote_available or stale_quote_available:
             price = observed_price
             value = qty * price
             quote_source = quote.get('quoteProvider') or 'brapi'
+        elif snapshot_balance_available:
+            price = avg
+            value = snapshot_balance
+            quote_source = 'Saldo institucional da Pluggy (referência sem cotação)'
         elif imported_price > 0:
             price = imported_price
             value = qty * price
