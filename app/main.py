@@ -5022,56 +5022,91 @@ def _pluggy_date(value):
 
 
 def _pluggy_asset_type(investment):
-    """Normaliza os tipos/subtipos da Pluggy sem converter produtos em ações."""
+    """Classifica pelo tipo oficial da Pluggy, preservando fundos de renda fixa."""
     kind = str(investment.get('type') or '').strip().upper().replace('-', '_').replace(' ', '_')
     subtype = str(investment.get('subtype') or '').strip().upper().replace('-', '_').replace(' ', '_')
     name = str(investment.get('name') or '').upper()
     code = str(investment.get('code') or '').upper()
-    fixed_markers = ('FIXED_INCOME', 'CDB', 'RDB', 'LCI', 'LCA', 'LC', 'CRI', 'CRA',
-                     'DEBENTURE', 'DEBÊNTURE', 'TESOURO', 'TREASURY', 'LFT', 'LTN',
-                     'NTN', 'LF', 'POUPANCA', 'POUPANÇA')
-    if any(marker in kind or marker in subtype for marker in fixed_markers):
+
+    # O campo type é a classificação principal. MUTUAL_FUND + FIXED_INCOME_FUND
+    # continua sendo fundo, não um título individual de renda fixa.
+    if kind == 'FIXED_INCOME':
         return 'renda_fixa'
-    if any(marker in name or marker in code for marker in ('CDB', 'RDB', 'LCI', 'LCA', 'TESOURO', 'DEBENTURE', 'DEBÊNTURE')):
-        return 'renda_fixa'
-    # A Pluggy pode retornar type=EQUITY para diferentes classes.
-    # O subtype específico (ex.: REAL_ESTATE_FUND) deve prevalecer.
-    if subtype in ('REAL_ESTATE_FUND', 'REIT', 'FII'):
-        return 'fii'
-    if subtype in ('ETF', 'EXCHANGE_TRADED_FUND'):
-        return 'etf'
-    if subtype in ('BDR', 'BRAZILIAN_DEPOSITARY_RECEIPT'):
-        return 'bdr'
-    if subtype in ('MUTUAL_FUND', 'FUND', 'INVESTMENT_FUND', 'FUND_QUOTA'):
-        return 'fundo'
-    if subtype in ('STOCK', 'SHARE', 'SHARES'):
-        return 'acao'
-    if kind in ('EQUITY', 'STOCK', 'SHARE', 'SHARES'):
-        return 'acao'
-    if kind in ('ETF', 'EXCHANGE_TRADED_FUND'):
-        return 'etf'
     if kind in ('MUTUAL_FUND', 'FUND', 'INVESTMENT_FUND', 'FUND_QUOTA'):
         return 'fundo'
+    if kind in ('ETF', 'EXCHANGE_TRADED_FUND'):
+        return 'etf'
     if kind in ('REAL_ESTATE_FUND', 'REIT', 'FII'):
         return 'fii'
     if kind in ('BDR', 'BRAZILIAN_DEPOSITARY_RECEIPT'):
         return 'bdr'
-    if kind == 'COE' or subtype == 'COE':
+
+    if kind in ('EQUITY', 'STOCK', 'SHARE', 'SHARES'):
+        if subtype in ('REAL_ESTATE_FUND', 'REIT', 'FII'):
+            return 'fii'
+        if subtype in ('ETF', 'EXCHANGE_TRADED_FUND'):
+            return 'etf'
+        if subtype in ('BDR', 'BRAZILIAN_DEPOSITARY_RECEIPT'):
+            return 'bdr'
+        if subtype in ('STOCK', 'SHARE', 'SHARES'):
+            return 'acao'
         return 'outros'
-    if kind in ('SECURITY', 'BOND'):
-        return 'renda_fixa' if any(x in subtype for x in ('BOND','TREASURY','FIXED')) else 'outros'
+
+    if kind == 'COE' or subtype == 'STRUCTURED_NOTE':
+        return 'outros'
+    if kind == 'SECURITY' or subtype == 'RETIREMENT':
+        return 'outros'
+
+    # Compatibilidade com payloads antigos e campos sem enum oficial.
+    fixed_subtypes = {
+        'TREASURY', 'CDB', 'RDB', 'LCI', 'LCA', 'LC', 'LF', 'CRI', 'CRA',
+        'DEBENTURES', 'DEBENTURE', 'CORPORATE_DEBT', 'FIXED_INCOME'
+    }
+    if subtype in fixed_subtypes or kind in fixed_subtypes:
+        return 'renda_fixa'
+    if any(marker in name or marker in code for marker in (
+        'CDB', 'RDB', 'LCI', 'LCA', 'TESOURO', 'DEBENTURE', 'DEBÊNTURE'
+    )):
+        return 'renda_fixa'
+    if subtype in ('STOCK', 'SHARE', 'SHARES') or kind in ('EQUITY', 'STOCK', 'SHARE', 'SHARES'):
+        return 'acao'
+    if subtype in ('MUTUAL_FUND', 'FUND', 'INVESTMENT_FUND', 'FUND_QUOTA',
+                   'MULTIMARKET_FUND', 'FIXED_INCOME_FUND', 'STOCK_FUND',
+                   'ETF_FUND', 'OFFSHORE_FUND', 'FIP_FUND', 'EXCHANGE_FUND',
+                   'FI_INFRA', 'FI_AGRO'):
+        return 'fundo'
+    if subtype in ('ETF', 'EXCHANGE_TRADED_FUND'):
+        return 'etf'
+    if subtype in ('REAL_ESTATE_FUND', 'REIT', 'FII'):
+        return 'fii'
+    if subtype in ('BDR', 'BRAZILIAN_DEPOSITARY_RECEIPT'):
+        return 'bdr'
     return 'outros'
 
 
 def _pluggy_ticker(investment):
-    candidates = [investment.get('code'), investment.get('ticker'), investment.get('symbol'), investment.get('name')]
+    candidates = [investment.get('code'), investment.get('ticker'), investment.get('symbol')]
     for candidate in candidates:
         value = str(candidate or '').strip().upper()
-        # Only map unambiguous exchange-style tickers into the stock ledger.
         if re.fullmatch(r'[A-Z]{4}[0-9]{1,2}', value):
             return value
-    return ''
 
+    kind = str(investment.get('type') or '').strip().upper().replace('-', '_').replace(' ', '_')
+    subtype = str(investment.get('subtype') or '').strip().upper().replace('-', '_').replace(' ', '_')
+    is_fund = kind in ('MUTUAL_FUND', 'FUND', 'INVESTMENT_FUND', 'FUND_QUOTA') or subtype in (
+        'MUTUAL_FUND', 'FUND', 'INVESTMENT_FUND', 'FUND_QUOTA',
+        'MULTIMARKET_FUND', 'FIXED_INCOME_FUND', 'STOCK_FUND',
+        'ETF_FUND', 'OFFSHORE_FUND', 'FIP_FUND', 'EXCHANGE_FUND',
+        'FI_INFRA', 'FI_AGRO'
+    )
+    if is_fund:
+        cnpj = re.sub(r'[^0-9]', '', str(investment.get('code') or '').strip())
+        if len(cnpj) == 14:
+            return 'FND' + cnpj
+        investment_id = re.sub(r'[^A-Z0-9]', '', str(investment.get('id') or '').upper())
+        if investment_id:
+            return 'FND' + investment_id[:18]
+    return ''
 
 _ASSET_CLASS_CACHE = {}
 _ASSET_CLASS_CACHE_TTL = 24 * 60 * 60
@@ -5081,6 +5116,9 @@ def _refine_pluggy_asset_type(investment):
     """Classifica pelo subtipo Pluggy e valida com o cadastro de ativos da brapi."""
     kind = _pluggy_asset_type(investment)
     ticker = _pluggy_ticker(investment)
+    # Fundos usam o saldo/cota institucional, não a consulta de ações da Brapi.
+    if kind == 'fundo' or ticker.startswith('FND'):
+        return kind
     if not ticker:
         return kind
     now = time.time()
@@ -5189,15 +5227,45 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
         if asset_type == 'renda_fixa':
             if balance <= 0 or principal <= 0:
                 continue
-            indexer = str(investment.get('indexer') or investment.get('indexerName') or details.get('indexer') or details.get('indexerName') or '').strip().upper()
-            rate = investment.get('rate') or investment.get('percentage') or details.get('rate') or details.get('percentage')
-            maturity = _pluggy_date(investment.get('maturityDate') or investment.get('dueDate') or details.get('maturityDate') or details.get('dueDate'))
+            indexer = str(
+                investment.get('rateType') or investment.get('indexer') or investment.get('indexerName') or
+                details.get('rateType') or details.get('indexer') or details.get('indexerName') or ''
+            ).strip().upper()
+            indexer_info = str(
+                investment.get('indexerAdditionalInfo') or details.get('indexerAdditionalInfo') or ''
+            ).strip().upper()
+            if not indexer and indexer_info:
+                indexer_tokens = ('IPCA-15', 'IPCA', 'IGP-M', 'IGPM', 'IGP-DI', 'IGPDI',
+                                  'CDI', 'SELIC', 'INPC', 'INCC', 'TR', 'IPC-FIPE',
+                                  'POUPANCA', 'DOLAR', 'EURO')
+                indexer = next((token for token in indexer_tokens if token in indexer_info), '')
+            rate = (
+                investment.get('rate') if investment.get('rate') not in (None, '') else
+                investment.get('percentage') if investment.get('percentage') not in (None, '') else
+                details.get('rate') if details.get('rate') not in (None, '') else
+                details.get('percentage') if details.get('percentage') not in (None, '') else None
+            )
+            fixed_annual_rate = (
+                investment.get('fixedAnnualRate') if investment.get('fixedAnnualRate') not in (None, '') else
+                details.get('fixedAnnualRate')
+            )
+            if not indexer and rate in (None, '') and fixed_annual_rate not in (None, ''):
+                indexer = 'PREFIXADO'
+                rate = fixed_annual_rate
+            elif not indexer and rate not in (None, ''):
+                indexer = 'PREFIXADO'
+            maturity = _pluggy_date(
+                investment.get('maturityDate') or investment.get('dueDate') or
+                details.get('maturityDate') or details.get('dueDate')
+            )
             # Sem indexador e taxa não há cálculo confiável de evolução do título.
             if not indexer or rate in (None, ''):
                 skipped_fixed += 1
                 continue
             try:
                 rate = float(str(rate).replace(',', '.'))
+                if not math.isfinite(rate) or rate < 0:
+                    raise ValueError('Taxa inválida')
             except (TypeError, ValueError):
                 skipped_fixed += 1
                 continue
@@ -5205,17 +5273,34 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             quantity, price = 1.0, principal
             name = str(investment.get('name') or investment.get('subtype') or 'Renda fixa')
             application_date = _pluggy_date(
+                investment.get('purchaseDate') or investment.get('issueDate') or
                 investment.get('applicationDate') or investment.get('investmentDate') or
                 investment.get('startDate') or investment.get('appliedAt') or
+                details.get('purchaseDate') or details.get('issueDate') or
                 details.get('applicationDate') or details.get('investmentDate') or
                 details.get('startDate') or details.get('appliedAt')
             )
-            issuer = str(investment.get('issuerName') or investment.get('issuer') or
-                         details.get('issuerName') or details.get('issuer') or '').strip()
+            issuer = str(investment.get('issuer') or investment.get('issuerName') or
+                         details.get('issuer') or details.get('issuerName') or '').strip()
+            rate_periodicity = str(
+                investment.get('ratePeriodicity') or details.get('ratePeriodicity') or ''
+            ).strip().upper()
+            rate_suffix = {
+                'ANNUAL': 'a.a.', 'ANUAL': 'a.a.', 'MONTHLY': 'a.m.',
+                'MENSAL': 'a.m.', 'DAILY': 'a.d.', 'DIARIA': 'a.d.'
+            }.get(rate_periodicity, 'a.a.' if indexer == 'PREFIXADO' else '')
+            rate_text = (f'{rate:g} {rate_suffix}'.strip() if rate_suffix else str(rate))
+            form = 'Híbrido' if indexer_info and '+' in indexer_info else (
+                'Pré-fixado' if indexer == 'PREFIXADO' else
+                'Pós-fixado' if indexer else ''
+            )
             contract = {'origem': 'Pluggy', 'pluggy_snapshot': origin_tag, 'investment_id': investment_id,
                         'nome': name, 'emissor': issuer, 'titulo': str(investment.get('subtype') or details.get('subtype') or ''),
-                        'data_aplicacao': application_date, 'indexador': indexer, 'taxa': rate, 'vencimento': maturity,
-                        'saldo_atual': balance, 'subtipo': investment.get('subtype') or ''}
+                        'data_aplicacao': application_date, 'indexador': indexer, 'taxa': rate_text,
+                        'forma': form, 'periodicidade_taxa': rate_periodicity,
+                        'vencimento': maturity, 'saldo_atual': balance,
+                        'subtipo': investment.get('subtype') or '',
+                        'isento_imposto': investment.get('taxExempt')}
             fixed_count += 1
         elif asset_type in ('acao', 'fii', 'etf', 'bdr', 'fundo', 'stocks', 'internacional', 'cripto', 'reit'):
             # Snapshot autoritativo inclusive com quantidade zero para posições encerradas.
@@ -9804,7 +9889,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1"
         ).fetchall():
             quote_types[str(row['ticker']).upper()] = str(row['asset_type'] or '').strip().lower()
-        market_tickers = [ticker for ticker in sorted(tickers) if quote_types.get(ticker) != 'renda_fixa']
+        market_tickers = [ticker for ticker in sorted(tickers) if quote_types.get(ticker) not in ('renda_fixa', 'fundo')]
         if market_tickers:
             # Atualiza um ativo por vez. Reaproveita cada resposta no payload
             # para evitar uma segunda chamada ao mesmo provedor na montagem.
@@ -9821,8 +9906,10 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         pluggy_position = db().execute(
             "SELECT s.asset_type, SUM(s.quantity) AS quantity, "
             "SUM(s.amount_original) AS amount_original, SUM(s.balance) AS balance, "
-            "MAX(s.snapshot_at) AS snapshot_at, MIN(s.snapshot_at) AS oldest_snapshot_at "
+            "MAX(s.snapshot_at) AS snapshot_at, MIN(s.snapshot_at) AS oldest_snapshot_at, "
+            "MAX(v.name) AS position_name "
             "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
+            "LEFT JOIN pluggy_investments v ON v.item_id=s.item_id AND v.investment_id=s.investment_id "
             "WHERE i.active=1 AND UPPER(s.ticker)=? GROUP BY UPPER(s.ticker)",
             (ticker,)
         ).fetchone()
@@ -9840,7 +9927,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
         kind = (pluggy_position['asset_type'] if pluggy_position else None) or (imported.get('tipo') if imported else None) or (op_kind['tipo'] if op_kind else 'outros')
         # Renda fixa usa o indexador e a data de cada aplicação, não cotação de bolsa.
-        quote = {} if kind == 'renda_fixa' else (cotacao_cacheada(ticker) if (use_cached_quotes or use_cached_market_quotes) else (refreshed_quotes.get(ticker) or cotacao_cacheada(ticker) if force_refresh_quotes else cotacao(ticker)))
+        quote = {} if kind in ('renda_fixa', 'fundo') else (cotacao_cacheada(ticker) if (use_cached_quotes or use_cached_market_quotes) else (refreshed_quotes.get(ticker) or cotacao_cacheada(ticker) if force_refresh_quotes else cotacao(ticker)))
         observed_price = _first_positive_price(
             quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
         )
@@ -9928,7 +10015,22 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
                 fixed_tax_estimate = _fixed_income_net_balance_estimate(ticker, value)
         pluggy_return = _pluggy_total_return(ticker, value, dividends) if pluggy_position else None
         invested += cost; actual += value; received += (0.0 if kind == 'renda_fixa' else dividends)
-        default_name = imported.get('nome') if imported else ticker
+        default_name = (
+            (pluggy_position['position_name'] if pluggy_position and pluggy_position['position_name'] else None)
+            or (imported.get('nome') if imported else None)
+        )
+        if not default_name and kind == 'renda_fixa':
+            snapshot_operation = db().execute(
+                "SELECT detalhes FROM operacoes WHERE UPPER(ticker)=? AND detalhes LIKE '%PluggySnapshot:%' ORDER BY id DESC LIMIT 1",
+                (ticker,)
+            ).fetchone()
+            if snapshot_operation:
+                try:
+                    snapshot_details = json.loads(snapshot_operation['detalhes'] or '{}')
+                except (TypeError, ValueError):
+                    snapshot_details = {}
+                default_name = snapshot_details.get('nome')
+        default_name = str(default_name or ticker)
         daily_variation = quote.get('regularMarketChangePercent') if quote.get('regularMarketChangePercent') is not None else quote.get('changePercent')
         # Variação individual: crescimento bruto do capital, antes de tributos/descontos.
         # Rentabilidade da renda fixa: crescimento líquido estimado após IOF/IR.
@@ -9960,7 +10062,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             display_price = valuation_price
         else:
             display_price = None
-        itens.append({'ticker':ticker,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
+        itens.append({'ticker':ticker,'nome':default_name,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
     allocation={}
     for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
     payload = {
