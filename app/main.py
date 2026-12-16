@@ -5085,14 +5085,15 @@ def _pluggy_asset_type(investment):
 
 
 def _pluggy_ticker(investment):
+    kind = str(investment.get('type') or '').strip().upper().replace('-', '_').replace(' ', '_')
+    subtype = str(investment.get('subtype') or '').strip().upper().replace('-', '_').replace(' ', '_')
     candidates = [investment.get('code'), investment.get('ticker'), investment.get('symbol')]
     for candidate in candidates:
         value = str(candidate or '').strip().upper()
-        if re.fullmatch(r'[A-Z]{4}[0-9]{1,2}', value):
+        # Standard Brazilian tickers, including most options and BDRs.
+        if re.fullmatch(r'[A-Z]{4,6}[0-9]{1,3}', value):
             return value
 
-    kind = str(investment.get('type') or '').strip().upper().replace('-', '_').replace(' ', '_')
-    subtype = str(investment.get('subtype') or '').strip().upper().replace('-', '_').replace(' ', '_')
     is_fund = kind in ('MUTUAL_FUND', 'FUND', 'INVESTMENT_FUND', 'FUND_QUOTA') or subtype in (
         'MUTUAL_FUND', 'FUND', 'INVESTMENT_FUND', 'FUND_QUOTA',
         'MULTIMARKET_FUND', 'FIXED_INCOME_FUND', 'STOCK_FUND',
@@ -5106,6 +5107,21 @@ def _pluggy_ticker(investment):
         investment_id = re.sub(r'[^A-Z0-9]', '', str(investment.get('id') or '').upper())
         if investment_id:
             return 'FND' + investment_id[:18]
+
+    # Equity/ETF subtypes such as OPTIONS and DERIVATIVES may have non-standard
+    # exchange symbols. Preserve the provider code or a stable internal ID rather
+    # than silently dropping an otherwise valid variable-income position.
+    if kind in ('EQUITY', 'ETF'):
+        for candidate in candidates:
+            value = re.sub(r'[^A-Z0-9._-]', '', str(candidate or '').strip().upper())
+            if 2 <= len(value) <= 32 and re.search(r'[A-Z]', value) and not re.fullmatch(r'\d{14}', value):
+                return value
+        isin = re.sub(r'[^A-Z0-9]', '', str(investment.get('isin') or '').strip().upper())
+        if len(isin) == 12:
+            return 'ISIN' + isin
+        investment_id = re.sub(r'[^A-Z0-9]', '', str(investment.get('id') or '').upper())
+        if investment_id:
+            return 'PLG' + investment_id[:18]
     return ''
 
 _ASSET_CLASS_CACHE = {}
@@ -5117,7 +5133,7 @@ def _refine_pluggy_asset_type(investment):
     kind = _pluggy_asset_type(investment)
     ticker = _pluggy_ticker(investment)
     # Fundos usam o saldo/cota institucional, não a consulta de ações da Brapi.
-    if kind == 'fundo' or ticker.startswith('FND'):
+    if kind == 'fundo' or ticker.startswith(('FND', 'ISIN', 'PLG')):
         return kind
     if not ticker:
         return kind
@@ -5316,8 +5332,12 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
                         'subtipo': investment.get('subtype') or '',
                         'isento_imposto': investment.get('taxExempt')}
             fixed_count += 1
-        elif asset_type in ('acao', 'fii', 'etf', 'bdr', 'fundo', 'stocks', 'internacional', 'cripto', 'reit'):
-            # Snapshot autoritativo inclusive com quantidade zero para posições encerradas.
+        elif (
+            asset_type in ('acao', 'fii', 'etf', 'bdr', 'fundo', 'stocks', 'internacional', 'cripto', 'reit')
+            or (asset_type == 'outros' and str(investment.get('type') or '').strip().upper() in ('EQUITY', 'ETF'))
+        ):
+            # Snapshot autoritativo inclusive para subtipos de renda variável
+            # ainda não classificados pelo painel, como DERIVATIVES e OPTION.
             symbol = _pluggy_ticker(investment)
             quantity = max(0.0, float(investment.get('quantity') or 0))
             status = str(investment.get('status') or '').upper()
@@ -5416,7 +5436,7 @@ def _reconcile_existing_pluggy_b3_duplicates():
 
 
 
-_PLUGGY_VARIABLE_ASSET_TYPES = frozenset({'acao', 'fii', 'etf', 'bdr', 'stocks', 'internacional', 'reit', 'cripto'})
+_PLUGGY_VARIABLE_ASSET_TYPES = frozenset({'acao', 'fii', 'etf', 'bdr', 'stocks', 'internacional', 'reit', 'cripto', 'fundo'})
 
 
 def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, asset_type,
@@ -9921,7 +9941,11 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1"
         ).fetchall():
             quote_types[str(row['ticker']).upper()] = str(row['asset_type'] or '').strip().lower()
-        market_tickers = [ticker for ticker in sorted(tickers) if quote_types.get(ticker) not in ('renda_fixa', 'fundo')]
+        market_tickers = [
+            ticker for ticker in sorted(tickers)
+            if quote_types.get(ticker) not in ('renda_fixa', 'fundo')
+            and not ticker.startswith(('FND', 'ISIN', 'PLG'))
+        ]
         if market_tickers:
             # Atualiza um ativo por vez. Reaproveita cada resposta no payload
             # para evitar uma segunda chamada ao mesmo provedor na montagem.
@@ -9959,7 +9983,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
         kind = (pluggy_position['asset_type'] if pluggy_position else None) or (imported.get('tipo') if imported else None) or (op_kind['tipo'] if op_kind else 'outros')
         # Renda fixa usa o indexador e a data de cada aplicação, não cotação de bolsa.
-        quote = {} if kind in ('renda_fixa', 'fundo') else (cotacao_cacheada(ticker) if (use_cached_quotes or use_cached_market_quotes) else (refreshed_quotes.get(ticker) or cotacao_cacheada(ticker) if force_refresh_quotes else cotacao(ticker)))
+        quote = {} if kind in ('renda_fixa', 'fundo') or ticker.startswith(('FND', 'ISIN', 'PLG')) else (cotacao_cacheada(ticker) if (use_cached_quotes or use_cached_market_quotes) else (refreshed_quotes.get(ticker) or cotacao_cacheada(ticker) if force_refresh_quotes else cotacao(ticker)))
         observed_price = _first_positive_price(
             quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
         )
