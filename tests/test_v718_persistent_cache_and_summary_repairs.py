@@ -1,6 +1,7 @@
 from pathlib import Path
 import ast
 import json
+import math
 import sqlite3
 import time
 import tempfile
@@ -20,7 +21,7 @@ def _function(name):
 
 
 def _load(name, **namespace):
-    scope = {'json': json, 'sqlite3': sqlite3, 'time': time}
+    scope = {'json': json, 'math': math, 'sqlite3': sqlite3, 'time': time}
     scope.update(namespace)
     exec(compile(_function(name), str(ROOT / 'app' / 'main.py'), 'exec'), scope)
     return scope[name]
@@ -173,3 +174,78 @@ def test_opportunities_do_not_require_distribution_goal_for_unconfigured_classes
     assert 'const allocationNotConfigured=idealPct===null' in helper
     assert '.filter(item=>item.allocationNotConfigured||item.portfolioPct<item.idealPct-0.005)' in helper
     assert 'preco_atual)>0' in helper and 'preco_medio)>0' in helper
+
+
+
+def test_persistent_dashboard_cache_reconciles_saldo_to_displayed_quote():
+    temp = tempfile.NamedTemporaryFile(suffix='.db', delete=False)
+    temp.close()
+    database_path = temp.name
+    connection = sqlite3.connect(database_path)
+    connection.execute('CREATE TABLE wallet_snapshot_cache(cache_key TEXT PRIMARY KEY,payload_json TEXT NOT NULL,updated_at REAL NOT NULL,source TEXT NOT NULL DEFAULT "")')
+    connection.close()
+    app = SimpleNamespace(logger=SimpleNamespace(warning=lambda *args: None))
+    connect = lambda: sqlite3.connect(database_path)
+    normalize = _load('_reconcile_market_position_values')
+    store = _load(
+        '_wallet_snapshot_store',
+        _api_cache_connection=connect,
+        app=app,
+        _snapshot_merge_valid=_load('_snapshot_merge_valid'),
+        _reconcile_market_position_values=normalize,
+    )
+
+    payload = {
+        'itens': [{
+            'ticker': 'SANB4', 'tipo': 'acao', 'quantidade': 91,
+            'preco_medio': 14.04, 'preco_atual': 13.01,
+            'investido': 1277.64, 'valor_atual': 1201.20,
+            'cotacao_referencia_disponivel': True,
+            'cotacao_disponivel': False, 'cotacao_desatualizada': True,
+            'proventos': 7.06,
+        }],
+        'resumo': {'investido': 1277.64, 'atual': 1201.20, 'lucro': -76.44, 'ativos': 1},
+        'operacoes': [],
+        'alocacao': {'acao': 1201.20},
+    }
+    assert store('dashboard', payload, 'snapshot SANB4') is True
+    snapshot = _load('_wallet_snapshot_get', _api_cache_connection=connect)('dashboard')['payload']
+    item = snapshot['itens'][0]
+    assert item['valor_atual'] == 1183.91
+    assert item['investido'] == 1277.64
+    assert snapshot['resumo']['atual'] == 1183.91
+    assert snapshot['resumo']['investido'] == 1277.64
+    assert snapshot['resumo']['lucro'] == -93.73
+    assert snapshot['alocacao']['acao'] == 1183.91
+    Path(database_path).unlink(missing_ok=True)
+
+
+def test_market_balance_reconciliation_preserves_unquoted_and_fixed_income_values():
+    normalize = _load('_reconcile_market_position_values')
+    result = normalize({
+        'itens': [
+            {
+                'ticker': 'SANB4', 'tipo': 'acao', 'quantidade': 91,
+                'preco_atual': 13.01, 'valor_atual': 1201.20,
+                'cotacao_referencia_disponivel': True,
+            },
+            {
+                'ticker': 'ABCD3', 'tipo': 'acao', 'quantidade': 10,
+                'preco_atual': None, 'valor_atual': 500.0,
+                'cotacao_referencia_disponivel': False,
+            },
+            {
+                'ticker': 'CDB123', 'tipo': 'renda_fixa', 'quantidade': 1,
+                'preco_atual': None, 'valor_atual': 1300.0,
+                'cotacao_referencia_disponivel': False,
+            },
+        ],
+        'resumo': {'investido': 0, 'atual': 3001.20, 'lucro': 3001.20, 'ativos': 3},
+        'alocacao': {'acao': 1701.20, 'renda_fixa': 1300.0},
+    })
+    assert result['itens'][0]['valor_atual'] == 1183.91
+    assert result['itens'][1]['valor_atual'] == 500.0
+    assert result['itens'][2]['valor_atual'] == 1300.0
+    assert result['resumo']['atual'] == 2983.91
+    assert result['alocacao']['acao'] == 1683.91
+    assert result['alocacao']['renda_fixa'] == 1300.0
