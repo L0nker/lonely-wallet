@@ -334,7 +334,7 @@ def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
     assert "quote_round_due" in cycle
     assert "_brapi_portfolio_quote_cache_ttl()" in cycle
     assert "('portfolio-quotes-round', quote_tickers)" in cycle
-    assert "task[0] not in ('portfolio-quote', 'dashboard')" in cycle
+    assert "item[0] not in ('portfolio-quote', 'dashboard')" in cycle
     assert "for ticker in tickers:" in runner
     assert "cotacao(ticker, force_refresh=True)" in runner
     assert "'portfolio-quote-round:v1'" in runner
