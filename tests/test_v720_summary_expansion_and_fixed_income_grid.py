@@ -20,19 +20,24 @@ def test_positions_page_group_expansion_is_restored_and_persisted_in_local_stora
     assert "persistPositionAssetGroups();" in toggle
 
 
-def test_summary_category_header_uses_the_asset_table_column_weights():
+def test_summary_category_header_uses_table_columns_on_desktop_only():
     block = HTML.split('<style id="v7-0-37-summary-category-column-alignment">', 1)[1].split("</style>", 1)[0]
     renderer = HTML[HTML.index("function renderPositionGroups("):HTML.index("\nfunction alignCategoryMoveControls(", HTML.index("function renderPositionGroups("))]
-    assert "grid-template-columns: var(--summary-column-grid) !important;" in block
-    assert "min-width: 1420px !important;" in block
-    assert "const summaryColumnGridTemplate=widthKeys.map" in renderer
-    assert "grid-column:${summaryHeaderColumns.assets}" in renderer
-    assert "grid-column:${summaryHeaderColumns.total}" in renderer
-    assert "grid-column:${summaryHeaderColumns.variation}" in renderer
-    assert "grid-column:${summaryHeaderColumns.profitability}" in renderer
-    assert "grid-column:${summaryHeaderColumns.allocation}" in renderer
-    assert "text-align: right !important;" in block
-
+    assert "@media (min-width: 761px)" in block
+    assert "grid-template-columns:var(--summary-column-grid)!important" in block
+    assert 'grid-column:var(--summary-col-assets)!important' in block
+    assert 'grid-column:var(--summary-col-total)!important' in block
+    assert 'grid-column:var(--summary-col-variation)!important' in block
+    assert 'grid-column:var(--summary-col-profitability)!important' in block
+    assert 'grid-column:var(--summary-col-allocation)!important' in block
+    assert "min-width:1420px!important" in block
+    assert "align-items:flex-end!important" in block
+    assert 'const summaryColumnGridTemplate=widthKeys.map' in renderer
+    assert 'data-summary-has-quantity=' in renderer
+    assert 'const assetsMetricMarkup=`<span class="asset-category-metric metric-assets">' in renderer
+    assert 'style="grid-column:' not in renderer
+    assert 'if(hostId!==\'summaryGroups\'||window.innerWidth<761)return;' in HTML
+    assert '.summary-desktop-asset-count{display:none!important}' in block
 
 def test_price_update_tooltip_labels_the_quote_update_datetime():
     helper = HTML[HTML.index("function quoteUpdatedHint("):HTML.index("\n}", HTML.index("function quoteUpdatedHint("))]
