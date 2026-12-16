@@ -217,3 +217,35 @@ def test_pluggy_rate_periodicity_accepts_official_english_enums():
     helper = namespace["_fixed_income_rate_periodicity"]
     assert helper("5% SEMESTERLY") == "semiannual"
     assert helper("12% YEARLY") == "annual"
+
+
+def test_pluggy_equity_derivatives_are_kept_as_portfolio_snapshots():
+    con = _connection()
+    helpers = _load_pluggy_helpers(con)
+    investment = {
+        "id": "option-123",
+        "type": "EQUITY",
+        "subtype": "OPTION",
+        "code": "PETRJ20",
+        "name": "Opção PETRJ20",
+        "quantity": 10,
+        "amountOriginal": 500,
+        "balance": 450,
+        "value": 45,
+        "status": "ACTIVE",
+    }
+    counts = helpers["_pluggy_fixed_income_snapshot_rows"](
+        "item-option", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
+    )
+    assert counts == (0, 1, 0)
+    row = con.execute(
+        "SELECT ticker,asset_type,quantity,balance FROM pluggy_position_snapshots"
+    ).fetchone()
+    assert row["ticker"] == "PETRJ20"
+    assert row["asset_type"] == "outros"
+    assert row["quantity"] == 10
+    assert row["balance"] == 450
+
+
+def test_mutual_funds_use_variable_income_manual_reconciliation_rules():
+    assert "'fundo'" in MAIN.split("_PLUGGY_VARIABLE_ASSET_TYPES =", 1)[1].split("\n", 1)[0]
