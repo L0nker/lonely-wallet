@@ -9189,16 +9189,19 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             price = observed_price
             value = qty * price
             quote_source = quote.get('quoteProvider') or 'brapi'
-        elif snapshot_balance_available:
-            # A instituição fornece saldo atual, não cotação de mercado. Preserva
-            # o patrimônio informado sem apresentar esse valor como uma cotação.
-            value = snapshot_balance
-            price = value / qty if qty > 0 else 0.0
-            quote_source = 'Saldo atual da Pluggy (sem cotação de mercado)'
         elif stale_quote_available:
+            # Quando existe uma última cotação conhecida, o saldo exibido deve
+            # seguir a mesma referência: quantidade atual × cotação apresentada.
+            # O saldo da instituição é fallback apenas quando não há cotação.
             price = observed_price
             value = qty * price
             quote_source = quote.get('quoteProvider') or 'Última cotação salva'
+        elif snapshot_balance_available:
+            # Sem cotação disponível, preserva o saldo institucional como
+            # valuation alternativo, sem apresentá-lo como preço de mercado.
+            value = snapshot_balance
+            price = value / qty if qty > 0 else 0.0
+            quote_source = 'Saldo atual da Pluggy (sem cotação de mercado)'
         elif imported_price > 0:
             price = imported_price
             value = qty * price
