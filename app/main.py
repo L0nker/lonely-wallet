@@ -5663,6 +5663,76 @@ def pluggy_state():
     return jsonify(items=[dict(row) for row in items], investments=[dict(row) for row in investments])
 
 
+def _start_pluggy_item_sync_after_add(item_id):
+    """Queue an immediate, isolated background sync for a newly added Pluggy Item."""
+    wallet_context = _active_wallet_context()
+    queued_at = datetime.now(TZ).isoformat(timespec='seconds')
+
+    def run_sync():
+        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+        try:
+            with app.app_context():
+                # Serialize with the local scheduler and other Pluggy sync requests.
+                # Waiting here queues this Item without starting concurrent API work.
+                PLUGGY_SYNC_LOCK.acquire()
+                try:
+                    current = db().execute(
+                        """SELECT i.active,
+                                  (SELECT MAX(r.started_at) FROM pluggy_sync_runs r
+                                   WHERE r.item_id=i.item_id) AS last_attempt_at
+                           FROM pluggy_items i WHERE i.item_id=?""",
+                        (str(item_id),)
+                    ).fetchone()
+                    if not current or int(current['active'] or 0) != 1:
+                        app.logger.info(
+                            'Sincronização imediata Pluggy ignorada: Item removido antes do início.'
+                        )
+                        return
+                    # If the local scheduler already started this Item after it was
+                    # added, do not perform the same synchronization a second time.
+                    last_attempt = str(current['last_attempt_at'] or '')
+                    if last_attempt and last_attempt[:19] >= queued_at[:19]:
+                        app.logger.info(
+                            'Sincronização imediata Pluggy dispensada: o Item já teve uma tentativa recente.'
+                        )
+                        return
+                    with app.test_request_context(
+                        '/api/pluggy/sync', method='POST',
+                        json={'item_id': str(item_id), 'source': 'connection_added'}
+                    ):
+                        result = _pluggy_sync_impl()
+                    response = result[0] if isinstance(result, tuple) and result else result
+                    status_code = result[1] if isinstance(result, tuple) and len(result) > 1 else getattr(response, 'status_code', 200)
+                    response_data = response.get_json(silent=True) if hasattr(response, 'get_json') else {}
+                    if status_code >= 400 or (isinstance(response_data, dict) and response_data.get('ok') is False):
+                        message = (response_data or {}).get('erro') or (response_data or {}).get('error') or f'HTTP {status_code}'
+                        app.logger.warning(
+                            'Sincronização imediata Pluggy não concluída para o Item recém-adicionado: %s',
+                            safe_error_text(message, 160)
+                        )
+                    else:
+                        summary = (response_data or {}).get('summary') or {}
+                        app.logger.info(
+                            'Sincronização imediata Pluggy concluída para o Item recém-adicionado: %s investimento(s), %s movimentação(ões).',
+                            int(summary.get('investments') or 0),
+                            int(summary.get('investment_transactions') or 0)
+                        )
+                finally:
+                    PLUGGY_SYNC_LOCK.release()
+        except Exception:
+            app.logger.exception('Falha inesperada ao iniciar a sincronização imediata do Item Pluggy recém-adicionado.')
+        finally:
+            ACTIVE_WALLET_CONTEXT.reset(context_token)
+
+    worker = threading.Thread(
+        target=run_sync,
+        daemon=True,
+        name='pluggy-add-sync-' + re.sub(r'[^a-zA-Z0-9_-]', '', str(item_id))[:24]
+    )
+    worker.start()
+    return True
+
+
 @app.route('/api/pluggy/items', methods=['POST'])
 def pluggy_add_item():
     payload = request.get_json(silent=True) or {}
@@ -5694,7 +5764,17 @@ def pluggy_add_item():
         if was_disconnected:
             db().execute('DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,))
         db().commit()
-        return jsonify(ok=True, item={'item_id':item_id,'label':label or connector_name,'connector_name':connector_name,'status':status})
+        try:
+            sync_started = _start_pluggy_item_sync_after_add(item_id)
+        except Exception:
+            sync_started = False
+            app.logger.exception('Não foi possível enfileirar a sincronização imediata da conexão Pluggy recém-adicionada.')
+        return jsonify(
+            ok=True,
+            item={'item_id':item_id,'label':label or connector_name,'connector_name':connector_name,'status':status},
+            sync_started=bool(sync_started),
+            sync_message='Sincronização iniciada em segundo plano.' if sync_started else 'A conexão foi cadastrada; a sincronização automática fará uma nova tentativa.'
+        )
     except requests.HTTPError as exc:
         code = exc.response.status_code if exc.response is not None else 502
         detail = ''
