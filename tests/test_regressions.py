@@ -1143,7 +1143,7 @@ class RegressionTests(unittest.TestCase):
             now = wallet.datetime.now(wallet.TZ)
             snapshot_at = now.replace(hour=8, minute=0, second=0, microsecond=0)
             self._insert_active_pluggy_market_snapshot(
-                item_id, ticker, 91, 1277.64, 1201.20,
+                item_id, ticker, 91, 1277.64, 1201.23,
                 snapshot_at.isoformat(timespec='seconds')
             )
             con.commit()
@@ -1151,8 +1151,8 @@ class RegressionTests(unittest.TestCase):
             payload = wallet.carteira(use_cached_quotes=True).get_json()
             position = next(item for item in payload['itens'] if item['ticker'] == ticker)
             self.assertEqual(position['quantidade'], 91)
-            self.assertEqual(position['preco_atual'], 13.2)
-            self.assertAlmostEqual(position['valor_atual'], 1201.20, places=2)
+            self.assertAlmostEqual(position['preco_atual'], 1201.23 / 91, places=8)
+            self.assertAlmostEqual(position['valor_atual'], 1201.23, places=2)
             self.assertAlmostEqual(
                 position['valor_atual'],
                 position['quantidade'] * position['preco_atual'],
