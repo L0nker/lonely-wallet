@@ -249,3 +249,36 @@ def test_pluggy_equity_derivatives_are_kept_as_portfolio_snapshots():
 
 def test_mutual_funds_use_variable_income_manual_reconciliation_rules():
     assert "'fundo'" in MAIN.split("_PLUGGY_VARIABLE_ASSET_TYPES =", 1)[1].split("\n", 1)[0]
+
+
+def test_successful_pluggy_sync_rebuilds_local_dashboard_snapshot():
+    sync_start = MAIN.index("def _pluggy_sync_impl():")
+    sync_end = MAIN.index("# Local-only polling:", sync_start)
+    sync = MAIN[sync_start:sync_end]
+    assert "summary['dashboard_snapshot'] = _run_background_cache_refresh_task(('dashboard', None))" in sync
+    dashboard_start = MAIN.index("def _run_background_cache_refresh_task(task):")
+    dashboard = MAIN[dashboard_start:MAIN.index("\n\ndef _background_cache_refresh_cycle", dashboard_start)]
+    assert "/api/dashboard?full=1&refresh_quotes=0&cache_only=1" in dashboard
+    assert "summary['warnings'].append(" in sync
+
+
+def test_clearing_removed_pluggy_connection_resets_deduplication_for_reimport():
+    clear_start = MAIN.index("def pluggy_clear_item_data(item_id):")
+    clear_end = MAIN.index("@app.route('/api/pluggy/items/<item_id>', methods=['DELETE'])", clear_start)
+    clear = MAIN[clear_start:clear_end]
+    for required in (
+        "'pluggy_investment_transactions'",
+        "'pluggy_position_snapshots'",
+        "DELETE FROM pluggy_imported_events",
+        "DELETE FROM pluggy_sync_runs",
+        "'pluggy:investments:'",
+        "'UPDATE pluggy_items SET last_synced_at=?",
+    ):
+        assert required in clear
+
+    add_start = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])")
+    add_end = MAIN.index("@app.route('/api/pluggy/items/<item_id>/clear'", add_start)
+    add = MAIN[add_start:add_end]
+    assert "last_synced_at=CASE WHEN pluggy_items.active=0 THEN '' ELSE pluggy_items.last_synced_at END" in add
+    assert "if was_disconnected:" in add
+    assert "DELETE FROM pluggy_sync_runs WHERE item_id=?" in add
