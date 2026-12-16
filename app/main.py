@@ -5642,8 +5642,11 @@ def pluggy_state():
     items = db().execute(
         """SELECT i.*,
            (SELECT COUNT(*) FROM pluggy_investments v WHERE v.item_id=i.item_id) AS investments_count,
-           (SELECT COUNT(*) FROM pluggy_investment_transactions vtx WHERE vtx.item_id=i.item_id) AS investment_transactions_count
-           FROM pluggy_items i WHERE i.active=1 ORDER BY i.created_at"""
+           (SELECT COUNT(*) FROM pluggy_investment_transactions vtx WHERE vtx.item_id=i.item_id) AS investment_transactions_count,
+           (SELECT MAX(r.started_at) FROM pluggy_sync_runs r WHERE r.item_id=i.item_id) AS last_attempt_at,
+           (SELECT r.status FROM pluggy_sync_runs r WHERE r.item_id=i.item_id ORDER BY r.started_at DESC LIMIT 1) AS last_sync_status,
+           (SELECT r.error FROM pluggy_sync_runs r WHERE r.item_id=i.item_id ORDER BY r.started_at DESC LIMIT 1) AS last_sync_error
+           FROM pluggy_items i ORDER BY i.active DESC,i.created_at"""
     ).fetchall()
     investments = db().execute(
         """SELECT investment_id,item_id,code,name,investment_type,subtype,quantity,
@@ -5667,14 +5670,22 @@ def pluggy_add_item():
         status = str(item.get('status') or 'UNKNOWN')
         consent_expires = str(item.get('consentExpiresAt') or '')
         now_text = datetime.now(TZ).isoformat(timespec='seconds')
+        existing_item = db().execute(
+            'SELECT active FROM pluggy_items WHERE item_id=?', (item_id,)
+        ).fetchone()
+        was_disconnected = bool(existing_item and int(existing_item['active'] or 0) == 0)
         db().execute(
-            """INSERT INTO pluggy_items(item_id,label,connector_name,status,consent_expires_at,active,created_at,updated_at)
-               VALUES(?,?,?,?,?,1,?,?)
+            """INSERT INTO pluggy_items(item_id,label,connector_name,status,consent_expires_at,active,last_synced_at,created_at,updated_at)
+               VALUES(?,?,?,?,?,1,'',?,?)
                ON CONFLICT(item_id) DO UPDATE SET label=excluded.label,
                connector_name=excluded.connector_name,status=excluded.status,
-               consent_expires_at=excluded.consent_expires_at,active=1,updated_at=excluded.updated_at""",
+               consent_expires_at=excluded.consent_expires_at,
+               last_synced_at=CASE WHEN pluggy_items.active=0 THEN '' ELSE pluggy_items.last_synced_at END,
+               active=1,updated_at=excluded.updated_at""",
             (item_id, label or connector_name, connector_name, status, consent_expires, now_text, now_text)
         )
+        if was_disconnected:
+            db().execute('DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,))
         db().commit()
         return jsonify(ok=True, item={'item_id':item_id,'label':label or connector_name,'connector_name':connector_name,'status':status})
     except requests.HTTPError as exc:
@@ -5689,79 +5700,151 @@ def pluggy_add_item():
 
 @app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])
 def pluggy_clear_item_data(item_id):
-    """Apaga os dados importados de uma conexão, preservando a conexão e credenciais."""
+    """Apaga dados importados somente depois que a conexão foi removida."""
+    if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
+        return json_error('Aguarde a sincronização Pluggy terminar antes de excluir os dados.', 409)
     con = db()
-    item = con.execute('SELECT item_id,label FROM pluggy_items WHERE item_id=? AND active=1', (item_id,)).fetchone()
-    if not item:
-        return json_error('Conexão Pluggy não encontrada ou inativa.', 404)
     try:
-        # IDs das movimentações pertencentes exclusivamente a esta conexão.
-        external_ids = [r[0] for r in con.execute(
-            'SELECT transaction_id FROM pluggy_investment_transactions WHERE item_id=?', (item_id,)
-        ).fetchall()]
-        event_ids = set(external_ids)
-        event_rows = []
-        if external_ids:
-            for start in range(0, len(external_ids), 400):
-                chunk = external_ids[start:start+400]
+        item = con.execute(
+            'SELECT item_id,label,active FROM pluggy_items WHERE item_id=?',
+            (item_id,)
+        ).fetchone()
+        if not item:
+            return json_error('Conexão Pluggy não encontrada.', 404)
+        if int(item['active'] or 0) == 1:
+            return json_error(
+                'Remova a conexão MeuPluggy antes de excluir os dados importados.',
+                409
+            )
+        try:
+            # IDs externos e investimentos são necessários para eliminar também
+            # snapshots auxiliares persistidos em SQLite.
+            external_ids = [r[0] for r in con.execute(
+                'SELECT transaction_id FROM pluggy_investment_transactions WHERE item_id=?',
+                (item_id,)
+            ).fetchall()]
+            investment_ids = [r[0] for r in con.execute(
+                'SELECT investment_id FROM pluggy_investments WHERE item_id=?',
+                (item_id,)
+            ).fetchall()]
+            event_rows = []
+            if external_ids:
+                for offset in range(0, len(external_ids), 400):
+                    chunk = external_ids[offset:offset + 400]
+                    marks = ','.join('?' for _ in chunk)
+                    event_rows.extend(con.execute(
+                        f"SELECT external_id,event_type,target_id FROM pluggy_imported_events WHERE external_id IN ({marks})",
+                        chunk
+                    ).fetchall())
+            provento_ids = [
+                int(row['target_id']) for row in event_rows
+                if row['event_type'] == 'provento' and row['target_id'] is not None
+            ]
+
+            # Remove only operations generated by this connection. Manual/B3
+            # operations merely reconciled with Pluggy remain untouched.
+            operation_ids = []
+            for row in con.execute('SELECT id,detalhes FROM operacoes').fetchall():
+                try:
+                    metadata = json.loads(row['detalhes'] or '{}')
+                except (TypeError, ValueError):
+                    metadata = {}
+                if (metadata.get('origem') == 'Pluggy' and metadata.get('item_id') == item_id
+                        or metadata.get('pluggy_snapshot') == 'PluggySnapshot:' + item_id):
+                    operation_ids.append(int(row['id']))
+            for offset in range(0, len(operation_ids), 500):
+                chunk = operation_ids[offset:offset + 500]
                 marks = ','.join('?' for _ in chunk)
-                event_rows.extend(con.execute(
-                    f"SELECT external_id,event_type,target_id FROM pluggy_imported_events WHERE external_id IN ({marks})", chunk
-                ).fetchall())
-        provento_ids = [int(r['target_id']) for r in event_rows
-                        if r['event_type'] == 'provento' and r['target_id'] is not None]
+                con.execute(f'DELETE FROM operacoes WHERE id IN ({marks})', chunk)
 
-        # Remove operações efetivamente criadas pela conexão e snapshots dela.
-        # Operações apenas conciliadas com lançamentos B3/manuais são preservadas.
-        operation_ids = []
-        rows = con.execute('SELECT id,detalhes FROM operacoes').fetchall()
-        for row in rows:
-            try:
-                meta = json.loads(row['detalhes'] or '{}')
-            except (TypeError, ValueError):
-                meta = {}
-            if meta.get('origem') == 'Pluggy' and meta.get('item_id') == item_id:
-                operation_ids.append(int(row['id']))
-            elif meta.get('pluggy_snapshot') == 'PluggySnapshot:' + item_id:
-                operation_ids.append(int(row['id']))
-        for start in range(0, len(operation_ids), 500):
-            chunk = operation_ids[start:start+500]
-            marks = ','.join('?' for _ in chunk)
-            con.execute(f'DELETE FROM operacoes WHERE id IN ({marks})', chunk)
+            deleted_proventos = 0
+            for offset in range(0, len(provento_ids), 500):
+                chunk = provento_ids[offset:offset + 500]
+                marks = ','.join('?' for _ in chunk)
+                deleted_proventos += con.execute(
+                    f'DELETE FROM proventos WHERE id IN ({marks})', chunk
+                ).rowcount
 
-        deleted_proventos = 0
-        for start in range(0, len(provento_ids), 500):
-            chunk = provento_ids[start:start+500]
-            marks = ','.join('?' for _ in chunk)
-            deleted_proventos += con.execute(f'DELETE FROM proventos WHERE id IN ({marks})', chunk).rowcount
-        for start in range(0, len(external_ids), 400):
-            chunk = external_ids[start:start+400]
-            marks = ','.join('?' for _ in chunk)
-            con.execute(f'DELETE FROM pluggy_imported_events WHERE external_id IN ({marks})', chunk)
+            for offset in range(0, len(external_ids), 400):
+                chunk = external_ids[offset:offset + 400]
+                marks = ','.join('?' for _ in chunk)
+                con.execute(
+                    f'DELETE FROM pluggy_imported_events WHERE external_id IN ({marks})',
+                    chunk
+                )
 
-        deleted = {}
-        for table in ('pluggy_position_snapshots','pluggy_investment_transactions','pluggy_investments',
-                      'pluggy_transactions','pluggy_accounts'):
-            deleted[table] = con.execute(f'DELETE FROM {table} WHERE item_id=?', (item_id,)).rowcount
-        con.execute('UPDATE pluggy_items SET last_synced_at=?,updated_at=? WHERE item_id=?',
-                    ('', datetime.now(TZ).isoformat(timespec='seconds'), item_id))
-        con.commit()
-        CACHE.clear(); _portfolio_history_cache().clear()
-        _proventos_sync_cache().update(time=0, result=None, signature=None)
-        return jsonify(ok=True, connection=item['label'], deleted={**deleted,
-                       'operacoes':len(operation_ids),'proventos':deleted_proventos,
-                       'eventos':len(event_rows)})
-    except Exception:
-        con.rollback()
-        raise
+            deleted = {}
+            for table in (
+                'pluggy_position_snapshots', 'pluggy_investment_transactions',
+                'pluggy_investments', 'pluggy_transactions', 'pluggy_accounts'
+            ):
+                deleted[table] = con.execute(
+                    f'DELETE FROM {table} WHERE item_id=?', (item_id,)
+                ).rowcount
+
+            # Reset the retry throttle as part of an explicit data reset. Without
+            # this, MAX(started_at) in _pluggy_local_poll_cycle can block the next
+            # synchronization for five minutes even after last_synced_at is blank.
+            deleted['sync_runs'] = con.execute(
+                'DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,)
+            ).rowcount
+
+            cache_keys = [
+                'pluggy:item:' + str(item_id),
+                'pluggy:investments:' + str(item_id),
+            ]
+            cache_keys.extend(
+                'pluggy:investment-transactions:' + str(investment_id)
+                for investment_id in investment_ids
+            )
+            for cache_key in cache_keys:
+                con.execute(
+                    'DELETE FROM wallet_snapshot_cache WHERE cache_key=?',
+                    (cache_key,)
+                )
+
+            con.execute(
+                'UPDATE pluggy_items SET last_synced_at=?,updated_at=? WHERE item_id=?',
+                ('', datetime.now(TZ).isoformat(timespec='seconds'), item_id)
+            )
+            con.commit()
+            CACHE.clear()
+            _portfolio_history_cache().clear()
+            _proventos_sync_cache().update(time=0, result=None, signature=None)
+            return jsonify(
+                ok=True,
+                connection=item['label'],
+                deleted={
+                    **deleted,
+                    'operacoes': len(operation_ids),
+                    'proventos': deleted_proventos,
+                    'eventos': len(event_rows),
+                },
+                next_step='Adicione novamente o mesmo itemId para reativar a conexão e iniciar uma nova sincronização automática.'
+            )
+        except Exception:
+            con.rollback()
+            raise
+    finally:
+        PLUGGY_SYNC_LOCK.release()
 
 
 @app.route('/api/pluggy/items/<item_id>', methods=['DELETE'])
 def pluggy_remove_item(item_id):
-    db().execute('UPDATE pluggy_items SET active=0,updated_at=? WHERE item_id=?',
-                 (datetime.now(TZ).isoformat(timespec='seconds'), item_id))
-    db().commit()
-    return jsonify(ok=True)
+    if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
+        return json_error('Aguarde a sincronização Pluggy terminar antes de remover a conexão.', 409)
+    try:
+        con = db()
+        cursor = con.execute(
+            'UPDATE pluggy_items SET active=0,updated_at=? WHERE item_id=? AND active=1',
+            (datetime.now(TZ).isoformat(timespec='seconds'), item_id)
+        )
+        con.commit()
+        if not cursor.rowcount:
+            return json_error('Conexão Pluggy não encontrada ou já removida.', 404)
+        return jsonify(ok=True)
+    finally:
+        PLUGGY_SYNC_LOCK.release()
 
 
 PLUGGY_SYNC_LOCK = threading.Lock()
