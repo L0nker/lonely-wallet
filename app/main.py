@@ -6306,7 +6306,21 @@ def _pluggy_sync_impl():
         _pluggy_finish_failed_run(sync_run_id, exc)
         app.logger.exception('Falha durante sincronização Pluggy; os checkpoints concluídos foram preservados e a próxima execução poderá retomar pelos IDs externos já importados.')
         return json_error('Falha na sincronização Pluggy: ' + safe_error_text(exc, 140), 400)
-    # Após atualizar as posições/movimentações, reconcilia proventos dos ativos atuais.
+    # Após confirmar os registros, reconstrói imediatamente o snapshot persistente
+    # do Resumo com cotações já armazenadas. A fila sequencial continua responsável
+    # por renovar cotações externas, sem deixar a interface presa ao dashboard antigo.
+    try:
+        summary['dashboard_snapshot'] = _run_background_cache_refresh_task(('dashboard', None))
+    except Exception as dashboard_exc:
+        app.logger.warning(
+            'Não foi possível reconstruir o snapshot do Resumo após a sincronização Pluggy: %s',
+            safe_error_text(dashboard_exc, 140)
+        )
+        summary['warnings'].append(
+            'Os dados Pluggy foram importados, mas o Resumo ainda aguarda a reconstrução do cache local.'
+        )
+    # O dashboard já enfileira proventos; esta chamada também cobre cenários em que
+    # a reconstrução foi adiada por outra atualização completa em andamento.
     try:
         current_items = (carteira(use_cached_quotes=True).json or {}).get('itens', [])
         summary['proventos_sync'] = _queue_proventos_sync(force=False, quote_items=current_items, active_items=current_items)
