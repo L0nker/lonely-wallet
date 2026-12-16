@@ -45,3 +45,24 @@ def test_pluggy_manager_uses_short_automatic_sync_message():
     assert "Não é necessário configurar domínio, webhook, Cloudflare Tunnel ou acesso público." not in HTML
     assert "A importação usa os IDs externos das movimentações" not in HTML
 
+
+
+def test_removed_pluggy_connections_disappear_from_active_list_but_remain_for_cleanup():
+    start = HTML.index("async function loadPluggyState(){")
+    end = HTML.index("\nasync function addPluggyItem(){", start)
+    loader = HTML[start:end]
+    assert "activeConnections=allConnections.filter(item=>Number(item.active)===1)" in loader
+    assert "removedConnections=allConnections.filter(item=>Number(item.active)!==1)" in loader
+    assert "activeConnections.map(item=>" in loader
+    assert "removedConnections.map(item=>" in loader
+    assert "Todas as conexões removidas" in loader
+    assert "window.pluggyConnections=allConnections" in loader
+
+
+def test_pluggy_imported_data_cleanup_only_targets_removed_connections():
+    start = HTML.index("async function clearPluggyImportedData(){")
+    end = HTML.index("\nasync function removePluggyItem(itemId){", start)
+    cleaner = HTML[start:end]
+    assert "filter(item=>Number(item.active)!==1)" in cleaner
+    assert "const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId)" in cleaner
+    assert "Os registros removidos e as credenciais serão preservados." in cleaner
