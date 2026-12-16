@@ -5877,15 +5877,15 @@ function moveIdealBalanceTooltip(event,el){
 
 function quoteUpdatedHint(value,fetchedAt,timestampUnknown){
  const timestamp=(timestampUnknown==='sim'||timestampUnknown===true)?fetchedAt:(value||fetchedAt);
- if(!timestamp)return 'Data e horário indisponíveis';
+ if(!timestamp)return 'Atualizado: data e horário indisponíveis';
  const raw=String(timestamp);
  const dayOnly=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
- if(dayOnly)return `${dayOnly[3]}/${dayOnly[2]}/${dayOnly[1]}`;
+ if(dayOnly)return `Atualizado: ${dayOnly[3]}/${dayOnly[2]}/${dayOnly[1]}`;
  const parsed=new Date(raw);
- if(Number.isNaN(parsed.getTime()))return 'Data e horário indisponíveis';
+ if(Number.isNaN(parsed.getTime()))return 'Atualizado: data e horário indisponíveis';
  const dateText=parsed.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
  const timeText=parsed.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
- return `${dateText} às ${timeText}`;
+ return `Atualizado: ${dateText} às ${timeText}`;
 }
 
 function variationMoneyHint(item,change){
