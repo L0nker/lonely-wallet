@@ -36,7 +36,7 @@ def test_persistent_wallet_cache_keeps_last_valid_quote_and_recomputes_totals():
     connection.close()
     app = SimpleNamespace(logger=SimpleNamespace(warning=lambda *args: None))
     connect = lambda: sqlite3.connect(database_path)
-    store = _load('_wallet_snapshot_store', _api_cache_connection=connect, app=app, _snapshot_merge_valid=_load('_snapshot_merge_valid'))
+    store = _load('_wallet_snapshot_store', _api_cache_connection=connect, app=app, _snapshot_merge_valid=_load('_snapshot_merge_valid'), _reconcile_market_position_values=_load('_reconcile_market_position_values'))
     get = _load('_wallet_snapshot_get', _api_cache_connection=connect)
 
     first = {
