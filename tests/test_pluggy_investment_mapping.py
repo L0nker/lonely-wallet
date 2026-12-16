@@ -202,3 +202,18 @@ def test_semiannual_rate_periodicity_is_supported():
     assert namespace["_fixed_income_periodic_daily_factor"](5, periodicity) > 0
 
 # Regression coverage for official Pluggy field mappings and rate composition.
+
+
+
+def test_pluggy_rate_periodicity_accepts_official_english_enums():
+    tree = ast.parse(MAIN)
+    node = next(
+        item for item in tree.body
+        if isinstance(item, ast.FunctionDef)
+        and item.name == "_fixed_income_rate_periodicity"
+    )
+    namespace = {"unicodedata": __import__("unicodedata"), "re": re}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    helper = namespace["_fixed_income_rate_periodicity"]
+    assert helper("5% SEMESTERLY") == "semiannual"
+    assert helper("12% YEARLY") == "annual"
