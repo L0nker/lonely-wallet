@@ -54,17 +54,20 @@ def test_removed_pluggy_connections_disappear_from_active_list_but_remain_for_cl
     assert "activeConnections=allConnections.filter(item=>Number(item.active)===1)" in loader
     assert "removedConnections=allConnections.filter(item=>Number(item.active)!==1)" in loader
     assert "activeConnections.map(item=>" in loader
-    assert "removedConnections.map(item=>" in loader
-    assert "Todas as conexões removidas" in loader
+    assert "removedConnectionsPendingClear=removedConnections.filter(item=>Number(item.imported_data_count||0)>0)" in loader
+    assert "removedConnectionsPendingClear.map(item=>" in loader
+    assert "Todas as conexões removidas com dados" in loader
     assert "window.pluggyConnections=allConnections" in loader
+    assert "window.pluggyConnectionsPendingClear=removedConnectionsPendingClear" in loader
 
 
 def test_pluggy_imported_data_cleanup_only_targets_removed_connections():
     start = HTML.index("async function clearPluggyImportedData(){")
     end = HTML.index("\nasync function removePluggyItem(itemId){", start)
     cleaner = HTML[start:end]
-    assert "filter(item=>Number(item.active)!==1)" in cleaner
+    assert "window.pluggyConnectionsPendingClear||[]" in cleaner
     assert "const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId)" in cleaner
+    assert "Não há conexões removidas com dados pendentes de limpeza." in cleaner
     assert "Os registros removidos e as credenciais serão preservados." in cleaner
 
 def test_removed_pluggy_connections_are_offered_for_cleanup_only_while_data_remains():
