@@ -5249,11 +5249,14 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
                 investment.get('fixedAnnualRate') if investment.get('fixedAnnualRate') not in (None, '') else
                 details.get('fixedAnnualRate')
             )
-            if not indexer and rate in (None, '') and fixed_annual_rate not in (None, ''):
+            if not indexer and fixed_annual_rate not in (None, ''):
                 indexer = 'PREFIXADO'
                 rate = fixed_annual_rate
             elif not indexer and rate not in (None, ''):
                 indexer = 'PREFIXADO'
+            elif indexer and indexer != 'PREFIXADO' and rate in (None, ''):
+                # For indexed products, a missing percentage means 100% of the index.
+                rate = 100.0
             maturity = _pluggy_date(
                 investment.get('maturityDate') or investment.get('dueDate') or
                 details.get('maturityDate') or details.get('dueDate')
@@ -5287,9 +5290,19 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             ).strip().upper()
             rate_suffix = {
                 'ANNUAL': 'a.a.', 'ANUAL': 'a.a.', 'MONTHLY': 'a.m.',
-                'MENSAL': 'a.m.', 'DAILY': 'a.d.', 'DIARIA': 'a.d.'
+                'MENSAL': 'a.m.', 'SEMIANNUAL': 'a.s.', 'SEMESTRAL': 'a.s.',
+                'DAILY': 'a.d.', 'DIARIA': 'a.d.'
             }.get(rate_periodicity, 'a.a.' if indexer == 'PREFIXADO' else '')
-            rate_text = (f'{rate:g} {rate_suffix}'.strip() if rate_suffix else str(rate))
+            rate_text = (f'{rate:g} {rate_suffix}'.strip() if rate_suffix else f'{rate:g}')
+            if indexer != 'PREFIXADO' and fixed_annual_rate not in (None, ''):
+                spread = float(fixed_annual_rate)
+                if not math.isfinite(spread) or spread < 0:
+                    skipped_fixed += 1
+                    continue
+                # Pluggy's rate/rateType are the index share; fixedAnnualRate
+                # is an additional contractual spread, not a replacement.
+                spread_suffix = rate_suffix or 'a.a.'
+                rate_text = f'{rate:g}% {indexer} + {spread:g} {spread_suffix}'
             form = 'Híbrido' if indexer_info and '+' in indexer_info else (
                 'Pré-fixado' if indexer == 'PREFIXADO' else
                 'Pós-fixado' if indexer else ''
@@ -7702,15 +7715,17 @@ def _fixed_income_rate_terms(indexer, form, rate_text):
 
 
 def _fixed_income_rate_periodicity(rate_text, default='annual'):
-    """Identifica a unidade contratual da taxa: anual, mensal ou diária."""
+    """Identifica a unidade contratual da taxa: diária, mensal, semestral ou anual."""
     normalized = unicodedata.normalize('NFKD', str(rate_text or '')).encode('ascii', 'ignore').decode('ascii').upper()
-    if re.search(r'(?:\bA\.?M\.?\b|AO\s+MES|MENSAL)', normalized):
-        return 'monthly'
     if re.search(r'(?:\bA\.?D\.?\b|AO\s+DIA|DIARIA)', normalized):
         return 'daily'
+    if re.search(r'(?:\bA\.?M\.?\b|AO\s+MES|MENSAL)', normalized):
+        return 'monthly'
+    if re.search(r'(?:\bA\.?S\.?\b|AO\s+SEMESTRE|SEMESTRAL)', normalized):
+        return 'semiannual'
     if re.search(r'(?:\bA\.?A\.?\b|AO\s+ANO|ANUAL)', normalized):
         return 'annual'
-    return default if default in ('annual', 'monthly', 'daily') else 'annual'
+    return default if default in ('annual', 'monthly', 'semiannual', 'daily') else 'annual'
 
 
 def _fixed_income_periodic_daily_factor(rate_percent, periodicity='annual'):
@@ -7720,11 +7735,12 @@ def _fixed_income_periodic_daily_factor(rate_percent, periodicity='annual'):
     with localcontext() as ctx:
         ctx.prec = 40
         rate = Decimal(str(rate_percent)).quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)
-        if periodicity == 'monthly':
+        if periodicity in ('monthly', 'semiannual'):
             base = (Decimal('1') + rate / Decimal('100')).quantize(Decimal('0.00000001'), rounding=ROUND_DOWN)
-            exponent = (Decimal('1') / Decimal('21')).quantize(Decimal('0.000000001'), rounding=ROUND_DOWN)
+            period_sessions = 21 if periodicity == 'monthly' else 126
+            exponent = (Decimal('1') / Decimal(str(period_sessions))).quantize(Decimal('0.000000001'), rounding=ROUND_DOWN)
             if base <= 0:
-                raise ValueError('Taxa mensal inválida')
+                raise ValueError('Taxa periódica inválida')
             return ((base ** exponent) - Decimal('1')).quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)
         if periodicity == 'daily':
             return (rate / Decimal('100')).quantize(Decimal('0.00000001'), rounding=ROUND_HALF_UP)
