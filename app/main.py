@@ -1607,18 +1607,26 @@ def _brapi_account_usage_snapshot():
         # Keep the last verified plan when the usage endpoint is temporarily
         # unavailable. A failed usage check must not trigger aggressive polling.
         if matching_cache:
+            # First account for every local request made since the last verified
+            # usage read. Then refresh the six-hour retry timestamp. This avoids
+            # losing already-consumed quota when the usage endpoint is down.
+            prior_updated_at = float(cached.get('updated_at') or time.time())
+            payload = dict(cached_payload)
+            payload['usage'] = _brapi_usage_adjust_local_requests(
+                payload.get('usage') or {}, prior_updated_at
+            )
             _wallet_snapshot_store(
-                BRAPI_ACCOUNT_USAGE_CACHE_KEY, cached_payload,
+                BRAPI_ACCOUNT_USAGE_CACHE_KEY, payload,
                 source='brapi · último plano válido'
             )
-            refreshed = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or cached
-            payload = dict(refreshed.get('payload') or cached_payload)
-            payload['usage'] = _brapi_usage_adjust_local_requests(
-                payload.get('usage') or {},
+            refreshed = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or {}
+            result = dict(refreshed.get('payload') or payload)
+            result['usage'] = _brapi_usage_adjust_local_requests(
+                result.get('usage') or {},
                 float(refreshed.get('updated_at') or time.time())
             )
             app.logger.debug('Uso da conta brapi indisponível; mantendo o último plano válido: %s', safe_error_text(exc, 120))
-            return payload
+            return result
 
         now = datetime.now(TZ)
         fallback = {
