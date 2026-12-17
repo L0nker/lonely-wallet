@@ -10910,6 +10910,12 @@ def _normalize_provento_category(value, ticker=None, description='', raw_movemen
             for child in item:
                 collect_descriptors(child)
     collect_descriptors(raw_movement)
+    # CREDIT/DEBIT is only cash direction. Keep nonstandard legacy values
+    # such as JCP/AMORTIZATION as compatibility hints from older connectors.
+    if isinstance(raw_movement, dict):
+        legacy_movement_type = str(raw_movement.get('movementType') or '').strip()
+        if legacy_movement_type.upper() not in ('', 'CREDIT', 'DEBIT'):
+            descriptors.append(legacy_movement_type)
     raw = unicodedata.normalize('NFKD', ' '.join(descriptors))
     text = ''.join(ch for ch in raw if not unicodedata.combining(ch)).upper()
     if 'AMORTIZ' in text:
@@ -11738,6 +11744,9 @@ def _is_pluggy_income_movement(movement_type, description='', raw_movement=None)
         except (TypeError, ValueError):
             raw_movement = {}
     raw_type = str((raw_movement or {}).get('type') or '').strip().upper() if isinstance(raw_movement, dict) else ''
+    legacy_movement_type = str((raw_movement or {}).get('movementType') or '').strip().upper() if isinstance(raw_movement, dict) else ''
+    if legacy_movement_type in ('AMORTIZATION', 'AMORTIZACAO'):
+        return False
     combined = ' '.join((kind, raw_type, str(description or '')))
     if 'AMORTIZ' in combined:
         return False
