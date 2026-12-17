@@ -153,3 +153,20 @@ def test_investidor10_fallback_recognizes_jscp_as_jcp():
     events, error = fetch("PETR4", "acoes")
     assert error == ""
     assert events[0]["label"] == "JCP"
+
+
+def test_investidor10_fallback_uses_currency_formatted_history_rates():
+    html = """
+    <html><body>
+      <h2>Histórico de Proventos</h2>
+      <table><tr><td>Rendimentos</td><td>30/11/2026</td><td>13/12/2026</td><td>R$ 1,17</td></tr></table>
+    </body></html>
+    """
+    fetch, _ = _load_fallback(None, html)
+    events, error = fetch("HGLG11", "fundos imobiliarios")
+    assert error == ""
+    assert len(events) == 1
+    assert events[0]["lastDatePrior"] == "2026-11-30"
+    assert events[0]["paymentDate"] == "2026-12-13"
+    assert events[0]["rawRate"] == 1.17
+    assert events[0]["label"] == "RENDIMENTO"
