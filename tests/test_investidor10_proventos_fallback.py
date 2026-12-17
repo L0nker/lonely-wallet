@@ -110,6 +110,17 @@ def test_investidor10_history_is_queried_only_for_paid_tickers_with_missing_deta
     assert "position_quantity_on_date_details(ticker, record_date)" in sync
 
 
+def test_investidor10_event_is_kept_when_local_position_quantity_is_unavailable():
+    sync_start = MAIN.index("def sync_brapi_proventos(")
+    sync_end = MAIN.index("\n\ndef _proventos_sync_signature(", sync_start)
+    sync = MAIN[sync_start:sync_end]
+    assert "is_investidor10_event = str(event.get('source') or '').strip().casefold() == 'investidor10'" in sync
+    assert "if qty <= 1e-8 and not is_investidor10_event:" in sync
+    assert "Quantidade pendente de reconciliação com o recebimento confirmado da Pluggy." in sync
+    assert "quantidade=CASE WHEN excluded.quantidade>0 THEN excluded.quantidade ELSE proventos_api.quantidade END" in sync
+    assert "valor_total=CASE WHEN excluded.valor_total>0 THEN excluded.valor_total ELSE proventos_api.valor_total END" in sync
+
+
 def test_investidor10_fallback_does_not_replace_the_confirmed_pluggy_cash_amount():
     receipt_start = MAIN.index("def _received_proventos_records(")
     receipt_end = MAIN.index("\n\ndef _confirmed_received_proventos(", receipt_start)
