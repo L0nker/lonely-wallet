@@ -2525,7 +2525,8 @@ def init_db():
       active INTEGER NOT NULL DEFAULT 1,
       last_synced_at TEXT DEFAULT '',
       created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+      updated_at TEXT NOT NULL,
+      removed_at TEXT NOT NULL DEFAULT ''
     );
     CREATE TABLE IF NOT EXISTS pluggy_import_status (
       item_id TEXT PRIMARY KEY,
@@ -2628,6 +2629,12 @@ def init_db():
     # distribuicao_alvo continua ativa e o histórico financeiro de proventos e
     # operações é preservado.
     _drop_retired_feature_tables(con)
+
+    # A removed connection is hidden from the active connection manager while
+    # its imported history remains available for explicit cleanup.
+    pluggy_item_columns = {row[1] for row in con.execute('PRAGMA table_info(pluggy_items)').fetchall()}
+    if 'removed_at' not in pluggy_item_columns:
+        con.execute("ALTER TABLE pluggy_items ADD COLUMN removed_at TEXT NOT NULL DEFAULT ''")
 
     # Keep the original Pluggy position checkpoint separately from the last sync
     # time. Manual operations entered after that checkpoint remain local overlays
@@ -5956,7 +5963,7 @@ def _pluggy_item_registration_error(item_id, connection=None):
     if _pluggy_item_imported_data_count(item_id, con) > 0:
         return (
             'Este itemId já foi cadastrado e ainda possui dados de importações salvos. '
-            'Remova a conexão, exclua os dados importados e só então cadastre novamente.'
+            'Apague os dados importados da conexão desativada ou removida e só então cadastre novamente.'
         )
     return ''
 
@@ -6000,7 +6007,7 @@ def pluggy_add_item():
                    connector_name=excluded.connector_name,status=excluded.status,
                    consent_expires_at=excluded.consent_expires_at,
                    last_synced_at=CASE WHEN pluggy_items.active=0 THEN '' ELSE pluggy_items.last_synced_at END,
-                   active=1,updated_at=excluded.updated_at""",
+                   active=1,removed_at='',updated_at=excluded.updated_at""",
                 (item_id, label or connector_name, connector_name, status, consent_expires, now_text, now_text)
             )
             if was_disconnected:
@@ -6175,18 +6182,24 @@ def pluggy_clear_item_data(item_id):
 
 @app.route('/api/pluggy/items/<item_id>', methods=['DELETE'])
 def pluggy_remove_item(item_id):
+    """Unlink a Pluggy connection while retaining its imported history for cleanup."""
     if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
         return json_error('Aguarde a sincronização Pluggy terminar antes de remover a conexão.', 409)
     try:
         con = db()
-        cursor = con.execute(
-            'UPDATE pluggy_items SET active=0,updated_at=? WHERE item_id=? AND active=1',
-            (datetime.now(TZ).isoformat(timespec='seconds'), item_id)
+        now_text = datetime.now(TZ).isoformat(timespec='seconds')
+        item = con.execute(
+            "SELECT item_id FROM pluggy_items WHERE item_id=? AND COALESCE(removed_at,'')=''",
+            (str(item_id),)
+        ).fetchone()
+        if not item:
+            return json_error('Conexão Pluggy não encontrada ou já removida.', 404)
+        con.execute(
+            "UPDATE pluggy_items SET active=0,removed_at=?,updated_at=? WHERE item_id=?",
+            (now_text, now_text, str(item_id))
         )
         con.commit()
-        if not cursor.rowcount:
-            return json_error('Conexão Pluggy não encontrada ou já removida.', 404)
-        return jsonify(ok=True)
+        return jsonify(ok=True, removed=True, data_preserved=True)
     finally:
         PLUGGY_SYNC_LOCK.release()
 
@@ -6207,11 +6220,13 @@ def pluggy_set_item_status(item_id):
     try:
         con = db()
         item = con.execute(
-            'SELECT item_id,active FROM pluggy_items WHERE item_id=?',
+            'SELECT item_id,active,removed_at FROM pluggy_items WHERE item_id=?',
             (str(item_id),)
         ).fetchone()
         if not item:
             return json_error('Conexão Pluggy não encontrada.', 404)
+        if str(item['removed_at'] or '').strip():
+            return json_error('Esta conexão já foi removida. Cadastre o itemId novamente após limpar os dados importados.', 409)
 
         current_active = bool(int(item['active'] or 0))
         if current_active == desired_active:
