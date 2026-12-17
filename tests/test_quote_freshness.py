@@ -557,8 +557,8 @@ def test_bolsai_fii_daily_quote_is_cached_and_marked_as_end_of_day(monkeypatch):
         def json(self):
             return {
                 "ticker": "HGLG11",
-                "close_price": 162.45,
-                "reference_date": "2026-12-16",
+                "close": 162.45,
+                "trade_date": "2026-12-16",
             }
 
     monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "bolsai-token")
@@ -570,7 +570,7 @@ def test_bolsai_fii_daily_quote_is_cached_and_marked_as_end_of_day(monkeypatch):
 
     quote = wallet._fallback_daily_quote_candidate("HGLG11", "bolsai")
     assert calls[0][0] == "bolsai"
-    assert calls[0][1].endswith("/api/v1/fiis/HGLG11")
+    assert calls[0][1].endswith("/api/v1/stocks/HGLG11/quote")
     assert calls[0][2] == 12 * 60 * 60
     assert calls[0][3]["X-API-Key"] == "bolsai-token"
     assert quote["regularMarketPrice"] == 162.45
