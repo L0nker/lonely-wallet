@@ -5877,7 +5877,7 @@ function moveIdealBalanceTooltip(event,el){
 
 function quoteUpdatedHint(apiName,fetchedAt){
  const rawProvider=String(apiName||'API indisponível').trim()||'API indisponível';
- const provider=rawProvider.replace(/^Dados B3\\s*·\\s*fechamento diário$/i,'Dados B3');
+ const provider=rawProvider.replace(/^Dados B3\s*·\s*fechamento diário$/i,'Dados B3');
  if(!fetchedAt)return `${provider}\nData e hora indisponíveis`;
  const parsed=new Date(String(fetchedAt));
  if(Number.isNaN(parsed.getTime()))return `${provider}\nData e hora indisponíveis`;
