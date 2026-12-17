@@ -2527,6 +2527,10 @@ def init_db():
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS pluggy_import_status (
+      item_id TEXT PRIMARY KEY,
+      last_imported_at TEXT NOT NULL DEFAULT ''
+    );
     CREATE TABLE IF NOT EXISTS pluggy_accounts (
       account_id TEXT PRIMARY KEY,
       item_id TEXT NOT NULL,
@@ -5772,6 +5776,7 @@ def pluggy_state():
              (SELECT COUNT(*) FROM pluggy_accounts a WHERE a.item_id=i.item_id)
            ) AS imported_data_count,
            (SELECT MAX(r.started_at) FROM pluggy_sync_runs r WHERE r.item_id=i.item_id) AS last_attempt_at,
+           (SELECT p.last_imported_at FROM pluggy_import_status p WHERE p.item_id=i.item_id) AS last_imported_at,
            (SELECT r.status FROM pluggy_sync_runs r WHERE r.item_id=i.item_id ORDER BY r.started_at DESC LIMIT 1) AS last_sync_status,
            (SELECT r.error FROM pluggy_sync_runs r WHERE r.item_id=i.item_id ORDER BY r.started_at DESC LIMIT 1) AS last_sync_error
            FROM pluggy_items i ORDER BY i.active DESC,i.created_at"""
@@ -6118,6 +6123,9 @@ def pluggy_clear_item_data(item_id):
                     f'DELETE FROM {table} WHERE item_id=?', (item_id,)
                 ).rowcount
 
+            deleted['import_status'] = con.execute(
+                'DELETE FROM pluggy_import_status WHERE item_id=?', (item_id,)
+            ).rowcount
             # Reset the retry throttle as part of an explicit data reset. Without
             # this, MAX(started_at) in _pluggy_local_poll_cycle can block the next
             # synchronization for five minutes even after last_synced_at is blank.
@@ -6293,6 +6301,7 @@ def _pluggy_sync_impl():
         summary['b3_duplicates_reconciled'] = _reconcile_existing_pluggy_b3_duplicates()
         for local_item in items:
             item_id = local_item['item_id']
+            item_has_new_data = False
             if connection_progress_item_id:
                 _pluggy_set_connection_progress(item_id,20,'Consultando a instituição')
             item = _pluggy_request('GET', '/items/' + item_id)
@@ -6330,6 +6339,34 @@ def _pluggy_sync_impl():
                         f'Importando investimentos ({investment_index}/{total_investments})')
                 investment_id = str(investment.get('id') or '')
                 if not investment_id: continue
+                previous_investment = db().execute(
+                    """SELECT code,name,investment_type,subtype,quantity,amount_original,balance,unit_value,status
+                       FROM pluggy_investments WHERE investment_id=? AND item_id=?""",
+                    (investment_id, item_id)
+                ).fetchone()
+                if not previous_investment:
+                    item_has_new_data = True
+                else:
+                    current_text = {
+                        'code': str(investment.get('code') or ''),
+                        'name': str(investment.get('name') or ''),
+                        'investment_type': str(investment.get('type') or ''),
+                        'subtype': str(investment.get('subtype') or ''),
+                        'status': str(investment.get('status') or ''),
+                    }
+                    current_numbers = {
+                        'quantity': float(investment.get('quantity') or 0),
+                        'amount_original': float(investment.get('amountOriginal') or 0),
+                        'balance': float(investment.get('balance') or 0),
+                        'unit_value': float(investment.get('value') or 0),
+                    }
+                    item_has_new_data = item_has_new_data or any(
+                        str(previous_investment[key] or '') != value
+                        for key, value in current_text.items()
+                    ) or any(
+                        abs(float(previous_investment[key] or 0) - value) > 1e-8
+                        for key, value in current_numbers.items()
+                    )
                 db().execute(
                     """INSERT INTO pluggy_investments(investment_id,item_id,code,name,investment_type,subtype,quantity,
                        amount_original,balance,unit_value,status,raw_json,updated_at)
@@ -6366,6 +6403,11 @@ def _pluggy_sync_impl():
                 for movement in inv_transactions:
                     summary['investment_transactions'] += 1
                     external_id = str(movement.get('id') or '').strip()
+                    if external_id and not db().execute(
+                        'SELECT 1 FROM pluggy_investment_transactions WHERE transaction_id=? AND item_id=?',
+                        (external_id, item_id)
+                    ).fetchone():
+                        item_has_new_data = True
                     if asset_type == 'renda_fixa':
                         _pluggy_import_investment_transaction(item_id,investment,movement,now_text)
                         continue
@@ -6420,6 +6462,12 @@ def _pluggy_sync_impl():
                 summary['warnings'].append(f'{skipped_fixed} posição(ões) de renda fixa não importada(s): faltam indexador ou taxa contratual.')
             if connection_progress_item_id:
                 _pluggy_set_connection_progress(item_id,92,'Salvando dados importados')
+            if item_has_new_data:
+                db().execute(
+                    """INSERT INTO pluggy_import_status(item_id,last_imported_at) VALUES(?,?)
+                       ON CONFLICT(item_id) DO UPDATE SET last_imported_at=excluded.last_imported_at""",
+                    (item_id, now_text)
+                )
             db().execute('UPDATE pluggy_items SET last_synced_at=?,updated_at=? WHERE item_id=?',
                          (now_text,now_text,item_id))
             db().execute(
