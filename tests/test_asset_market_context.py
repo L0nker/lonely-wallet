@@ -17,8 +17,9 @@ class AssetMarketContextRegressionTests(unittest.TestCase):
         self.assertIn("fetch(item)", block)
         self.assertNotIn("ThreadPoolExecutor", block)
 
-    def test_all_provider_modules_run_sequentially_without_worker_pools(self):
-        self.assertNotIn("ThreadPoolExecutor", MAIN)
+    def test_only_quote_fallback_uses_a_bounded_worker_pool(self):
+        self.assertIn("ThreadPoolExecutor", MAIN)
+        self.assertIn("QUOTE_FALLBACK_MAX_WORKERS", MAIN)
         self.assertNotIn("as_completed", MAIN)
         self.assertNotIn("_map_with_wallet_context", MAIN)
         self.assertNotIn("_submit_with_wallet_context", MAIN)

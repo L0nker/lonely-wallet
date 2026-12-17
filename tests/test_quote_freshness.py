@@ -698,22 +698,18 @@ def test_portfolio_passes_the_page_reload_provider_to_each_sequential_quote(monk
     assert "_cotacao_worker(ticker, True, quote_source=quote_source)" in portfolio
     assert "if quote_source else _cotacao_worker(ticker, True)" in portfolio
 
-def test_quote_worker_uses_only_one_provider_per_market_slot():
+def test_quote_worker_uses_yahoo_batch_then_per_ticker_fallback_without_rotation():
     worker = MAIN[
         MAIN.index("def _quote_worker_process_active_wallet():"):
         MAIN.index("def _quote_worker_tick():")
     ]
 
-    # The selected provider owns the entire slot. A failed ticker remains on
-    # its previous quote until the next provider's slot instead of fanning out.
-    assert "source_provider = _quote_rotation_source_for_index(provider_index, providers)" in worker
-    assert "if source_provider == 'yahoo':" in worker
-    assert "elif source_provider == 'coingecko':" in worker
-    assert "quote_source=source_provider" in worker
-    assert "candidates.update(_quote_worker_download_yahoo_batch" not in worker
-    assert "candidates.update(_quote_worker_fetch_coingecko_batch" not in worker
-    assert "for ticker in failed:" not in worker
-    assert "'next_provider_index': provider_index if market_closed else next_provider_index" in worker
+    assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in worker
+    assert "ThreadPoolExecutor" in worker
+    assert "_quote_worker_refresh_one_fallback" in worker
+    assert "source_provider = _quote_rotation_source_for_index" not in worker
+    assert "next_provider_index" not in worker
+    assert "_quote_worker_fetch_coingecko_batch(crypto_assets)" in worker
 
 
 def test_daily_quote_api_cache_uses_its_configured_revisit_window():

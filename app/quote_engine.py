@@ -489,3 +489,145 @@ def b3_session_window(now: datetime | None = None) -> dict[str, Any]:
             "is_session": True, "is_open": market_open <= current <= market_close,
             "open": market_open, "close": market_close,
         }
+
+
+
+def us_market_session_window(now: datetime | None = None) -> dict[str, Any]:
+    """Return the NYSE regular trading session, expressed in São Paulo time."""
+    current = (now or datetime.now(SAO_PAULO)).astimezone(SAO_PAULO)
+    try:
+        import pandas_market_calendars as market_calendars
+
+        calendar = market_calendars.get_calendar("NYSE")
+        schedule = calendar.schedule(
+            start_date=current.date().isoformat(),
+            end_date=current.date().isoformat(),
+        )
+        if schedule is None or schedule.empty:
+            return {"is_session": False, "is_open": False, "open": None, "close": None}
+        row = schedule.iloc[0]
+        market_open = parse_market_datetime(row["market_open"])
+        market_close = parse_market_datetime(row["market_close"])
+        if not market_open or not market_close:
+            return {"is_session": False, "is_open": False, "open": None, "close": None}
+        return {
+            "is_session": True,
+            "is_open": market_open <= current <= market_close,
+            "open": market_open,
+            "close": market_close,
+        }
+    except Exception:
+        eastern = current.astimezone(ZoneInfo("America/New_York"))
+        if eastern.weekday() >= 5:
+            return {"is_session": False, "is_open": False, "open": None, "close": None}
+        market_open = datetime.combine(
+            eastern.date(), clock_time(9, 30), tzinfo=eastern.tzinfo
+        ).astimezone(SAO_PAULO)
+        market_close = datetime.combine(
+            eastern.date(), clock_time(16, 0), tzinfo=eastern.tzinfo
+        ).astimezone(SAO_PAULO)
+        return {
+            "is_session": True,
+            "is_open": market_open <= current <= market_close,
+            "open": market_open,
+            "close": market_close,
+        }
+
+
+def ensure_quote_cycle_metrics_schema(connection: sqlite3.Connection) -> None:
+    """Create additive telemetry tables without touching quote or wallet data."""
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS quote_cycle_metrics(
+             cycle_id TEXT PRIMARY KEY,
+             started_at TEXT NOT NULL,
+             completed_at TEXT NOT NULL,
+             duration_ms REAL NOT NULL,
+             asset_count INTEGER NOT NULL DEFAULT 0,
+             updated_count INTEGER NOT NULL DEFAULT 0,
+             failed_count INTEGER NOT NULL DEFAULT 0,
+             result_json TEXT NOT NULL DEFAULT '{}'
+           )"""
+    )
+    connection.execute(
+        """CREATE INDEX IF NOT EXISTS idx_quote_cycle_metrics_completed
+           ON quote_cycle_metrics(completed_at DESC)"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS quote_provider_metrics(
+             cycle_id TEXT NOT NULL,
+             provider TEXT NOT NULL,
+             duration_ms REAL NOT NULL DEFAULT 0,
+             attempts INTEGER NOT NULL DEFAULT 0,
+             success_count INTEGER NOT NULL DEFAULT 0,
+             failed_count INTEGER NOT NULL DEFAULT 0,
+             skipped_count INTEGER NOT NULL DEFAULT 0,
+             PRIMARY KEY(cycle_id, provider)
+           )"""
+    )
+    connection.execute(
+        """CREATE INDEX IF NOT EXISTS idx_quote_provider_metrics_provider
+           ON quote_provider_metrics(provider, cycle_id)"""
+    )
+    connection.commit()
+
+
+def store_quote_cycle_metrics(
+    connection: sqlite3.Connection,
+    cycle: Mapping[str, Any],
+    providers: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Persist one cycle and its provider timings in the active wallet database."""
+    ensure_quote_cycle_metrics_schema(connection)
+    cycle_id = str(cycle.get("cycle_id") or "").strip()
+    started_at = iso_market_datetime(cycle.get("started_at"))
+    completed_at = iso_market_datetime(cycle.get("completed_at"))
+    if not cycle_id or not started_at or not completed_at:
+        raise ValueError("Cycle id and valid timestamps are required for quote telemetry.")
+    result = cycle.get("result") if isinstance(cycle.get("result"), Mapping) else {}
+    connection.execute(
+        """INSERT INTO quote_cycle_metrics(
+             cycle_id,started_at,completed_at,duration_ms,asset_count,
+             updated_count,failed_count,result_json
+           ) VALUES(?,?,?,?,?,?,?,?)
+           ON CONFLICT(cycle_id) DO UPDATE SET
+             completed_at=excluded.completed_at,
+             duration_ms=excluded.duration_ms,
+             asset_count=excluded.asset_count,
+             updated_count=excluded.updated_count,
+             failed_count=excluded.failed_count,
+             result_json=excluded.result_json""",
+        (
+            cycle_id,
+            started_at,
+            completed_at,
+            max(0.0, float(cycle.get("duration_ms") or 0)),
+            max(0, int(cycle.get("asset_count") or 0)),
+            max(0, int(cycle.get("updated_count") or 0)),
+            max(0, int(cycle.get("failed_count") or 0)),
+            json.dumps(dict(result), ensure_ascii=False, separators=(",", ":"), default=str, allow_nan=False),
+        ),
+    )
+    for provider, metric in providers.items():
+        if not isinstance(metric, Mapping):
+            continue
+        connection.execute(
+            """INSERT INTO quote_provider_metrics(
+                 cycle_id,provider,duration_ms,attempts,success_count,failed_count,skipped_count
+               ) VALUES(?,?,?,?,?,?,?)
+               ON CONFLICT(cycle_id,provider) DO UPDATE SET
+                 duration_ms=excluded.duration_ms,
+                 attempts=excluded.attempts,
+                 success_count=excluded.success_count,
+                 failed_count=excluded.failed_count,
+                 skipped_count=excluded.skipped_count""",
+            (
+                cycle_id,
+                str(provider),
+                max(0.0, float(metric.get("duration_ms") or 0)),
+                max(0, int(metric.get("attempts") or 0)),
+                max(0, int(metric.get("success_count") or 0)),
+                max(0, int(metric.get("failed_count") or 0)),
+                max(0, int(metric.get("skipped_count") or 0)),
+            ),
+        )
+    connection.commit()

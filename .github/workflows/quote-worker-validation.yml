@@ -69,6 +69,9 @@ jobs:
           echo "Testes JavaScript executados: $count"
           test "$count" -gt 0
 
+      - name: Benchmark simulado de 25 ativos (sem rede)
+        run: python scripts/benchmark_quote_worker.py --tickers 25 --latency-ms 400 --workers 5
+
   docker-build:
     name: Validar build Docker sem publicar
     needs: tests
