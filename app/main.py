@@ -11345,6 +11345,7 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
         if rate <= 0:
             ignored += 1
             continue
+        is_investidor10_event = str(event.get('source') or '').strip().casefold() == 'investidor10'
         try:
             if record_date:
                 qty, quantity_method = position_quantity_on_date_details(ticker, record_date)
@@ -11354,10 +11355,13 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
                 quantity_method = 'posição atual (data-com ausente na fonte)'
         except Exception:
             qty, quantity_method = 0.0, 'quantidade indisponível'
-        if qty <= 1e-8:
+        if qty <= 1e-8 and not is_investidor10_event:
             ignored += 1
             continue
-        total = round(qty * rate, 2)
+        # Preserve Investidor10's official event date and unit value even when
+        # the local trade history cannot yet establish the position quantity.
+        # The paid Pluggy receipt can reconcile that quantity independently.
+        total = round(qty * rate, 2) if qty > 1e-8 else 0.0
         if total <= 0:
             ignored += 1
             continue
@@ -11374,6 +11378,10 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
         event_anchor = record_date or payment_date or approved_date or 'sem-data'
         event_key = '|'.join((ticker, label, event_anchor, f'{rate:.10f}'))
         remarks_parts = [str(event.get('remarks') or '').strip()]
+        if is_investidor10_event:
+            remarks_parts.append('Fonte oficial do evento e do valor por ativo: Investidor10.')
+            if qty <= 1e-8:
+                remarks_parts.append('Quantidade pendente de reconciliação com o recebimento confirmado da Pluggy.')
         if estimated_date:
             remarks_parts.append('Data-com estimada pela véspera do exDate; confira o informe oficial.')
         if quantity_method.startswith('reconstruída'):
@@ -11386,8 +11394,13 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(event_key) DO UPDATE SET
             tipo_ativo=excluded.tipo_ativo,tipo_evento=excluded.tipo_evento,data_aprovacao=excluded.data_aprovacao,
-            data_ex=excluded.data_ex,data_pagamento=excluded.data_pagamento,valor_por_ativo=excluded.valor_por_ativo,quantidade=excluded.quantidade,
-            valor_total=excluded.valor_total,status=excluded.status,remarks=excluded.remarks,sincronizado_em=excluded.sincronizado_em
+            data_ex=excluded.data_ex,data_pagamento=excluded.data_pagamento,
+            valor_por_ativo=CASE WHEN excluded.valor_por_ativo>0 THEN excluded.valor_por_ativo ELSE proventos_api.valor_por_ativo END,
+            quantidade=CASE WHEN excluded.quantidade>0 THEN excluded.quantidade ELSE proventos_api.quantidade END,
+            valor_total=CASE WHEN excluded.valor_total>0 THEN excluded.valor_total ELSE proventos_api.valor_total END,
+            status=excluded.status,
+            remarks=CASE WHEN excluded.remarks<>'' THEN excluded.remarks ELSE proventos_api.remarks END,
+            sincronizado_em=excluded.sincronizado_em
         ''', (event_key,ticker,types[ticker],label,approved_date,record_date,ex_date,payment_date,rate,qty,total,status,remarks_text,datetime.now(TZ).isoformat(timespec='seconds')))
         imported += 1
         reconciliation[event_key] = (ticker, payment_date, total, label, record_date)
@@ -11779,16 +11792,14 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
     ).fetchall()
 
     matched = []
+    metadata_matches = []
     for raw in forecasts:
         forecast = dict(raw)
         try:
             total = abs(float(forecast.get('valor_total') or 0))
         except (TypeError, ValueError):
-            continue
-        if not math.isfinite(total) or total <= 0 or not amount_candidates:
-            continue
-        amount_difference = min(abs(total - candidate) for candidate in amount_candidates)
-        if amount_difference > _pluggy_match_tolerance(total):
+            total = 0.0
+        if not math.isfinite(total) or total < 0:
             continue
 
         forecast_category = _normalize_provento_category(
@@ -11807,18 +11818,57 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
             ).days)
         except (TypeError, ValueError):
             continue
+
+        amount_difference = (
+            min(abs(total - candidate) for candidate in amount_candidates)
+            if total > 0 and amount_candidates else float('inf')
+        )
         score = (
             date_distance,
             amount_difference,
             0 if expected_category and forecast_category == expected_category else 1
         )
-        matched.append((score, forecast))
+        if amount_difference <= _pluggy_match_tolerance(total):
+            matched.append((score, forecast))
+            continue
+
+        # Investidor10 provides an authoritative event record date and unit
+        # distribution value, but our local trade history may be incomplete.
+        # Keep this metadata-only candidate as a fallback; the confirmed gross
+        # Pluggy credit will be used below to reconstruct the event quantity.
+        source_note = str(forecast.get('remarks') or '').casefold()
+        try:
+            forecast_rate = float(forecast.get('valor_por_ativo') or 0)
+        except (TypeError, ValueError):
+            forecast_rate = 0.0
+        if 'investidor10' in source_note and math.isfinite(forecast_rate) and forecast_rate > 0:
+            metadata_matches.append(((date_distance, 0, score[2]), forecast))
 
     forecast = None
-    if matched:
-        matched.sort(key=lambda item: item[0])
-        best_score = matched[0][0]
-        best = [item[1] for item in matched if item[0] == best_score]
+    selected_matches = matched
+    if not selected_matches and metadata_matches:
+        nearest_distance = min(item[0][0] for item in metadata_matches)
+        nearest = [item for item in metadata_matches if item[0][0] == nearest_distance]
+        # Multiple events on the same payment date are safe only when the
+        # official record date, category and per-unit value agree.
+        signatures = set()
+        for _, row in nearest:
+            try:
+                rate_value = float(row.get('valor_por_ativo') or 0)
+            except (TypeError, ValueError):
+                rate_value = 0.0
+            signatures.add((
+                _api_date(row.get('data_com')),
+                _normalize_provento_category(row.get('tipo_evento'), symbol),
+                round(rate_value, 8) if math.isfinite(rate_value) else 0.0
+            ))
+        if len(signatures) == 1:
+            selected_matches = nearest
+
+    if selected_matches:
+        selected_matches.sort(key=lambda item: item[0])
+        best_score = selected_matches[0][0]
+        best = [item[1] for item in selected_matches if item[0] == best_score]
         # Do not pick arbitrarily when equally good events disagree on the
         # record date, quantity or per-unit value.
         distribution_signatures = set()
@@ -11880,6 +11930,42 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
             quantity = raw_quantity
         if unit_value is None:
             unit_value = raw_unit_value
+
+    # When the unit distribution value is known but the position ledger is
+    # incomplete, the gross broker credit divided by the official unit value
+    # recovers the number of entitled shares/quotas. Prefer Pluggy grossAmount
+    # or amount; use the net credit only as a clearly labelled estimate.
+    if unit_value is not None and math.isfinite(unit_value) and unit_value > 0:
+        gross_total = 0.0
+        gross_source = ''
+        for key in ('grossAmount', 'amount'):
+            try:
+                candidate_total = abs(float(movement.get(key) or 0))
+            except (TypeError, ValueError):
+                candidate_total = 0.0
+            if math.isfinite(candidate_total) and candidate_total > 0:
+                gross_total = candidate_total
+                gross_source = key
+                break
+        used_net_credit = False
+        if gross_total <= 0 and math.isfinite(fallback_amount) and fallback_amount > 0:
+            gross_total = fallback_amount
+            used_net_credit = True
+        if gross_total > 0:
+            implied_quantity = gross_total / unit_value
+            if math.isfinite(implied_quantity) and implied_quantity > 0:
+                implied_total = implied_quantity * unit_value
+                if abs(implied_total - gross_total) <= _pluggy_match_tolerance(gross_total):
+                    existing_reconciles = (
+                        quantity is not None and quantity > 0
+                        and abs(quantity * unit_value - gross_total) <= _pluggy_match_tolerance(gross_total)
+                    )
+                    if not existing_reconciles:
+                        quantity = implied_quantity
+                        if used_net_credit:
+                            remarks = (remarks + ' Quantidade estimada pelo crédito líquido dividido pelo valor unitário; pode divergir em JCP com retenção.').strip()
+                        else:
+                            remarks = (remarks + f' Quantidade reconciliada pelo {gross_source} da Pluggy dividido pelo valor por ativo do Investidor10.').strip()
 
     if quantity is None and record_date:
         try:
