@@ -36,6 +36,6 @@ Todas as conexões novas do worker são próprias da thread, usam `busy_timeout=
 
 ## Atualização da interface
 
-O endpoint `/api/cotacoes/poll` consulta somente SQLite. A interface verifica esse endpoint a cada 20 segundos e atualiza o dashboard apenas quando a revisão persistida muda. SSE não foi adotado: o servidor de requisições usa threads limitadas e uma conexão SSE longa consumiria uma delas.
+O endpoint `/api/cotacoes/poll` consulta somente SQLite. A interface verifica esse endpoint a cada 20 segundos e atualiza o dashboard apenas quando a revisão persistida muda. A reconstrução completa do snapshot pelo navegador usa `/api/dashboard?full=1&refresh_quotes=0`, sem disputar as consultas externas do worker. SSE não foi adotado: o servidor de requisições usa threads limitadas e uma conexão SSE longa consumiria uma delas.
 
 A rota `/api/ativo/<ticker>` permanece como consulta explícita acionada ao selecionar um ativo novo; ela pode consultar um provedor. As leituras normais da carteira e o polling não fazem chamadas externas.

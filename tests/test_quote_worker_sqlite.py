@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -140,3 +141,16 @@ def test_yfinance_batch_handles_multiple_tickers_and_per_asset_currency():
     assert candidates["PETR4"].currency == "BRL"
     assert candidates["AAPL"].price == 212.50
     assert candidates["AAPL"].currency == "USD"
+
+def test_browser_dashboard_refresh_rebuilds_snapshot_without_live_quote_requests():
+    template = (
+        Path(__file__).resolve().parents[1] / "app" / "templates" / "index.html"
+    ).read_text(encoding="utf-8")
+    refresh = template[
+        template.index("async function refreshDashboardInBackground(showWait=true):"):
+        template.index("function categoryKeyFromName(")
+    ]
+
+    assert "api('/api/dashboard?full=1&refresh_quotes=0'" in refresh
+    assert "api('/api/dashboard?full=1'," not in refresh
+

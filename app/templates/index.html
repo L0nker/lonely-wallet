@@ -5038,7 +5038,7 @@ async function refreshDashboardInBackground(showWait=true){
  try{
   // Em instalação nova gera o primeiro snapshot completo. Nas próximas visitas,
   // os dados confirmados do cache são exibidos imediatamente enquanto ele é renovado.
-  const complete=await api('/api/dashboard?full=1',{timeoutMs:600000});
+  const complete=await api('/api/dashboard?full=1&refresh_quotes=0',{timeoutMs:600000});
   if(!dashboardPayloadReady(complete))throw new Error('O servidor concluiu a consulta sem retornar os campos necessários da carteira.');
   if(revisionAtStart===dashboardDataRevision){
    state=complete;
