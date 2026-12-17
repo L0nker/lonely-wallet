@@ -42,6 +42,8 @@ def test_connection_cards_use_one_toggle_and_show_clear_action_when_disabled():
     assert "Dados recebidos · " not in loader
     assert "movimentações de investimento</div>" in loader
     assert "pluggy-item-name '+(isActive?'is-active':'is-inactive')" in loader
+    assert "const removeButton=" in loader
+    assert 'onclick="removePluggyItem(this.dataset.itemId)"' in loader
 
 
 def test_toggle_api_uses_patch_and_preserves_data_when_disabling():
@@ -51,3 +53,23 @@ def test_toggle_api_uses_patch_and_preserves_data_when_disabling():
     assert "'/status'" in toggle
     assert "JSON.stringify({active:Boolean(enable)})" in toggle
     assert "Os dados importados serão preservados" in toggle
+
+
+def test_remove_endpoint_hides_connection_but_preserves_imported_data():
+    start = MAIN.index("@app.route('/api/pluggy/items/<item_id>', methods=['DELETE'])")
+    end = MAIN.index("PLUGGY_SYNC_LOCK = threading.Lock()", start)
+    route = MAIN[start:end]
+    assert "removed_at" in route
+    assert "UPDATE pluggy_items SET active=0,removed_at=?,updated_at=?" in route
+    assert "data_preserved=True" in route
+    assert "DELETE FROM pluggy_items" not in route
+
+
+def test_removed_connections_are_hidden_and_can_be_readded_after_cleanup():
+    assert "ALTER TABLE pluggy_items ADD COLUMN removed_at TEXT NOT NULL DEFAULT ''" in MAIN
+    assert "active=1,removed_at='',updated_at=excluded.updated_at" in MAIN
+    start = HTML.index("async function removePluggyItem(itemId){")
+    end = HTML.index("async function savePluggyCredentials(", start)
+    remove = HTML[start:end]
+    assert "method:'DELETE'" in remove
+    assert "Os dados já importados serão preservados" in remove
