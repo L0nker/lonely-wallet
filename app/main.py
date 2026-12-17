@@ -6842,7 +6842,7 @@ def _run_background_cache_refresh_task(task):
         })
         providers = _quote_rotation_providers()
         quote_source = str(round_config.get('quote_source') or _quote_rotation_provider_for_ticker()).strip().lower()
-        if quote_source not in ('brapi', 'hgbrasil', 'yahoo'):
+        if quote_source not in providers:
             quote_source = providers[0] if providers else 'brapi'
         try:
             next_provider_index = int(round_config.get('next_provider_index'))
@@ -7338,11 +7338,19 @@ def api_integrations_test(provider):
         if provider == 'brapi':
             response = _brapi_get('https://brapi.dev/api/v2/user/usage', headers={'Authorization':f'Bearer {token}'}, timeout=15, cache_ttl=15 * 60, stale_ttl=6 * 3600)
         elif provider == 'hgbrasil':
-            response = _provider_get('hgbrasil', 'https://api.hgbrasil.com/finance', params={'key':token}, timeout=15, cache_ttl=15 * 60, stale_ttl=15 * 60)
+            response = _provider_get(
+                'hgbrasil', 'https://api.hgbrasil.com/v2/finance/quotes',
+                params={'key':token, 'tickers':'B3:PETR4'},
+                timeout=15, cache_ttl=0, stale_ttl=15 * 60
+            )
         elif provider == 'fred':
             response = _provider_get('fred', 'https://api.stlouisfed.org/fred/series', params={'series_id':'GDP','api_key':token,'file_type':'json'}, timeout=15, cache_ttl=15 * 60, stale_ttl=15 * 60)
         elif provider == 'dadosb3':
-            response = _provider_get('dadosb3', 'https://dadosb3.com/indices/IFIX/precos', headers={'X-API-Key':token}, timeout=15, cache_ttl=15 * 60, stale_ttl=15 * 60)
+            response = _provider_get(
+                'dadosb3', 'https://dadosb3.com/empresas/WEGE3/veredito',
+                headers={'X-API-Key':token, 'Accept':'application/json'},
+                timeout=15, cache_ttl=0, stale_ttl=15 * 60
+            )
         elif provider == 'bolsai':
             response = _provider_get(
                 'bolsai', 'https://api.usebolsai.com/api/v1/stocks/PETR4/quote',
@@ -7355,9 +7363,19 @@ def api_integrations_test(provider):
                                      timeout=15, cache_ttl=15 * 60, stale_ttl=60 * 60)
         response.raise_for_status()
         data = response.json()
-        if provider == 'hgbrasil' and data.get('valid_key') is False: raise ValueError('A chave foi recusada pela HG Brasil.')
-        if provider == 'dadosb3' and (data.get('amostra') or not isinstance(data.get('serie'), list) or len(data.get('serie') or []) < 2):
-            raise ValueError('A chave ainda não liberou o histórico completo. Verifique a chave e tente novamente.')
+        if provider == 'hgbrasil':
+            results = data.get('results') if isinstance(data, dict) else []
+            if not any(isinstance(item, dict) and isinstance(item.get('quote'), dict) for item in (results or [])):
+                raise ValueError('A HG Brasil não retornou uma cotação válida para PETR4.')
+        if provider == 'dadosb3':
+            items = data.get('itens') if isinstance(data, dict) else {}
+            if not isinstance(items, dict) or not any(
+                _first_positive_price((items.get(metric) or {}).get('valor_preco_atual')) > 0
+                for metric in ('pl', 'pvp') if isinstance(items.get(metric), dict)
+            ):
+                raise ValueError('A Dados B3 não retornou o último fechamento de validação para WEGE3.')
+        if provider == 'bolsai' and _first_positive_price(data.get('close')) <= 0:
+            raise ValueError('A Bolsai não retornou uma cotação válida para PETR4.')
         return jsonify({'ok':True,'message':'Conexão autenticada. A cobertura de cada ticker e endpoint ainda depende do plano e do provedor.'})
     except (requests.RequestException, ValueError) as exc:
         message = 'Não foi possível validar a integração. Confira as credenciais, a disponibilidade do provedor e tente novamente.'
@@ -8097,25 +8115,33 @@ def _fallback_daily_quote_candidate(ticker, provider):
     base_cache_ttl = 12 * 60 * 60
     try:
         if provider == 'bolsai':
-            # A rota unificada /stocks/{ticker}/quote também lista FIIs (BDI 12),
-            # ETFs (BDI 14) e BDRs (BDI 34/35), retornando trade_date do preço.
-            url = f'https://api.usebolsai.com/api/v1/stocks/{requests.utils.quote(symbol, safe="")}/quote'
+            if asset_type == 'fii':
+                url = f'https://api.usebolsai.com/api/v1/fiis/{requests.utils.quote(symbol, safe="")}'
+            else:
+                # A rota stocks atende ações, ETFs e BDRs; FIIs possuem endpoint próprio.
+                url = f'https://api.usebolsai.com/api/v1/stocks/{requests.utils.quote(symbol, safe="")}/quote'
             response = _provider_get(
                 'bolsai', url, headers=headers, timeout=12,
                 cache_ttl=base_cache_ttl, stale_ttl=7 * 86400
             )
             response.raise_for_status()
             payload = response.json() if isinstance(response.json(), dict) else {}
-            price = _first_positive_price(payload.get('close'), payload.get('close_price'), payload.get('price'))
-            trade_date = payload.get('trade_date') or payload.get('date')
+            if asset_type == 'fii':
+                price = _first_positive_price(payload.get('close_price'))
+                trade_date = payload.get('reference_date')
+            else:
+                price = _first_positive_price(payload.get('close'), payload.get('price'))
+                trade_date = payload.get('trade_date') or payload.get('date')
             provider_name = 'Bolsai · fechamento diário'
         elif provider == 'dadosb3':
             if asset_type == 'fii':
                 url = f'https://dadosb3.com/fiis/{requests.utils.quote(symbol, safe="")}'
             elif asset_type == 'etf':
                 url = f'https://dadosb3.com/etfs/{requests.utils.quote(symbol, safe="")}'
-            elif asset_type in ('acao', 'acoes', 'bdr', 'bdri', 'bdrs'):
-                url = f'https://dadosb3.com/empresas/{requests.utils.quote(symbol, safe="")}/multiplos'
+            elif asset_type in ('acao', 'acoes'):
+                # veredito.pl/pvp contém o último preço de fechamento, separado
+                # do preço histórico usado no múltiplo do exercício.
+                url = f'https://dadosb3.com/empresas/{requests.utils.quote(symbol, safe="")}/veredito'
             else:
                 return {}
             response = _provider_get(
@@ -8126,12 +8152,24 @@ def _fallback_daily_quote_candidate(ticker, provider):
             payload = response.json() if isinstance(response.json(), dict) else {}
             if asset_type in ('fii', 'etf'):
                 close = payload.get('ultimo_fechamento') if isinstance(payload.get('ultimo_fechamento'), dict) else {}
-                price = _first_positive_price(close.get('fechamento'), close.get('close'), close.get('preco'))
-                trade_date = close.get('data') or close.get('data_preco')
+                if asset_type == 'fii':
+                    daily_yield = payload.get('dy_12m') if isinstance(payload.get('dy_12m'), dict) else {}
+                    price = _first_positive_price(daily_yield.get('preco'), close.get('fechamento'))
+                    trade_date = daily_yield.get('data_preco') or close.get('data')
+                else:
+                    price = _first_positive_price(close.get('fechamento'), close.get('close'))
+                    trade_date = close.get('data') or close.get('data_preco')
             else:
-                valuation = payload.get('valuation') if isinstance(payload.get('valuation'), dict) else {}
-                price = _first_positive_price(valuation.get('preco'), valuation.get('fechamento'), valuation.get('close'))
-                trade_date = valuation.get('data_preco') or valuation.get('data')
+                items = payload.get('itens') if isinstance(payload.get('itens'), dict) else {}
+                price = 0
+                trade_date = None
+                for metric in ('pl', 'pvp'):
+                    item = items.get(metric) if isinstance(items.get(metric), dict) else {}
+                    candidate_price = _first_positive_price(item.get('valor_preco_atual'))
+                    candidate_date = item.get('data_preco_atual')
+                    if candidate_price > 0 and candidate_date:
+                        price, trade_date = candidate_price, candidate_date
+                        break
             provider_name = 'Dados B3 · fechamento diário'
         else:
             return {}
@@ -8178,32 +8216,41 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
             return {}
         try:
             response = _provider_get(
-                'hgbrasil', 'https://api.hgbrasil.com/finance',
-                params={'key': token, 'symbol': symbol}, headers=headers, timeout=10,
+                'hgbrasil', 'https://api.hgbrasil.com/v2/finance/quotes',
+                params={'key': token, 'tickers': f'B3:{symbol}'}, headers=headers, timeout=10,
                 cache_ttl=0, stale_ttl=7 * 86400
             )
             response.raise_for_status()
-            payload = response.json()
-            results = payload.get('results') or {}
-            stocks = results.get('stocks') or results
-            item = stocks.get(symbol) or stocks.get(symbol.upper()) or {}
-            price = item.get('price') or item.get('close')
-            change = item.get('change_percent') or item.get('changePercent')
-            if price and float(price) > 0:
-                updated = _quote_updated_at(item)
+            payload = response.json() or {}
+            results = payload.get('results') or []
+            item = next((
+                row for row in results if isinstance(row, dict)
+                and str(row.get('symbol') or '').strip().upper() == symbol
+            ), None)
+            if item is None:
+                item = next((
+                    row for row in results if isinstance(row, dict)
+                    and str(row.get('ticker') or '').strip().upper() in (f'B3:{symbol}', symbol)
+                ), {})
+            quote_data = item.get('quote') if isinstance(item.get('quote'), dict) else {}
+            price = _first_positive_price(quote_data.get('value'))
+            change = quote_data.get('change_percent')
+            updated = _quote_timestamp(quote_data.get('updated_at'))
+            if price > 0:
                 candidate = {
-                    'regularMarketPrice': float(price),
+                    'regularMarketPrice': price,
                     'regularMarketChangePercent': float(change) if change is not None else None,
-                    'longName': item.get('name') or symbol,
+                    'longName': item.get('name') or item.get('full_name') or symbol,
                     'quoteProvider': 'HG Brasil',
                     'quoteLastUpdated': updated,
                     'quoteTimestampUnavailable': not bool(updated),
                     'quoteFetchedAt': response.headers.get('X-LonelyWallet-Fetched-At') or datetime.now(TZ).isoformat(timespec='seconds'),
                     'quoteIsStale': not bool(updated) or response.headers.get('X-LonelyWallet-Cache') == 'stale',
+                    'currency': item.get('currency') or 'BRL',
                 }
                 _store_market_quote_candidate(symbol, 'hgbrasil', candidate)
-        except (requests.RequestException, ValueError, TypeError, AttributeError):
-            pass
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+            app.logger.debug('Cotação HG Brasil indisponível para %s: %s', symbol, safe_error_text(exc, 120))
 
     elif provider == 'yahoo':
         yahoo_candidates = []
