@@ -10802,13 +10802,23 @@ def _fetch_investidor10_provento_history(ticker, asset_type):
     at a time and only for tickers whose Pluggy-confirmed receipts lack details.
     """
     symbol = str(ticker or '').strip().upper()
-    kind = str(asset_type or '').strip().lower()
+    raw_kind = unicodedata.normalize('NFKD', str(asset_type or '').strip().lower())
+    kind_key = ''.join(ch for ch in raw_kind if not unicodedata.combining(ch))
+    kind_aliases = {
+        'acao': 'acao', 'acoes': 'acao', 'stock': 'acao',
+        'fii': 'fii', 'fiis': 'fii', 'fundo imobiliario': 'fii',
+        'fundos imobiliarios': 'fii', 'fundo imobiliario listado': 'fii',
+        'fundos imobiliarios listados': 'fii',
+        'etf': 'etf', 'etfs': 'etf',
+        'internacional': 'internacional', 'etf_internacional': 'etf',
+        'bdr': 'bdr', 'bdrs': 'bdr',
+        'stocks': 'stocks', 'reit': 'reit', 'reits': 'reit',
+    }
+    kind = kind_aliases.get(kind_key, kind_key)
     routes = {
-        'acao': 'acoes', 'ações': 'acoes', 'stock': 'acoes',
-        'fii': 'fiis', 'fiis': 'fiis',
-        'etf': 'etfs', 'etfs': 'etfs', 'internacional': 'etfs',
-        'etf_internacional': 'etfs',
-        'bdr': 'bdrs', 'stocks': 'stocks', 'reit': 'reits',
+        'acao': 'acoes', 'fii': 'fiis', 'etf': 'etfs',
+        'internacional': 'etfs', 'bdr': 'bdrs',
+        'stocks': 'stocks', 'reit': 'reits',
     }
     route = routes.get(kind)
     if not route or not re.fullmatch(r'[A-Z0-9.-]{1,20}', symbol):
