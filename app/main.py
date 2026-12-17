@@ -5603,7 +5603,11 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     is_income_movement = _is_pluggy_income_movement(
         movement_type, description, movement
     )
-    is_income_description = False
+    is_income_description = (
+        _normalize_provento_category(movement_type, ticker, description, movement)
+        in ('JCP', 'DIVIDENDO', 'RENDIMENTO')
+        and movement_type not in ('BUY', 'SELL', 'TAX', 'TRANSFER', 'AMORTIZATION')
+    )
     income_amount_candidates = _pluggy_amount_candidates(movement, fallback=amount)
     income_receipt_amount = _pluggy_income_receipt_amount(movement, fallback=amount)
     income_gross_amount = income_amount_candidates[0] if income_amount_candidates else amount
@@ -10876,23 +10880,45 @@ def _fetch_investidor10_provento_history(ticker, asset_type):
 
 
 def _normalize_provento_category(value, ticker=None, description='', raw_movement=None):
-    """Map API/Pluggy metadata to comparable income categories when possible."""
+    """Read explicit income labels without mistaking Pluggy's cash direction for a category.
+
+    Pluggy's type=INTEREST is generic and movementType is only CREDIT/DEBIT
+    direction. Neither field alone distinguishes JCP from dividends.
+    """
     if isinstance(raw_movement, str):
         try:
             raw_movement = json.loads(raw_movement or '{}')
         except (TypeError, ValueError):
             raw_movement = {}
-    raw_kind = ''
-    if isinstance(raw_movement, dict):
-        raw_kind = ' '.join(str(raw_movement.get(key) or '') for key in ('movementType', 'type'))
-    raw = unicodedata.normalize(
-        'NFKD', str(value or '') + ' ' + str(description or '') + ' ' + raw_kind
-    )
+    descriptors = [str(value or ''), str(description or '')]
+    descriptor_keys = {
+        'type', 'description', 'category', 'categoryname', 'subcategory',
+        'subtype', 'eventtype', 'incometype', 'distributiontype',
+        'financialeventtype', 'classification', 'label', 'title',
+        'details', 'detail', 'memo', 'narrative', 'transactiondescription',
+        'operationtype', 'transactiontype', 'comment', 'notes',
+    }
+    def collect_descriptors(item):
+        if isinstance(item, dict):
+            for key, child in item.items():
+                normalized_key = re.sub(r'[^a-z0-9]', '', str(key).lower())
+                if isinstance(child, str) and normalized_key in descriptor_keys:
+                    descriptors.append(child)
+                elif isinstance(child, (dict, list)):
+                    collect_descriptors(child)
+        elif isinstance(item, list):
+            for child in item:
+                collect_descriptors(child)
+    collect_descriptors(raw_movement)
+    raw = unicodedata.normalize('NFKD', ' '.join(descriptors))
     text = ''.join(ch for ch in raw if not unicodedata.combining(ch)).upper()
     if 'AMORTIZ' in text:
         return 'AMORTIZACAO'
-    if ('JUROS SOBRE CAPITAL' in text or re.search(r'\bJCP\b', text)
-            or re.search(r'\bJSCP\b', text) or 'INTEREST_ON_EQUITY' in text):
+    if (
+        'JUROS SOBRE CAPITAL' in text or 'JUROS S/ CAPITAL' in text
+        or re.search(r'\bJCP\b', text) or re.search(r'\bJSCP\b', text)
+        or 'INTEREST_ON_EQUITY' in text or 'INTEREST ON EQUITY' in text
+    ):
         return 'JCP'
     raw_asset_kind = unicodedata.normalize(
         'NFKD', str(typesafe_asset_type(ticker) or '').strip().lower()
@@ -10902,14 +10928,12 @@ def _normalize_provento_category(value, ticker=None, description='', raw_movemen
         'fii', 'fiis', 'fundo imobiliario', 'fundos imobiliarios',
         'fundo imobiliario listado', 'fundos imobiliarios listados',
     }
-    if 'DIVIDEND' in text or 'DIVIDENDO' in text:
+    if re.search(r'\bDIVIDENDS?\b|\bDIVIDENDOS?\b', text):
         return 'RENDIMENTO' if is_fii else 'DIVIDENDO'
-    if 'REND' in text or 'RENTAL' in text or 'ALUGUEL' in text:
+    if any(token in text for token in ('RENDIMENT', 'RENTAL', 'ALUGUEL', 'COUPON')):
         return 'RENDIMENTO'
-    if any(token in text for token in ('INTEREST', 'DISTRIBUTION', 'INCOME')):
-        if typesafe_asset_type(ticker) == 'fii':
-            return 'RENDIMENTO'
-        return None
+    if is_fii and any(token in text for token in ('INTEREST', 'DISTRIBUTION', 'INCOME')):
+        return 'RENDIMENTO'
     return None
 
 
@@ -11702,11 +11726,10 @@ def _is_income_event(event_type):
 
 
 def _is_pluggy_income_movement(movement_type, description='', raw_movement=None):
-    """Accept income movements, but never promote amortization to a receipt.
+    """Accept Pluggy income events and explicit descriptions, excluding trades/taxes/amortization.
 
-    Pluggy's generic ``type`` and free-text description are not always enough
-    to distinguish interest income from principal amortization. When available,
-    the raw ``movementType`` is included in the decision as well.
+    Pluggy documents INTEREST as the generic enum for dividends, FII rental
+    income, JCP and coupon payments. movementType is only CREDIT/DEBIT direction.
     """
     kind = str(movement_type or '').strip().upper()
     if isinstance(raw_movement, str):
@@ -11714,24 +11737,231 @@ def _is_pluggy_income_movement(movement_type, description='', raw_movement=None)
             raw_movement = json.loads(raw_movement or '{}')
         except (TypeError, ValueError):
             raw_movement = {}
-    raw_kind = ''
-    if isinstance(raw_movement, dict):
-        raw_kind = ' '.join(str(raw_movement.get(key) or '') for key in ('movementType', 'type'))
-    combined = (kind + ' ' + str(description or '') + ' ' + raw_kind).upper()
+    raw_type = str((raw_movement or {}).get('type') or '').strip().upper() if isinstance(raw_movement, dict) else ''
+    combined = ' '.join((kind, raw_type, str(description or '')))
     if 'AMORTIZ' in combined:
         return False
-    if kind in ('INTEREST', 'DIVIDEND', 'INTEREST_ON_EQUITY', 'JCP', 'DISTRIBUTION', 'INCOME'):
-        return True
-    if kind not in ('', 'UNKNOWN', 'OTHER'):
+    if kind in ('BUY', 'SELL', 'TAX', 'TRANSFER', 'AMORTIZATION'):
         return False
-    return any(marker in combined for marker in (
-        'DIVIDEND', 'INTEREST', 'INTEREST_ON_EQUITY', 'JCP',
-        'RENDIMENTO', 'DISTRIBUTION', 'INCOME'
-    ))
+    if raw_type in ('BUY', 'SELL', 'TAX', 'TRANSFER', 'AMORTIZATION'):
+        return False
+    income_types = ('INTEREST', 'DIVIDEND', 'INTEREST_ON_EQUITY', 'JCP', 'DISTRIBUTION', 'INCOME')
+    if kind in income_types or raw_type in income_types:
+        return True
+    category = _normalize_provento_category(kind or raw_type, None, description, raw_movement)
+    return category in ('JCP', 'DIVIDENDO', 'RENDIMENTO')
+
+
+def _pluggy_related_income_transactions(ticker, payment_date, amount_candidates,
+                                           record_date=None, exclude_transaction_id=None):
+    """Search every imported Pluggy investment transaction for a matching income event."""
+    symbol = str(ticker or '').strip().upper()
+    payment_day = _api_date(payment_date)
+    if not symbol or not payment_day:
+        return []
+    candidates = []
+    for raw_amount in amount_candidates or []:
+        try:
+            number = abs(float(raw_amount))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(number) and number > 0 and all(
+            abs(number - existing) > 0.000001 for existing in candidates
+        ):
+            candidates.append(number)
+    expected_record_date = _api_date(record_date)
+    try:
+        rows = db().execute(
+            """SELECT transaction_id,transaction_date,movement_type,description,
+                      amount,quantity,unit_value,raw_json
+               FROM pluggy_investment_transactions
+               WHERE UPPER(ticker)=?
+                 AND date(transaction_date) BETWEEN date(?,'-1 day') AND date(?,'+1 day')
+                 AND COALESCE(import_state,'')<>'fixed_income_ignored'
+               ORDER BY ABS(julianday(transaction_date)-julianday(?)),transaction_id""",
+            (symbol, payment_day, payment_day, payment_day)
+        ).fetchall()
+    except Exception:
+        return []
+    matched = []
+    for raw in rows:
+        row = dict(raw)
+        if exclude_transaction_id and str(row.get('transaction_id') or '') == str(exclude_transaction_id):
+            continue
+        if not _is_pluggy_income_movement(
+            row.get('movement_type'), row.get('description'), row.get('raw_json')
+        ):
+            continue
+        peer_raw = row.get('raw_json') or '{}'
+        if isinstance(peer_raw, str):
+            try:
+                peer_raw = json.loads(peer_raw or '{}')
+            except (TypeError, ValueError):
+                peer_raw = {}
+        if not isinstance(peer_raw, dict):
+            peer_raw = {}
+        peer_record_date = ''
+        for key in ('recordDate', 'lastDatePrior', 'referenceDate'):
+            peer_record_date = _api_date(peer_raw.get(key))
+            if peer_record_date:
+                break
+        if expected_record_date and peer_record_date and expected_record_date != peer_record_date:
+            continue
+        peer_amounts = _pluggy_amount_candidates(peer_raw, fallback=row.get('amount'))
+        amount_difference = min(
+            (abs(left - right) for left in candidates for right in peer_amounts),
+            default=float('inf')
+        )
+        record_date_match = bool(expected_record_date and peer_record_date == expected_record_date)
+        tolerance = _pluggy_match_tolerance(next(iter(candidates), 0.0))
+        if amount_difference > tolerance and not record_date_match:
+            continue
+        try:
+            date_distance = abs((
+                date.fromisoformat(_api_date(row.get('transaction_date'))) -
+                date.fromisoformat(payment_day)
+            ).days)
+        except (TypeError, ValueError):
+            continue
+        score = (
+            date_distance, 0 if record_date_match else 1,
+            amount_difference if math.isfinite(amount_difference) else 0.0
+        )
+        matched.append((score, row, peer_raw, peer_record_date))
+    if not matched:
+        return []
+    best_score = min(item[0] for item in matched)
+    return [
+        {'row': row, 'raw': peer_raw, 'record_date': peer_record_date, 'score': score}
+        for score, row, peer_raw, peer_record_date in matched if score == best_score
+    ]
+
+
+def _pluggy_infer_provento_category(ticker, payment_date, movement_type='',
+                                    description='', raw_movement=None,
+                                    receipt_amount=None, transaction_id=None):
+    """Infer category from Pluggy descriptions, all imported peers, and unique matched market events."""
+    symbol = str(ticker or '').strip().upper()
+    payment_day = _api_date(payment_date)
+    movement = raw_movement
+    if isinstance(movement, str):
+        try:
+            movement = json.loads(movement or '{}')
+        except (TypeError, ValueError):
+            movement = {}
+    if not isinstance(movement, dict):
+        movement = {}
+    if not symbol or not payment_day:
+        return None
+
+    explicit = _normalize_provento_category(movement_type, symbol, description, movement)
+    if explicit in ('JCP', 'DIVIDENDO', 'RENDIMENTO'):
+        return explicit
+
+    amounts = _pluggy_amount_candidates(movement, fallback=receipt_amount)
+    record_date = ''
+    for key in ('recordDate', 'lastDatePrior', 'referenceDate'):
+        record_date = _api_date(movement.get(key))
+        if record_date:
+            break
+
+    # Search all Pluggy imports, including peer rows not linked to this receipt.
+    peers = _pluggy_related_income_transactions(
+        symbol, payment_day, amounts, record_date=record_date,
+        exclude_transaction_id=transaction_id
+    )
+    peer_categories = {
+        _normalize_provento_category(
+            item['row'].get('movement_type'), symbol,
+            item['row'].get('description'), item.get('raw')
+        )
+        for item in peers
+    }
+    peer_categories.discard(None)
+    peer_categories.discard('AMORTIZACAO')
+    if len(peer_categories) == 1:
+        return next(iter(peer_categories))
+    if len(peer_categories) > 1:
+        return None
+
+    # A specific withholding-tax reconciliation is an auxiliary JCP signal.
+    # It is accepted only when the explicit tax equals the gross/net difference.
+    if str(movement.get('type') or movement_type).strip().upper() == 'INTEREST':
+        asset_kind = str(typesafe_asset_type(symbol) or '').strip().lower()
+        expenses = movement.get('expenses') if isinstance(movement.get('expenses'), dict) else {}
+        try:
+            gross = abs(float(movement.get('grossAmount') or movement.get('amount') or 0))
+            net = abs(float(movement.get('netAmount') or 0))
+            income_tax = abs(float(expenses.get('incomeTax') or movement.get('incomeTax') or 0))
+        except (TypeError, ValueError):
+            gross = net = income_tax = 0.0
+        if (
+            asset_kind in ('acao', 'acoes', 'stock', 'stocks')
+            and gross > net > 0 and income_tax > 0
+            and math.isfinite(gross) and math.isfinite(net) and math.isfinite(income_tax)
+            and abs((gross - net) - income_tax) <= _pluggy_match_tolerance(gross)
+        ):
+            return 'JCP'
+
+    # A unique payment-date/amount or payment-date/record-date calendar match
+    # can distinguish a generic Pluggy INTEREST movement.
+    try:
+        forecasts = db().execute(
+            """SELECT tipo_evento,data_com,data_pagamento,valor_total
+               FROM proventos_api
+               WHERE UPPER(ticker)=?
+                 AND date(data_pagamento) BETWEEN date(?,'-1 day') AND date(?,'+1 day')
+               ORDER BY ABS(julianday(data_pagamento)-julianday(?))""",
+            (symbol, payment_day, payment_day, payment_day)
+        ).fetchall()
+    except Exception:
+        forecasts = []
+    forecast_matches = []
+    for raw in forecasts:
+        row = dict(raw)
+        category = _normalize_provento_category(row.get('tipo_evento'), symbol)
+        if category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO'):
+            continue
+        forecast_day = _api_date(row.get('data_pagamento'))
+        forecast_record = _api_date(row.get('data_com'))
+        try:
+            date_distance = abs((
+                date.fromisoformat(forecast_day) - date.fromisoformat(payment_day)
+            ).days)
+            forecast_total = abs(float(row.get('valor_total') or 0))
+        except (TypeError, ValueError):
+            continue
+        if record_date and forecast_record and record_date != forecast_record:
+            continue
+        amount_difference = min(
+            (abs(forecast_total - candidate) for candidate in amounts),
+            default=float('inf')
+        )
+        record_match = bool(record_date and forecast_record == record_date)
+        if amount_difference > _pluggy_match_tolerance(forecast_total) and not record_match:
+            continue
+        score = (
+            date_distance, 0 if record_match else 1,
+            amount_difference if math.isfinite(amount_difference) else 0.0
+        )
+        forecast_matches.append((score, category))
+    if forecast_matches:
+        best_score = min(item[0] for item in forecast_matches)
+        categories = {category for score, category in forecast_matches if score == best_score}
+        if len(categories) == 1:
+            return next(iter(categories))
+        if len(categories) > 1:
+            return None
+
+    if typesafe_asset_type(symbol) == 'fii' and str(
+        movement.get('type') or movement_type
+    ).upper() == 'INTEREST':
+        return 'RENDIMENTO'
+    return None
 
 
 def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_movement,
-                                      receipt_amount):
+                                      receipt_amount, transaction_id=None):
     """Recover record date and per-unit details only from matching source records.
 
     A confirmed Pluggy credit is reconciled with the corresponding announced
@@ -11779,6 +12009,17 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
         abs(fallback_amount - item) > 0.000001 for item in amount_candidates
     ):
         amount_candidates.append(fallback_amount)
+
+    peer_rows = _pluggy_related_income_transactions(
+        symbol, payment_day, amount_candidates,
+        record_date=record_date, exclude_transaction_id=transaction_id
+    )
+    if not record_date:
+        peer_record_dates = {
+            item.get('record_date') for item in peer_rows if item.get('record_date')
+        }
+        if len(peer_record_dates) == 1:
+            record_date = next(iter(peer_record_dates))
 
     expected_category = _normalize_provento_category(event_type, symbol)
     forecasts = db().execute(
@@ -11931,6 +12172,33 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
         if unit_value is None:
             unit_value = raw_unit_value
 
+    # Reuse details from an equivalent Pluggy import only when its
+    # quantity × unit value reconciles with this receipt.
+    peer_pairs = set()
+    for item in peer_rows:
+        peer_raw = item.get('raw') if isinstance(item.get('raw'), dict) else {}
+        try:
+            peer_quantity = abs(float(peer_raw.get('quantity') or item['row'].get('quantity') or 0))
+            peer_unit_value = abs(float(peer_raw.get('value') or item['row'].get('unit_value') or 0))
+        except (TypeError, ValueError):
+            continue
+        if (
+            peer_quantity > 0 and peer_unit_value > 0
+            and math.isfinite(peer_quantity) and math.isfinite(peer_unit_value)
+            and amount_candidates and any(
+                abs(peer_quantity * peer_unit_value - candidate) <= _pluggy_match_tolerance(candidate)
+                for candidate in amount_candidates
+            )
+        ):
+            peer_pairs.add((round(peer_quantity, 8), round(peer_unit_value, 8)))
+    if len(peer_pairs) == 1:
+        peer_quantity, peer_unit_value = next(iter(peer_pairs))
+        if quantity is None:
+            quantity = peer_quantity
+        if unit_value is None:
+            unit_value = peer_unit_value
+        remarks = (remarks + ' Quantidade e valor por ativo recuperados de outra transação Pluggy equivalente.').strip()
+
     # When the unit distribution value is known but the position ledger is
     # incomplete, the gross broker credit divided by the official unit value
     # recovers the number of entitled shares/quotas. Prefer Pluggy grossAmount
@@ -12082,18 +12350,21 @@ def _received_proventos_records(active_tickers=None):
             continue
         movement_type = str(row.get('movement_type') or '').upper()
         description = str(row.get('movement_description') or '').upper()
-        event_type = _normalize_provento_category(
-            movement_type, ticker, description, row.get('movement_raw')
+        event_type = _pluggy_infer_provento_category(
+            ticker, payment_date[:10], movement_type, description,
+            row.get('movement_raw'), amount,
+            transaction_id=row.get('external_id')
         )
+        category_remarks = ''
         if event_type not in ('JCP', 'DIVIDENDO', 'RENDIMENTO'):
-            if movement_type == 'INTEREST' and typesafe_asset_type(ticker) == 'fii':
-                event_type = 'RENDIMENTO'
-            else:
-                # Pluggy's generic INTEREST without category metadata remains
-                # classified as dividend for display; never assume JCP.
-                event_type = 'DIVIDENDO'
+            event_type = 'PROVENTO'
+            category_remarks = (
+                'A Pluggy informou a movimentação como INTEREST, sem distinguir '
+                'JCP e dividendo neste registro. Categoria mantida sem suposição.'
+            )
         distribution = _pluggy_received_provento_details(
-            ticker, payment_date[:10], event_type, row.get('movement_raw'), amount
+            ticker, payment_date[:10], event_type, row.get('movement_raw'), amount,
+            transaction_id=row.get('external_id')
         )
         records.append({
             'ticker': ticker, 'tipo': 'Provento', 'tipo_ativo': typesafe_asset_type(ticker),
@@ -12103,7 +12374,9 @@ def _received_proventos_records(active_tickers=None):
             'valor_por_ativo': distribution.get('valor_por_ativo'),
             'valor_total': round(amount, 2),
             'origem': 'Pluggy', 'tipo_evento': event_type,
-            'remarks': distribution.get('remarks') or '',
+            'remarks': ' '.join(part for part in (
+                distribution.get('remarks') or '', category_remarks
+            ) if part),
             'pluggy_transaction_id': str(row.get('external_id') or ''),
             'confirmacao': 'confirmado_por_transacao_pluggy'
         })
