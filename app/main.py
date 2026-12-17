@@ -18,6 +18,12 @@ from app.stock_data import (
     normalize_fii_history, normalize_fii_list, normalize_fii_records, normalize_stock_dividends,
     normalize_yahoo_chart, normalize_crypto_payload, calculate_bazin, finite_number, normalize_stock_date,
 )
+from app.quote_engine import (
+    b3_session_window, coingecko_batch_candidates, ensure_quotes_schema,
+    iso_market_datetime, load_quote, mark_quotes_stale, parse_market_datetime,
+    upsert_quote, yfinance_batch_candidates,
+)
+from app.quote_worker import QuoteWorker
 
 app = Flask(__name__)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '0').lower() in ('1', 'true', 'yes'), PERMANENT_SESSION_LIFETIME=timedelta(minutes=30), MAX_CONTENT_LENGTH=(16 * 1024 * 1024) + (256 * 1024), MAX_FORM_MEMORY_SIZE=500_000, MAX_FORM_PARTS=100)
@@ -2370,6 +2376,111 @@ def _drop_retired_feature_tables(con):
         )
 
 
+def _backup_quote_table_migration_if_needed(connection, database_path):
+    """Create and verify an online SQLite backup before adding the canonical quotes table."""
+    exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quotes'"
+    ).fetchone()
+    if exists:
+        return None
+    existing_tables = connection.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchone()
+    if not existing_tables or int(existing_tables[0] or 0) == 0:
+        return None
+
+    scope = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(active_scope_key() or 'legacy-default'))[:100]
+    backup_dir = DATA_ROOT / 'backups' / 'quotes-schema-migration' / scope
+    backup_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(backup_dir, 0o700)
+    except OSError:
+        app.logger.warning('Não foi possível restringir as permissões do diretório de backup das cotações.')
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    backup_path = backup_dir / f'{Path(database_path).stem}-before-quotes-{stamp}-{os.getpid()}.db'
+    temporary_path = backup_path.with_suffix('.db.tmp')
+    destination = None
+    try:
+        destination = sqlite3.connect(str(temporary_path), timeout=30)
+        connection.backup(destination, pages=256, sleep=0.05)
+        check = destination.execute('PRAGMA integrity_check').fetchone()
+        if not check or str(check[0]).lower() != 'ok':
+            raise RuntimeError('O backup pré-migração das cotações falhou no integrity_check.')
+        destination.commit()
+        destination.close()
+        destination = None
+        os.chmod(temporary_path, 0o600)
+        os.replace(temporary_path, backup_path)
+        app.logger.info('Backup SQLite pré-migração das cotações criado e validado: %s', backup_path)
+        return str(backup_path)
+    except Exception:
+        if destination is not None:
+            destination.close()
+        temporary_path.unlink(missing_ok=True)
+        raise
+
+
+def _seed_quotes_from_legacy_snapshots(connection):
+    """Seed canonical prices from the existing wallet snapshots without deleting them."""
+    count = int(connection.execute('SELECT COUNT(*) FROM quotes').fetchone()[0] or 0)
+    if count:
+        return 0
+    try:
+        rows = connection.execute(
+            """SELECT cache_key,payload_json FROM wallet_snapshot_cache
+               WHERE cache_key LIKE 'quote:%'
+                  OR cache_key LIKE 'market-quote-candidate:%'"""
+        ).fetchall()
+    except sqlite3.Error:
+        return 0
+    inserted = 0
+    for row in rows:
+        cache_key = str(row['cache_key'] or '')
+        try:
+            payload = json.loads(row['payload_json'] or '{}')
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        provider = ''
+        if cache_key.startswith('market-quote-candidate:'):
+            parts = cache_key.split(':', 2)
+            if len(parts) != 3:
+                continue
+            provider, ticker = parts[1], parts[2]
+        elif cache_key.startswith('quote:'):
+            ticker = cache_key.split(':', 1)[1]
+        else:
+            continue
+        price = _first_positive_price(
+            payload.get('regularMarketPrice'), payload.get('close'), payload.get('price')
+        )
+        quoted_at = iso_market_datetime(
+            payload.get('quoteLastUpdated') or payload.get('regularMarketTime')
+            or payload.get('updatedAt') or payload.get('updated_at') or payload.get('date')
+        )
+        if price <= 0 or not quoted_at or payload.get('quoteTimestampUnavailable'):
+            continue
+        fetched_at = iso_market_datetime(payload.get('quoteFetchedAt')) or datetime.now(TZ).isoformat(timespec='seconds')
+        status = 'closing' if payload.get('quoteDailyClose') else ('stale' if payload.get('quoteIsStale') else 'fresh')
+        candidate = {
+            'ticker': ticker,
+            'price': price,
+            'currency': payload.get('currency') or 'BRL',
+            'source': payload.get('quoteProvider') or provider or 'Última cotação salva',
+            'quoted_at': quoted_at,
+            'fetched_at': fetched_at,
+            'status': status,
+            'change_percent': payload.get('regularMarketChangePercent'),
+            'payload': payload,
+        }
+        try:
+            inserted += int(bool(upsert_quote(connection, candidate)))
+        except (sqlite3.Error, TypeError, ValueError) as exc:
+            app.logger.warning('Snapshot legado de cotação não pôde ser migrado (%s): %s', ticker, safe_error_text(exc, 140))
+    return inserted
+
+
 def init_db():
     database_path = active_db_path()
     os.makedirs(os.path.dirname(database_path) or '.', exist_ok=True)
@@ -2381,6 +2492,8 @@ def init_db():
     con.execute('PRAGMA busy_timeout=15000')
     con.execute('PRAGMA journal_mode=WAL')
     con.execute('PRAGMA synchronous=NORMAL')
+    _backup_quote_table_migration_if_needed(con, database_path)
+    ensure_quotes_schema(con)
     con.executescript('''
     CREATE TABLE IF NOT EXISTS operacoes (
       id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL,
@@ -2735,6 +2848,7 @@ def init_db():
     request_columns = {row[1] for row in con.execute('PRAGMA table_info(api_request_log)').fetchall()}
     if 'endpoint' not in request_columns:
         con.execute("ALTER TABLE api_request_log ADD COLUMN endpoint TEXT NOT NULL DEFAULT ''")
+    _seed_quotes_from_legacy_snapshots(con)
     con.commit(); con.close()
 
 
