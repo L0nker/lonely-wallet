@@ -7933,9 +7933,14 @@ def _save_last_valid_quote(ticker, quote):
         pass
 
 
-def _refresh_quote_from_existing_providers(ticker, force_refresh=False, quote_source=None):
+def cotacao(ticker, force_refresh=False, quote_source=None):
     now = time.time()
     ticker = str(ticker or '').strip().upper()
+    if not ticker:
+        return {}
+    if not force_refresh:
+        # Ordinary portfolio reads never make HTTP requests; the worker updates SQLite.
+        return cotacao_cacheada(ticker)
     if not force_refresh and ticker in CACHE and now - CACHE[ticker][0] < CACHE_TTL:
         return CACHE[ticker][1]
 
@@ -8096,16 +8101,9 @@ def _load_canonical_quote(ticker):
         return {}
 
 
-def cotacao(ticker, force_refresh=False, quote_source=None):
-    """Ordinary application reads are SQLite-only; the quote worker owns refreshes."""
-    symbol = str(ticker or '').strip().upper()
-    if not symbol:
-        return {}
-    if force_refresh:
-        return _refresh_quote_from_existing_providers(
-            symbol, force_refresh=True, quote_source=quote_source
-        )
-    return cotacao_cacheada(symbol)
+def _refresh_quote_from_existing_providers(ticker, force_refresh=False, quote_source=None):
+    """Compatibility alias for explicit background/on-demand provider refreshes."""
+    return cotacao(ticker, force_refresh=True, quote_source=quote_source)
 
 
 
