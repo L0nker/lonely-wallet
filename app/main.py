@@ -19166,17 +19166,20 @@ def _quote_worker_download_yahoo_batch(assets):
         return {}
     tickers = list(dict.fromkeys(symbols.values()))
     try:
-        frame = yf.download(
-            tickers=tickers,
-            period='5d',
-            interval='1m',
-            group_by='column',
-            auto_adjust=False,
-            actions=False,
-            threads=False,
-            progress=False,
-            timeout=15,
-        )
+        # yfinance uses its own HTTP client; join the application's global
+        # outbound-request lock so it cannot overlap Pluggy/indicator traffic.
+        with EXTERNAL_HTTP_REQUEST_LOCK:
+            frame = yf.download(
+                tickers=tickers,
+                period='5d',
+                interval='1m',
+                group_by='column',
+                auto_adjust=False,
+                actions=False,
+                threads=False,
+                progress=False,
+                timeout=15,
+            )
         if frame is None or getattr(frame, 'empty', True):
             return {}
         return yfinance_batch_candidates(
