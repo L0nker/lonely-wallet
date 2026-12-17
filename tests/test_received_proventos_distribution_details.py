@@ -437,3 +437,9 @@ def test_my_proventos_table_displays_the_classified_event_type():
     html = html_path.read_text(encoding="utf-8")
     assert "${escapeHTML(x.tipo_evento||x.tipo||'Provento')}" in html
     assert "${x.remarks?" not in html
+    assert "const isPaid=String(statusText).trim().toLowerCase()==='pago';" in html
+    assert "${isPaid?'—':(x.data_com?" in html
+    assert "${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00')" in html
+    assert "${isPaid?'—':(x.quantidade??'—')}" in html
+    assert "${isPaid?'—':(x.valor_por_ativo!==null" in html
+    assert 'brl(x.valor_total)' in html
