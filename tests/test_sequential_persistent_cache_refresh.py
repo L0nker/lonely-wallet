@@ -299,7 +299,7 @@ def test_external_data_get_calls_use_the_persistent_response_cache():
             # deliberately bypass fresh HTTP cache. Secondary turns are at
             # least 30 minutes apart per provider and retain seven days of stale
             # response data as a failure fallback.
-            assert owner in ("_yahoo_quote_summary", "_fallback_market_quote"), (owner, node.lineno)
+            assert owner in ("_yahoo_quote_summary", "_fallback_market_quote", "api_integrations_test"), (owner, node.lineno)
             if owner == "_fallback_market_quote":
                 assert "cache_ttl=0, stale_ttl=7 * 86400" in function_source(owner)
 
@@ -371,3 +371,14 @@ def test_portfolio_quote_round_does_not_run_quote_requests_in_parallel():
     assert "for ticker in tickers:" in quote_round
     assert "ThreadPoolExecutor" not in quote_round
     assert "requests.get(" not in quote_round
+
+
+
+def test_all_configured_market_quote_apis_are_registered_in_rotation_and_connection_tests():
+    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    for provider in ("brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"):
+        assert f"'{provider}'" in main
+    assert "if quote_source not in providers:" in function_source("_run_background_cache_refresh_task")
+    assert "'B3:{symbol}'" in function_source("_fallback_market_quote")
+    assert "api.usebolsai.com/api/v1/fiis/" in function_source("_fallback_daily_quote_candidate")
+    assert "dadosb3.com/empresas/" in function_source("_fallback_daily_quote_candidate")
