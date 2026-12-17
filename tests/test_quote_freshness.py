@@ -578,7 +578,7 @@ def test_bolsai_fii_daily_quote_is_cached_and_marked_as_end_of_day(monkeypatch):
     quote = wallet._fallback_daily_quote_candidate("HGLG11", "bolsai")
     assert calls[0][0] == "bolsai"
     assert calls[0][1].endswith("/api/v1/fiis/HGLG11")
-    assert calls[0][2] == 12 * 60 * 60
+    assert calls[0][2] == 30 * 60
     assert calls[0][3]["X-API-Key"] == "bolsai-token"
     assert quote["regularMarketPrice"] == 162.45
     assert quote["quoteLastUpdated"] == "2026-12-16T17:55:00-03:00"
@@ -624,7 +624,7 @@ def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_fres
     assert "'bolsai': 'Bolsai · fechamento diário'" in MAIN
     assert "'dadosb3': 'Dados B3 · fechamento diário'" in MAIN
     assert "'quoteDailyClose':True" in MAIN
-    assert "base_cache_ttl = 12 * 60 * 60" in MAIN
+    assert "base_cache_ttl = max(1, int(QUOTE_SOURCE_REVISIT_WINDOWS.get(provider, 30 * 60)))" in MAIN
 
 
 
