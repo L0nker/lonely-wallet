@@ -121,3 +121,17 @@ def test_calculator_history_merge_deduplicates_payment_even_when_record_date_dif
         [{"type": "JCP", "date": "2025-06-20", "value": 0.35}],
     )
     assert len(distinct) == 2
+
+
+def test_investidor10_fii_parser_accepts_historico_de_proventos_heading():
+    source = """
+    <main><h2>Histórico de Proventos</h2><table>
+      <tr><td>Rendimentos</td><td>30/09/2026</td><td>14/10/2026</td><td>1,17</td></tr>
+      <tr><td>Rend. Trib.</td><td>31/08/2026</td><td>14/09/2026</td><td>0,95</td></tr>
+    </table><h2>Indicadores Fundamentalistas</h2></main>
+    """
+    result = parse_favorite_asset_calculator_data(source, "fii")
+    assert len(result["dividends"]) == 2
+    assert result["dividends"][0]["record_date"] == "2026-09-30"
+    assert result["dividends"][0]["paymentDate"] == "2026-10-14"
+    assert result["dividends"][1]["value"] == 0.95
