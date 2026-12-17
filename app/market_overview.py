@@ -277,6 +277,7 @@ def _metric_number(raw, suffix=''):
     """Convert Investidor10 pt-BR numeric text into a float, including K/M/B."""
     value = str(raw or '').strip().replace('\xa0', '').replace('\u202f', '')
     value = re.sub(r'\s+', '', value)
+    value = re.sub(r'^(?:R\$|US\$|\$)', '', value, flags=re.IGNORECASE)
     suffix_text = str(suffix or '').strip().casefold()
     multiplier = 1.0
     if suffix_text in ('k', 'mil', 'milhao', 'milhoes'):
@@ -446,17 +447,18 @@ def parse_favorite_asset_calculator_data(html, kind):
     if not heading:
         return {'metrics': metrics, 'dividends': []}
     section = normalized[heading.end():]
-    end_markers = ('radar de dividendos', 'preco teto do ativo', 'payout de ',
+    end_markers = ('radar de dividendos', 'radar de proventos',
+                   'preco teto do ativo', 'payout de ',
                    'historico de indicadores', 'indicadores fundamentalistas')
     ends = [section.find(marker) for marker in end_markers if section.find(marker) >= 0]
     if ends:
         section = section[:min(ends)]
-    label_pattern = r'(?:dividendos?|jscp|jcp|rend\.?\s*trib\.?|rendimentos?|rendimento|amortizacao)'
+    label_pattern = r'(?:dividendos?|proventos?|jscp|jcp|juros\s+sobre\s+capital(?:\s+proprio)?|rend\.?\s*trib\.?|rendimentos?|rendimento|amortizacoes?)'
     row_pattern = re.compile(
         rf'(?:(?P<label>{label_pattern})\s*\|?\s*)?'
         r'(?P<record>\d{2}/\d{2}/\d{4})\s*\|?\s*'
         r'(?P<payment>\d{2}/\d{2}/\d{4})\s*\|?\s*'
-        r'(?P<value>\d{1,3}(?:\.\d{3})*(?:,\d+)?|\d+(?:[.,]\d+)?)',
+        r'(?P<value>(?:R\$|US\$|\$)?\s*\d{1,3}(?:\.\d{3})*(?:,\d+)?|(?:R\$|US\$|\$)?\s*\d+(?:[.,]\d+)?)',
         flags=re.IGNORECASE,
     )
     dividends = []
