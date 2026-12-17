@@ -324,3 +324,9 @@ def test_dashboard_received_rows_use_distribution_details_and_keep_paid_amount_s
     assert "'quantidade': distribution.get('quantidade')" in received
     assert "'valor_por_ativo': distribution.get('valor_por_ativo')" in received
     assert "'valor_total': round(amount, 2)" in received
+
+
+def test_my_proventos_table_displays_the_classified_event_type():
+    html_path = ROOT / "app" / "templates" / "index.html"
+    html = html_path.read_text(encoding="utf-8")
+    assert "${escapeHTML(x.tipo_evento||x.tipo||'Provento')}" in html
