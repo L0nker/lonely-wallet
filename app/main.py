@@ -5963,7 +5963,7 @@ def _pluggy_item_registration_error(item_id, connection=None):
     if _pluggy_item_imported_data_count(item_id, con) > 0:
         return (
             'Este itemId já foi cadastrado e ainda possui dados de importações salvos. '
-            'Apague os dados importados da conexão desativada ou removida e só então cadastre novamente.'
+            'Desative ou remova a conexão, exclua os dados importados e só então cadastre novamente.'
         )
     return ''
 
