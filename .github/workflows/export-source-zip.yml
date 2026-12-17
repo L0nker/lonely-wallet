@@ -1,0 +1,30 @@
+name: Temporary source ZIP export
+
+on:
+  push:
+    branches:
+      - feat/quotes-worker-sqlite-swr
+    paths:
+      - ".github/workflows/export-source-zip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the exact validated source commit
+        uses: actions/checkout@v4
+        with:
+          ref: c19816a29a9d3b6a0b7fa8d8077ff15cab1fdb08
+      - name: Package complete tracked project
+        run: |
+          mkdir -p dist-export
+          zip -qr dist-export/Lonely-Wallet-server-v7.0.43-c19816a.zip . -x "./.git/*" "./dist-export/*"
+      - name: Upload source archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lonely-Wallet-server-v7.0.43-c19816a
+          path: dist-export/Lonely-Wallet-server-v7.0.43-c19816a.zip
+          retention-days: 1
