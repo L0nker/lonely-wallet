@@ -55,7 +55,7 @@ class PluggyDuplicateItemGuardTests(unittest.TestCase):
         con = _database()
         con.execute("INSERT INTO pluggy_items(item_id,active) VALUES(?,0)", (item_id,))
         con.execute("INSERT INTO pluggy_investments VALUES(?,?)", (item_id, "investment-1"))
-        con.execute("INSERT INTO pluggy_investment_transactions VALUES(?,?,?)", ("transaction-1", item_id, "ignored")[:2])
+        con.execute("INSERT INTO pluggy_investment_transactions VALUES(?,?)", ("transaction-1", item_id))
         con.execute("INSERT INTO pluggy_position_snapshots VALUES(?)", (item_id,))
         con.execute("INSERT INTO pluggy_transactions VALUES(?)", (item_id,))
         con.execute("INSERT INTO pluggy_accounts VALUES(?)", (item_id,))
