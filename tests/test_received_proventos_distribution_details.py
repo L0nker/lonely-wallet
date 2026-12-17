@@ -34,6 +34,8 @@ def _load_helper(connection):
         "_normalize_provento_category",
         "_pluggy_amount_candidates",
         "_pluggy_match_tolerance",
+        "_is_pluggy_income_movement",
+        "_pluggy_related_income_transactions",
     }
     nodes = [
         node for node in tree.body
@@ -76,6 +78,13 @@ class TestPaidProventoDistributionDetails:
                 valor_total REAL,
                 remarks TEXT,
                 status TEXT
+            )"""
+        )
+        self.connection.execute(
+            """CREATE TABLE pluggy_investment_transactions(
+                transaction_id TEXT, ticker TEXT, transaction_date TEXT,
+                movement_type TEXT, description TEXT, amount REAL,
+                quantity REAL, unit_value REAL, import_state TEXT, raw_json TEXT
             )"""
         )
         self.connection.commit()
@@ -252,6 +261,36 @@ class TestPaidProventoDistributionDetails:
         assert result["valor_por_ativo"] == 0.20
         assert "crédito líquido" in result["remarks"].lower()
 
+
+    def test_missing_details_are_recovered_from_another_matching_pluggy_import(self):
+        peer = {
+            "type": "INTEREST",
+            "movementType": "CREDIT",
+            "description": "JCP",
+            "recordDate": "2026-12-01",
+            "amount": 8.60,
+            "quantity": 43,
+            "value": 0.20,
+        }
+        self.connection.execute(
+            """INSERT INTO pluggy_investment_transactions VALUES(
+                ?,?,?,?,?,?,?,?,?,?
+            )""",
+            (
+                "peer-jcp", "PETR4", "2026-12-10", "INTEREST", "JCP",
+                8.60, 43, 0.20, "imported_only", json.dumps(peer),
+            ),
+        )
+        self.connection.commit()
+        result = self.details(
+            "PETR4", "2026-12-10", "JCP",
+            {"type": "INTEREST", "movementType": "DEBIT", "amount": 8.60},
+            8.60, transaction_id="current-receipt",
+        )
+        assert result["data_com"] == "2026-12-01"
+        assert result["quantidade"] == 43.0
+        assert result["valor_por_ativo"] == 0.20
+        assert "outra transação Pluggy equivalente" in result["remarks"]
 
     def test_ambiguous_investidor10_events_do_not_guess_record_date_or_unit_value(self):
         self.add_forecast(event_key="forecast-a", record_date="2026-12-01",
