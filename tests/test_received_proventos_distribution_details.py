@@ -312,6 +312,73 @@ class TestPaidProventoDistributionDetails:
         assert result["valor_por_ativo"] is None
 
 
+    def test_generic_interest_recovers_unique_investidor10_details_after_payment_date_drift(self):
+        self.add_forecast(
+            event_key="investidor10-event",
+            category="JCP",
+            record_date="2026-12-01",
+            payment_date="2026-12-10",
+            rate=0.20,
+            quantity=0,
+            total=0,
+        )
+        self.connection.execute(
+            "UPDATE proventos_api SET remarks=? WHERE event_key=?",
+            ("Fonte oficial do evento e do valor por ativo: Investidor10.", "investidor10-event"),
+        )
+        self.connection.commit()
+
+        result = self.details(
+            "PETR4",
+            "2026-12-13",
+            "PROVENTO",
+            {"type": "INTEREST", "movementType": "CREDIT", "amount": 8.60},
+            8.60,
+        )
+
+        assert result["data_com"] == "2026-12-01"
+        assert result["quantidade"] == 43.0
+        assert result["valor_por_ativo"] == 0.20
+        assert result["fonte_detalhes"] == "Investidor10"
+
+    def test_investidor10_rate_recalculates_quantity_even_inside_cent_tolerance(self):
+        self.add_forecast(
+            event_key="investidor10-rounded-position",
+            category="DIVIDENDO",
+            record_date="2026-12-01",
+            payment_date="2026-12-10",
+            rate=0.35,
+            quantity=35.49535353,
+            total=12.42,
+        )
+        self.connection.execute(
+            "UPDATE proventos_api SET remarks=? WHERE event_key=?",
+            ("Fonte oficial do evento e do valor por ativo: Investidor10.", "investidor10-rounded-position"),
+        )
+        self.connection.commit()
+
+        result = self.details(
+            "PETR4",
+            "2026-12-10",
+            "DIVIDENDO",
+            {
+                "type": "DIVIDEND",
+                "recordDate": "2026-12-01",
+                "grossAmount": 12.44,
+                "amount": 12.44,
+                "netAmount": 12.44,
+                "quantity": 1,
+                "value": 12.44,
+            },
+            12.44,
+        )
+
+        assert result["data_com"] == "2026-12-01"
+        assert result["quantidade"] == round(12.44 / 0.35, 8)
+        assert result["valor_por_ativo"] == 0.35
+        assert result["fonte_detalhes"] == "Investidor10"
+
+
 def test_dashboard_received_rows_use_distribution_details_and_keep_paid_amount_source():
     received_start = MAIN.index("def _received_proventos_records(")
     received_end = MAIN.index("\n\ndef _confirmed_received_proventos(", received_start)
@@ -323,6 +390,7 @@ def test_dashboard_received_rows_use_distribution_details_and_keep_paid_amount_s
     assert "'data_com': distribution.get('data_com')" in received
     assert "'quantidade': distribution.get('quantidade')" in received
     assert "'valor_por_ativo': distribution.get('valor_por_ativo')" in received
+    assert "'fonte_detalhes': distribution.get('fonte_detalhes')" in received
     assert "'valor_total': round(amount, 2)" in received
 
 
