@@ -59,7 +59,10 @@ def test_disabled_pluggy_connections_remain_visible_and_are_available_for_cleanu
     assert "visibleConnections.map(item=>" in loader
     assert "pluggy-item-name '+(isActive?'is-active':'is-inactive')" in loader
     assert "const removeButton=" in loader
-    assert "Apagar dados" in loader
+    assert "Apagar dados" not in loader
+    assert "clearPluggyItemDataFromRow" not in HTML
+    assert 'onclick="clearPluggyImportedData()"' in HTML
+    assert 'id="pluggyClearItemSelect"' in HTML
     assert "Dados recebidos · " not in loader
     assert "removedConnectionsPendingClear=removedConnections.filter(item=>Number(item.imported_data_count||0)>0)" in loader
     assert "removedConnectionsPendingClear.map(item=>" in loader
