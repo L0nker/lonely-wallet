@@ -116,6 +116,7 @@ def test_investidor10_event_is_kept_when_local_position_quantity_is_unavailable(
     sync = MAIN[sync_start:sync_end]
     assert "is_investidor10_event = str(event.get('source') or '').strip().casefold() == 'investidor10'" in sync
     assert "if qty <= 1e-8 and not is_investidor10_event:" in sync
+    assert "if total <= 0 and not (is_investidor10_event and record_date and payment_date):" in sync
     assert "Quantidade pendente de reconciliação com o recebimento confirmado da Pluggy." in sync
     assert "quantidade=CASE WHEN excluded.quantidade>0 THEN excluded.quantidade ELSE proventos_api.quantidade END" in sync
     assert "valor_total=CASE WHEN excluded.valor_total>0 THEN excluded.valor_total ELSE proventos_api.valor_total END" in sync
