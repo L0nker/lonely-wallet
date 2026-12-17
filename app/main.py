@@ -19,7 +19,7 @@ from app.stock_data import (
     normalize_yahoo_chart, normalize_crypto_payload, calculate_bazin, finite_number, normalize_stock_date,
 )
 from app.quote_engine import (
-    b3_session_window, coingecko_batch_candidates, ensure_quotes_schema,
+    b3_session_window, coingecko_batch_candidates, ensure_quotes_schema, positive_price,
     iso_market_datetime, load_quote, mark_quotes_stale, parse_market_datetime,
     upsert_quote, yfinance_batch_candidates,
 )
@@ -2435,9 +2435,9 @@ def _seed_quotes_from_legacy_snapshots(connection):
         return 0
     inserted = 0
     for row in rows:
-        cache_key = str(row['cache_key'] or '')
+        cache_key = str(row[0] or '')
         try:
-            payload = json.loads(row['payload_json'] or '{}')
+            payload = json.loads(row[1] or '{}')
         except (TypeError, ValueError, json.JSONDecodeError):
             continue
         if not isinstance(payload, dict):
@@ -2452,9 +2452,9 @@ def _seed_quotes_from_legacy_snapshots(connection):
             ticker = cache_key.split(':', 1)[1]
         else:
             continue
-        price = _first_positive_price(
-            payload.get('regularMarketPrice'), payload.get('close'), payload.get('price')
-        )
+        price = positive_price(
+            payload.get('regularMarketPrice') or payload.get('close') or payload.get('price')
+        ) or 0.0
         quoted_at = iso_market_datetime(
             payload.get('quoteLastUpdated') or payload.get('regularMarketTime')
             or payload.get('updatedAt') or payload.get('updated_at') or payload.get('date')
@@ -2477,7 +2477,7 @@ def _seed_quotes_from_legacy_snapshots(connection):
         try:
             inserted += int(bool(upsert_quote(connection, candidate)))
         except (sqlite3.Error, TypeError, ValueError) as exc:
-            app.logger.warning('Snapshot legado de cotação não pôde ser migrado (%s): %s', ticker, safe_error_text(exc, 140))
+            app.logger.warning('Snapshot legado de cotação não pôde ser migrado (%s): %s', ticker, str(exc)[:140])
     return inserted
 
 
