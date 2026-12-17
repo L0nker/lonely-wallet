@@ -159,7 +159,7 @@ def test_browser_keeps_summary_updated_from_the_persistent_snapshot_without_a_ma
     assert 'onclick="refresh()"' not in summary
     poller = HTML[HTML.index("async function pollDashboardSnapshotCache()"):HTML.index("function startDashboardSnapshotPolling()")]
     assert "api('/api/dashboard'" in poller
-    assert "setInterval(pollDashboardSnapshotCache,60*1000)" in HTML
+    assert "setInterval(pollDashboardSnapshotCache,15*1000)" in HTML
     assert "dashboardDataRevision" in poller
     assert "summaryVisible" in poller and "proventosVisible" in poller
     assert "render();" in poller
