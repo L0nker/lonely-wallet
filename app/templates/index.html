@@ -1898,7 +1898,7 @@ body.light-theme .my-provents-toolbar .my-prov-month-nav{background:#f3f5f8!impo
 }
 .return-investor-filters select:focus,.return-benchmark-select:focus{border-color:var(--blue)!important}
 .return-chart-note{padding:10px 16px 16px}
-.api-intro{margin-bottom:16px}.pluggy-state{margin-top:10px;display:grid;gap:8px}.pluggy-item-row,.pluggy-investment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;margin-top:7px}.pluggy-item-details{min-width:0;flex:1}.pluggy-item-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}.pluggy-item-actions button:disabled{opacity:.65;cursor:wait}@media(max-width:620px){.pluggy-item-row{align-items:flex-start;flex-direction:column}.pluggy-item-actions{width:100%;justify-content:flex-end}}.pluggy-investment-list{max-height:260px;overflow:auto}.pluggy-investment-row small{display:block;color:var(--muted);font-size:11px}.pluggy-investments{margin-top:10px}.pluggy-investments summary{cursor:pointer;color:var(--muted);padding:8px 0}.pluggy-investment-row strong{font-size:12px}.api-section-title{font-size:15px;margin:18px 0 10px}.api-section-title.native{margin-top:26px}.api-provider-card.api-pluggy{border-color:var(--line)!important;box-shadow:none;outline:0}.api-recommended-badge{display:inline-flex;align-items:center;margin-left:8px;padding:3px 7px;border-radius:999px;background:rgba(30,190,130,.14);color:#29c98b;font-size:10px;font-weight:700;letter-spacing:.01em;vertical-align:middle;white-space:nowrap}.api-credential-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.api-credential-fields label{display:flex;flex-direction:column;gap:5px}.api-credential-fields input{width:100%;min-width:0}@media(max-width:700px){.api-credential-fields{grid-template-columns:1fr}}
+.api-intro{margin-bottom:16px}.pluggy-state{margin-top:10px;display:grid;gap:8px}.pluggy-item-row,.pluggy-investment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;margin-top:7px}.pluggy-item-details{min-width:0;flex:1}.pluggy-item-name{font-weight:700}.pluggy-item-name.is-active{color:#35c98a}.pluggy-item-name.is-inactive{color:#ef6b73}.pluggy-item-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap}.pluggy-item-actions button:disabled{opacity:.65;cursor:wait}.pluggy-toggle-button{font-weight:700;border:1px solid transparent!important}.pluggy-toggle-button.is-active{color:#ef6b73!important;background:rgba(239,107,115,.12)!important;border-color:rgba(239,107,115,.32)!important}.pluggy-toggle-button.is-inactive{color:#35c98a!important;background:rgba(53,201,138,.12)!important;border-color:rgba(53,201,138,.32)!important}.pluggy-clear-row-button{color:var(--text-muted)!important}@media(max-width:620px){.pluggy-item-row{align-items:flex-start;flex-direction:column}.pluggy-item-actions{width:100%;justify-content:flex-end}}.pluggy-investment-list{max-height:260px;overflow:auto}.pluggy-investment-row small{display:block;color:var(--muted);font-size:11px}.pluggy-investments{margin-top:10px}.pluggy-investments summary{cursor:pointer;color:var(--muted);padding:8px 0}.pluggy-investment-row strong{font-size:12px}.api-section-title{font-size:15px;margin:18px 0 10px}.api-section-title.native{margin-top:26px}.api-provider-card.api-pluggy{border-color:var(--line)!important;box-shadow:none;outline:0}.api-recommended-badge{display:inline-flex;align-items:center;margin-left:8px;padding:3px 7px;border-radius:999px;background:rgba(30,190,130,.14);color:#29c98b;font-size:10px;font-weight:700;letter-spacing:.01em;vertical-align:middle;white-space:nowrap}.api-credential-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.api-credential-fields label{display:flex;flex-direction:column;gap:5px}.api-credential-fields input{width:100%;min-width:0}@media(max-width:700px){.api-credential-fields{grid-template-columns:1fr}}
 .api-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 #apiPluggyGrid{grid-template-columns:minmax(0,1fr)}
 #apiPluggyGrid .api-provider-card{width:100%;max-width:none}
@@ -8085,7 +8085,7 @@ function renderAPIProviders(){
       <div class="mini">As conexões Pluggy são verificadas automaticamente a cada 5 minutos, mesmo com o navegador fechado.</div>
      </section>
      <section class="pluggy-manager-section pluggy-clear-section">
-      <div class="pluggy-clear-copy"><h4>Excluir dados importados</h4><div class="mini">Escolha uma conexão já removida para apagar os dados importados preservados.</div></div>
+      <div class="pluggy-clear-copy"><h4>Excluir dados importados</h4><div class="mini">Escolha uma conexão desativada para apagar os dados importados preservados.</div></div>
       <div class="pluggy-clear-actions"><select id="pluggyClearItemSelect" aria-label="Conexão para limpar"><option value="">Selecione a conexão</option><option value="__all__">Todas as conexões</option></select><button class="ghost pluggy-clear-danger-button" type="button" onclick="clearPluggyImportedData()">Limpar dados importados</button></div>
      </section>
     </div>
@@ -8107,7 +8107,6 @@ async function loadPluggyState(){
  try{
   const data=await api('/api/pluggy/state',{skipAutoRefresh:true});
   const allConnections=Array.isArray(data.items)?data.items:[];
-  const activeConnections=allConnections.filter(item=>Number(item.active)===1);
   const removedConnections=allConnections.filter(item=>Number(item.active)!==1);
   const removedConnectionsPendingClear=removedConnections.filter(item=>Number(item.imported_data_count||0)>0);
   window.pluggyConnections=allConnections;
@@ -8115,26 +8114,35 @@ async function loadPluggyState(){
   const clearSelect=document.getElementById('pluggyClearItemSelect');
   if(clearSelect){
    const previous=clearSelect.value;
-   const options=['<option value="">Selecione uma conexão removida</option>'];
+   const options=['<option value="">Selecione uma conexão desativada</option>'];
    if(removedConnectionsPendingClear.length){
-    options.push('<option value="__all__">Todas as conexões removidas com dados</option>');
-    options.push(...removedConnectionsPendingClear.map(item=>'<option value="'+escapeHTML(item.item_id)+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+' · removida</option>'));
+    options.push('<option value="__all__">Todas as conexões desativadas com dados</option>');
+    options.push(...removedConnectionsPendingClear.map(item=>'<option value="'+escapeHTML(item.item_id)+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+' · desativada</option>'));
    }
    clearSelect.innerHTML=options.join('');
    if(previous==='__all__'&&removedConnectionsPendingClear.length||removedConnectionsPendingClear.some(item=>item.item_id===previous))clearSelect.value=previous;
   }
-  if(!activeConnections.length){
-   host.innerHTML='Nenhuma conexão ativa. Adicione o itemId do MeuPluggy para cadastrar uma nova conexão.';
+  if(!allConnections.length){
+   host.innerHTML='Nenhuma conexão cadastrada. Adicione o itemId do MeuPluggy para conectar uma instituição.';
   }else{
-   host.innerHTML=activeConnections.map(item=>{
-    const investments=Number(item.investments_count||0),investmentTransactions=Number(item.investment_transactions_count||0),positions=Number(item.portfolio_positions_count||0),hasData=investments+investmentTransactions>0,synced=Boolean(item.last_synced_at),diagnostic=positions>0?'Dados recebidos · '+positions+' ativos registrados':hasData?'Dados recebidos · nenhuma posição reconhecida':synced?'Sincronização executada · nenhum dado retornado':'Item cadastrado · ainda não sincronizado',statusClass=positions>0?'configured':hasData?'warning':synced?'':'warning';
+   host.innerHTML=allConnections.map(item=>{
+    const isActive=Number(item.active)===1;
+    const investments=Number(item.investments_count||0);
+    const investmentTransactions=Number(item.investment_transactions_count||0);
+    const importedCount=Number(item.imported_data_count||0);
+    const synced=Boolean(item.last_synced_at);
     const statusKey=String(item.status||'').trim().toUpperCase();
     const syncState=String(item.last_sync_status||'').trim().toLowerCase();
     const statusLabels={UPDATED:'Atualizado',UPDATING:'Atualizando',OUTDATED:'Desatualizado',WAITING_USER_ACTION:'Aguardando ação do usuário',WAITING_USER:'Aguardando autenticação',LOGIN_IN_PROGRESS:'Autenticação em andamento',LOGIN_ERROR:'Falha na autenticação',CREATED:'Criado',ERROR:'Erro',PARTIAL_SUCCESS:'Atualizado parcialmente',PENDING:'Pendente',DISCONNECTED:'Desconectado'};
-    const connectionStatus=syncState==='running'?'Atualizando':syncState==='failed'?'Falha na atualização':(statusLabels[statusKey]||((statusKey||'Desconhecido').replace(/_/g,' ').toLocaleLowerCase('pt-BR').replace(/^./,c=>c.toLocaleUpperCase('pt-BR'))));
+    const connectionStatus=!isActive?'Desativado':syncState==='running'?'Atualizando':syncState==='failed'?'Falha na atualização':(statusLabels[statusKey]||((statusKey||'Desconhecido').replace(/_/g,' ').toLocaleLowerCase('pt-BR').replace(/^./,c=>c.toLocaleUpperCase('pt-BR'))));
     const lastSynced=synced?'Última verificação concluída: '+new Date(item.last_synced_at).toLocaleString('pt-BR'):'Aguardando a primeira verificação';
     const lastImported=item.last_imported_at?'Última importação de novos dados: '+new Date(item.last_imported_at).toLocaleString('pt-BR'):'Ainda não houve novos dados importados';
-    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong>'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div><span class="api-status-pill '+statusClass+'">'+diagnostic+'</span></div><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+' · '+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div></div><div class="pluggy-item-actions"><button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Remover</button></div></div>';
+    const nameClass='pluggy-item-name '+(isActive?'is-active':'is-inactive');
+    const toggleLabel=isActive?'Desativar':'Ativar';
+    const toggleClass='ghost pluggy-toggle-button '+(isActive?'is-active':'is-inactive');
+    const toggleButton='<button class="'+toggleClass+'" type="button" onclick="togglePluggyItem(this.dataset.itemId,'+(!isActive)+')" data-item-id="'+escapeHTML(item.item_id)+'">'+toggleLabel+'</button>';
+    const clearButton=!isActive&&importedCount>0?'<button class="ghost pluggy-clear-row-button" type="button" onclick="clearPluggyItemDataFromRow(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Apagar dados</button>':'';
+    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div></div><div class="pluggy-item-actions">'+toggleButton+clearButton+'</div></div>';
    }).join('');
   }
   const invHost=document.getElementById('pluggyInvestments');
@@ -8233,14 +8241,27 @@ function closePluggyManager(){
  if(panel)panel.style.display='none';
  document.getElementById('pluggyManageToggle')?.setAttribute('aria-expanded','false');
 }
+async function clearPluggyItemDataFromRow(itemId){
+ const item=(window.pluggyConnections||[]).find(connection=>String(connection.item_id)===String(itemId));
+ if(!item||Number(item.active)===1){toast('Desative a conexão antes de apagar os dados importados.');return;}
+ const label=item.label||item.connector_name||'conexão Pluggy';
+ if(!await appConfirm('Apagar dados importados', 'Os dados importados de '+label+' serão apagados. Lançamentos manuais ou conciliados com a B3 serão preservados. Esta ação não pode ser desfeita.', 'Apagar dados'))return;
+ try{
+  const result=await api('/api/pluggy/items/'+encodeURIComponent(itemId)+'/clear',{method:'POST',body:'{}',skipAutoRefresh:true});
+  const deleted=result.deleted||{};
+  await loadPluggyState();
+  toast('Dados apagados: '+Number(deleted.operacoes||0)+' lançamentos e '+Number(deleted.proventos||0)+' proventos.');
+  refresh();loadDistribution();
+ }catch(error){toast(error.message||'Não foi possível apagar os dados importados.');await loadPluggyState();}
+}
 async function clearPluggyImportedData(){
  const select=document.getElementById('pluggyClearItemSelect'),itemId=select?.value||'';
- if(!itemId){toast('Selecione uma conexão removida ou escolha todas.');return;}
+ if(!itemId){toast('Selecione uma conexão desativada ou escolha todas.');return;}
  const all=itemId==='__all__';
  const removedConnections=(window.pluggyConnectionsPendingClear||[]);
  const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId);
- if(!connections.length){toast('Não há conexões removidas com dados pendentes de limpeza.');return;}
- const label=all?'todas as conexões removidas':(select.options[select.selectedIndex]?.text||'conexão removida');
+ if(!connections.length){toast('Não há conexões desativadas com dados pendentes de limpeza.');return;}
+ const label=all?'todas as conexões desativadas':(select.options[select.selectedIndex]?.text||'conexão removida');
  if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. Os registros removidos e as credenciais serão preservados. Lançamentos manuais ou conciliados com a B3 não serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
  try{
   let operations=0,dividends=0;
@@ -8253,10 +8274,15 @@ async function clearPluggyImportedData(){
   refresh();loadDistribution();
  }catch(error){toast(error.message||'Não foi possível limpar todos os dados selecionados.');await loadPluggyState();}
 }
-async function removePluggyItem(itemId){
- if(!await appConfirm('Remover conexão MeuPluggy','A conexão deixará de participar das sincronizações automáticas. Os dados importados serão preservados e ficarão disponíveis na seção Excluir dados importados.','Remover conexão'))return;
- try{await api('/api/pluggy/items/'+encodeURIComponent(itemId),{method:'DELETE',skipAutoRefresh:true});await loadPluggyState();toast('Conexão removida da lista ativa.');}
- catch(error){toast(error.message);}
+async function togglePluggyItem(itemId,enable){
+ const item=(window.pluggyConnections||[]).find(connection=>String(connection.item_id)===String(itemId));
+ const label=item?.label||item?.connector_name||'conexão Pluggy';
+ if(!enable&&!await appConfirm('Desativar conexão', 'A sincronização automática de '+label+' será interrompida. Os dados importados serão preservados e poderão ser apagados enquanto a conexão estiver desativada.', 'Desativar'))return;
+ try{
+  const result=await api('/api/pluggy/items/'+encodeURIComponent(itemId)+'/status',{method:'PATCH',body:JSON.stringify({active:Boolean(enable)}),skipAutoRefresh:true});
+  await loadPluggyState();
+  toast(result.message||(enable?'Conexão ativada. Nova sincronização iniciada em segundo plano.':'Conexão desativada. Os dados importados foram preservados.'));
+ }catch(error){toast(error.message||'Não foi possível alterar o estado da conexão.');}
 }
 async function savePluggyCredentials(){
  const clientId=document.getElementById('apiClientId_pluggy')?.value.trim()||'',clientSecret=document.getElementById('apiClientSecret_pluggy')?.value.trim()||'';

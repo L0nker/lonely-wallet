@@ -6054,7 +6054,7 @@ def pluggy_clear_item_data(item_id):
             return json_error('Conexão Pluggy não encontrada.', 404)
         if int(item['active'] or 0) == 1:
             return json_error(
-                'Remova a conexão MeuPluggy antes de excluir os dados importados.',
+                'Desative a conexão MeuPluggy antes de excluir os dados importados.',
                 409
             )
         try:
@@ -6164,7 +6164,7 @@ def pluggy_clear_item_data(item_id):
                     'proventos': deleted_proventos,
                     'eventos': len(event_rows),
                 },
-                next_step='Adicione novamente o mesmo itemId para reativar a conexão e iniciar uma nova sincronização automática.'
+                next_step='Ative novamente esta conexão para iniciar uma nova sincronização automática.'
             )
         except Exception:
             con.rollback()
@@ -6193,6 +6193,74 @@ def pluggy_remove_item(item_id):
 
 PLUGGY_SYNC_LOCK = threading.Lock()
 
+@app.route('/api/pluggy/items/<item_id>/status', methods=['PATCH'])
+def pluggy_set_item_status(item_id):
+    """Enable/disable one Pluggy Item without deleting its imported records."""
+    payload = request.get_json(silent=True) or {}
+    desired_active = payload.get('active')
+    if not isinstance(desired_active, bool):
+        return json_error('Informe se a conexão deve ficar ativada ou desativada.', 400)
+
+    if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
+        return json_error('Aguarde a sincronização Pluggy terminar antes de alterar o estado da conexão.', 409)
+
+    try:
+        con = db()
+        item = con.execute(
+            'SELECT item_id,active FROM pluggy_items WHERE item_id=?',
+            (str(item_id),)
+        ).fetchone()
+        if not item:
+            return json_error('Conexão Pluggy não encontrada.', 404)
+
+        current_active = bool(int(item['active'] or 0))
+        if current_active == desired_active:
+            return jsonify(
+                ok=True, active=desired_active, sync_started=False,
+                message='Conexão já estava ' + ('ativada.' if desired_active else 'desativada.')
+            )
+
+        now_text = datetime.now(TZ).isoformat(timespec='seconds')
+        if desired_active:
+            # Existing imported external IDs remain in SQLite, preventing duplicate
+            # transactions when this connection is synchronized again.
+            con.execute(
+                'UPDATE pluggy_items SET active=1,last_synced_at=?,updated_at=? WHERE item_id=?',
+                ('', now_text, str(item_id))
+            )
+        else:
+            # The automatic poller selects active=1 only. Imported records are preserved.
+            con.execute(
+                'UPDATE pluggy_items SET active=0,updated_at=? WHERE item_id=?',
+                (now_text, str(item_id))
+            )
+        con.commit()
+    finally:
+        PLUGGY_SYNC_LOCK.release()
+
+    if desired_active:
+        _pluggy_set_connection_progress(
+            item_id, 8, 'Preparando nova sincronização', status='running', reset=True
+        )
+        try:
+            sync_started = _start_pluggy_item_sync_after_add(item_id)
+        except Exception:
+            sync_started = False
+            app.logger.exception('Não foi possível iniciar a sincronização após reativar o Item Pluggy.')
+        message = (
+            'Conexão ativada. Nova sincronização iniciada em segundo plano.'
+            if sync_started else
+            'Conexão ativada. O agendador automático fará uma nova tentativa.'
+        )
+        return jsonify(ok=True, active=True, sync_started=bool(sync_started), message=message)
+
+    _pluggy_set_connection_progress(
+        item_id, 0, 'Sincronização desativada', status='disabled', reset=True
+    )
+    return jsonify(
+        ok=True, active=False, sync_started=False,
+        message='Conexão desativada. A sincronização automática foi interrompida e os dados foram preservados.'
+    )
 
 PLUGGY_CONNECTION_PROGRESS = {}
 PLUGGY_CONNECTION_PROGRESS_LOCK = threading.RLock()
