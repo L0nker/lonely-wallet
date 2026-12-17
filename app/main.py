@@ -11286,9 +11286,9 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
     fetched.extend((event, 'acao') for event in stock_events)
     errors.extend(stock_errors + fii_errors)
 
-    # Complementa apenas os tickers com recebimentos Pluggy que ainda não têm
-    # data-com, quantidade ou valor unitário. As consultas são sequenciais e
-    # usam cache persistente de 24h para respeitar a fonte e evitar carga no Docker.
+    # Complementa tickers com recebimentos Pluggy que ainda não têm data-com,
+    # quantidade, valor unitário ou categoria JCP/DIVIDENDO identificável.
+    # As consultas são sequenciais e usam cache persistente de 24h.
     missing_distribution_tickers = set()
     try:
         for receipt in _received_proventos_records():
@@ -11297,9 +11297,17 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
                 continue
             quantity = finite_number(receipt.get('quantidade'))
             unit_value = finite_number(receipt.get('valor_por_ativo'))
+            inferred_category = _pluggy_infer_provento_category(
+                ticker, receipt.get('data_pagamento'),
+                receipt.get('movement_type') or '', receipt.get('movement_description') or '',
+                receipt.get('movement_raw'), receipt.get('valor_total'),
+                transaction_id=receipt.get('pluggy_transaction_id')
+            )
+            category_missing = inferred_category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO')
             if (not _api_date(receipt.get('data_com'))
                     or quantity is None or quantity <= 0
-                    or unit_value is None or unit_value <= 0):
+                    or unit_value is None or unit_value <= 0
+                    or category_missing):
                 missing_distribution_tickers.add(ticker)
     except Exception as exc:
         app.logger.debug(
