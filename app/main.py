@@ -7805,17 +7805,30 @@ def _quote_rotation_providers():
     return providers
 
 
-def _quote_rotation_interval_seconds(ticker=None, providers=None):
-    """Split the plan's normal quote window across active timestamped sources.
+def _quote_rotation_provider_cache_ttl():
+    """Read the last verified BRAPI plan without making a network request."""
+    if not _b3_market_session_open():
+        return 12 * 60 * 60
+    token = _brapi_token()
+    if not token:
+        return BRAPI_PLAN_MARKET_DELAYS['free']
+    cached = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or {}
+    payload = cached.get('payload') if isinstance(cached, dict) else {}
+    payload = payload if isinstance(payload, dict) else {}
+    fingerprint = hashlib.sha256(token.encode('utf-8')).hexdigest()[:20]
+    if payload.get('token_fingerprint') != fingerprint:
+        return BRAPI_PLAN_MARKET_DELAYS['free']
+    usage = payload.get('usage') if isinstance(payload.get('usage'), dict) else {}
+    plan = str(usage.get('planName') or 'free').strip().lower()
+    return BRAPI_PLAN_MARKET_DELAYS.get(plan, BRAPI_PLAN_MARKET_DELAYS['free'])
 
-    BRAPI's actual response cache may be extended by its monthly quota. That
-    longer cache remains enforced in cotacao(); it must not slow down the other
-    independent providers, which can still refresh on the plan's normal cadence.
-    """
+
+def _quote_rotation_interval_seconds(ticker=None, providers=None):
+    """Split the last verified plan's quote window across active timestamped sources."""
     active = list(providers or _quote_rotation_providers())
     if not active:
         return 30 * 60
-    shared_window = max(1, int(_brapi_market_cache_ttl()))
+    shared_window = max(1, int(_quote_rotation_provider_cache_ttl()))
     return max(60, int(math.ceil(shared_window / max(1, len(active)))))
 
 
@@ -7884,7 +7897,7 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
             response = _provider_get(
                 'hgbrasil', 'https://api.hgbrasil.com/finance',
                 params={'key': token, 'symbol': symbol}, headers=headers, timeout=10,
-                cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
+                cache_ttl=_quote_rotation_provider_cache_ttl(), stale_ttl=7 * 86400
             )
             response.raise_for_status()
             payload = response.json()
@@ -7918,7 +7931,7 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
                     'yahoo',
                     f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
                     params={'range': '5d', 'interval': '1m' if _b3_market_session_open() else '1d'},
-                    headers=headers, timeout=10, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
+                    headers=headers, timeout=10, cache_ttl=_quote_rotation_provider_cache_ttl(), stale_ttl=7 * 86400
                 )
                 response.raise_for_status()
                 result = next(iter(response.json().get('chart', {}).get('result') or []), None)
