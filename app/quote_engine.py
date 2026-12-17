@@ -151,7 +151,7 @@ def _close_series(frame: Any, yahoo_symbol: str):
 
 
 def yfinance_batch_candidates(
-    frame: Any, symbols: Mapping[str, str], currency: str,
+    frame: Any, symbols: Mapping[str, str], currency: str | Mapping[str, str],
     source: str = "Yahoo Finance (yfinance)", fetched_at: datetime | None = None,
     now: datetime | None = None,
 ) -> dict[str, QuoteCandidate]:
