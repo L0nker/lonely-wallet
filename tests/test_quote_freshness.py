@@ -102,12 +102,12 @@ def test_public_sandbox_uses_provider_delay_without_assuming_monthly_authenticat
 
 def test_investidor10_is_a_timestamp_unverified_last_resort_not_a_fresh_quote():
     fallback = MAIN[
-        MAIN.index("def _fallback_market_quote(ticker):"):
-        MAIN.index("def _load_sgs_cache_from_disk(", MAIN.index("def _fallback_market_quote(ticker):"))
+        MAIN.index("def _fallback_market_quote(ticker, current_quote=None):"):
+        MAIN.index("def _load_sgs_cache_from_disk(", MAIN.index("def _fallback_market_quote(ticker, current_quote=None):"))
     ]
     i10 = MAIN[
         MAIN.index("def _investidor10_market_quote(ticker):"):
-        MAIN.index("def _fallback_market_quote(ticker):")
+        MAIN.index("def _fallback_market_quote(ticker, current_quote=None):")
     ]
     assert "investidor10_candidate = _investidor10_market_quote(symbol)" in fallback
     assert "if current_price > 0:" in fallback
