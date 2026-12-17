@@ -18,10 +18,11 @@ jobs:
         uses: actions/checkout@v4
       - name: Package full repository
         run: |
-          zip -qr ../Lonely-Wallet-quote-worker-678c671.zip . -x "./.git/*"
+          mkdir -p dist-export
+          zip -qr dist-export/Lonely-Wallet-quote-worker-678c671.zip . -x "./.git/*" "./dist-export/*"
       - name: Upload source ZIP
         uses: actions/upload-artifact@v4
         with:
           name: Lonely-Wallet-quote-worker-678c671
-          path: ../Lonely-Wallet-quote-worker-678c671.zip
+          path: dist-export/Lonely-Wallet-quote-worker-678c671.zip
           retention-days: 1
