@@ -38,7 +38,11 @@ def test_summary_snapshot_is_refreshed_automatically_in_background():
     assert "dashboardFullRefreshInFlight" in poller
     assert "dashboardDataRevision" in poller
     assert "render();" in poller
-    assert "setInterval(pollDashboardSnapshotCache,60*1000)" in starter
+    assert "setInterval(pollDashboardSnapshotCache,15*1000)" in starter
+    assert "dashboardQuoteTimestampSignature(latest)" in poller
+    assert "refreshPortfolioQuoteTooltipHints(latest)" in poller
+    assert "snapshotChanged" in poller
+    assert "pollDashboardSnapshotCache();" in starter
     assert "visibilitychange" in starter
     assert "startDashboardSnapshotPolling();" in initializer
 
