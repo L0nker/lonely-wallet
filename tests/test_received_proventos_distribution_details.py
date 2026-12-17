@@ -234,6 +234,24 @@ class TestPaidProventoDistributionDetails:
         assert result["quantidade"] == 43.0
         assert result["valor_por_ativo"] == 0.20
 
+    def test_net_jcp_credit_does_not_reduce_a_known_position_quantity(self):
+        self.add_forecast(quantity=43, total=8.60)
+        self.connection.execute(
+            "UPDATE proventos_api SET remarks=? WHERE event_key=?",
+            ("Fonte oficial do evento e do valor por ativo: Investidor10.", "forecast-1"),
+        )
+        self.connection.commit()
+        result = self.details(
+            "PETR4", "2026-12-10", "JCP",
+            {"type": "INTEREST", "description": "JCP", "netAmount": 7.31},
+            7.31,
+        )
+        assert result["data_com"] == "2026-12-01"
+        assert result["quantidade"] == 43.0
+        assert result["valor_por_ativo"] == 0.20
+        assert "crédito líquido" in result["remarks"].lower()
+
+
     def test_ambiguous_investidor10_events_do_not_guess_record_date_or_unit_value(self):
         self.add_forecast(event_key="forecast-a", record_date="2026-12-01",
                           quantity=0, total=0)
