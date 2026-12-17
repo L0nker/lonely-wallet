@@ -7796,17 +7796,16 @@ def _quote_rotation_providers():
 
 
 def _quote_rotation_interval_seconds(ticker=None, providers=None):
-    """Split the slowest provider cache window evenly across active quote sources."""
+    """Split the plan's normal quote window across active timestamped sources.
+
+    BRAPI's actual response cache may be extended by its monthly quota. That
+    longer cache remains enforced in cotacao(); it must not slow down the other
+    independent providers, which can still refresh on the plan's normal cadence.
+    """
     active = list(providers or _quote_rotation_providers())
     if not active:
         return 30 * 60
-    intervals = []
-    for provider in active:
-        if provider == 'brapi':
-            intervals.append(max(1, int(_brapi_portfolio_quote_cache_ttl(ticker))))
-        else:
-            intervals.append(max(1, int(_brapi_market_cache_ttl())))
-    shared_window = max(intervals or [30 * 60])
+    shared_window = max(1, int(_brapi_market_cache_ttl()))
     return max(60, int(math.ceil(shared_window / max(1, len(active)))))
 
 
