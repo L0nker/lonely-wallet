@@ -34,7 +34,7 @@ def _candidate(ticker, price=10.0, source="Yahoo Finance (yfinance)"):
 
 
 def _fake_quote_worker_common(monkeypatch, assets):
-    monkeypatch.setattr(wallet, "BACKGROUND_CACHE_REFRESH_STARTED_AT", 0)
+    monkeypatch.setattr(wallet, "BACKGROUND_CACHE_REFRESH_STARTED_AT", -1_000_000_000)
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: assets)
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: None)
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda *args, **kwargs: True)
@@ -290,3 +290,50 @@ def test_us_market_window_is_independent_from_b3_session():
     result = wallet.us_market_session_window()
     assert isinstance(result, dict)
     assert {"is_session", "is_open", "open", "close"} <= set(result)
+
+
+
+def test_yfinance_unavailable_returns_empty_batch_for_fallback(monkeypatch):
+    calls = []
+
+    def unavailable_download(**kwargs):
+        calls.append(kwargs)
+        raise RuntimeError("Yahoo Finance indisponível para teste.")
+
+    fake = types.ModuleType("yfinance")
+    fake.download = unavailable_download
+    monkeypatch.setitem(sys.modules, "yfinance", fake)
+    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: 0)
+
+    assets = [
+        {"ticker": "PETR4", "tipo": "acao", "currency": "BRL"},
+        {"ticker": "VALE3", "tipo": "acao", "currency": "BRL"},
+    ]
+    assert wallet._quote_worker_download_yahoo_batch(assets) == {}
+    assert len(calls) == 1
+    assert len(calls[0]["tickers"]) == 2
+
+
+def test_yahoo_cooldown_is_persisted_and_visible_from_a_new_sqlite_connection(tmp_path, monkeypatch):
+    database = tmp_path / "api-state.db"
+
+    def connect():
+        connection = sqlite3.connect(database, timeout=5)
+        connection.execute(
+            """CREATE TABLE IF NOT EXISTS api_provider_state(
+                 provider TEXT PRIMARY KEY,
+                 cooldown_until REAL NOT NULL DEFAULT 0,
+                 last_status_code INTEGER NOT NULL DEFAULT 0,
+                 last_error TEXT NOT NULL DEFAULT ''
+               )"""
+        )
+        connection.commit()
+        return connection
+
+    monkeypatch.setattr(wallet, "_api_cache_connection", connect)
+    wallet._provider_set_cooldown("yahoo", 900, 429, "yfinance_rate_limit")
+
+    # _provider_cooldown_remaining opens a fresh SQLite connection, just as it
+    # would after a container restart.
+    remaining = wallet._provider_cooldown_remaining("yahoo", now=__import__("time").time() + 1)
+    assert 0 < remaining <= 900

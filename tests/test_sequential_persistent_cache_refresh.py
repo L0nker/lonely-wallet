@@ -78,7 +78,8 @@ def test_external_http_requests_from_market_and_pluggy_share_one_global_lock():
     auth = function_source("_pluggy_api_key")
     pluggy_request = function_source("_pluggy_request")
     assert "EXTERNAL_HTTP_REQUEST_LOCK = threading.RLock()" in MAIN
-    assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in provider
+    assert "QUOTE_HTTP_PROVIDERS" in provider
+    assert "else EXTERNAL_HTTP_REQUEST_LOCK" in provider
     assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in auth
     assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in pluggy_request
 
@@ -217,7 +218,8 @@ def test_external_providers_use_persisted_rate_gaps_and_provider_retry_cooldowns
     assert "cooldown_until" in wait
     assert "ProviderCooldownError" in wait
     provider = function_source("_provider_get")
-    assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in provider
+    assert "QUOTE_HTTP_PROVIDERS" in provider
+    assert "else EXTERNAL_HTTP_REQUEST_LOCK" in provider
     assert "_provider_set_cooldown(provider" in provider
     assert "response.headers.get('Retry-After')" in provider
 

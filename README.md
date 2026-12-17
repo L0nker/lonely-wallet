@@ -7,8 +7,6 @@
   </p>
 </div>
 
-> Servidor: **v7.0.43**. APK Android existente: **v7.0.42**. O APK não foi alterado nem recompilado; continua sendo um cliente separado que se conecta ao servidor.
-
 ---
 
 ## Índice
@@ -739,13 +737,11 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 
 As dependências Python estão fixadas em `requirements.txt`.
 
-### Worker de cotações v7.0.43
+### Worker de cotações
 
 A atualização de renda variável consulta primeiro todos os tickers elegíveis em um único lote Yahoo/yfinance. A concorrência interna é configurável por `YFINANCE_DOWNLOAD_THREADS` (padrão 5, limitado a 4–6). Somente tickers B3 sem preço válido seguem para BRAPI, HG Brasil, Bolsai e Dados B3, nessa ordem. O fallback usa tarefas por ticker com locks próprios por provedor.
 
 A cota mensal BRAPI é verificada antes de cada requisição de preço, com reserva de 30%; sem margem verificável, o provedor é ignorado. Cooldowns de Yahoo 429 e recusa de plano HG são persistidos no SQLite. B3, ações em USD e cripto usam janelas independentes. Os ciclos e tempos por provedor ficam nas tabelas aditivas `quote_cycle_metrics` e `quote_provider_metrics`.
-
-O servidor está em v7.0.43. O APK Android continua em v7.0.42 e não foi modificado.
 
 ### Preparar dependências offline
 

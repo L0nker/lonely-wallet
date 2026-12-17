@@ -260,37 +260,16 @@ def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkey
     assert result["quoteFetchedAt"] == "2026-12-16T14:06:00-03:00"
 
 
-def test_quote_round_worker_uses_one_provider_for_every_ticker_and_advances_cursor(monkeypatch):
-    calls = []
-    saved = {}
-
-    def fake_quote(ticker, force_refresh=False, quote_source=None):
-        calls.append((ticker, force_refresh, quote_source))
-        return {
-            "regularMarketPrice": 10.0,
-            "quoteProvider": quote_source,
-            "quoteLastUpdated": "2026-12-16T14:05:00-03:00",
-        }
-
-    monkeypatch.setattr(wallet, "cotacao", fake_quote)
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["brapi", "hgbrasil", "yahoo"])
-    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda: 600)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_store",
-                        lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
-    monkeypatch.setattr(wallet, "DASHBOARD_FULL_REFRESH_LOCK",
-                        type("Lock", (), {"locked": lambda self: True})())
-
-    result = wallet._run_background_cache_refresh_task((
-        "portfolio-quotes-round",
-        {"tickers": ["ABCD", "EFGH"], "quote_source": "hgbrasil", "next_provider_index": 2},
-    ))
-    assert calls == [
-        ("ABCD", True, "hgbrasil"),
-        ("EFGH", True, "hgbrasil"),
+def test_active_quote_worker_no_longer_uses_provider_round_robin():
+    worker = MAIN[
+        MAIN.index("def _quote_worker_process_active_wallet():"):
+        MAIN.index("def _quote_worker_tick():")
     ]
-    assert result["provider"] == "hgbrasil"
-    assert saved["portfolio-quote-round:v1"]["source_provider"] == "hgbrasil"
-    assert saved["portfolio-quote-round:v1"]["next_provider_index"] == 2
+    assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in worker
+    assert "ThreadPoolExecutor" in worker
+    assert "_quote_worker_refresh_one_fallback" in worker
+    assert "source_provider = _quote_rotation_source_for_index" not in worker
+    assert "next_provider_index" not in worker
 
 
 def test_cotacao_contacts_only_the_selected_secondary_source(monkeypatch):
@@ -628,43 +607,12 @@ def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_fres
 
 
 
-def test_quote_round_worker_accepts_bolsai_and_dadosb3_sources_in_rotation(monkeypatch):
-    configured_sources = ["brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"]
-    saved = {}
-    calls = []
-
-    def fake_quote(ticker, force_refresh=False, quote_source=None):
-        calls.append((ticker, force_refresh, quote_source))
-        return {
-            "regularMarketPrice": 12.34,
-            "quoteProvider": quote_source,
-            "quoteLastUpdated": "2026-12-16T14:05:00-03:00",
-        }
-
-    monkeypatch.setattr(wallet, "cotacao", fake_quote)
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: configured_sources)
-    monkeypatch.setattr(wallet, "_load_market_quote_candidate",
-                        lambda ticker, provider: {"regularMarketPrice": 12.34} if provider in ("bolsai", "dadosb3") else {})
-    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda: 360)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_store",
-                        lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
-    monkeypatch.setattr(wallet, "DASHBOARD_FULL_REFRESH_LOCK",
-                        type("Lock", (), {"locked": lambda self: True})())
-
-    for provider, next_index in (("bolsai", 4), ("dadosb3", 0)):
-        result = wallet._run_background_cache_refresh_task((
-            "portfolio-quotes-round",
-            {"tickers": ["ABCD"], "quote_source": provider, "next_provider_index": next_index},
-        ))
-        assert result["provider"] == provider
-        assert result["source_success"] == 1
-        assert result["source_failed"] == 0
-        assert saved["portfolio-quote-round:v1"]["source_provider"] == provider
-
-    assert calls == [
-        ("ABCD", True, "bolsai"),
-        ("ABCD", True, "dadosb3"),
+def test_active_fallback_order_includes_bolsai_and_dadosb3_after_hg():
+    worker = MAIN[
+        MAIN.index("def _quote_worker_refresh_one_fallback("):
+        MAIN.index("def _record_quote_cycle_metrics(", MAIN.index("def _quote_worker_refresh_one_fallback("))
     ]
+    assert "for provider in ('brapi', 'hgbrasil', 'bolsai', 'dadosb3'):" in worker
 
 
 

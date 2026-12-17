@@ -18,7 +18,8 @@ def test_release_metadata_uses_version_file_as_single_source_of_truth():
     assert "Lonely Wallet v" not in README
     assert f'version: "{VERSION}"' in COMPOSE
     assert COMPOSE.count(f"v={VERSION}") == 2
-    assert f'org.opencontainers.image.version="{VERSION}"' in DOCKERFILE
+    assert f'ARG APP_VERSION={VERSION}' in DOCKERFILE
+    assert 'org.opencontainers.image.version="${APP_VERSION}"' in DOCKERFILE
     assert STATUS["application_version"] == VERSION
 
 
