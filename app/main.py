@@ -11297,13 +11297,11 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
                 continue
             quantity = finite_number(receipt.get('quantidade'))
             unit_value = finite_number(receipt.get('valor_por_ativo'))
-            inferred_category = _pluggy_infer_provento_category(
-                ticker, receipt.get('data_pagamento'),
-                receipt.get('movement_type') or '', receipt.get('movement_description') or '',
-                receipt.get('movement_raw'), receipt.get('valor_total'),
-                transaction_id=receipt.get('pluggy_transaction_id')
+            # _received_proventos_records already evaluated the linked raw
+            # movement, peer imports and matching forecasts.
+            category_missing = receipt.get('tipo_evento') not in (
+                'JCP', 'DIVIDENDO', 'RENDIMENTO'
             )
-            category_missing = inferred_category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO')
             if (not _api_date(receipt.get('data_com'))
                     or quantity is None or quantity <= 0
                     or unit_value is None or unit_value <= 0
