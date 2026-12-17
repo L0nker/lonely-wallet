@@ -4495,6 +4495,27 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
  #mobileAddOperationButton svg{width:19px;height:19px}
 }
 </style>
+<style id="mobile-pull-to-refresh">
+.lw-mobile-pull-refresh-indicator{
+ position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;
+ z-index:100500;display:flex;align-items:center;gap:9px;
+ min-height:42px;padding:8px 14px;border:1px solid var(--line);
+ border-radius:999px;background:var(--panel);color:var(--text);
+ box-shadow:0 8px 24px #0005;font-size:12px;font-weight:650;
+ pointer-events:none;opacity:0;transform:translate(-50%,-54px);
+ transition:opacity .12s ease,transform .12s ease;
+}
+.lw-mobile-pull-refresh-indicator.visible{opacity:1}
+.lw-mobile-pull-refresh-spinner{
+ width:16px;height:16px;flex:0 0 16px;border:2px solid var(--line);
+ border-top-color:var(--blue);border-radius:50%;
+}
+.lw-mobile-pull-refresh-indicator.refreshing .lw-mobile-pull-refresh-spinner{
+ animation:lwMobilePullRefreshSpin .65s linear infinite;
+}
+@keyframes lwMobilePullRefreshSpin{to{transform:rotate(360deg)}}
+@media(min-width:761px){.lw-mobile-pull-refresh-indicator{display:none!important}}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -5877,7 +5898,9 @@ function moveIdealBalanceTooltip(event,el){
 
 function quoteUpdatedHint(apiName,fetchedAt){
  const rawProvider=String(apiName||'API indisponível').trim()||'API indisponível';
- const provider=rawProvider.replace(/^Dados B3\s*·\s*fechamento diário$/i,'Dados B3');
+ const provider=rawProvider
+  .replace(/^Dados B3\s*·\s*fechamento diário$/i,'Dados B3')
+  .replace(/^Bolsai\s*·\s*fechamento diário$/i,'Bolsai');
  if(!fetchedAt)return `${provider}\nData e hora indisponíveis`;
  const parsed=new Date(String(fetchedAt));
  if(Number.isNaN(parsed.getTime()))return `${provider}\nData e hora indisponíveis`;
@@ -9007,6 +9030,109 @@ window.addEventListener('popstate',event=>{if(window.handleLonelyWalletMobilePop
  main.addEventListener('touchend',handleTouchEnd,{passive:true});
  main.addEventListener('touchcancel',handleTouchCancel,{passive:true});
 })();
+/* Mobile pull-to-refresh: só atua quando a rolagem principal já está no topo. */
+(function installMobilePullToRefresh(){
+ if(window.__lwMobilePullRefreshInstalled)return;
+ window.__lwMobilePullRefreshInstalled=true;
+ const RELOAD_THRESHOLD=82;
+ const START_THRESHOLD=7;
+ const HORIZONTAL_SLOP=14;
+ const ignoredSelector='a,button,input,select,textarea,summary,label,[contenteditable="true"],[role="button"],video,iframe,.nav,.tablewrap,.modal,.modalback,.utility-modal-back,.pluggy-manager-overlay,.pluggy-manager-dialog,.pluggy-manager-inline,.wallet-picker-menu,.prov-history-menu,.my-prov-period-menu,.prov-chart-period-menu,.prov-total-menu,[data-pull-refresh-ignore]';
+ let gesture=null;
+ let pulling=false;
+ const indicator=document.createElement('div');
+ indicator.className='lw-mobile-pull-refresh-indicator';
+ indicator.setAttribute('aria-hidden','true');
+ indicator.innerHTML='<span class="lw-mobile-pull-refresh-spinner"></span><span class="lw-mobile-pull-refresh-label">Puxe para atualizar</span>';
+ document.body.appendChild(indicator);
+ const label=indicator.querySelector('.lw-mobile-pull-refresh-label');
+
+ function isMobileViewport(){
+  return window.matchMedia?window.matchMedia('(max-width: 760px)').matches:window.innerWidth<=760;
+ }
+ function pageIsAtTop(){
+  const root=document.scrollingElement||document.documentElement;
+  return Math.max(0,Number(root?.scrollTop||0),Number(window.scrollY||0))<=1;
+ }
+ function hasNestedVerticalScroller(target){
+  for(let node=target;node&&node!==document.body&&node!==document.documentElement;node=node.parentElement){
+   const style=window.getComputedStyle(node);
+   const overflowY=String(style.overflowY||'').toLowerCase();
+   if((overflowY==='auto'||overflowY==='scroll')&&node.scrollHeight>node.clientHeight+4)return true;
+  }
+  return false;
+ }
+ function shouldIgnorePullRefresh(target){
+  if(!(target instanceof Element)||target.closest(ignoredSelector))return true;
+  if(document.body.classList.contains('lw-main-modal-open')||
+     document.body.classList.contains('dashboard-wait-lock'))return true;
+  if(hasNestedVerticalScroller(target))return true;
+  return false;
+ }
+ function moveIndicator(distance){
+  const progress=Math.min(1,Math.max(0,distance/RELOAD_THRESHOLD));
+  indicator.style.transform='translate(-50%,'+(-54+54*progress)+'px)';
+  indicator.style.opacity=String(.35+progress*.65);
+  indicator.classList.add('visible');
+  label.textContent=distance>=RELOAD_THRESHOLD?'Solte para atualizar':'Puxe para atualizar';
+ }
+ function resetGesture(){
+  gesture=null;
+  pulling=false;
+  indicator.classList.remove('visible');
+  indicator.classList.remove('refreshing');
+  indicator.style.transform='';
+  indicator.style.opacity='';
+ }
+ function handleTouchStart(event){
+  if(!isMobileViewport()||event.touches.length!==1||!pageIsAtTop()||
+     shouldIgnorePullRefresh(event.target)){
+   gesture=null;
+   pulling=false;
+   return;
+  }
+  const touch=event.touches[0];
+  gesture={id:touch.identifier,startX:touch.clientX,startY:touch.clientY,lastY:touch.clientY};
+  pulling=false;
+ }
+ function handleTouchMove(event){
+  if(!gesture||event.touches.length!==1||!isMobileViewport())return;
+  const touch=Array.from(event.touches).find(item=>item.identifier===gesture.id);
+  if(!touch){resetGesture();return;}
+  const deltaX=touch.clientX-gesture.startX;
+  const deltaY=touch.clientY-gesture.startY;
+  if(Math.abs(deltaX)>HORIZONTAL_SLOP&&Math.abs(deltaX)>Math.abs(deltaY)){
+   resetGesture();
+   return;
+  }
+  if(deltaY<=0)return;
+  gesture.lastY=touch.clientY;
+  if(deltaY<START_THRESHOLD)return;
+  if(event.cancelable)event.preventDefault();
+  pulling=true;
+  moveIndicator(deltaY);
+ }
+ function handleTouchEnd(event){
+  if(!gesture)return;
+  const touch=Array.from(event.changedTouches||[]).find(item=>item.identifier===gesture.id);
+  const distance=touch?touch.clientY-gesture.startY:gesture.lastY-gesture.startY;
+  const shouldReload=pulling&&distance>=RELOAD_THRESHOLD&&isMobileViewport();
+  resetGesture();
+  if(!shouldReload)return;
+  indicator.classList.add('visible','refreshing');
+  indicator.style.transform='translate(-50%,0)';
+  indicator.style.opacity='1';
+  label.textContent='Atualizando…';
+  window.setTimeout(()=>window.location.reload(),120);
+ }
+ function handleTouchCancel(){resetGesture();}
+
+ document.addEventListener('touchstart',handleTouchStart,{passive:true,capture:true});
+ document.addEventListener('touchmove',handleTouchMove,{passive:false,capture:true});
+ document.addEventListener('touchend',handleTouchEnd,{passive:true,capture:true});
+ document.addEventListener('touchcancel',handleTouchCancel,{passive:true,capture:true});
+})();
+
 function renderSpecificFields(type){
  const host=document.getElementById('assetSpecificFields'); if(!host)return;
  const fixed=['renda_fixa','tesouro'].includes(type);
