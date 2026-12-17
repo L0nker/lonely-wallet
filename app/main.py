@@ -7249,15 +7249,6 @@ def _start_pluggy_local_scheduler():
             )
             PLUGGY_SCHEDULER_THREAD.start()
 
-        with PORTFOLIO_QUOTE_SCHEDULER_THREAD_LOCK:
-            if PORTFOLIO_QUOTE_SCHEDULER_THREAD is None or not PORTFOLIO_QUOTE_SCHEDULER_THREAD.is_alive():
-                PORTFOLIO_QUOTE_SCHEDULER_STOP.clear()
-                PORTFOLIO_QUOTE_SCHEDULER_THREAD = threading.Thread(
-                    target=_portfolio_quote_scheduler_loop,
-                    name='portfolio-quote-refresh',
-                    daemon=True
-                )
-                PORTFOLIO_QUOTE_SCHEDULER_THREAD.start()
 
 
 
@@ -8069,6 +8060,21 @@ def _quote_rotation_source_for_index(index, providers=None):
     except (TypeError, ValueError, OverflowError):
         normalized = 0
     return active[normalized % len(active)]
+
+
+def _quote_source_for_page_reload():
+    """Select one source per manual page reload and advance the persisted cursor."""
+    providers = _quote_rotation_providers()
+    rotation = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+    payload = rotation.get('payload') if isinstance(rotation, dict) else {}
+    payload = payload if isinstance(payload, dict) else {}
+    try:
+        provider_index = max(0, int(payload.get('next_provider_index') or 0))
+    except (TypeError, ValueError, OverflowError):
+        provider_index = 0
+    selected = _quote_rotation_source_for_index(provider_index, providers)
+    next_index = (provider_index + 1) % max(1, len(providers))
+    return selected, next_index, providers
 
 
 def _quote_rotation_provider_for_ticker(ticker=None, provider_index=None):
@@ -10789,9 +10795,9 @@ def _pluggy_total_return(ticker, current_value, dividends=0.0):
     }
 
 
-def _cotacao_worker(symbol, force_refresh=False):
+def _cotacao_worker(symbol, force_refresh=False, quote_source=None):
     with app.app_context():
-        return cotacao(symbol, force_refresh=force_refresh)
+        return cotacao(symbol, force_refresh=force_refresh, quote_source=quote_source)
 
 
 def _prefetch_quotes_parallel(tickers):
@@ -10808,7 +10814,7 @@ def _prefetch_quotes_parallel(tickers):
 
 
 @app.route('/api/carteira')
-def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_market_quotes=False):
+def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_market_quotes=False, quote_source=None):
     process_due_operations()
     base_date = snapshot_date_for()
     ticker_rows = db().execute('SELECT DISTINCT ticker FROM operacoes').fetchall()
@@ -10844,7 +10850,10 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             # para evitar uma segunda chamada ao mesmo provedor na montagem.
             for ticker in market_tickers:
                 try:
-                    refreshed_quotes[ticker] = _cotacao_worker(ticker, True)
+                    refreshed_quotes[ticker] = (
+                        _cotacao_worker(ticker, True, quote_source=quote_source)
+                        if quote_source else _cotacao_worker(ticker, True)
+                    )
                 except Exception:
                     # cotacao() preserva a última cotação válida quando uma fonte falha.
                     refreshed_quotes[ticker] = cotacao_cacheada(ticker)
@@ -14785,8 +14794,28 @@ def dashboard():
         # A primeira etapa força cotações recentes e indexadores, mas não espera
         # sincronização de proventos nem histórico de preços para liberar os valores.
         force_quotes = request.args.get('refresh_quotes') != '0'
-        portfolio_before_sync = (carteira(use_cached_market_quotes=True).json if cache_only
-                                 else carteira(force_refresh_quotes=force_quotes).json)
+        quote_source = None
+        next_provider_index = None
+        quote_providers = []
+        if force_quotes:
+            quote_source, next_provider_index, quote_providers = _quote_source_for_page_reload()
+        portfolio_before_sync = (
+            carteira(use_cached_market_quotes=True).json if cache_only
+            else carteira(force_refresh_quotes=force_quotes, quote_source=quote_source).json
+        )
+        if force_quotes and quote_source:
+            _wallet_snapshot_store(
+                'portfolio-quote-round:v1',
+                {
+                    'schema_version': 2,
+                    'source_provider': quote_source,
+                    'next_provider_index': next_provider_index,
+                    'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
+                    'rotation_interval_seconds': _quote_rotation_interval_seconds(providers=quote_providers),
+                    'trigger': 'page-reload',
+                },
+                source='Rodizio de APIs por recarregamento da pagina'
+            )
         if current_only:
             sync_status = _proventos_sync_cache().get('result') or {
                 'ok': True,
