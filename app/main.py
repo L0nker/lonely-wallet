@@ -7908,11 +7908,9 @@ def _fallback_market_quote(ticker, current_quote=None):
         candidate = cached_candidates.get(provider) or {}
         if candidate:
             return candidate
-    investidor10_candidate = _load_market_quote_candidate(symbol, 'investidor10')
-    if not investidor10_candidate:
-        investidor10_candidate = _investidor10_market_quote(symbol)
-        if investidor10_candidate:
-            _store_market_quote_candidate(symbol, 'investidor10', investidor10_candidate)
+    # _investidor10_market_quote already has a provider-response cache with
+    # the same plan-aware TTL; call it each time this last resort is needed.
+    investidor10_candidate = _investidor10_market_quote(symbol)
     return investidor10_candidate or {}
 
 
