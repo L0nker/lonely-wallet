@@ -11297,15 +11297,16 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
                 continue
             quantity = finite_number(receipt.get('quantidade'))
             unit_value = finite_number(receipt.get('valor_por_ativo'))
-            # _received_proventos_records already evaluated the linked raw
-            # movement, peer imports and matching forecasts.
-            category_missing = receipt.get('tipo_evento') not in (
-                'JCP', 'DIVIDENDO', 'RENDIMENTO'
+            # Always refresh from Investidor10 when the displayed details still
+            # come only from Pluggy/secondary data. Generic INTEREST may remain
+            # "PROVENTO" by design; that ambiguity must not trigger category guessing.
+            official_source_missing = (
+                str(receipt.get('fonte_detalhes') or '').strip().casefold() != 'investidor10'
             )
-            if (not _api_date(receipt.get('data_com'))
+            if (official_source_missing
+                    or not _api_date(receipt.get('data_com'))
                     or quantity is None or quantity <= 0
-                    or unit_value is None or unit_value <= 0
-                    or category_missing):
+                    or unit_value is None or unit_value <= 0):
                 missing_distribution_tickers.add(ticker)
     except Exception as exc:
         app.logger.debug(
@@ -12047,9 +12048,12 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
                   quantidade,valor_total,remarks
            FROM proventos_api
            WHERE UPPER(ticker)=?
-             AND date(data_pagamento) BETWEEN date(?,'-1 day') AND date(?,'+1 day')
+             AND (
+               date(data_pagamento) BETWEEN date(?,'-7 day') AND date(?,'+7 day')
+               OR (?<>'' AND date(data_com)=date(?))
+             )
            ORDER BY ABS(julianday(data_pagamento)-julianday(?)),event_key""",
-        (symbol, payment_day, payment_day, payment_day)
+        (symbol, payment_day, payment_day, record_date, record_date, payment_day)
     ).fetchall()
 
     matched = []
@@ -12068,8 +12072,15 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
         )
         if expected_category and forecast_category and expected_category != forecast_category:
             continue
+        source_note = str(forecast.get('remarks') or '').casefold()
+        is_investidor10_event = 'investidor10' in source_note
         forecast_record_date = _api_date(forecast.get('data_com'))
-        if record_date and forecast_record_date and record_date != forecast_record_date:
+        # Investidor10 is the authoritative source for the event date. A stale
+        # Pluggy recordDate must not block an otherwise matching official event.
+        if (
+            record_date and forecast_record_date and record_date != forecast_record_date
+            and not is_investidor10_event
+        ):
             continue
         forecast_payment_date = _api_date(forecast.get('data_pagamento'))
         try:
@@ -12084,34 +12095,40 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
             min(abs(total - candidate) for candidate in amount_candidates)
             if total > 0 and amount_candidates else float('inf')
         )
+        # Prefer Investidor10 over secondary calendar data when both describe
+        # the same cash event. Amount proximity and payment-date distance then
+        # disambiguate multiple events without inferring a generic INTEREST type.
         score = (
-            date_distance,
+            0 if is_investidor10_event else 1,
             amount_difference,
+            date_distance,
             0 if expected_category and forecast_category == expected_category else 1
         )
         if amount_difference <= _pluggy_match_tolerance(total):
             matched.append((score, forecast))
             continue
 
-        # Investidor10 provides an authoritative event record date and unit
-        # distribution value, but our local trade history may be incomplete.
-        # Keep this metadata-only candidate as a fallback; the confirmed gross
-        # Pluggy credit will be used below to reconstruct the event quantity.
-        source_note = str(forecast.get('remarks') or '').casefold()
+        # A unique official Investidor10 event can still supply the record date
+        # and unit rate when the saved calendar total was built from an outdated
+        # position quantity. The confirmed Pluggy amount is used for quantity.
         try:
             forecast_rate = float(forecast.get('valor_por_ativo') or 0)
         except (TypeError, ValueError):
             forecast_rate = 0.0
-        if 'investidor10' in source_note and math.isfinite(forecast_rate) and forecast_rate > 0:
-            metadata_matches.append(((date_distance, 0, score[2]), forecast))
+        if is_investidor10_event and math.isfinite(forecast_rate) and forecast_rate > 0:
+            metadata_score = (
+                0 if record_date and forecast_record_date == record_date else 1,
+                date_distance
+            )
+            metadata_matches.append((metadata_score, forecast))
 
     forecast = None
     selected_matches = matched
     if not selected_matches and metadata_matches:
-        nearest_distance = min(item[0][0] for item in metadata_matches)
-        nearest = [item for item in metadata_matches if item[0][0] == nearest_distance]
-        # Multiple events on the same payment date are safe only when the
-        # official record date, category and per-unit value agree.
+        nearest_score = min(item[0] for item in metadata_matches)
+        nearest = [item for item in metadata_matches if item[0] == nearest_score]
+        # Multiple equally-close events are safe only when the official record
+        # date, category and per-unit value agree.
         signatures = set()
         for _, row in nearest:
             try:
@@ -12151,6 +12168,7 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
             forecast = best[0]
 
     remarks = str((forecast or {}).get('remarks') or '').strip()
+    is_investidor10_forecast = 'investidor10' in remarks.casefold()
     if forecast and _api_date(forecast.get('data_com')):
         record_date = _api_date(forecast.get('data_com'))
 
@@ -12248,12 +12266,18 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
                         quantity is not None and quantity > 0
                         and abs(quantity * unit_value - gross_total) <= _pluggy_match_tolerance(gross_total)
                     )
-                    if not existing_reconciles and (not used_net_credit or quantity is None):
+                    if is_investidor10_forecast and gross_source:
+                        # The official Investidor10 rate is the source of truth.
+                        # Recompute instead of preserving a position snapshot that
+                        # may differ by less than the cent-level event tolerance.
+                        quantity = implied_quantity
+                        remarks = (remarks + f' Quantidade reconciliada pelo {gross_source} da Pluggy dividido pelo valor por ativo do Investidor10.').strip()
+                    elif not existing_reconciles and (not used_net_credit or quantity is None):
                         quantity = implied_quantity
                         if used_net_credit:
                             remarks = (remarks + ' Quantidade estimada pelo crédito líquido dividido pelo valor unitário; pode divergir em JCP com retenção.').strip()
                         else:
-                            remarks = (remarks + f' Quantidade reconciliada pelo {gross_source} da Pluggy dividido pelo valor por ativo do Investidor10.').strip()
+                            remarks = (remarks + f' Quantidade reconciliada pelo {gross_source} da Pluggy dividido pelo valor por ativo.').strip()
                     elif used_net_credit and quantity is not None:
                         # Do not replace a position-derived quantity with a
                         # smaller JCP quantity caused by withholding tax.
@@ -12281,10 +12305,16 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
     if estimated_record_date and record_date:
         remarks = (remarks + ' Data-com estimada pela última sessão B3 anterior ao ex-date informado pela Pluggy.').strip()
 
+    details_source = (
+        'Investidor10'
+        if is_investidor10_forecast and unit_value is not None and unit_value > 0
+        else ('Pluggy' if quantity is not None and unit_value is not None else '')
+    )
     return {
         'data_com': record_date or None,
         'quantidade': round(quantity, 8) if quantity is not None and math.isfinite(quantity) and quantity > 0 else None,
         'valor_por_ativo': round(unit_value, 8) if unit_value is not None and math.isfinite(unit_value) and unit_value > 0 else None,
+        'fonte_detalhes': details_source,
         'remarks': remarks
     }
 
@@ -12394,6 +12424,7 @@ def _received_proventos_records(active_tickers=None):
             'valor_por_ativo': distribution.get('valor_por_ativo'),
             'valor_total': round(amount, 2),
             'origem': 'Pluggy', 'tipo_evento': event_type,
+            'fonte_detalhes': distribution.get('fonte_detalhes') or '',
             'remarks': ' '.join(part for part in (
                 distribution.get('remarks') or '', category_remarks
             ) if part),
