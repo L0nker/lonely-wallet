@@ -10794,6 +10794,77 @@ def _fetch_brapi_dividend_events(asset_type, symbols, start_date):
 
 
 
+
+def _fetch_investidor10_provento_history(ticker, asset_type):
+    """Fetch Investidor10 cash-distribution history as a secondary source.
+
+    The provider response is persisted for 24 hours. Calls are made one ticker
+    at a time and only for tickers whose Pluggy-confirmed receipts lack details.
+    """
+    symbol = str(ticker or '').strip().upper()
+    kind = str(asset_type or '').strip().lower()
+    routes = {
+        'acao': 'acoes', 'ações': 'acoes', 'stock': 'acoes',
+        'fii': 'fiis', 'fiis': 'fiis',
+        'etf': 'etfs', 'etfs': 'etfs', 'internacional': 'etfs',
+        'etf_internacional': 'etfs',
+        'bdr': 'bdrs', 'stocks': 'stocks', 'reit': 'reits',
+    }
+    route = routes.get(kind)
+    if not route or not re.fullmatch(r'[A-Z0-9.-]{1,20}', symbol):
+        return [], 'Ativo sem rota pública de histórico no Investidor10.'
+
+    url = f'https://investidor10.com.br/{route}/{symbol.lower()}/'
+    headers = {
+        'User-Agent': USER_AGENT,
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'pt-BR,pt;q=0.9,en-US;q=0.7',
+        'Referer': f'https://investidor10.com.br/{route}/',
+    }
+    try:
+        response = _provider_get(
+            'investidor10', url, headers=headers, timeout=18,
+            cache_ttl=24 * 3600, stale_ttl=30 * 86400
+        )
+        status = int(getattr(response, 'status_code', 0) or 0)
+        if status < 200 or status >= 300:
+            return [], f'Investidor10 respondeu HTTP {status}.'
+        parsed = parse_favorite_asset_calculator_data(
+            getattr(response, 'text', '') or '', kind
+        )
+        dividends = parsed.get('dividends') if isinstance(parsed, dict) else []
+        events = []
+        for row in dividends or []:
+            if not isinstance(row, dict):
+                continue
+            record_date = _api_date(row.get('record_date') or row.get('recordDate'))
+            payment_date = _api_date(
+                row.get('paymentDate') or row.get('date') or row.get('payment_date')
+            )
+            rate = finite_number(row.get('value'))
+            if not record_date or not payment_date or rate is None or rate <= 0:
+                continue
+            raw_label = str(row.get('type') or '').strip()
+            label = _normalize_provento_category(raw_label, symbol)
+            if label == 'AMORTIZACAO':
+                continue
+            if not label:
+                label = 'RENDIMENTO' if kind in ('fii', 'fiis') else 'DIVIDENDO'
+            events.append({
+                'symbol': symbol,
+                'lastDatePrior': record_date,
+                'paymentDate': payment_date,
+                'rawRate': float(rate),
+                'label': label,
+                'remarks': '',
+                'source': 'Investidor10',
+            })
+        return events, ''
+    except Exception as exc:
+        return [], 'Investidor10: ' + safe_error_text(exc, 140)
+
+
+
 def _normalize_provento_category(value, ticker=None, description='', raw_movement=None):
     """Map API/Pluggy metadata to comparable income categories when possible."""
     if isinstance(raw_movement, str):
@@ -10810,11 +10881,12 @@ def _normalize_provento_category(value, ticker=None, description='', raw_movemen
     text = ''.join(ch for ch in raw if not unicodedata.combining(ch)).upper()
     if 'AMORTIZ' in text:
         return 'AMORTIZACAO'
-    if 'JUROS SOBRE CAPITAL' in text or re.search(r'\bJCP\b', text) or 'INTEREST_ON_EQUITY' in text:
+    if ('JUROS SOBRE CAPITAL' in text or re.search(r'\bJCP\b', text)
+            or re.search(r'\bJSCP\b', text) or 'INTEREST_ON_EQUITY' in text):
         return 'JCP'
     if 'DIVIDEND' in text or 'DIVIDENDO' in text:
         return 'DIVIDENDO'
-    if 'RENDIMENTO' in text or 'RENTAL' in text or 'ALUGUEL' in text:
+    if 'REND' in text or 'RENTAL' in text or 'ALUGUEL' in text:
         return 'RENDIMENTO'
     if any(token in text for token in ('INTEREST', 'DISTRIBUTION', 'INCOME')):
         if typesafe_asset_type(ticker) == 'fii':
@@ -11166,6 +11238,40 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
     fetched.extend((event, 'acao') for event in stock_events)
     errors.extend(stock_errors + fii_errors)
 
+    # Complementa apenas os tickers com recebimentos Pluggy que ainda não têm
+    # data-com, quantidade ou valor unitário. As consultas são sequenciais e
+    # usam cache persistente de 24h para respeitar a fonte e evitar carga no Docker.
+    missing_distribution_tickers = set()
+    try:
+        for receipt in _received_proventos_records():
+            ticker = str(receipt.get('ticker') or '').strip().upper()
+            if not ticker:
+                continue
+            quantity = finite_number(receipt.get('quantidade'))
+            unit_value = finite_number(receipt.get('valor_por_ativo'))
+            if (not _api_date(receipt.get('data_com'))
+                    or quantity is None or quantity <= 0
+                    or unit_value is None or unit_value <= 0):
+                missing_distribution_tickers.add(ticker)
+    except Exception as exc:
+        app.logger.debug(
+            'Não foi possível identificar os tickers com detalhes de proventos ausentes: %s',
+            safe_error_text(exc, 120)
+        )
+
+    investidor10_count = 0
+    for ticker in sorted(missing_distribution_tickers):
+        asset_kind = types.get(ticker, 'outros')
+        history, history_error = _fetch_investidor10_provento_history(ticker, asset_kind)
+        if history_error:
+            app.logger.debug(
+                'Histórico complementar de proventos indisponível para %s: %s',
+                ticker, safe_error_text(history_error, 140)
+            )
+        for event in history:
+            fetched.append((event, 'fii' if asset_kind in ('fii', 'fiis') else 'acao'))
+            investidor10_count += 1
+
     # Fallback compatível com a cotação v1 usada pela versão estável: ela ainda
     # pode trazer eventos em dividendsData.cashDividends quando o endpoint v2
     # não está habilitado/coberto para determinado ticker. A data-com continua
@@ -11279,7 +11385,12 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
     conn.commit()
     result = {
         'ok': not errors, 'importados': imported, 'ignorados': ignored, 'erros': [safe_error_text(error, 120) for error in errors],
-        'mensagem': (f'{imported} evento(s) elegível(is) sincronizado(s).' if imported else 'Nenhum evento elegível retornado para os ativos cadastrados. Verifique token, plano e cobertura da brapi.'),
+        'mensagem': (
+            f'{imported} evento(s) elegível(is) sincronizado(s), incluindo {investidor10_count} registro(s) histórico(s) complementar(es) do Investidor10.'
+            if imported else
+            'Nenhum evento elegível retornado para os ativos cadastrados. Verifique cobertura das fontes de mercado.'
+        ),
+        'historico_complementar_investidor10': investidor10_count,
         'ultima_sincronizacao': datetime.now(TZ).isoformat(timespec='minutes')
     }
     _proventos_sync_cache().update(time=now_ts, result=result, signature=signature)
