@@ -31,14 +31,17 @@ def test_imported_data_can_only_be_cleared_when_connection_is_disabled():
     assert "DELETE FROM pluggy_import_status WHERE item_id=?" in clear
 
 
-def test_connection_cards_use_one_toggle_and_show_clear_action_when_disabled():
+def test_connection_cards_use_toggle_and_remove_without_inline_clear_action():
     start = HTML.index("async function loadPluggyState(){")
     end = HTML.index("function setPluggyConnectionProgress(", start)
     loader = HTML[start:end]
     assert "const toggleLabel=isActive?'Desativar':'Ativar'" in loader
     assert "onclick=\"togglePluggyItem(this.dataset.itemId," in loader
-    assert "!isActive&&importedCount>0" in loader
-    assert "clearPluggyItemDataFromRow(this.dataset.itemId)" in loader
+    assert "importedCount" not in loader
+    assert "clearPluggyItemDataFromRow" not in HTML
+    assert "Apagar dados" not in loader
+    assert "clearPluggyImportedData()" in HTML
+    assert 'id="pluggyClearItemSelect"' in HTML
     assert "Dados recebidos · " not in loader
     assert "movimentações de investimento</div>" in loader
     assert "pluggy-item-name '+(isActive?'is-active':'is-inactive')" in loader
