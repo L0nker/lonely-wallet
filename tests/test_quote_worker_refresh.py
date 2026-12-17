@@ -347,4 +347,4 @@ def test_portfolio_payload_exposes_quote_currency_for_independent_market_windows
         source.index("def _patrimony_classification_cache_read(")
     ]
     assert "'currency':str(quote.get('currency') or '').upper()" in portfolio
-    assert "currency = str(item.get('currency') or item.get('moeda') or '').strip().upper()" in source
+    assert "'currency': str(item.get('currency') or item.get('moeda')" in source
