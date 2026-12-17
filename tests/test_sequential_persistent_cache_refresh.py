@@ -94,7 +94,7 @@ def test_portfolio_quote_refresh_is_sequential_not_four_parallel_workers():
     assert "carteira(use_cached_quotes=True)" in tasks
     assert "('portfolio-quote'," in tasks
     runner = function_source("_run_background_cache_refresh_task")
-    assert "cotacao(ticker, force_refresh=True)" in runner
+    assert "cotacao(ticker, force_refresh=True, quote_source=quote_source)" in runner
     assert "'/api/dashboard?full=1&refresh_quotes=0&cache_only=1'" in runner
 
 def test_benchmark_series_are_refreshed_and_persisted_individually():
@@ -124,7 +124,7 @@ def test_background_cache_queue_covers_individual_tickers_and_external_datasets(
         assert "('benchmark', '" + code + "')" in tasks
     assert "('patrimony-classifications', None)" in tasks
     assert "('favorite', dict(row))" in tasks
-    assert "cotacao(ticker, force_refresh=True)" in runner
+    assert "cotacao(ticker, force_refresh=True, quote_source=quote_source)" in runner
     assert "_market_overview_snapshot" in runner
     assert "_investidor10_asset_rankings_snapshot" in runner
     assert "_favorite_asset_quote_worker" in runner
@@ -332,11 +332,11 @@ def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
     cycle = function_source("_background_cache_refresh_cycle")
     runner = function_source("_run_background_cache_refresh_task")
     assert "quote_round_due" in cycle
-    assert "_brapi_portfolio_quote_cache_ttl()" in cycle
-    assert "('portfolio-quotes-round', quote_tickers)" in cycle
+    assert "_quote_rotation_interval_seconds()" in cycle
+    assert "'quote_source': quote_source" in cycle
     assert "item[0] not in ('portfolio-quote', 'dashboard')" in cycle
     assert "for ticker in tickers:" in runner
-    assert "cotacao(ticker, force_refresh=True)" in runner
+    assert "cotacao(ticker, force_refresh=True, quote_source=quote_source)" in runner
     assert "'portfolio-quote-round:v1'" in runner
     assert "_wallet_snapshot_store(" in runner
     assert "DASHBOARD_FULL_REFRESH_LOCK.locked()" in runner

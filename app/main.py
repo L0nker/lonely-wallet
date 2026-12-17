@@ -227,7 +227,6 @@ MARKET_OPEN = clock_time(10, 0)
 MARKET_CLOSE = clock_time(17, 55)
 CACHE, CACHE_TTL = {}, 300
 QUOTE_FRESHNESS_MAX_AGE_SECONDS = 10 * 60
-FALLBACK_QUOTE_ROTATION_SECONDS = 5 * 60
 FAVORITES_QUOTE_CACHE = {}
 FAVORITES_QUOTE_CACHE_LOCK = threading.RLock()
 FAVORITES_QUOTE_CACHE_TTL = 300
@@ -6815,14 +6814,28 @@ def _run_background_cache_refresh_task(task):
         }
 
     if task_type == 'portfolio-quotes-round':
+        round_config = value if isinstance(value, dict) else {'tickers': value}
         tickers = sorted({
             str(symbol or '').strip().upper()
-            for symbol in (value or []) if str(symbol or '').strip()
+            for symbol in (round_config.get('tickers') or []) if str(symbol or '').strip()
         })
+        providers = _quote_rotation_providers()
+        quote_source = str(round_config.get('quote_source') or _quote_rotation_provider_for_ticker()).strip().lower()
+        if quote_source not in ('brapi', 'hgbrasil', 'yahoo'):
+            quote_source = providers[0] if providers else 'brapi'
+        try:
+            next_provider_index = int(round_config.get('next_provider_index'))
+        except (TypeError, ValueError, OverflowError):
+            try:
+                current_index = providers.index(quote_source)
+            except ValueError:
+                current_index = 0
+            next_provider_index = (current_index + 1) % max(1, len(providers))
+
         updated = stale = failed = 0
         for ticker in tickers:
             try:
-                quote = cotacao(ticker, force_refresh=True)
+                quote = cotacao(ticker, force_refresh=True, quote_source=quote_source)
                 price = _first_positive_price(
                     quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
                 )
@@ -6834,23 +6847,24 @@ def _run_background_cache_refresh_task(task):
             except Exception as exc:
                 failed += 1
                 app.logger.warning(
-                    'Cotação adiada para %s durante a atualização sequencial da carteira: %s',
-                    ticker, safe_error_text(exc, 140)
+                    'Cotação adiada para %s durante a rodada sequencial da fonte %s: %s',
+                    ticker, quote_source, safe_error_text(exc, 140)
                 )
 
-        # Persist the round timestamp even after isolated ticker errors: a failed
-        # upstream request must not cause a retry storm on the following minute.
         round_payload = {
-            'schema_version': 1,
+            'schema_version': 2,
             'tickers': len(tickers),
             'updated': updated,
             'stale': stale,
             'failed': failed,
+            'source_provider': quote_source,
+            'next_provider_index': next_provider_index,
+            'rotation_interval_seconds': _quote_rotation_interval_seconds(),
             'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
         }
         _wallet_snapshot_store(
             'portfolio-quote-round:v1', round_payload,
-            source='Atualização sequencial das cotações da carteira'
+            source='Rodízio sequencial BRAPI, HG Brasil e Yahoo Finance'
         )
 
         dashboard_result = {}
@@ -6864,11 +6878,13 @@ def _run_background_cache_refresh_task(task):
             )
         return {
             'task': 'portfolio-quotes-round',
+            'provider': quote_source,
             'records': updated,
             'stale': stale,
             'failed': failed,
             'dashboard_updated': not bool(dashboard_result.get('cached', False)),
         }
+
 
     if task_type == 'dashboard':
         # Rebuild from already persisted market quotes. External price lookups
@@ -6980,7 +6996,7 @@ def _background_cache_refresh_cycle():
             quote_tickers = [str(item[1]).strip().upper() for item in quote_tasks if item[1]]
             quote_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
             last_quote_round = float(quote_round.get('updated_at') or 0)
-            quote_round_interval = _brapi_portfolio_quote_cache_ttl()
+            quote_round_interval = _quote_rotation_interval_seconds()
             quote_round_due = bool(quote_tickers) and (
                 not last_quote_round or time.time() - last_quote_round >= quote_round_interval
             )
@@ -6989,7 +7005,20 @@ def _background_cache_refresh_cycle():
             # is queried sequentially, never in parallel, and only as often as
             # the account plan and remaining monthly quota allow.
             if quote_round_due:
-                task = ('portfolio-quotes-round', quote_tickers)
+                rotation_payload = quote_round.get('payload') if isinstance(quote_round, dict) else {}
+                rotation_payload = rotation_payload if isinstance(rotation_payload, dict) else {}
+                providers = _quote_rotation_providers()
+                try:
+                    provider_index = max(0, int(rotation_payload.get('next_provider_index') or 0))
+                except (TypeError, ValueError, OverflowError):
+                    provider_index = 0
+                quote_source = _quote_rotation_source_for_index(provider_index, providers)
+                next_provider_index = (provider_index + 1) % max(1, len(providers))
+                task = ('portfolio-quotes-round', {
+                    'tickers': quote_tickers,
+                    'quote_source': quote_source,
+                    'next_provider_index': next_provider_index,
+                })
                 task_index = int(state_payload.get('next_task_index') or 0)
                 next_index = task_index
                 task_count = len(tasks)
@@ -7016,7 +7045,8 @@ def _background_cache_refresh_cycle():
             if task[0] == 'favorite':
                 task_name = 'favorite:' + str(task[1].get('tipo') or '') + ':' + str(task[1].get('ticker') or '')
             if task[0] == 'portfolio-quotes-round':
-                task_name = 'portfolio-quotes-round (' + str(len(task[1] or [])) + ' ativos)'
+                round_config = task[1] if isinstance(task[1], dict) else {'tickers': task[1]}
+                task_name = 'portfolio-quotes-round:' + str(round_config.get('quote_source') or '') + ' (' + str(len(round_config.get('tickers') or [])) + ' ativos)'
             error = ''
             result = {}
             try:
@@ -7546,85 +7576,114 @@ def _save_last_valid_quote(ticker, quote):
         pass
 
 
-def cotacao(ticker, force_refresh=False):
+def cotacao(ticker, force_refresh=False, quote_source=None):
     now = time.time()
     ticker = str(ticker or '').strip().upper()
     if not force_refresh and ticker in CACHE and now - CACHE[ticker][0] < CACHE_TTL:
         return CACHE[ticker][1]
 
-    data = {}
-    brapi_token = _brapi_token()
-    headers = {'Authorization': f'Bearer {brapi_token}'} if brapi_token else {}
-    params = {'fundamental': 'true', 'dividends': 'true'}
-    if brapi_token:
-        params['token'] = brapi_token
+    providers = _quote_rotation_providers()
+    selected_provider = str(quote_source or _quote_rotation_provider_for_ticker(ticker)).strip().lower()
+    if selected_provider not in ('brapi', 'hgbrasil', 'yahoo'):
+        selected_provider = providers[0] if providers else 'brapi'
 
-    # Fonte primária: brapi. Seu carimbo de tempo, e não a hora desta consulta,
-    # determina se a cotação pode ser apresentada como atual durante o pregão.
-    try:
-        quote_cache_ttl = _brapi_portfolio_quote_cache_ttl(ticker)
-        response = _brapi_get(
-            f'https://brapi.dev/api/quote/{ticker}',
-            params=params, headers=headers, timeout=8,
-            cache_ttl=quote_cache_ttl,
-            stale_ttl=max(7 * 86400, quote_cache_ttl * 4)
-        )
-        response.raise_for_status()
-        results = response.json().get('results') or []
-        if results and isinstance(results[0], dict):
-            data = {**results[0], 'quoteProvider': 'brapi'}
-            if response.headers.get('X-LonelyWallet-Cache') == 'stale':
-                data['quoteIsStale'] = True
-    except Exception:
+    # Exactly one market-data provider is contacted during this quote cycle.
+    # Other provider snapshots are read from SQLite and compared by market time.
+    if selected_provider == 'brapi':
         data = {}
-
-    # Alguns tickers não retornam preço no endpoint individual. A lista pública
-    # fornece fechamento, não uma cotação intradiária verificável.
-    has_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
-    if not has_price and ticker:
+        brapi_token = _brapi_token()
+        headers = {'Authorization': f'Bearer {brapi_token}'} if brapi_token else {}
+        params = {'fundamental': 'true', 'dividends': 'true'}
+        if brapi_token:
+            params['token'] = brapi_token
         try:
-            list_url = 'https://brapi.dev/api/quote/list'
-            list_params = {'search': ticker, 'limit': 20, 'sortBy': 'name', 'sortOrder': 'asc'}
-            response = _brapi_get(list_url, params=list_params, headers=headers, timeout=8)
-            if response.status_code in (401, 403) and headers:
-                response = _brapi_get(
-                    list_url, params=list_params, headers={'User-Agent': USER_AGENT},
-                    timeout=8, cache_ttl=6 * 3600, stale_ttl=7 * 86400
-                )
+            quote_cache_ttl = _brapi_portfolio_quote_cache_ttl(ticker)
+            response = _brapi_get(
+                f'https://brapi.dev/api/quote/{ticker}',
+                params=params, headers=headers, timeout=8,
+                cache_ttl=quote_cache_ttl,
+                stale_ttl=max(7 * 86400, quote_cache_ttl * 4)
+            )
             response.raise_for_status()
-            stocks = response.json().get('stocks') or []
-            def matches_symbol(item):
-                candidate = str(item.get('stock') or item.get('symbol') or '').upper()
-                return candidate == ticker or candidate.removesuffix('.SA') == ticker
-            match = next((item for item in stocks if matches_symbol(item)), None)
-            if match:
-                data = {**data, **match}
+            results = response.json().get('results') or []
+            if results and isinstance(results[0], dict):
+                data = {**results[0], 'quoteProvider': 'brapi'}
                 if response.headers.get('X-LonelyWallet-Cache') == 'stale':
                     data['quoteIsStale'] = True
-                list_close = _first_positive_price(match.get('close'), match.get('price'))
-                if list_close > 0 and _first_positive_price(match.get('regularMarketPrice')) <= 0:
-                    data['regularMarketPrice'] = list_close
-                    data['quoteProvider'] = 'brapi · último fechamento'
-                    data['quoteIsStale'] = True
-                    data['quoteLastUpdated'] = _quote_updated_at(match)
         except Exception:
-            pass
+            data = {}
 
-    # BRAPI stays primary. Only one time-stamped secondary source is checked
-    # per rotation cycle; previously found candidates are reused for comparison.
-    if ticker:
-        fallback = _fallback_market_quote(ticker, current_quote=data)
-        if fallback and _should_use_fallback_quote(data, fallback):
-            preserved = {
-                key: value for key, value in data.items()
-                if key not in {
-                    'regularMarketPrice', 'close', 'price', 'regularMarketChangePercent',
-                    'changePercent', 'quoteLastUpdated', 'quoteIsStale', 'quoteProvider',
-                    'regularMarketTime', 'currency', 'quoteFetchedAt',
-                    'quoteTimestampUnavailable'
-                }
-            }
-            data = {**preserved, **fallback}
+        # The list endpoint belongs to BRAPI too, so it stays inside this
+        # BRAPI-only cycle and is used only when the ticker endpoint has no price.
+        has_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
+        if not has_price and ticker:
+            try:
+                list_url = 'https://brapi.dev/api/quote/list'
+                list_params = {'search': ticker, 'limit': 20, 'sortBy': 'name', 'sortOrder': 'asc'}
+                response = _brapi_get(list_url, params=list_params, headers=headers, timeout=8)
+                if response.status_code in (401, 403) and headers:
+                    response = _brapi_get(
+                        list_url, params=list_params, headers={'User-Agent': USER_AGENT},
+                        timeout=8, cache_ttl=6 * 3600, stale_ttl=7 * 86400
+                    )
+                response.raise_for_status()
+                stocks = response.json().get('stocks') or []
+                def matches_symbol(item):
+                    candidate = str(item.get('stock') or item.get('symbol') or '').upper()
+                    return candidate == ticker or candidate.removesuffix('.SA') == ticker
+                match = next((item for item in stocks if matches_symbol(item)), None)
+                if match:
+                    data = {**data, **match}
+                    if response.headers.get('X-LonelyWallet-Cache') == 'stale':
+                        data['quoteIsStale'] = True
+                    list_close = _first_positive_price(match.get('close'), match.get('price'))
+                    if list_close > 0 and _first_positive_price(match.get('regularMarketPrice')) <= 0:
+                        data['regularMarketPrice'] = list_close
+                        data['quoteProvider'] = 'brapi · último fechamento'
+                        data['quoteIsStale'] = True
+                        data['quoteLastUpdated'] = _quote_updated_at(match)
+            except Exception:
+                pass
+
+        if _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0:
+            data['quoteLastUpdated'] = _quote_updated_at(data)
+            data['quoteTimestampUnavailable'] = not bool(data['quoteLastUpdated'])
+            data['quoteFetchedAt'] = data.get('quoteFetchedAt') or datetime.now(TZ).isoformat(timespec='seconds')
+            if data.get('quoteTimestampUnavailable'):
+                data['quoteIsStale'] = True
+            _store_market_quote_candidate(ticker, 'brapi', data)
+    elif selected_provider in ('hgbrasil', 'yahoo'):
+        _fallback_market_quote(ticker, selected_provider=selected_provider)
+
+    # Compare the actual market timestamps from this and earlier provider turns.
+    cached_candidates = {
+        provider: _load_market_quote_candidate(ticker, provider)
+        for provider in providers
+    }
+    dated_candidates = [
+        candidate for candidate in cached_candidates.values()
+        if _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')) > 0
+        and _quote_timestamp_epoch(candidate) is not None
+    ]
+    if dated_candidates:
+        selected_candidate = max(dated_candidates, key=_quote_timestamp_epoch)
+    else:
+        available_candidates = [
+            cached_candidates.get(provider) or {}
+            for provider in (selected_provider, 'brapi', 'hgbrasil', 'yahoo')
+            if provider in providers
+        ]
+        selected_candidate = next((
+            candidate for candidate in available_candidates
+            if _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')) > 0
+        ), {})
+
+    # Preserve BRAPI fundamentals when another provider has the newest quote.
+    data = dict(cached_candidates.get('brapi') or {})
+    if selected_candidate:
+        data.update(selected_candidate)
+    if not _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')):
+        data = _load_last_valid_quote(ticker)
 
     has_valid_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
     if has_valid_price:
@@ -7641,8 +7700,6 @@ def cotacao(ticker, force_refresh=False):
                     data['quoteIsStale'] = True
             except (TypeError, ValueError, OverflowError):
                 pass
-        # No pregão, data sem horário verificável ou acima de dez minutos nunca
-        # recebe o selo de cotação atual. O preço segue visível como referência.
         if _b3_market_session_open() and not _quote_is_fresh_for_market(data):
             data['quoteIsStale'] = True
         data['quoteIsStale'] = bool(data.get('quoteIsStale'))
@@ -7652,6 +7709,7 @@ def cotacao(ticker, force_refresh=False):
     data = _enrich_quote_fundamentals(ticker, data)
     CACHE[ticker] = (now, data)
     return data
+
 
 
 def _investidor10_market_quote(ticker):
@@ -7725,26 +7783,52 @@ def _investidor10_market_quote(ticker):
         return {}
 
 
-def _fallback_quote_provider_for_ticker(ticker, now=None):
-    """Alternate timestamped secondary quote sources in five-minute slots."""
-    symbol = str(ticker or '').strip().upper()
-    providers = []
+def _quote_rotation_providers():
+    """Return timestamped quote sources that can participate in the live rotation."""
+    providers = ['brapi']
     try:
         if _get_api_token('hgbrasil'):
             providers.append('hgbrasil')
     except Exception:
         pass
     providers.append('yahoo')
-    if len(providers) == 1:
-        return providers[0]
+    return providers
 
+
+def _quote_rotation_interval_seconds(ticker=None, providers=None):
+    """Split the slowest provider cache window evenly across active quote sources."""
+    active = list(providers or _quote_rotation_providers())
+    if not active:
+        return 30 * 60
+    intervals = []
+    for provider in active:
+        if provider == 'brapi':
+            intervals.append(max(1, int(_brapi_portfolio_quote_cache_ttl(ticker))))
+        else:
+            intervals.append(max(1, int(_brapi_market_cache_ttl())))
+    shared_window = max(intervals or [30 * 60])
+    return max(60, int(math.ceil(shared_window / max(1, len(active)))))
+
+
+def _quote_rotation_source_for_index(index, providers=None):
+    active = list(providers or _quote_rotation_providers())
+    if not active:
+        return 'brapi'
     try:
-        epoch = float(time.time() if now is None else now)
+        normalized = max(0, int(index or 0))
     except (TypeError, ValueError, OverflowError):
-        epoch = time.time()
-    slot = int(epoch // max(1, FALLBACK_QUOTE_ROTATION_SECONDS))
-    ticker_offset = int(hashlib.sha256(symbol.encode('utf-8')).hexdigest()[:8], 16) if symbol else 0
-    return providers[(slot + ticker_offset) % len(providers)]
+        normalized = 0
+    return active[normalized % len(active)]
+
+
+def _quote_rotation_provider_for_ticker(ticker=None, provider_index=None):
+    """Read the persisted round-robin cursor so source order survives restarts."""
+    if provider_index is None:
+        state = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+        payload = state.get('payload') if isinstance(state, dict) else {}
+        payload = payload if isinstance(payload, dict) else {}
+        provider_index = payload.get('next_provider_index', 0)
+    return _quote_rotation_source_for_index(provider_index)
 
 
 def _market_quote_candidate_cache_key(ticker, provider):
@@ -7775,26 +7859,22 @@ def _store_market_quote_candidate(ticker, provider, candidate):
     )
 
 
-def _fallback_market_quote(ticker, current_quote=None):
-    """Fetch one secondary source per cycle and compare all persisted dated candidates."""
+def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
+    """Fetch exactly one selected secondary provider; never fan out across sources."""
     symbol = str(ticker or '').strip().upper()
     if not symbol:
         return {}
-
+    provider = str(selected_provider or _quote_rotation_provider_for_ticker(symbol)).strip().lower()
     headers = {'User-Agent': USER_AGENT}
-    hg_token = _get_api_token('hgbrasil')
-    active_providers = (['hgbrasil'] if hg_token else []) + ['yahoo']
-    selected_provider = _fallback_quote_provider_for_ticker(symbol)
-    if selected_provider not in active_providers:
-        selected_provider = active_providers[0]
 
-    # Only one time-stamped secondary provider is contacted in each rotation
-    # slot. Yahoo may need two symbol variants, but they are the same provider.
-    if selected_provider == 'hgbrasil' and hg_token:
+    if provider == 'hgbrasil':
+        token = _get_api_token('hgbrasil')
+        if not token:
+            return {}
         try:
             response = _provider_get(
                 'hgbrasil', 'https://api.hgbrasil.com/finance',
-                params={'key': hg_token, 'symbol': symbol}, headers=headers, timeout=10,
+                params={'key': token, 'symbol': symbol}, headers=headers, timeout=10,
                 cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
             )
             response.raise_for_status()
@@ -7812,6 +7892,7 @@ def _fallback_market_quote(ticker, current_quote=None):
                     'longName': item.get('name') or symbol,
                     'quoteProvider': 'HG Brasil',
                     'quoteLastUpdated': updated,
+                    'quoteTimestampUnavailable': not bool(updated),
                     'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
                     'quoteIsStale': not bool(updated) or response.headers.get('X-LonelyWallet-Cache') == 'stale',
                 }
@@ -7819,7 +7900,7 @@ def _fallback_market_quote(ticker, current_quote=None):
         except (requests.RequestException, ValueError, TypeError, AttributeError):
             pass
 
-    elif selected_provider == 'yahoo':
+    elif provider == 'yahoo':
         yahoo_candidates = []
         yahoo_symbols = [symbol] if '.' in symbol else [symbol + '.SA', symbol]
         for yahoo_symbol in yahoo_symbols:
@@ -7865,8 +7946,9 @@ def _fallback_market_quote(ticker, current_quote=None):
                     'regularMarketChangePercent': ((price / previous) - 1) * 100 if price > 0 and previous > 0 else None,
                     'longName': meta.get('longName') or meta.get('shortName') or symbol,
                     'quoteProvider': 'Yahoo Finance · último fechamento' if stale_close else 'Yahoo Finance',
-                    'quoteIsStale': stale_close or response.headers.get('X-LonelyWallet-Cache') == 'stale',
+                    'quoteIsStale': stale_close or response.headers.get('X-LonelyWallet-Cache') == 'stale' or not bool(updated_at),
                     'quoteLastUpdated': updated_at,
+                    'quoteTimestampUnavailable': not bool(updated_at),
                     'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
                     'currency': meta.get('currency') or 'BRL',
                 }
@@ -7879,39 +7961,9 @@ def _fallback_market_quote(ticker, current_quote=None):
             best_yahoo = max(dated_yahoo, key=_quote_timestamp_epoch) if dated_yahoo else yahoo_candidates[-1]
             _store_market_quote_candidate(symbol, 'yahoo', best_yahoo)
 
-    # Keep the best result found by earlier cycles. Otherwise alternating
-    # providers could temporarily replace a newer quote with an older one.
-    cached_candidates = {
-        provider: _load_market_quote_candidate(symbol, provider)
-        for provider in active_providers
-    }
-    dated_candidates = [
-        candidate for candidate in cached_candidates.values()
-        if _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')) > 0
-        and _quote_timestamp_epoch(candidate) is not None
-    ]
-    if dated_candidates:
-        return max(dated_candidates, key=_quote_timestamp_epoch)
-
-    current_price = _first_positive_price(
-        (current_quote or {}).get('regularMarketPrice'),
-        (current_quote or {}).get('close'),
-        (current_quote or {}).get('price')
-    ) if isinstance(current_quote, dict) else 0
-    if current_price > 0:
-        # An undated source cannot prove that it is newer than the primary quote.
-        return {}
-
-    # Investidor10 has no verifiable market timestamp, so it is deliberately
-    # reserved for cases where neither BRAPI nor a dated secondary source has a price.
-    for provider in ('yahoo', 'hgbrasil'):
-        candidate = cached_candidates.get(provider) or {}
-        if candidate:
-            return candidate
-    # _investidor10_market_quote already has a provider-response cache with
-    # the same plan-aware TTL; call it each time this last resort is needed.
-    investidor10_candidate = _investidor10_market_quote(symbol)
-    return investidor10_candidate or {}
+    # No other API is contacted here. The caller compares persisted source
+    # snapshots only after the selected provider's turn has finished.
+    return _load_market_quote_candidate(symbol, provider) if provider in ('hgbrasil', 'yahoo') else {}
 
 
 

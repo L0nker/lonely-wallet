@@ -911,7 +911,7 @@ class RegressionTests(unittest.TestCase):
             def json(self):
                 return payload
         with patch.object(wallet, '_get_api_token', return_value=None), patch.object(wallet.requests, 'get', return_value=FakeResponse()):
-            quote = wallet._fallback_market_quote('RBRR11')
+            quote = wallet._fallback_market_quote('RBRR11', selected_provider='yahoo')
         self.assertEqual(quote['regularMarketPrice'], 63.10)
         self.assertTrue(quote['quoteIsStale'])
         self.assertEqual(quote['quoteProvider'], 'Yahoo Finance · último fechamento')
