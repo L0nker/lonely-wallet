@@ -6754,6 +6754,14 @@ BACKGROUND_CACHE_REFRESH_LOCK = threading.Lock()
 BACKGROUND_CACHE_REFRESH_WALLET_CURSOR = 0
 BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS = 120
 BACKGROUND_CACHE_REFRESH_STARTED_AT = time.monotonic()
+# Cotações têm um agendador independente: sincronizações longas de Pluggy,
+# histórico ou proventos não podem atrasar o próximo turno do rodízio.
+PORTFOLIO_QUOTE_SCHEDULER_CHECK_SECONDS = 15
+PORTFOLIO_QUOTE_SCHEDULER_STOP = threading.Event()
+PORTFOLIO_QUOTE_SCHEDULER_THREAD = None
+PORTFOLIO_QUOTE_SCHEDULER_THREAD_LOCK = threading.Lock()
+PORTFOLIO_QUOTE_REFRESH_LOCK = threading.Lock()
+PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR = 0
 
 
 def _background_cache_refresh_tasks():
@@ -6977,6 +6985,114 @@ def _run_background_cache_refresh_task(task):
     raise ValueError('Tipo de atualização automática desconhecido: ' + str(task_type))
 
 
+def _background_portfolio_quotes_refresh_cycle():
+    """Refresh the full portfolio quote round independently of long-running workers.
+
+    Only one provider is used in each round and tickers are processed sequentially.
+    The shared EXTERNAL_HTTP_REQUEST_LOCK serializes each outbound request with
+    Pluggy and the other integrations, but their long-running jobs no longer
+    suppress the quote scheduler itself.
+    """
+    global PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR
+    if time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT < BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS:
+        return False
+    if not PORTFOLIO_QUOTE_REFRESH_LOCK.acquire(blocking=False):
+        return False
+
+    context_token = None
+    try:
+        wallet_contexts = _all_wallet_contexts()
+        if not wallet_contexts:
+            return False
+        wallet_index = PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR % len(wallet_contexts)
+        wallet_context = wallet_contexts[wallet_index]
+        PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR = (wallet_index + 1) % len(wallet_contexts)
+        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+
+        with app.app_context():
+            if not _b3_market_session_open():
+                return False
+            tasks = _background_cache_refresh_tasks()
+            quote_tickers = [
+                str(item[1] or '').strip().upper()
+                for item in tasks
+                if item[0] == 'portfolio-quote' and str(item[1] or '').strip()
+            ]
+            if not quote_tickers:
+                return False
+
+            quote_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+            last_quote_round = float(quote_round.get('updated_at') or 0)
+            providers = _quote_rotation_providers()
+            quote_round_interval = _quote_rotation_interval_seconds(providers=providers)
+            quote_round_due = bool(quote_tickers) and (
+                not last_quote_round or time.time() - last_quote_round >= quote_round_interval
+            )
+            if not quote_round_due:
+                return False
+
+            rotation_payload = quote_round.get('payload') if isinstance(quote_round, dict) else {}
+            rotation_payload = rotation_payload if isinstance(rotation_payload, dict) else {}
+            try:
+                provider_index = max(0, int(rotation_payload.get('next_provider_index') or 0))
+            except (TypeError, ValueError, OverflowError):
+                provider_index = 0
+            quote_source = _quote_rotation_source_for_index(provider_index, providers)
+            next_provider_index = (provider_index + 1) % max(1, len(providers))
+
+            task = ('portfolio-quotes-round', {
+                'tickers': quote_tickers,
+                'quote_source': quote_source,
+                'next_provider_index': next_provider_index,
+            })
+            result = _run_background_cache_refresh_task(task) or {}
+
+            # Keep generic queue progress and quote-round diagnostics in the
+            # same durable snapshot without overwriting its task cursor.
+            cached_state = _wallet_snapshot_get(BACKGROUND_CACHE_REFRESH_STATE_KEY) or {}
+            state_payload = cached_state.get('payload') if isinstance(cached_state, dict) else {}
+            state_payload = dict(state_payload) if isinstance(state_payload, dict) else {}
+            state_payload.update({
+                'last_quote_task': 'portfolio-quotes-round:' + quote_source,
+                'last_quote_status': 'success' if int(result.get('failed') or 0) == 0 else 'partial',
+                'last_quote_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
+                'last_quote_result': result,
+                'quote_rotation_interval_seconds': quote_round_interval,
+            })
+            _wallet_snapshot_store(
+                BACKGROUND_CACHE_REFRESH_STATE_KEY,
+                state_payload,
+                source='Agendador independente de cotações da carteira'
+            )
+            app.logger.info(
+                'Rodada automática de cotações concluída: fonte=%s, ativos=%s, atualizados=%s, falhas=%s, intervalo=%ss.',
+                quote_source,
+                len(quote_tickers),
+                int(result.get('records') or 0),
+                int(result.get('failed') or 0),
+                quote_round_interval
+            )
+            return True
+    except Exception:
+        app.logger.exception('Falha no agendador independente de cotações da carteira.')
+        return False
+    finally:
+        if context_token is not None:
+            ACTIVE_WALLET_CONTEXT.reset(context_token)
+        PORTFOLIO_QUOTE_REFRESH_LOCK.release()
+
+
+def _portfolio_quote_scheduler_loop():
+    """Check the quote rotation every 15 seconds, independently of Pluggy polling."""
+    while not PORTFOLIO_QUOTE_SCHEDULER_STOP.is_set():
+        try:
+            _background_portfolio_quotes_refresh_cycle()
+        except Exception:
+            app.logger.exception('Falha no loop independente de atualização das cotações.')
+        if PORTFOLIO_QUOTE_SCHEDULER_STOP.wait(PORTFOLIO_QUOTE_SCHEDULER_CHECK_SECONDS):
+            break
+
+
 def _background_cache_refresh_cycle():
     """Run one queued cache task for one wallet per scheduler cycle.
 
@@ -7016,50 +7132,23 @@ def _background_cache_refresh_cycle():
 
             quote_tasks = [item for item in tasks if item[0] == 'portfolio-quote']
             quote_tickers = [str(item[1]).strip().upper() for item in quote_tasks if item[1]]
-            quote_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
-            last_quote_round = float(quote_round.get('updated_at') or 0)
-            quote_round_interval = _quote_rotation_interval_seconds()
-            quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (
-                not last_quote_round or time.time() - last_quote_round >= quote_round_interval
-            )
-
-            # Portfolio quotes are treated as one logical dataset. Every ticker
-            # is queried sequentially, never in parallel, and only as often as
-            # the account plan and remaining monthly quota allow.
-            if quote_round_due:
-                rotation_payload = quote_round.get('payload') if isinstance(quote_round, dict) else {}
-                rotation_payload = rotation_payload if isinstance(rotation_payload, dict) else {}
-                providers = _quote_rotation_providers()
-                try:
-                    provider_index = max(0, int(rotation_payload.get('next_provider_index') or 0))
-                except (TypeError, ValueError, OverflowError):
-                    provider_index = 0
-                quote_source = _quote_rotation_source_for_index(provider_index, providers)
-                next_provider_index = (provider_index + 1) % max(1, len(providers))
-                task = ('portfolio-quotes-round', {
-                    'tickers': quote_tickers,
-                    'quote_source': quote_source,
-                    'next_provider_index': next_provider_index,
-                })
-                task_index = int(state_payload.get('next_task_index') or 0)
-                next_index = task_index
-                task_count = len(tasks)
-            else:
-                other_tasks = [
-                    item for item in tasks
-                    if item[0] not in ('portfolio-quote', 'dashboard')
-                ]
-                if not quote_tickers:
-                    other_tasks = [item for item in tasks if item[0] != 'portfolio-quote']
-                if not other_tasks:
-                    return False
-                try:
-                    task_index = int(state_payload.get('next_task_index') or 0) % len(other_tasks)
-                except (TypeError, ValueError):
-                    task_index = 0
-                task = other_tasks[task_index]
-                next_index = (task_index + 1) % len(other_tasks)
-                task_count = len(other_tasks)
+            # O agendador independente cuida das cotações. Esta fila fica
+            # responsável somente pelos demais conjuntos de dados.
+            other_tasks = [
+                item for item in tasks
+                if item[0] not in ('portfolio-quote', 'dashboard')
+            ]
+            if not quote_tickers:
+                other_tasks = [item for item in tasks if item[0] != 'portfolio-quote']
+            if not other_tasks:
+                return False
+            try:
+                task_index = int(state_payload.get('next_task_index') or 0) % len(other_tasks)
+            except (TypeError, ValueError):
+                task_index = 0
+            task = other_tasks[task_index]
+            next_index = (task_index + 1) % len(other_tasks)
+            task_count = len(other_tasks)
 
             if task[0] == 'dashboard' and DASHBOARD_FULL_REFRESH_LOCK.locked():
                 return False
@@ -7108,15 +7197,15 @@ def _background_cache_refresh_cycle():
 
 
 def _pluggy_local_scheduler_loop():
-    """Run once immediately and re-check due Items in the background every minute."""
+    """Poll Pluggy and process non-quote cache tasks in the background."""
     while not PLUGGY_SCHEDULER_STOP.is_set():
         pluggy_work_started = False
         try:
             pluggy_work_started = bool(_pluggy_local_poll_cycle())
         except Exception:
             app.logger.exception('Falha no agendador local da Pluggy.')
-        # Uma sincronização Pluggy pode conter várias páginas de API. Nesse
-        # minuto ela consome o ciclo inteiro; o cache externo cede a vez.
+        # A fila geral cede durante a sincronização Pluggy; as cotações têm
+        # um loop separado e continuam verificando seu próprio vencimento.
         if not pluggy_work_started:
             try:
                 _background_cache_refresh_cycle()
@@ -7127,18 +7216,27 @@ def _pluggy_local_scheduler_loop():
 
 
 def _start_pluggy_local_scheduler():
-    """Start one daemon poller in the supported single-worker Docker deployment."""
-    global PLUGGY_SCHEDULER_THREAD
+    """Start the Pluggy and independent quote pollers in the single-worker deployment."""
+    global PLUGGY_SCHEDULER_THREAD, PORTFOLIO_QUOTE_SCHEDULER_THREAD
     with PLUGGY_SCHEDULER_THREAD_LOCK:
-        if PLUGGY_SCHEDULER_THREAD is not None and PLUGGY_SCHEDULER_THREAD.is_alive():
-            return
-        PLUGGY_SCHEDULER_STOP.clear()
-        PLUGGY_SCHEDULER_THREAD = threading.Thread(
-            target=_pluggy_local_scheduler_loop,
-            name='pluggy-local-polling',
-            daemon=True
-        )
-        PLUGGY_SCHEDULER_THREAD.start()
+        if PLUGGY_SCHEDULER_THREAD is None or not PLUGGY_SCHEDULER_THREAD.is_alive():
+            PLUGGY_SCHEDULER_STOP.clear()
+            PLUGGY_SCHEDULER_THREAD = threading.Thread(
+                target=_pluggy_local_scheduler_loop,
+                name='pluggy-local-polling',
+                daemon=True
+            )
+            PLUGGY_SCHEDULER_THREAD.start()
+
+        with PORTFOLIO_QUOTE_SCHEDULER_THREAD_LOCK:
+            if PORTFOLIO_QUOTE_SCHEDULER_THREAD is None or not PORTFOLIO_QUOTE_SCHEDULER_THREAD.is_alive():
+                PORTFOLIO_QUOTE_SCHEDULER_STOP.clear()
+                PORTFOLIO_QUOTE_SCHEDULER_THREAD = threading.Thread(
+                    target=_portfolio_quote_scheduler_loop,
+                    name='portfolio-quote-refresh',
+                    daemon=True
+                )
+                PORTFOLIO_QUOTE_SCHEDULER_THREAD.start()
 
 
 
