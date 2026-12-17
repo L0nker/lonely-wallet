@@ -189,6 +189,71 @@ class TestPaidProventoDistributionDetails:
         assert result["valor_por_ativo"] is None
 
 
+    def test_investidor10_event_recovers_quantity_when_local_history_has_no_position(self):
+        self.add_forecast(quantity=0, total=0)
+        self.connection.execute(
+            "UPDATE proventos_api SET remarks=? WHERE event_key=?",
+            ("Fonte oficial do evento e do valor por ativo: Investidor10.", "forecast-1"),
+        )
+        self.connection.commit()
+        result = self.details(
+            "PETR4", "2026-12-10", "JCP",
+            {
+                "type": "INTEREST",
+                "description": "JCP",
+                "grossAmount": 8.60,
+                "amount": 8.60,
+                "netAmount": 7.31,
+            },
+            7.31,
+        )
+        assert result["data_com"] == "2026-12-01"
+        assert result["quantidade"] == 43.0
+        assert result["valor_por_ativo"] == 0.20
+        assert "reconciliada" in result["remarks"].lower()
+
+    def test_investidor10_unit_value_corrects_an_inaccurate_snapshot_quantity(self):
+        self.add_forecast(quantity=50, total=10.00)
+        self.connection.execute(
+            "UPDATE proventos_api SET remarks=? WHERE event_key=?",
+            ("Fonte oficial do evento e do valor por ativo: Investidor10.", "forecast-1"),
+        )
+        self.connection.commit()
+        result = self.details(
+            "PETR4", "2026-12-10", "JCP",
+            {
+                "type": "INTEREST",
+                "description": "JCP",
+                "grossAmount": 8.60,
+                "amount": 8.60,
+                "netAmount": 7.31,
+            },
+            7.31,
+        )
+        assert result["data_com"] == "2026-12-01"
+        assert result["quantidade"] == 43.0
+        assert result["valor_por_ativo"] == 0.20
+
+    def test_ambiguous_investidor10_events_do_not_guess_record_date_or_unit_value(self):
+        self.add_forecast(event_key="forecast-a", record_date="2026-12-01",
+                          quantity=0, total=0)
+        self.add_forecast(event_key="forecast-b", record_date="2026-12-02",
+                          rate=0.10, quantity=0, total=0)
+        self.connection.execute(
+            "UPDATE proventos_api SET remarks=?",
+            ("Fonte oficial do evento e do valor por ativo: Investidor10.",),
+        )
+        self.connection.commit()
+        result = self.details(
+            "PETR4", "2026-12-10", "JCP",
+            {"type": "INTEREST", "description": "JCP"},
+            8.60,
+        )
+        assert result["data_com"] is None
+        assert result["quantidade"] is None
+        assert result["valor_por_ativo"] is None
+
+
 def test_dashboard_received_rows_use_distribution_details_and_keep_paid_amount_source():
     received_start = MAIN.index("def _received_proventos_records(")
     received_end = MAIN.index("\n\ndef _confirmed_received_proventos(", received_start)
