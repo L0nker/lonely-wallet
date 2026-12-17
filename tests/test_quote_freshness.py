@@ -667,3 +667,34 @@ def test_quote_round_worker_accepts_bolsai_and_dadosb3_sources_in_rotation(monke
     ]
 
 
+
+
+
+def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
+    configured = ["brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"]
+    saved = {"payload": {"next_provider_index": 2}}
+    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: configured)
+    monkeypatch.setattr(wallet, "_wallet_snapshot_get",
+                        lambda key: saved if key == "portfolio-quote-round:v1" else None)
+
+    selected, next_index, providers = wallet._quote_source_for_page_reload()
+
+    assert providers == configured
+    assert selected == "yahoo"
+    assert next_index == 3
+
+    saved["payload"]["next_provider_index"] = 4
+    selected, next_index, _ = wallet._quote_source_for_page_reload()
+    assert selected == "dadosb3"
+    assert next_index == 0
+
+
+def test_portfolio_passes_the_page_reload_provider_to_each_sequential_quote(monkeypatch):
+    portfolio = MAIN[
+        MAIN.index("def carteira(use_cached_quotes=False, force_refresh_quotes=False"):
+        MAIN.index("def _patrimony_classification_cache_read(")
+    ]
+    assert "quote_source=None" in portfolio
+    assert "_cotacao_worker(ticker, True, quote_source=quote_source)" in portfolio
+    assert "if quote_source else _cotacao_worker(ticker, True)" in portfolio
+
