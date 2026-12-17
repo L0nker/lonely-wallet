@@ -11589,8 +11589,7 @@ def _is_pluggy_income_movement(movement_type, description='', raw_movement=None)
 
 
 def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_movement,
-                                      receipt_amount, transaction_quantity=0,
-                                      transaction_unit_value=0):
+                                      receipt_amount):
     """Recover record date and per-unit details only from matching source records.
 
     A confirmed Pluggy credit is reconciled with the corresponding announced
@@ -11735,14 +11734,8 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
     # Accept the pair only when quantity × unit value matches an amount explicitly
     # returned by the provider (gross or net), within the existing cent tolerance.
     try:
-        raw_quantity = abs(float(
-            transaction_quantity if transaction_quantity is not None
-            else movement.get('quantity') or 0
-        ))
-        raw_unit_value = abs(float(
-            transaction_unit_value if transaction_unit_value is not None
-            else movement.get('value') or 0
-        ))
+        raw_quantity = abs(float(movement.get('quantity') or 0))
+        raw_unit_value = abs(float(movement.get('value') or 0))
     except (TypeError, ValueError):
         raw_quantity = raw_unit_value = 0.0
     if (
@@ -11802,8 +11795,6 @@ def _received_proventos_records(active_tickers=None):
                     COALESCE(tx.movement_type,'') AS movement_type,
                     COALESCE(tx.description,'') AS movement_description,
                     COALESCE(tx.amount,0) AS transaction_amount,
-                    COALESCE(tx.quantity,0) AS transaction_quantity,
-                    COALESCE(tx.unit_value,0) AS transaction_unit_value,
                     COALESCE(tx.raw_json,'{}') AS movement_raw
              FROM pluggy_imported_events pe
              JOIN proventos p ON p.id=pe.target_id
@@ -11878,9 +11869,7 @@ def _received_proventos_records(active_tickers=None):
                 # classified as dividend for display; never assume JCP.
                 event_type = 'DIVIDENDO'
         distribution = _pluggy_received_provento_details(
-            ticker, payment_date[:10], event_type, row.get('movement_raw'),
-            amount, transaction_quantity=row.get('transaction_quantity'),
-            transaction_unit_value=row.get('transaction_unit_value')
+            ticker, payment_date[:10], event_type, row.get('movement_raw'), amount
         )
         records.append({
             'ticker': ticker, 'tipo': 'Provento', 'tipo_ativo': typesafe_asset_type(ticker),
