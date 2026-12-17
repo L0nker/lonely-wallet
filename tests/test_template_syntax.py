@@ -26,14 +26,14 @@ def test_summary_no_longer_exposes_a_manual_update_control():
     assert 'onclick="refresh()"' not in summary
 
 
-def test_automatic_summary_cache_polling_is_registered_after_initial_load():
+def test_summary_refresh_is_triggered_once_by_page_load_and_has_no_periodic_poller():
     source = (TEMPLATES / "index.html").read_text(encoding="utf-8")
-    assert "function startDashboardSnapshotPolling()" in source
-    assert "dashboardQuoteTimestampSignature" in source
-    assert "data-quote-ticker=" in source
-    assert "setInterval(pollDashboardSnapshotCache,15*1000)" in source
-    initializer = source[source.index("async function startWalletInitialization()"):source.index("startWalletInitialization();")]
-    assert "api('/api/dashboard'" in initializer
-    assert "cached.cache_info?.cached" in initializer
-    assert "if(!loadedPersistedSnapshot)await refresh();" in initializer
-    assert "startDashboardSnapshotPolling();" in initializer
+    assert "pollDashboardSnapshotCache" not in source
+    assert "startDashboardSnapshotPolling" not in source
+    assert "dashboardSnapshotPollTimer" not in source
+    initializer = source[
+        source.index("async function startWalletInitialization()"):
+        source.index("startWalletInitialization();")
+    ]
+    assert "await detectDashboardBoot();" in initializer
+    assert "await refresh();" in initializer
