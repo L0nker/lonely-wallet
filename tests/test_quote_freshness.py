@@ -137,9 +137,10 @@ def test_investidor10_has_no_verifiable_timestamp_and_is_excluded_from_live_rota
 
 def test_portfolio_exposes_api_fetch_time_and_tooltip_prioritizes_it_over_trade_time():
     assert "'cotacao_ultima_consulta':quote.get('quoteFetchedAt')" in MAIN
-    assert "'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao')" in MAIN
-    assert "const timestamp=fetchedAt||value" in HTML
-    assert "return `Atualizado: ${dateText} às ${timeText}`" in HTML
+    assert "'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source" in MAIN
+    assert "function quoteUpdatedHint(apiName,fetchedAt)" in HTML
+    assert "quoteUpdatedHint(i.cotacao_api_consultada||i.cotacao_origem,i.cotacao_ultima_consulta)" in HTML
+    assert "return `${provider}\\n${dateText} às ${timeText}`" in HTML
     assert "Horário da cotação não informado pela fonte" not in HTML
     assert "Último pregão informado pela fonte" not in HTML
     assert "Horário da cotação informado pela fonte" not in HTML
