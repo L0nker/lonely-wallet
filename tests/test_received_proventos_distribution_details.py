@@ -211,6 +211,7 @@ class TestPaidProventoDistributionDetails:
         assert result["quantidade"] == 43.0
         assert result["valor_por_ativo"] == 0.20
         assert "reconciliada" in result["remarks"].lower()
+        assert "quantidade pendente" not in result["remarks"].lower()
 
     def test_investidor10_unit_value_corrects_an_inaccurate_snapshot_quantity(self):
         self.add_forecast(quantity=50, total=10.00)
