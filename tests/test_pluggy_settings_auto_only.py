@@ -74,7 +74,7 @@ def test_pluggy_imported_data_cleanup_only_targets_removed_connections():
     cleaner = HTML[start:end]
     assert "window.pluggyConnectionsPendingClear||[]" in cleaner
     assert "const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId)" in cleaner
-    assert "Não há conexões desativadas com dados pendentes de limpeza." in cleaner
+    assert "Não há conexões desativadas ou removidas com dados pendentes de limpeza." in cleaner
     assert "Os registros removidos e as credenciais serão preservados." in cleaner
 
 def test_removed_pluggy_connections_are_offered_for_cleanup_only_while_data_remains():
@@ -103,7 +103,7 @@ def test_removed_pluggy_connections_are_offered_for_cleanup_only_while_data_rema
     cleaner_end = HTML.index("\nasync function togglePluggyItem(itemId,enable){", cleaner_start)
     cleaner = HTML[cleaner_start:cleaner_end]
     assert "window.pluggyConnectionsPendingClear||[]" in cleaner
-    assert "Não há conexões desativadas com dados pendentes de limpeza." in cleaner
+    assert "Não há conexões desativadas ou removidas com dados pendentes de limpeza." in cleaner
 def test_adding_pluggy_item_queues_an_immediate_background_sync():
     helper_start = MAIN.index("def _start_pluggy_item_sync_after_add(")
     helper_end = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])", helper_start)
