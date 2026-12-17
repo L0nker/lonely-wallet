@@ -6,6 +6,7 @@ from datetime import date, datetime, time as clock_time, timezone
 from math import isfinite
 from pathlib import Path
 import os
+import json
 import sqlite3
 import threading
 import time
@@ -165,8 +166,9 @@ def yfinance_batch_candidates(
         except Exception:
             continue
         for stamp, value in reversed(observations):
+            ticker_currency = currency.get(ticker, "BRL") if isinstance(currency, Mapping) else currency
             candidate = make_quote_candidate(
-                ticker, value, currency, source, stamp, fetched, now=now
+                ticker, value, ticker_currency, source, stamp, fetched, now=now
             )
             if candidate:
                 results[str(ticker).upper()] = candidate
@@ -194,48 +196,136 @@ def coingecko_batch_candidates(
     return results
 
 
+def ensure_quotes_schema(connection: sqlite3.Connection) -> None:
+    """Create the canonical quote table without replacing existing portfolio caches."""
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS quotes(
+             ticker TEXT PRIMARY KEY,
+             price REAL NOT NULL,
+             currency TEXT NOT NULL DEFAULT 'BRL',
+             source TEXT NOT NULL DEFAULT '',
+             quoted_at TEXT NOT NULL,
+             fetched_at TEXT NOT NULL,
+             status TEXT NOT NULL DEFAULT 'fresh'
+               CHECK(status IN ('fresh','closing','stale')),
+             change_percent REAL,
+             payload_json TEXT NOT NULL DEFAULT '{}'
+           )"""
+    )
+    connection.execute(
+        "CREATE INDEX IF NOT EXISTS idx_quotes_quoted_at ON quotes(quoted_at DESC)"
+    )
+    connection.commit()
+
+
+def load_quote(connection: sqlite3.Connection, ticker: str) -> dict[str, Any]:
+    """Load the last valid canonical quote, preserving the frontend's legacy fields."""
+    symbol = str(ticker or "").strip().upper()
+    if not symbol:
+        return {}
+    connection.row_factory = sqlite3.Row
+    row = connection.execute(
+        "SELECT ticker,price,currency,source,quoted_at,fetched_at,status,change_percent,payload_json "
+        "FROM quotes WHERE ticker=?",
+        (symbol,),
+    ).fetchone()
+    if not row:
+        return {}
+    try:
+        payload = json.loads(row["payload_json"] or "{}")
+    except (TypeError, ValueError):
+        payload = {}
+    if not isinstance(payload, dict):
+        payload = {}
+    payload.update({
+        "regularMarketPrice": float(row["price"]),
+        "currency": str(row["currency"] or "BRL"),
+        "quoteProvider": str(row["source"] or "Provedor de cotação"),
+        "quoteLastUpdated": str(row["quoted_at"]),
+        "quoteTimestampUnavailable": False,
+        "quoteFetchedAt": str(row["fetched_at"]),
+        "quoteIsStale": str(row["status"]) == "stale",
+    })
+    if row["change_percent"] is not None:
+        payload["regularMarketChangePercent"] = float(row["change_percent"])
+    return payload
+
+
 def upsert_quote(connection: sqlite3.Connection, candidate: QuoteCandidate | Mapping[str, Any]) -> bool:
+    """Store a newer, valid market quote and its compatible frontend payload."""
     record = candidate.as_dict() if isinstance(candidate, QuoteCandidate) else dict(candidate)
     symbol = str(record.get("ticker") or "").strip().upper()
-    price = positive_price(record.get("price"))
-    quoted_at = iso_market_datetime(record.get("quoted_at"))
-    fetched_at = iso_market_datetime(record.get("fetched_at"))
+    price = positive_price(record.get("price") or record.get("regularMarketPrice"))
+    quoted_at = iso_market_datetime(record.get("quoted_at") or record.get("quoteLastUpdated"))
+    fetched_at = iso_market_datetime(record.get("fetched_at") or record.get("quoteFetchedAt"))
     if not symbol or price is None or not quoted_at or not fetched_at:
         return False
+
     currency = str(record.get("currency") or "BRL").upper()
-    source = str(record.get("source") or "")
-    status = record.get("status") if record.get("status") in ("fresh", "closing", "stale") else "fresh"
-    change = record.get("change_percent")
+    source = str(record.get("source") or record.get("quoteProvider") or "")
+    status = record.get("status")
+    if status not in ("fresh", "closing", "stale"):
+        status = "stale" if record.get("quoteIsStale") else "fresh"
+    change = record.get("change_percent", record.get("regularMarketChangePercent"))
     try:
         change = float(change) if change not in (None, "") else None
         if change is not None and not isfinite(change):
             change = None
     except (TypeError, ValueError, OverflowError):
         change = None
+
+    supplied_payload = record.get("payload")
+    if isinstance(supplied_payload, Mapping):
+        payload = dict(supplied_payload)
+    else:
+        excluded = {
+            "ticker", "price", "currency", "source", "quoted_at", "fetched_at",
+            "status", "change_percent", "payload",
+        }
+        payload = {key: value for key, value in record.items() if key not in excluded}
+    payload.update({
+        "regularMarketPrice": price,
+        "currency": currency,
+        "quoteProvider": source,
+        "quoteLastUpdated": quoted_at,
+        "quoteTimestampUnavailable": False,
+        "quoteFetchedAt": fetched_at,
+        "quoteIsStale": status == "stale",
+    })
+    if change is not None:
+        payload["regularMarketChangePercent"] = change
+    encoded = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+
     try:
         connection.execute("BEGIN IMMEDIATE")
         current = connection.execute(
-            "SELECT quoted_at FROM quotes WHERE ticker=?", (symbol,)
+            "SELECT quoted_at FROM quotes WHERE ticker=?",
+            (symbol,),
         ).fetchone()
         current_at = iso_market_datetime(current[0]) if current and current[0] else None
         if current_at and current_at >= quoted_at:
             connection.rollback()
             return False
         connection.execute(
-            """INSERT INTO quotes(ticker,price,currency,source,quoted_at,fetched_at,status,change_percent)
-               VALUES(?,?,?,?,?,?,?,?)
+            """INSERT INTO quotes(
+                 ticker,price,currency,source,quoted_at,fetched_at,status,change_percent,payload_json
+               ) VALUES(?,?,?,?,?,?,?,?,?)
                ON CONFLICT(ticker) DO UPDATE SET
-                 price=excluded.price,currency=excluded.currency,source=excluded.source,
-                 quoted_at=excluded.quoted_at,fetched_at=excluded.fetched_at,
-                 status=excluded.status,change_percent=excluded.change_percent""",
-            (symbol, price, currency, source, quoted_at, fetched_at, status, change),
+                 price=excluded.price,
+                 currency=excluded.currency,
+                 source=excluded.source,
+                 quoted_at=excluded.quoted_at,
+                 fetched_at=excluded.fetched_at,
+                 status=excluded.status,
+                 change_percent=excluded.change_percent,
+                 payload_json=excluded.payload_json""",
+            (symbol, price, currency, source, quoted_at, fetched_at, status, change, encoded),
         )
         connection.commit()
         return True
     except Exception:
         connection.rollback()
         raise
-
 
 def mark_quotes_stale(connection: sqlite3.Connection, tickers: Iterable[str]) -> int:
     symbols = sorted({str(t).strip().upper() for t in tickers if str(t).strip()})
@@ -312,8 +402,9 @@ class SQLiteLease:
         self.owner = owner or f"pid-{os.getpid()}-{id(self)}"
 
     def _connect(self):
-        connection = sqlite3.connect(self.database_path, timeout=5)
-        connection.execute("PRAGMA busy_timeout=5000")
+        connection = sqlite3.connect(self.database_path, timeout=15)
+        connection.execute("PRAGMA busy_timeout=15000")
+        connection.execute("PRAGMA journal_mode=WAL")
         return connection
 
     def acquire(self, now: float | None = None) -> bool:
