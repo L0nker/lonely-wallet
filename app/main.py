@@ -7876,19 +7876,18 @@ def _store_canonical_quote(ticker, quote):
         'change_percent': quote.get('regularMarketChangePercent'),
         'payload': dict(quote),
     }
+    connection = None
     try:
-        if has_app_context():
-            return upsert_quote(db(), candidate)
+        # Dedicated short-lived connection avoids inheriting a request's open transaction.
         connection = sqlite3.connect(active_db_path(), timeout=15)
-        try:
-            connection.execute('PRAGMA busy_timeout=15000')
-            connection.execute('PRAGMA journal_mode=WAL')
-            return upsert_quote(connection, candidate)
-        finally:
-            connection.close()
+        connection.execute('PRAGMA busy_timeout=15000')
+        return upsert_quote(connection, candidate)
     except (sqlite3.Error, TypeError, ValueError, OSError) as exc:
         app.logger.warning('Não foi possível gravar a cotação canônica de %s: %s', symbol, safe_error_text(exc, 140))
         return False
+    finally:
+        if connection is not None:
+            connection.close()
 
 
 def _save_last_valid_quote(ticker, quote):
