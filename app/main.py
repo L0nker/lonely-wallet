@@ -8219,22 +8219,34 @@ def _quote_rotation_max_wait_seconds(providers=None):
 
 
 def _quote_rotation_provider_cache_ttl():
-    """Read the last verified BRAPI plan without making a network request."""
+    """Estimate the effective BRAPI quote wait from persisted quota data, without HTTP."""
     if not _b3_market_session_open():
         return 12 * 60 * 60
     token = _brapi_token()
     if not token:
         return BRAPI_PLAN_MARKET_DELAYS['free']
-    cached = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or {}
-    payload = cached.get('payload') if isinstance(cached, dict) else {}
-    payload = payload if isinstance(payload, dict) else {}
-    fingerprint = hashlib.sha256(token.encode('utf-8')).hexdigest()[:20]
-    if payload.get('token_fingerprint') != fingerprint:
-        return BRAPI_PLAN_MARKET_DELAYS['free']
-    usage = payload.get('usage') if isinstance(payload.get('usage'), dict) else {}
-    plan = str(usage.get('planName') or 'free').strip().lower()
-    return BRAPI_PLAN_MARKET_DELAYS.get(plan, BRAPI_PLAN_MARKET_DELAYS['free'])
 
+    try:
+        cached = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or {}
+        payload = cached.get('payload') if isinstance(cached, dict) else {}
+        payload = payload if isinstance(payload, dict) else {}
+        fingerprint = hashlib.sha256(token.encode('utf-8')).hexdigest()[:20]
+        if payload.get('token_fingerprint') != fingerprint:
+            return BRAPI_PLAN_MARKET_DELAYS['free']
+
+        usage = payload.get('usage') if isinstance(payload.get('usage'), dict) else {}
+        usage = _brapi_usage_adjust_local_requests(
+            usage, float(cached.get('updated_at') or 0)
+        )
+        return _brapi_quote_cache_ttl_for_usage(
+            usage,
+            asset_count=_brapi_market_asset_count(),
+            token_configured=True,
+        )
+    except Exception:
+        # Scheduling must never trigger a usage API call or block quote rotation.
+        app.logger.exception('Não foi possível estimar a janela BRAPI a partir do cache SQLite; usando o intervalo do plano Free.')
+        return BRAPI_PLAN_MARKET_DELAYS['free']
 
 def _quote_rotation_interval_seconds(ticker=None, providers=None):
     """Use max(source wait) / number of enabled APIs participating in the quote."""
