@@ -612,7 +612,7 @@ def test_dadosb3_stock_daily_quote_reads_latest_valuation_close(monkeypatch):
     quote = wallet._fallback_daily_quote_candidate("PETR4", "dadosb3")
     assert calls[0][0] == "dadosb3"
     assert calls[0][1].endswith("/empresas/PETR4/veredito")
-    assert calls[0][2] == 12 * 60 * 60
+    assert calls[0][2] == 30 * 60
     assert calls[0][3]["X-API-Key"] == "dadosb3-token"
     assert quote["regularMarketPrice"] == 38.21
     assert quote["quoteLastUpdated"] == "2026-12-16T17:55:00-03:00"
