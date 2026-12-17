@@ -8097,23 +8097,17 @@ def _fallback_daily_quote_candidate(ticker, provider):
     base_cache_ttl = 12 * 60 * 60
     try:
         if provider == 'bolsai':
-            if asset_type == 'fii':
-                url = f'https://api.usebolsai.com/api/v1/fiis/{requests.utils.quote(symbol, safe="")}'
-            else:
-                # The /stocks quote endpoint covers B3 stocks, ETFs and BDR tickers.
-                url = f'https://api.usebolsai.com/api/v1/stocks/{requests.utils.quote(symbol, safe="")}/quote'
+            # A rota unificada /stocks/{ticker}/quote também lista FIIs (BDI 12),
+            # ETFs (BDI 14) e BDRs (BDI 34/35), retornando trade_date do preço.
+            url = f'https://api.usebolsai.com/api/v1/stocks/{requests.utils.quote(symbol, safe="")}/quote'
             response = _provider_get(
                 'bolsai', url, headers=headers, timeout=12,
                 cache_ttl=base_cache_ttl, stale_ttl=7 * 86400
             )
             response.raise_for_status()
             payload = response.json() if isinstance(response.json(), dict) else {}
-            if asset_type == 'fii':
-                price = _first_positive_price(payload.get('close_price'), payload.get('close'), payload.get('price'))
-                trade_date = payload.get('reference_date') or payload.get('trade_date') or payload.get('date')
-            else:
-                price = _first_positive_price(payload.get('close'), payload.get('close_price'), payload.get('price'))
-                trade_date = payload.get('trade_date') or payload.get('reference_date') or payload.get('date')
+            price = _first_positive_price(payload.get('close'), payload.get('close_price'), payload.get('price'))
+            trade_date = payload.get('trade_date') or payload.get('date')
             provider_name = 'Bolsai · fechamento diário'
         elif provider == 'dadosb3':
             if asset_type == 'fii':
