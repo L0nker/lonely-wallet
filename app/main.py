@@ -11985,6 +11985,11 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
         unit_value = fallback_amount / quantity
         remarks = (remarks + ' Valor por ativo calculado pelo crédito efetivamente recebido dividido pela quantidade.').strip()
 
+    if quantity is not None and math.isfinite(quantity) and quantity > 0:
+        remarks = remarks.replace(
+            'Quantidade pendente de reconciliação com o recebimento confirmado da Pluggy.',
+            ''
+        ).strip()
     if estimated_record_date and record_date:
         remarks = (remarks + ' Data-com estimada pela última sessão B3 anterior ao ex-date informado pela Pluggy.').strip()
 
