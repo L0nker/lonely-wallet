@@ -352,6 +352,7 @@ def _migrate_legacy_pluggy_market_valuations(payload):
                 'cotacao_origem': quote.get('quoteProvider') or 'Última cotação válida (cache persistente)',
                 'cotacao_ultima_atualizacao': quote.get('quoteLastUpdated'),
                 'cotacao_ultima_consulta': quote.get('quoteFetchedAt'),
+                'cotacao_api_consultada': quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or 'API',
                 'cotacao_horario_nao_informado': 'sim' if quote.get('quoteTimestampUnavailable') else 'nao',
                 'variacao_valor': round(variation_value, 2),
                 'variacao_pct': variation_pct,
@@ -1228,7 +1229,7 @@ def _wallet_snapshot_store(cache_key, payload, source=''):
                     for field in (
                         'preco_atual', 'valor_atual', 'lucro', 'lucro_pct',
                         'variacao_valor', 'variacao_pct', 'cotacao_ultima_atualizacao',
-                        'cotacao_ultima_consulta', 'cotacao_referencia_disponivel',
+                        'cotacao_ultima_consulta', 'cotacao_api_consultada', 'cotacao_referencia_disponivel',
                         'cotacao_disponivel', 'cotacao_desatualizada',
                         'rentabilidade_parcial', 'valor_atual_origem', 'cotacao_origem',
                     ):
@@ -7380,23 +7381,39 @@ def _quote_timestamp(value):
         return None
 
 
-def _latest_quote_fetch_at(candidates):
-    """Return the latest successful API fetch across persisted provider candidates.
-
-    The displayed price is still selected by the newest verifiable market
-    timestamp. The tooltip, however, must show the most recent successful
-    consultation, even when that provider's market timestamp is not newer.
-    Failed requests keep the previous candidate and therefore do not advance
-    this timestamp.
-    """
-    fetched_at = []
-    for candidate in (candidates or {}).values():
+def _latest_quote_fetch_info(candidates):
+    """Return API name and timestamp from the same latest successful cache record."""
+    provider_names = {
+        'brapi': 'BRAPI',
+        'hgbrasil': 'HG Brasil',
+        'yahoo': 'Yahoo Finance',
+    }
+    fetched = []
+    for provider, candidate in (candidates or {}).items():
         if not isinstance(candidate, dict):
             continue
         normalized = _quote_timestamp(candidate.get('quoteFetchedAt'))
         if normalized:
-            fetched_at.append(normalized)
-    return max(fetched_at) if fetched_at else None
+            provider_id = str(provider or '').strip().lower()
+            fetched.append((
+                normalized,
+                provider_id,
+                provider_names.get(provider_id, str(provider or 'API').strip() or 'API'),
+            ))
+    if not fetched:
+        return None
+    fetched_at, provider_id, provider_name = max(fetched, key=lambda item: item[0])
+    return {
+        'provider_id': provider_id,
+        'provider_name': provider_name,
+        'fetched_at': fetched_at,
+    }
+
+
+def _latest_quote_fetch_at(candidates):
+    """Compatibility helper returning only the time of the latest cache response."""
+    info = _latest_quote_fetch_info(candidates)
+    return info.get('fetched_at') if info else None
 
 
 def _quote_updated_at(quote):
@@ -7588,6 +7605,7 @@ def _save_last_valid_quote(ticker, quote):
             'quoteLastUpdated': _quote_updated_at(quote),
             'quoteTimestampUnavailable': not bool(_quote_updated_at(quote)),
             'quoteFetchedAt': quote.get('quoteFetchedAt') or datetime.now(TZ).isoformat(timespec='seconds'),
+            'quoteFetchedProvider': quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or 'API',
             'longName': quote.get('longName') or quote.get('shortName') or str(ticker).upper(),
         }
         symbol = str(ticker).upper()
@@ -7728,9 +7746,11 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
     # O preço continua vindo do candidato com o timestamp de mercado mais novo.
     # O tooltip usa a consulta bem-sucedida mais recente entre todas as fontes,
     # inclusive quando uma fonte consultada agora não supera o preço escolhido.
-    latest_fetch_at = _latest_quote_fetch_at(cached_candidates)
-    if latest_fetch_at:
-        data['quoteFetchedAt'] = latest_fetch_at
+    latest_fetch_info = _latest_quote_fetch_info(cached_candidates)
+    if latest_fetch_info:
+        # Nome da API e horário pertencem ao mesmo registro de resposta em cache.
+        data['quoteFetchedAt'] = latest_fetch_info['fetched_at']
+        data['quoteFetchedProvider'] = latest_fetch_info['provider_name']
 
     has_valid_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
     if has_valid_price:
@@ -10675,7 +10695,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             display_price = valuation_price
         else:
             display_price = None
-        itens.append({'ticker':ticker,'nome':default_name,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
+        itens.append({'ticker':ticker,'nome':default_name,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source,'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
     allocation={}
     for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
     payload = {
