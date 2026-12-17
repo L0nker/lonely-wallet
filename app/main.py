@@ -7025,7 +7025,7 @@ def _background_portfolio_quotes_refresh_cycle():
             last_quote_round = float(quote_round.get('updated_at') or 0)
             providers = _quote_rotation_providers()
             quote_round_interval = _quote_rotation_interval_seconds(providers=providers)
-            quote_round_due = bool(quote_tickers) and (
+            quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (
                 not last_quote_round or time.time() - last_quote_round >= quote_round_interval
             )
             if not quote_round_due:
