@@ -5863,6 +5863,99 @@ def _start_pluggy_item_sync_after_add(item_id):
     return True
 
 
+def _pluggy_item_imported_data_count(item_id, connection=None):
+    """Count durable import records that must be cleared before an Item can be re-added."""
+    con = connection or db()
+    symbol = str(item_id or '').strip()
+    if not symbol:
+        return 0
+
+    count = 0
+    for table in (
+        'pluggy_investments',
+        'pluggy_investment_transactions',
+        'pluggy_position_snapshots',
+        'pluggy_transactions',
+        'pluggy_accounts',
+    ):
+        count += int(con.execute(
+            f'SELECT COUNT(*) FROM {table} WHERE item_id=?', (symbol,)
+        ).fetchone()[0] or 0)
+
+    investment_ids = [
+        str(row[0]) for row in con.execute(
+            'SELECT investment_id FROM pluggy_investments WHERE item_id=?',
+            (symbol,)
+        ).fetchall() if row[0]
+    ]
+    external_ids = [
+        str(row[0]) for row in con.execute(
+            'SELECT transaction_id FROM pluggy_investment_transactions WHERE item_id=?',
+            (symbol,)
+        ).fetchall() if row[0]
+    ]
+    for offset in range(0, len(external_ids), 400):
+        chunk = external_ids[offset:offset + 400]
+        marks = ','.join('?' for _ in chunk)
+        count += int(con.execute(
+            f'SELECT COUNT(*) FROM pluggy_imported_events WHERE external_id IN ({marks})',
+            chunk
+        ).fetchone()[0] or 0)
+
+    # Pluggy-generated operations and position baselines are also imported data.
+    # Keep manual/B3 operations that were merely reconciled with Pluggy untouched.
+    operation_rows = con.execute(
+        'SELECT detalhes FROM operacoes WHERE detalhes LIKE ? OR detalhes LIKE ?',
+        ('%' + symbol + '%', '%PluggySnapshot:' + symbol + '%')
+    ).fetchall()
+    for row in operation_rows:
+        try:
+            details = json.loads(row['detalhes'] or '{}')
+        except (TypeError, ValueError, KeyError):
+            details = {}
+        if not isinstance(details, dict):
+            continue
+        if (
+            (details.get('origem') == 'Pluggy' and str(details.get('item_id') or '') == symbol)
+            or details.get('pluggy_snapshot') == 'PluggySnapshot:' + symbol
+        ):
+            count += 1
+
+    cache_keys = [
+        'pluggy:item:' + symbol,
+        'pluggy:investments:' + symbol,
+    ]
+    cache_keys.extend(
+        'pluggy:investment-transactions:' + investment_id
+        for investment_id in investment_ids
+    )
+    if cache_keys:
+        marks = ','.join('?' for _ in cache_keys)
+        count += int(con.execute(
+            f'SELECT COUNT(*) FROM wallet_snapshot_cache WHERE cache_key IN ({marks})',
+            cache_keys
+        ).fetchone()[0] or 0)
+    return count
+
+
+def _pluggy_item_registration_error(item_id, connection=None):
+    """Return a conflict message when an Item is active or still owns imported data."""
+    con = connection or db()
+    existing = con.execute(
+        'SELECT active FROM pluggy_items WHERE item_id=?', (str(item_id),)
+    ).fetchone()
+    if not existing:
+        return ''
+    if int(existing['active'] or 0) == 1:
+        return 'Este itemId já está cadastrado nesta carteira. Não é necessário adicioná-lo novamente.'
+    if _pluggy_item_imported_data_count(item_id, con) > 0:
+        return (
+            'Este itemId já foi cadastrado e ainda possui dados de importações salvos. '
+            'Remova a conexão, exclua os dados importados e só então cadastre novamente.'
+        )
+    return ''
+
+
 @app.route('/api/pluggy/items', methods=['POST'])
 def pluggy_add_item():
     payload = request.get_json(silent=True) or {}
@@ -5870,6 +5963,9 @@ def pluggy_add_item():
     label = str(payload.get('label') or '').strip()[:100]
     if not re.fullmatch(r'[0-9a-fA-F-]{20,50}', item_id):
         return json_error('Informe um itemId válido copiado do Dashboard da Pluggy.')
+    registration_error = _pluggy_item_registration_error(item_id)
+    if registration_error:
+        return json_error(registration_error, 409)
     _pluggy_set_connection_progress(item_id,3,'Validando itemId',reset=True)
     try:
         item = _pluggy_request('GET', '/items/' + item_id)
@@ -5879,23 +5975,35 @@ def pluggy_add_item():
         status = str(item.get('status') or 'UNKNOWN')
         consent_expires = str(item.get('consentExpiresAt') or '')
         now_text = datetime.now(TZ).isoformat(timespec='seconds')
-        existing_item = db().execute(
-            'SELECT active FROM pluggy_items WHERE item_id=?', (item_id,)
-        ).fetchone()
-        was_disconnected = bool(existing_item and int(existing_item['active'] or 0) == 0)
-        db().execute(
-            """INSERT INTO pluggy_items(item_id,label,connector_name,status,consent_expires_at,active,last_synced_at,created_at,updated_at)
-               VALUES(?,?,?,?,?,1,'',?,?)
-               ON CONFLICT(item_id) DO UPDATE SET label=excluded.label,
-               connector_name=excluded.connector_name,status=excluded.status,
-               consent_expires_at=excluded.consent_expires_at,
-               last_synced_at=CASE WHEN pluggy_items.active=0 THEN '' ELSE pluggy_items.last_synced_at END,
-               active=1,updated_at=excluded.updated_at""",
-            (item_id, label or connector_name, connector_name, status, consent_expires, now_text, now_text)
-        )
-        if was_disconnected:
-            db().execute('DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,))
-        db().commit()
+        con = db()
+        con.execute('BEGIN IMMEDIATE')
+        try:
+            # Re-check under a write lock: two simultaneous requests must not
+            # reactivate or register the same Item while imported data exists.
+            registration_error = _pluggy_item_registration_error(item_id, con)
+            if registration_error:
+                con.rollback()
+                return json_error(registration_error, 409)
+            existing_item = con.execute(
+                'SELECT active FROM pluggy_items WHERE item_id=?', (item_id,)
+            ).fetchone()
+            was_disconnected = bool(existing_item and int(existing_item['active'] or 0) == 0)
+            con.execute(
+                """INSERT INTO pluggy_items(item_id,label,connector_name,status,consent_expires_at,active,last_synced_at,created_at,updated_at)
+                   VALUES(?,?,?,?,?,1,'',?,?)
+                   ON CONFLICT(item_id) DO UPDATE SET label=excluded.label,
+                   connector_name=excluded.connector_name,status=excluded.status,
+                   consent_expires_at=excluded.consent_expires_at,
+                   last_synced_at=CASE WHEN pluggy_items.active=0 THEN '' ELSE pluggy_items.last_synced_at END,
+                   active=1,updated_at=excluded.updated_at""",
+                (item_id, label or connector_name, connector_name, status, consent_expires, now_text, now_text)
+            )
+            if was_disconnected:
+                con.execute('DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,))
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
         _pluggy_set_connection_progress(item_id,10,'Conexão cadastrada')
         try:
             sync_started = _start_pluggy_item_sync_after_add(item_id)
