@@ -492,3 +492,33 @@ def test_quote_flow_uses_latest_successful_fetch_without_changing_market_timesta
     assert "selected_candidate = max(dated_candidates, key=_quote_timestamp_epoch)" in quote_flow
     assert "latest_fetch_at = _latest_quote_fetch_at(cached_candidates)" in quote_flow
     assert "data['quoteFetchedAt'] = latest_fetch_at" in quote_flow
+
+
+
+def test_latest_quote_fetch_info_keeps_api_name_and_timestamp_from_same_cache_record():
+    candidates = {
+        "brapi": {
+            "regularMarketPrice": 10.0,
+            "quoteFetchedAt": "2026-12-17T12:11:00-03:00",
+        },
+        "yahoo": {
+            "regularMarketPrice": 9.9,
+            "quoteFetchedAt": "2026-12-17T12:25:00-03:00",
+        },
+        "hgbrasil": {
+            "regularMarketPrice": 10.1,
+            "quoteFetchedAt": "2026-12-17T12:20:00-03:00",
+        },
+    }
+
+    info = wallet._latest_quote_fetch_info(candidates)
+    assert info == {
+        "provider_id": "yahoo",
+        "provider_name": "Yahoo Finance",
+        "fetched_at": "2026-12-17T12:25:00-03:00",
+    }
+
+
+def test_portfolio_payload_exposes_api_name_for_quote_tooltip():
+    assert "'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source" in MAIN
+    assert "'cotacao_api_consultada': quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or 'API'" in MAIN
