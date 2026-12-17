@@ -27,8 +27,9 @@ def test_cached_snapshot_does_not_leave_a_permanent_cache_legend():
         "async function startWalletInitialization(){",
         "// Preferências locais: tema claro/escuro"
     )
-    assert "updated.textContent='';" in initializer
+    assert "await refresh();" in initializer
     assert "Cache local" not in initializer
+    assert "startDashboardSnapshotPolling" not in initializer
     assert "savedAt" not in initializer
     assert "atualização automática em segundo plano" not in initializer
 
