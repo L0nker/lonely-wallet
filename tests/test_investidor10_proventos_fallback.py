@@ -107,8 +107,8 @@ def test_investidor10_history_is_queried_only_for_paid_tickers_with_missing_deta
     assert "missing_distribution_tickers.add(ticker)" in sync
     assert "for ticker in sorted(missing_distribution_tickers)" in sync
     assert "_fetch_investidor10_provento_history(ticker, asset_kind)" in sync
-    assert "category_missing = receipt.get('tipo_evento') not in (" in sync
-    assert "'JCP', 'DIVIDENDO', 'RENDIMENTO'" in sync
+    assert "official_source_missing =" in sync
+    assert "receipt.get('fonte_detalhes')" in sync
     assert "categoria JCP/DIVIDENDO identificável" in sync
     assert "position_quantity_on_date_details(ticker, record_date)" in sync
 
