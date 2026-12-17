@@ -455,3 +455,40 @@ def test_rotation_plan_ttl_uses_persisted_usage_without_calling_brapi(monkeypatc
     assert wallet._quote_rotation_provider_cache_ttl() == 30 * 60
 
 
+
+
+
+def test_tooltip_fetch_time_uses_latest_successful_source_even_when_price_source_is_older():
+    candidates = {
+        "brapi": {
+            "regularMarketPrice": 10.0,
+            "quoteLastUpdated": "2026-12-17T12:10:00-03:00",
+            "quoteFetchedAt": "2026-12-17T12:11:00-03:00",
+        },
+        "yahoo": {
+            "regularMarketPrice": 9.9,
+            "quoteLastUpdated": "2026-12-17T12:09:00-03:00",
+            "quoteFetchedAt": "2026-12-17T12:25:00-03:00",
+        },
+        "hgbrasil": {
+            "regularMarketPrice": 10.1,
+            "quoteLastUpdated": "2026-12-17T12:08:00-03:00",
+            "quoteFetchedAt": "2026-12-17T12:20:00-03:00",
+        },
+    }
+
+    assert wallet._latest_quote_fetch_at(candidates) == "2026-12-17T12:25:00-03:00"
+    assert wallet._latest_quote_fetch_at({
+        "brapi": candidates["brapi"],
+        "yahoo": {"regularMarketPrice": 9.9, "quoteFetchedAt": None},
+    }) == "2026-12-17T12:11:00-03:00"
+
+
+def test_quote_flow_uses_latest_successful_fetch_without_changing_market_timestamp_selection():
+    quote_flow = MAIN[
+        MAIN.index("def cotacao(ticker, force_refresh=False, quote_source=None):"):
+        MAIN.index("def _investidor10_market_quote(ticker):")
+    ]
+    assert "selected_candidate = max(dated_candidates, key=_quote_timestamp_epoch)" in quote_flow
+    assert "latest_fetch_at = _latest_quote_fetch_at(cached_candidates)" in quote_flow
+    assert "data['quoteFetchedAt'] = latest_fetch_at" in quote_flow
