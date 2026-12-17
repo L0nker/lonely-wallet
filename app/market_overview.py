@@ -442,7 +442,7 @@ def parse_favorite_asset_calculator_data(html, kind):
     normalized = unicodedata.normalize('NFKD', text)
     normalized = ''.join(ch for ch in normalized if not unicodedata.combining(ch))
     normalized = re.sub(r'\s+', ' ', normalized).casefold()
-    heading = re.search(r'historico\s+de\s+dividendos', normalized)
+    heading = re.search(r'historico\s+de\s+(?:dividendos?|proventos?|rendimentos?)', normalized)
     if not heading:
         return {'metrics': metrics, 'dividends': []}
     section = normalized[heading.end():]
