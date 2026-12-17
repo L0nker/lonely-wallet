@@ -147,7 +147,7 @@ def test_browser_dashboard_refresh_rebuilds_snapshot_without_live_quote_requests
         Path(__file__).resolve().parents[1] / "app" / "templates" / "index.html"
     ).read_text(encoding="utf-8")
     refresh = template[
-        template.index("async function refreshDashboardInBackground(showWait=true):"):
+        template.index("async function refreshDashboardInBackground(showWait=true){"):
         template.index("function categoryKeyFromName")
     ]
 
