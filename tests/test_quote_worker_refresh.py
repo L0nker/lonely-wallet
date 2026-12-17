@@ -337,3 +337,14 @@ def test_yahoo_cooldown_is_persisted_and_visible_from_a_new_sqlite_connection(tm
     # would after a container restart.
     remaining = wallet._provider_cooldown_remaining("yahoo", now=__import__("time").time() + 1)
     assert 0 < remaining <= 900
+
+
+
+def test_portfolio_payload_exposes_quote_currency_for_independent_market_windows():
+    source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+    portfolio = source[
+        source.index("def carteira("):
+        source.index("def _patrimony_classification_cache_read(")
+    ]
+    assert "'currency':str(quote.get('currency') or '').upper()" in portfolio
+    assert "currency = str(item.get('currency') or item.get('moeda') or '').strip().upper()" in source
