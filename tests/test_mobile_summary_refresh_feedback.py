@@ -73,7 +73,7 @@ def test_bolsai_daily_close_tooltip_uses_only_provider_name():
         "function quoteUpdatedHint(apiName,fetchedAt){",
         "function variationMoneyHint",
     )
-    assert r"replace(/^Bolsai\\s*·\\s*fechamento diário$/i,'Bolsai')" in hint
+    assert r"replace(/^Bolsai\s*·\s*fechamento diário$/i,'Bolsai')" in hint
 
 
 def test_mobile_pull_down_at_page_top_reloads_only_after_release_threshold():
