@@ -12137,7 +12137,7 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
                 rate_value = 0.0
             signatures.add((
                 _api_date(row.get('data_com')),
-                _normalize_provento_category(row.get('tipo_evento'), symbol),
+                _normalize_provento_category(row.get('tipo_evento'), symbol) if expected_category else '',
                 round(rate_value, 8) if math.isfinite(rate_value) else 0.0
             ))
         if len(signatures) == 1:
