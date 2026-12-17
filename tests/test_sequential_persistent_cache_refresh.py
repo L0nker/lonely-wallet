@@ -353,14 +353,14 @@ def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
     assert "DASHBOARD_FULL_REFRESH_LOCK.locked()" in runner
 
 
-def test_quote_scheduler_checks_due_rounds_independently_of_the_pluggy_loop():
-    scheduler = function_source("_portfolio_quote_scheduler_loop")
+def test_quote_scheduler_is_not_started_automatically_anymore():
     starter = function_source("_start_pluggy_local_scheduler")
-    assert "PORTFOLIO_QUOTE_SCHEDULER_CHECK_SECONDS = 15" in MAIN
-    assert "PORTFOLIO_QUOTE_SCHEDULER_STOP.wait(PORTFOLIO_QUOTE_SCHEDULER_CHECK_SECONDS)" in scheduler
-    assert "_background_portfolio_quotes_refresh_cycle()" in scheduler
-    assert "PORTFOLIO_QUOTE_SCHEDULER_THREAD" in starter
-    assert "portfolio-quote-refresh" in starter
+    assert "PLUGGY_SCHEDULER_THREAD.start()" in starter
+    assert "PORTFOLIO_QUOTE_SCHEDULER_THREAD.start()" not in starter
+    assert "portfolio-quote-refresh" not in starter
+    dashboard = function_source("dashboard")
+    assert "_quote_source_for_page_reload()" in dashboard
+    assert "carteira(force_refresh_quotes=force_quotes, quote_source=quote_source)" in dashboard
 
 
 def test_portfolio_quote_round_does_not_run_quote_requests_in_parallel():
