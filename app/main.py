@@ -19068,8 +19068,381 @@ def darf_item(darf_id):
     return jsonify(ok=True)
 
 
+@app.route('/api/cotacoes/poll')
+def poll_cotacoes():
+    """Fast polling endpoint: only reads current quotes and the persisted dashboard snapshot."""
+    rows = db().execute(
+        'SELECT ticker,price,currency,source,quoted_at,fetched_at,status,change_percent '
+        'FROM quotes ORDER BY ticker'
+    ).fetchall()
+    dashboard_row = db().execute(
+        "SELECT payload_json,updated_at FROM wallet_snapshot_cache WHERE cache_key='dashboard'"
+    ).fetchone()
+    dashboard_payload = None
+    dashboard_updated_at = 0
+    if dashboard_row:
+        try:
+            parsed = json.loads(dashboard_row[0] or '{}')
+            dashboard_payload = parsed if isinstance(parsed, dict) else None
+        except (TypeError, ValueError, json.JSONDecodeError):
+            dashboard_payload = None
+        dashboard_updated_at = float(dashboard_row[1] or 0)
+    quotes = [{
+        'ticker': row['ticker'],
+        'price': float(row['price']),
+        'currency': row['currency'],
+        'source': row['source'],
+        'quoted_at': row['quoted_at'],
+        'fetched_at': row['fetched_at'],
+        'status': row['status'],
+        'change_percent': row['change_percent'],
+    } for row in rows]
+    latest_quote = max((str(row['fetched_at'] or '') for row in rows), default='')
+    return jsonify(
+        ok=True,
+        updated_at=latest_quote,
+        dashboard_updated_at=dashboard_updated_at,
+        dashboard=dashboard_payload,
+        quotes=quotes,
+    )
+
+
 @app.route('/api/ativo/<ticker>')
 def ativo(ticker): return jsonify(cotacao(ticker.upper()))
+
+
+
+def _quote_worker_portfolio_assets():
+    """Return current variable-income holdings from the existing portfolio calculator."""
+    with app.test_request_context('/api/carteira?cache_only=1&refresh_quotes=0', method='GET'):
+        response = carteira(use_cached_quotes=True)
+    if isinstance(response, tuple):
+        response = response[0]
+    status = int(getattr(response, 'status_code', 200) or 200)
+    payload = response.get_json(silent=True) if hasattr(response, 'get_json') else None
+    if status >= 400 or not isinstance(payload, dict):
+        raise RuntimeError('Não foi possível ler as posições atuais para o worker de cotações.')
+    assets = []
+    seen = set()
+    excluded_types = {'renda_fixa', 'tesouro', 'fundo', 'outros'}
+    for item in payload.get('itens') or []:
+        if not isinstance(item, dict):
+            continue
+        ticker = str(item.get('ticker') or '').strip().upper()
+        tipo = str(item.get('tipo') or '').strip().lower()
+        if not ticker or tipo in excluded_types or ticker.startswith(('FND', 'ISIN', 'PLG')):
+            continue
+        if (ticker, tipo) in seen:
+            continue
+        seen.add((ticker, tipo))
+        assets.append({'ticker': ticker, 'tipo': tipo, 'nome': item.get('nome') or ticker})
+    return assets
+
+
+def _quote_worker_download_yahoo_batch(assets):
+    """Download all stock/ETF/BDR portfolio tickers in one Yahoo Finance request."""
+    symbols = {}
+    currencies = {}
+    for asset in assets:
+        ticker = str(asset.get('ticker') or '').strip().upper()
+        asset_type = str(asset.get('tipo') or '').strip().lower()
+        if not ticker or asset_type == 'cripto':
+            continue
+        if asset_type in ('stocks', 'reit'):
+            yahoo_symbol = ticker
+            currencies[ticker] = 'USD'
+        else:
+            yahoo_symbol = ticker if ticker.endswith('.SA') else ticker + '.SA'
+            currencies[ticker] = 'BRL'
+        symbols[ticker] = yahoo_symbol
+    if not symbols:
+        return {}
+    try:
+        import yfinance as yf
+    except ImportError as exc:
+        app.logger.error('yfinance não está instalado; a atualização principal em lote não pode executar: %s', exc)
+        return {}
+    tickers = list(dict.fromkeys(symbols.values()))
+    try:
+        frame = yf.download(
+            tickers=tickers,
+            period='5d',
+            interval='1m',
+            group_by='column',
+            auto_adjust=False,
+            actions=False,
+            threads=False,
+            progress=False,
+            timeout=15,
+        )
+        if frame is None or getattr(frame, 'empty', True):
+            return {}
+        return yfinance_batch_candidates(
+            frame,
+            symbols,
+            currency=currencies,
+            source='Yahoo Finance (yfinance)',
+            fetched_at=datetime.now(TZ),
+            now=datetime.now(TZ),
+        )
+    except Exception as exc:
+        app.logger.warning('Falha na consulta em lote do Yahoo Finance via yfinance: %s', safe_error_text(exc, 180))
+        return {}
+
+
+def _quote_worker_fetch_coingecko_batch(assets):
+    """Use the already configured CoinGecko token for a single batch of crypto prices."""
+    token = _get_api_token('coingecko')
+    if not token:
+        return {}
+    coin_ids = {}
+    for asset in assets:
+        ticker = str(asset.get('ticker') or '').strip().upper()
+        if str(asset.get('tipo') or '').strip().lower() != 'cripto':
+            continue
+        coin_id = CRYPTO_COINGECKO_IDS.get(ticker)
+        if coin_id:
+            coin_ids[coin_id] = ticker
+    if not coin_ids:
+        return {}
+    try:
+        response = _provider_get(
+            'coingecko',
+            'https://api.coingecko.com/api/v3/simple/price',
+            params={
+                'ids': ','.join(sorted(coin_ids)),
+                'vs_currencies': 'brl',
+                'include_last_updated_at': 'true',
+            },
+            headers={'x-cg-demo-api-key': token, 'Accept': 'application/json', 'User-Agent': USER_AGENT},
+            timeout=15,
+            cache_ttl=60,
+            stale_ttl=10 * 60,
+        )
+        response.raise_for_status()
+        candidates = coingecko_batch_candidates(
+            response.json() or {},
+            coin_ids,
+            fetched_at=datetime.now(TZ),
+            now=datetime.now(TZ),
+        )
+        if response.headers.get('X-LonelyWallet-Cache') == 'stale':
+            candidates = {
+                ticker: type(candidate)(
+                    candidate.ticker, candidate.price, candidate.currency, candidate.source,
+                    candidate.quoted_at, candidate.fetched_at, 'stale', candidate.change_percent
+                )
+                for ticker, candidate in candidates.items()
+            }
+        return candidates
+    except Exception as exc:
+        app.logger.warning('Falha na consulta em lote do CoinGecko: %s', safe_error_text(exc, 180))
+        return {}
+
+
+def _quote_worker_store_candidate(candidate, cache_provider):
+    """Merge a valid candidate into the canonical table without replacing a newer market tick."""
+    record = candidate.as_dict()
+    ticker = str(record.get('ticker') or '').strip().upper()
+    if not ticker:
+        return False
+    current = _load_canonical_quote(ticker)
+    current_epoch = _quote_timestamp_epoch(current) if current else None
+    candidate_time = parse_market_datetime(record.get('quoted_at'))
+    candidate_epoch = candidate_time.timestamp() if candidate_time else None
+    if current_epoch is not None and candidate_epoch is not None and candidate_epoch <= current_epoch:
+        return False
+
+    payload = dict(current or _load_market_quote_candidate(ticker, 'brapi') or {})
+    age = (datetime.now(TZ) - candidate_time).total_seconds() if candidate_time else float('inf')
+    status = 'fresh' if age <= QUOTE_FRESHNESS_MAX_AGE_SECONDS else 'stale'
+    if record.get('status') == 'stale':
+        status = 'stale'
+    payload.update({
+        'regularMarketPrice': float(record['price']),
+        'regularMarketChangePercent': record.get('change_percent'),
+        'currency': str(record.get('currency') or 'BRL').upper(),
+        'quoteProvider': str(record.get('source') or 'Provedor de cotação'),
+        'quoteLastUpdated': str(record.get('quoted_at') or ''),
+        'quoteTimestampUnavailable': False,
+        'quoteFetchedAt': str(record.get('fetched_at') or datetime.now(TZ).isoformat(timespec='seconds')),
+        'quoteFetchedProvider': str(record.get('source') or ''),
+        'quoteIsStale': status != 'fresh',
+        'quoteDailyClose': False,
+    })
+    _store_market_quote_candidate(ticker, cache_provider, payload)
+    _save_last_valid_quote(ticker, payload)
+    CACHE[ticker] = (time.time(), payload)
+    return True
+
+
+def _quote_worker_process_active_wallet():
+    """Run one market-session quote round for the active wallet, preserving old values on failure."""
+    session_window = b3_session_window()
+    if not session_window.get('is_open'):
+        return False
+    if time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT < BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS:
+        return False
+
+    providers = _quote_rotation_providers()
+    if not providers:
+        providers = ['brapi']
+    interval_seconds = _quote_rotation_interval_seconds(providers=providers)
+    previous_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+    last_round_at = float(previous_round.get('updated_at') or 0)
+    if last_round_at and time.time() - last_round_at < interval_seconds:
+        return False
+
+    state_payload = previous_round.get('payload') if isinstance(previous_round, dict) else {}
+    state_payload = state_payload if isinstance(state_payload, dict) else {}
+    try:
+        provider_index = max(0, int(state_payload.get('next_provider_index') or 0))
+    except (TypeError, ValueError, OverflowError):
+        provider_index = 0
+    fallback_provider = _quote_rotation_source_for_index(provider_index, providers)
+    next_provider_index = (provider_index + 1) % max(1, len(providers))
+
+    assets = _quote_worker_portfolio_assets()
+    if not assets:
+        return False
+    tickers = sorted({str(item['ticker']).upper() for item in assets})
+    candidates = {}
+    candidates.update(_quote_worker_download_yahoo_batch(assets))
+    candidates.update(_quote_worker_fetch_coingecko_batch(assets))
+
+    updated = 0
+    stale = 0
+    for ticker, candidate in candidates.items():
+        try:
+            if _quote_worker_store_candidate(candidate, 'coingecko' if candidate.source == 'CoinGecko' else 'yahoo'):
+                updated += 1
+                stale += int(candidate.status == 'stale')
+        except Exception:
+            app.logger.exception('Não foi possível gravar a cotação em lote de %s.', ticker)
+
+    failed = [ticker for ticker in tickers if ticker not in candidates]
+    fallback_attempted = 0
+    fallback_updated = 0
+    # The current application rotates one configured provider per round and has
+    # provider-wide request throttles. Keep that serialized policy rather than
+    # fanning out provider calls and changing the existing rate-limit behavior.
+    for ticker in failed:
+        asset_type = next((str(item.get('tipo') or '').lower() for item in assets if item['ticker'] == ticker), '')
+        if asset_type == 'cripto':
+            continue
+        if not _b3_market_session_open():
+            break
+        fallback_attempted += 1
+        try:
+            quote = _refresh_quote_from_existing_providers(
+                ticker, force_refresh=True, quote_source=fallback_provider
+            )
+            price = _first_positive_price(
+                quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+            )
+            source_candidate = _load_market_quote_candidate(ticker, fallback_provider) or {}
+            if price > 0:
+                fallback_updated += 1
+                stale += int(bool(quote.get('quoteIsStale')))
+            elif not source_candidate:
+                app.logger.warning(
+                    'Nenhuma fonte entregou cotação nova para %s; o último preço válido foi mantido.',
+                    ticker
+                )
+        except Exception as exc:
+            app.logger.warning(
+                'Fallback %s falhou para %s; o último preço válido foi mantido: %s',
+                fallback_provider, ticker, safe_error_text(exc, 140)
+            )
+
+    still_failed = []
+    for ticker in failed:
+        quote = _load_canonical_quote(ticker)
+        if not quote:
+            continue
+        age = _quote_source_age_seconds(quote)
+        if age is None or age >= QUOTE_FRESHNESS_MAX_AGE_SECONDS:
+            still_failed.append(ticker)
+    if still_failed:
+        mark_quotes_stale(db(), still_failed)
+
+    round_payload = {
+        'schema_version': 3,
+        'tickers': len(tickers),
+        'updated': updated + fallback_updated,
+        'stale': stale,
+        'failed': max(0, len(failed) - fallback_updated),
+        'fallback_attempted': fallback_attempted,
+        'fallback_updated': fallback_updated,
+        'fallback_provider': fallback_provider,
+        'next_provider_index': next_provider_index,
+        'rotation_interval_seconds': interval_seconds,
+        'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
+    }
+    _wallet_snapshot_store(
+        'portfolio-quote-round:v1',
+        round_payload,
+        source='Worker em lote · yfinance + provedores já configurados',
+    )
+
+    dashboard_result = {}
+    try:
+        if not DASHBOARD_FULL_REFRESH_LOCK.locked():
+            dashboard_result = _run_background_cache_refresh_task(('dashboard', None))
+    except Exception as exc:
+        app.logger.warning(
+            'Cotações gravadas, mas o snapshot do Resumo será reconstruído depois: %s',
+            safe_error_text(exc, 160),
+        )
+    app.logger.info(
+        'Rodada de cotações concluída: %s ativos; %s atualizados; %s fallback(s) positivos; fonte de fallback %s.',
+        len(tickers), updated, fallback_updated, fallback_provider,
+    )
+    return True
+
+
+def _quote_worker_tick():
+    """Process each registered wallet under its own context and SQLite snapshot."""
+    for wallet_context in _all_wallet_contexts():
+        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+        try:
+            with app.app_context():
+                _quote_worker_process_active_wallet()
+        except WalletDeletionInProgress:
+            continue
+        except Exception:
+            app.logger.exception(
+                'Worker de cotações não conseguiu processar a carteira %s.',
+                (wallet_context or {}).get('wallet_id', 'legacy'),
+            )
+        finally:
+            ACTIVE_WALLET_CONTEXT.reset(context_token)
+
+
+QUOTE_WORKER = None
+
+
+def _start_quote_worker():
+    """Start the elected background worker only in the deployed container."""
+    global QUOTE_WORKER
+    enabled = str(os.environ.get('LONELY_WALLET_ENABLE_QUOTE_WORKER', '0')).strip().lower()
+    if enabled not in ('1', 'true', 'yes', 'on'):
+        return False
+    if app.debug and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
+        return False
+    if QUOTE_WORKER is None:
+        QUOTE_WORKER = QuoteWorker(
+            USER_DB_PATH,
+            _quote_worker_tick,
+            poll_interval_seconds=15,
+            retry_interval_seconds=10,
+            lease_seconds=90,
+            heartbeat_interval_seconds=20,
+            logger=app.logger,
+        )
+    return QUOTE_WORKER.start()
+
+
 
 
 # Recover durable proventos queues independently for each wallet after startup.
@@ -19087,6 +19460,7 @@ for _wallet_context in _all_wallet_contexts():
 
 # Start local polling only after all routes, helpers and startup recovery are registered.
 _start_pluggy_local_scheduler()
+_start_quote_worker()
 
 
 if __name__ == '__main__': app.run(host='0.0.0.0',port=8080)
