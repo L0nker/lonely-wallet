@@ -8130,8 +8130,8 @@ def _fallback_daily_quote_candidate(ticker, provider):
     raw_asset_type = (raw_asset_type
         .replace('á', 'a').replace('ã', 'a').replace('â', 'a')
         .replace('é', 'e').replace('ê', 'e')
-        .replace('í', 'i').replace('ó', 'o').replace('ô', 'o')
-        .replace('ú', 'u'))
+        .replace('í', 'i').replace('ó', 'o').replace('ô', 'o').replace('õ', 'o')
+        .replace('ú', 'u').replace('ç', 'c'))
     if raw_asset_type in ('fii', 'fiis', 'fundo imobiliario', 'fundos imobiliarios'):
         asset_type = 'fii'
     elif raw_asset_type in ('etf', 'etfs', 'fiagro', 'fiagros'):
