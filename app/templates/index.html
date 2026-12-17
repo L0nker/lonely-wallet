@@ -5876,7 +5876,8 @@ function moveIdealBalanceTooltip(event,el){
 }
 
 function quoteUpdatedHint(apiName,fetchedAt){
- const provider=String(apiName||'API indisponível').trim()||'API indisponível';
+ const rawProvider=String(apiName||'API indisponível').trim()||'API indisponível';
+ const provider=rawProvider.replace(/^Dados B3\\s*·\\s*fechamento diário$/i,'Dados B3');
  if(!fetchedAt)return `${provider}\nData e hora indisponíveis`;
  const parsed=new Date(String(fetchedAt));
  if(Number.isNaN(parsed.getTime()))return `${provider}\nData e hora indisponíveis`;
@@ -9640,6 +9641,18 @@ function dashboardQuoteTimestampSignature(payload){
   String(item?.cotacao_ultima_consulta||'')
  ].join('|')).sort().join(';;');
 }
+function dashboardQuoteValueSignature(payload){
+ const items=Array.isArray(payload?.itens)?payload.itens:[];
+ return items.map(item=>[
+  String(item?.ticker||'').trim().toUpperCase(),
+  String(item?.preco_atual??''),
+  String(item?.valor_atual??''),
+  String(item?.variacao_dia??''),
+  String(item?.variacao_pct??''),
+  String(item?.lucro??''),
+  String(item?.lucro_pct??'')
+ ].join('|')).sort().join(';;');
+}
 function refreshPortfolioQuoteTooltipHints(payload){
  const byTicker=new Map((Array.isArray(payload?.itens)?payload.itens:[])
   .map(item=>[String(item?.ticker||'').trim().toUpperCase(),item]));
@@ -9672,12 +9685,15 @@ async function pollDashboardSnapshotCache(){
   const latestQuoteSignature=dashboardQuoteTimestampSignature(latest);
   const currentQuoteSignature=dashboardQuoteTimestampSignature(state);
   const quoteTimestampsChanged=latestQuoteSignature!==currentQuoteSignature;
-  if(!snapshotChanged&&!quoteTimestampsChanged)return;
+  const latestQuoteValueSignature=dashboardQuoteValueSignature(latest);
+  const currentQuoteValueSignature=dashboardQuoteValueSignature(state);
+  const quoteValuesChanged=latestQuoteValueSignature!==currentQuoteValueSignature;
+  if(!snapshotChanged&&!quoteTimestampsChanged&&!quoteValuesChanged)return;
   if((summary&&!summaryVisible)||(proventos&&!proventosVisible))return;
   state=latest;
   hydrateDashboardDistributionTargets(state);
   if(summaryVisible){
-   if(snapshotChanged){
+   if(snapshotChanged||quoteValuesChanged){
     render();
     applyPositionColumnPrefs();
     const updated=document.getElementById('updated');
