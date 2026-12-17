@@ -19107,7 +19107,12 @@ def poll_cotacoes():
 
 
 @app.route('/api/ativo/<ticker>')
-def ativo(ticker): return jsonify(cotacao(ticker.upper()))
+def ativo(ticker):
+    # This is an explicit user-initiated lookup when selecting a new asset.
+    # Dashboard and portfolio reads remain SQLite-only and are refreshed by the worker.
+    return jsonify(_refresh_quote_from_existing_providers(
+        ticker.upper(), force_refresh=True
+    ))
 
 
 
@@ -19328,6 +19333,10 @@ def _quote_worker_process_active_wallet():
     for ticker in failed:
         asset_type = next((str(item.get('tipo') or '').lower() for item in assets if item['ticker'] == ticker), '')
         if asset_type == 'cripto':
+            continue
+        # Yahoo was already queried in one yfinance batch above. Do not make a
+        # second request to the same source through the legacy chart endpoint.
+        if fallback_provider == 'yahoo':
             continue
         if not _b3_market_session_open():
             break
