@@ -127,10 +127,10 @@ class TestPaidProventoDistributionDetails:
                 "grossAmount": 8.60,
                 "netAmount": 8.60,
                 "recordDate": "2026-12-01",
+                "quantity": 43,
+                "value": 0.20,
             },
             8.60,
-            transaction_quantity=43,
-            transaction_unit_value=0.20,
         )
         assert result["data_com"] == "2026-12-01"
         assert result["quantidade"] == 43.0
@@ -144,10 +144,10 @@ class TestPaidProventoDistributionDetails:
                 "grossAmount": 8.60,
                 "netAmount": 8.60,
                 "recordDate": "2026-12-01",
+                "quantity": 43,
+                "value": 0.19,
             },
             8.60,
-            transaction_quantity=43,
-            transaction_unit_value=0.19,
         )
         assert result["data_com"] == "2026-12-01"
         assert result["quantidade"] is None
@@ -193,8 +193,9 @@ def test_dashboard_received_rows_use_distribution_details_and_keep_paid_amount_s
     received_start = MAIN.index("def _received_proventos_records(")
     received_end = MAIN.index("\n\ndef _confirmed_received_proventos(", received_start)
     received = MAIN[received_start:received_end]
-    assert "COALESCE(tx.quantity,0) AS transaction_quantity" in received
-    assert "COALESCE(tx.unit_value,0) AS transaction_unit_value" in received
+    assert "COALESCE(tx.quantity,0)" not in received
+    assert "COALESCE(tx.unit_value,0)" not in received
+    assert "COALESCE(tx.raw_json,'{}') AS movement_raw" in received
     assert "_pluggy_received_provento_details(" in received
     assert "'data_com': distribution.get('data_com')" in received
     assert "'quantidade': distribution.get('quantidade')" in received
