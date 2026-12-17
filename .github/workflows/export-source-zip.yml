@@ -1,0 +1,27 @@
+name: Temporary source ZIP export
+
+on:
+  push:
+    branches:
+      - feat/quotes-worker-sqlite-swr
+    paths:
+      - ".github/workflows/export-source-zip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  export-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact branch commit
+        uses: actions/checkout@v4
+      - name: Package full repository
+        run: |
+          zip -qr ../Lonely-Wallet-quote-worker-678c671.zip . -x "./.git/*"
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lonely-Wallet-quote-worker-678c671
+          path: ../Lonely-Wallet-quote-worker-678c671.zip
+          retention-days: 1
