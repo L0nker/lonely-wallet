@@ -170,3 +170,20 @@ def test_investidor10_fallback_uses_currency_formatted_history_rates():
     assert events[0]["paymentDate"] == "2026-12-13"
     assert events[0]["rawRate"] == 1.17
     assert events[0]["label"] == "RENDIMENTO"
+
+
+def test_fii_dividend_label_is_normalized_to_rendimento_for_pluggy_matching():
+    html = """
+    <html><body>
+      <h2>HGRU11 Dividendos</h2>
+      <table><tr><td>Dividendos</td><td>30/11/2026</td><td>14/12/2026</td><td>0,95</td></tr></table>
+    </body></html>
+    """
+    fetch, _ = _load_fallback(None, html)
+    events, error = fetch("HGRU11", "fundos imobiliarios")
+    assert error == ""
+    assert len(events) == 1
+    assert events[0]["label"] == "RENDIMENTO"
+    assert events[0]["lastDatePrior"] == "2026-11-30"
+    assert events[0]["paymentDate"] == "2026-12-14"
+    assert events[0]["rawRate"] == 0.95
