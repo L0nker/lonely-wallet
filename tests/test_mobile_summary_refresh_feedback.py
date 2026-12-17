@@ -17,45 +17,34 @@ def test_summary_has_no_manual_refresh_button_or_handler():
     assert 'onclick="refreshManually()"' not in summary
 
 
-def test_summary_snapshot_is_refreshed_automatically_in_background():
-    poller = block_after(
-        HTML,
-        "async function pollDashboardSnapshotCache(){",
-        "function startDashboardSnapshotPolling(){",
-    )
-    starter = block_after(
-        HTML,
-        "function startDashboardSnapshotPolling(){",
-        "async function startWalletInitialization(){",
-    )
+def test_summary_refreshes_only_when_the_page_is_loaded_or_reloaded():
     initializer = block_after(
         HTML,
         "async function startWalletInitialization(){",
         "startWalletInitialization();",
     )
-    assert "api('/api/dashboard'" in poller
-    assert "dashboardSnapshotPollInFlight" in poller
-    assert "dashboardFullRefreshInFlight" in poller
-    assert "const summaryStillVisible=Boolean(summary&&!summary.classList.contains('hidden'));" in poller
-    assert "const proventosStillVisible=Boolean(proventos&&!proventos.classList.contains('hidden'));" in poller
-    assert "if(!summaryStillVisible&&!proventosStillVisible)return;" in poller
-    assert "dashboardDataRevision" in poller
-    assert "render();" in poller
-    assert "setInterval(pollDashboardSnapshotCache,15*1000)" in starter
-    assert "dashboardQuoteTimestampSignature(latest)" in poller
-    assert "dashboardQuoteValueSignature(latest)" in poller
-    assert "const quoteValuesChanged=latestQuoteValueSignature!==currentQuoteValueSignature;" in poller
-    assert "if(snapshotChanged||quoteValuesChanged){" in poller
-    assert "if((snapshotChanged||quoteValuesChanged)&&proventosStillVisible&&typeof renderProventosDashboard==='function'){" in poller
-    assert "refreshPortfolioQuoteTooltipHints(latest)" in poller
-    assert "function dashboardQuoteValueSignature(payload)" in HTML
-    assert "String(item?.preco_atual??'')" in HTML
-    assert "String(item?.cotacao_api_consultada||item?.cotacao_origem||'')" in HTML
-    assert "quoteUpdatedHint(item.cotacao_api_consultada||item.cotacao_origem,item.cotacao_ultima_consulta)" in HTML
-    assert "snapshotChanged" in poller
-    assert "pollDashboardSnapshotCache();" in starter
-    assert "visibilitychange" in starter
-    assert "startDashboardSnapshotPolling();" in initializer
+    assert "await refresh();" in initializer
+    assert "startDashboardSnapshotPolling" not in HTML
+    assert "pollDashboardSnapshotCache" not in HTML
+    assert "dashboardSnapshotPollTimer" not in HTML
+    assert "setInterval(" not in initializer
+
+
+def test_page_reload_triggers_one_full_refresh_using_the_cached_snapshot_first():
+    refresh = block_after(
+        HTML,
+        "async function refresh(){",
+        "function categoryKeyFromName",
+    )
+    background = block_after(
+        HTML,
+        "async function refreshDashboardInBackground(showWait=true){",
+        "function showChartEmptyState",
+    )
+    assert "api('/api/dashboard'" in refresh
+    assert "refreshDashboardInBackground(false)" in refresh
+    assert "refreshDashboardInBackground(true)" in refresh
+    assert "api('/api/dashboard?full=1'" in background
 
 
 def test_summary_still_loads_cached_snapshot_then_runs_full_refresh_in_background():
