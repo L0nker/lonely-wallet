@@ -65,3 +65,29 @@ def test_dados_b3_tooltip_uses_short_provider_name_even_for_legacy_cached_quotes
         "function variationMoneyHint",
     )
     assert "rawProvider.replace(/^Dados B3\\s*·\\s*fechamento diário$/i,'Dados B3')" in hint
+
+
+def test_bolsai_daily_close_tooltip_uses_only_provider_name():
+    hint = block_after(
+        HTML,
+        "function quoteUpdatedHint(apiName,fetchedAt){",
+        "function variationMoneyHint",
+    )
+    assert r"replace(/^Bolsai\\s*·\\s*fechamento diário$/i,'Bolsai')" in hint
+
+
+def test_mobile_pull_down_at_page_top_reloads_only_after_release_threshold():
+    gesture = block_after(
+        HTML,
+        "(function installMobilePullToRefresh(){",
+        "function renderSpecificFields(type){",
+    )
+    assert "const RELOAD_THRESHOLD=82;" in gesture
+    assert "function pageIsAtTop(){" in gesture
+    assert "if(!isMobileViewport()||event.touches.length!==1||!pageIsAtTop()||" in gesture
+    assert "if(event.cancelable)event.preventDefault();" in gesture
+    assert "const shouldReload=pulling&&distance>=RELOAD_THRESHOLD&&isMobileViewport();" in gesture
+    assert "window.location.reload()" in gesture
+    assert "hasNestedVerticalScroller(target)" in gesture
+    assert "document.addEventListener('touchmove',handleTouchMove,{passive:false,capture:true});" in gesture
+    assert "label.textContent=distance>=RELOAD_THRESHOLD?'Solte para atualizar':'Puxe para atualizar';" in gesture
