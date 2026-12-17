@@ -149,3 +149,20 @@ def test_investidor10_dividend_history_parser_accepts_currency_prefixed_values_a
     assert result["dividends"][0]["type"] == "juros sobre capital proprio"
     assert result["dividends"][0]["value"] == 0.20
     assert result["dividends"][1]["value"] == 1.21
+
+
+def test_investidor10_fii_page_with_ticker_dividendos_heading_is_parsed():
+    source = """
+    <main><h2>HGRU11 Dividendos</h2>
+      <div>HGRU11 pagou o total de R$ 11,90 nos últimos 12 meses.</div>
+      <div>tipo | data com | pagamento | valor</div>
+      <div>Dividendos | 30/11/2026 | 14/12/2026 | 0,95000000</div>
+      <div>Dividendos | 30/10/2026 | 16/11/2026 | 0,95000000</div>
+      <h2>Radar de Dividendos</h2>
+    </main>
+    """
+    result = parse_favorite_asset_calculator_data(source, "fii")
+    assert len(result["dividends"]) == 2
+    assert result["dividends"][0]["record_date"] == "2026-11-30"
+    assert result["dividends"][0]["paymentDate"] == "2026-12-14"
+    assert result["dividends"][0]["value"] == 0.95
