@@ -295,9 +295,13 @@ def test_external_data_get_calls_use_the_persistent_response_cache():
         value = kwargs["cache_ttl"]
         is_zero = isinstance(value, ast.Constant) and value.value == 0
         if is_zero:
-            # Only Yahoo's short-lived session bootstrap and crumb are
-            # deliberately uncached; they are not financial data responses.
-            assert owner == "_yahoo_quote_summary", (owner, node.lineno)
+            # Yahoo session bootstrap/crumb and scheduled secondary quote turns
+            # deliberately bypass fresh HTTP cache. Secondary turns are at
+            # least 30 minutes apart per provider and retain seven days of stale
+            # response data as a failure fallback.
+            assert owner in ("_yahoo_quote_summary", "_fallback_market_quote"), (owner, node.lineno)
+            if owner == "_fallback_market_quote":
+                assert "cache_ttl=0, stale_ttl=7 * 86400" in function_source(owner)
 
     for node in json_calls:
         kwargs = {item.arg: item.value for item in node.keywords if item.arg}
