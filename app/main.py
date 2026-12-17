@@ -11754,7 +11754,12 @@ def _is_pluggy_income_movement(movement_type, description='', raw_movement=None)
     if legacy_movement_type in ('AMORTIZATION', 'AMORTIZACAO'):
         return False
     combined = ' '.join((kind, raw_type, str(description or '')))
-    if 'AMORTIZ' in combined:
+    normalized_combined = unicodedata.normalize('NFKD', combined)
+    normalized_combined = ''.join(
+        character for character in normalized_combined
+        if not unicodedata.combining(character)
+    ).upper()
+    if 'AMORTIZ' in normalized_combined:
         return False
     if kind in ('BUY', 'SELL', 'TAX', 'TRANSFER', 'AMORTIZATION'):
         return False
