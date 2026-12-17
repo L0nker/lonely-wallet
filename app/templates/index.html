@@ -5152,6 +5152,33 @@ async function refresh(){
 
 
 
+
+let quotePollDashboardUpdatedAt=0;
+async function pollPortfolioQuoteSnapshots(){
+ if(document.hidden)return;
+ try{
+  const snapshot=await api('/api/cotacoes/poll',{
+   timeoutMs:8000,skipAutoRefresh:true,cache:'no-store'
+  });
+  const revision=Number(snapshot.dashboard_updated_at||0);
+  if(!snapshot.dashboard||!dashboardPayloadReady(snapshot.dashboard)||revision<=quotePollDashboardUpdatedAt)return;
+  quotePollDashboardUpdatedAt=revision;
+  state=snapshot.dashboard;
+  hydrateDashboardDistributionTargets(state);
+  render();
+  applyPositionColumnPrefs();
+ }catch(error){
+  console.debug('Polling local de cotações indisponível nesta tentativa:',error?.message||error);
+ }
+}
+setInterval(()=>{
+ if(!document.hidden)pollPortfolioQuoteSnapshots();
+},20000);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)pollPortfolioQuoteSnapshots();
+});
+
+
 function categoryKeyFromName(name){
  const n=String(name||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[_-]+/g,' ').replace(/\s+/g,' ');
  if(!n)return null;
