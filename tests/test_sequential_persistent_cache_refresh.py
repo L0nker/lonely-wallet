@@ -333,6 +333,7 @@ def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
     runner = function_source("_run_background_cache_refresh_task")
     assert "quote_round_due" in cycle
     assert "_quote_rotation_interval_seconds()" in cycle
+    assert "quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (" in cycle
     assert "'quote_source': quote_source" in cycle
     assert "item[0] not in ('portfolio-quote', 'dashboard')" in cycle
     assert "for ticker in tickers:" in runner

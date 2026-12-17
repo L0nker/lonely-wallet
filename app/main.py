@@ -6833,7 +6833,11 @@ def _run_background_cache_refresh_task(task):
             next_provider_index = (current_index + 1) % max(1, len(providers))
 
         updated = stale = failed = 0
+        market_closed = False
         for ticker in tickers:
+            if not _b3_market_session_open():
+                market_closed = True
+                break
             try:
                 quote = cotacao(ticker, force_refresh=True, quote_source=quote_source)
                 price = _first_positive_price(
@@ -6858,7 +6862,12 @@ def _run_background_cache_refresh_task(task):
             'stale': stale,
             'failed': failed,
             'source_provider': quote_source,
-            'next_provider_index': next_provider_index,
+            # If the market closes mid-round, resume this provider next session.
+            'next_provider_index': (
+                providers.index(quote_source) if market_closed and quote_source in providers
+                else next_provider_index
+            ),
+            'round_incomplete_market_closed': bool(market_closed),
             'rotation_interval_seconds': _quote_rotation_interval_seconds(),
             'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
         }
@@ -6882,6 +6891,7 @@ def _run_background_cache_refresh_task(task):
             'records': updated,
             'stale': stale,
             'failed': failed,
+            'market_closed': bool(market_closed),
             'dashboard_updated': not bool(dashboard_result.get('cached', False)),
         }
 
@@ -6997,7 +7007,7 @@ def _background_cache_refresh_cycle():
             quote_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
             last_quote_round = float(quote_round.get('updated_at') or 0)
             quote_round_interval = _quote_rotation_interval_seconds()
-            quote_round_due = bool(quote_tickers) and (
+            quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (
                 not last_quote_round or time.time() - last_quote_round >= quote_round_interval
             )
 

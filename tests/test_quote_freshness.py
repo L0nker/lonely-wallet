@@ -340,3 +340,88 @@ def test_cotacao_contacts_only_brapi_when_brapi_is_selected(monkeypatch):
     assert brapi_calls == [True]
     assert quote["regularMarketPrice"] == 15.0
     assert quote["quoteProvider"] == "brapi"
+
+
+
+def test_automatic_quote_rotation_runs_only_inside_b3_market_session():
+    cycle = MAIN[
+        MAIN.index("def _background_cache_refresh_cycle():"):
+        MAIN.index("def _run_background_cache_refresh_task(", MAIN.index("def _background_cache_refresh_cycle():"))
+    ]
+    assert "quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (" in cycle
+    assert "def _b3_market_session_open(now=None):" in MAIN
+
+
+def test_b3_market_session_opens_and_closes_at_configured_times():
+    tz = ZoneInfo("America/Sao_Paulo")
+    before_open = datetime(2026, 12, 17, 9, 59, tzinfo=tz)
+    at_open = datetime(2026, 12, 17, 10, 0, tzinfo=tz)
+    at_close = datetime(2026, 12, 17, 17, 55, tzinfo=tz)
+    after_close = datetime(2026, 12, 17, 17, 56, tzinfo=tz)
+    weekend = datetime(2026, 12, 19, 12, 0, tzinfo=tz)
+
+    assert wallet._b3_market_session_open(before_open) is False
+    assert wallet._b3_market_session_open(at_open) is True
+    assert wallet._b3_market_session_open(at_close) is True
+    assert wallet._b3_market_session_open(after_close) is False
+    assert wallet._b3_market_session_open(weekend) is False
+
+
+def test_failed_secondary_quote_keeps_the_previous_persisted_candidate(monkeypatch):
+    previous = {
+        "regularMarketPrice": 12.34,
+        "quoteProvider": "HG Brasil",
+        "quoteLastUpdated": "2026-12-17T14:20:00-03:00",
+        "quoteFetchedAt": "2026-12-17T14:20:01-03:00",
+        "quoteIsStale": False,
+    }
+    calls = []
+
+    def failing_provider_get(provider, url, **kwargs):
+        calls.append(provider)
+        raise wallet.requests.RequestException("falha temporária simulada")
+
+    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "hg-token")
+    monkeypatch.setattr(wallet, "_provider_get", failing_provider_get)
+    monkeypatch.setattr(wallet, "_load_market_quote_candidate",
+                        lambda ticker, provider: previous if provider == "hgbrasil" else {})
+    monkeypatch.setattr(wallet, "_store_market_quote_candidate",
+                        lambda *args, **kwargs: (_ for _ in ()).throw(
+                            AssertionError("Uma falha não pode sobrescrever a cotação em cache.")
+                        ))
+
+    quote = wallet._fallback_market_quote("ABCD", selected_provider="hgbrasil")
+    assert calls == ["hgbrasil"]
+    assert quote == previous
+
+
+def test_quote_round_stops_at_market_close_and_retries_same_provider_next_session(monkeypatch):
+    calls = []
+    saved = {}
+    session_states = iter([True, False])
+
+    def fake_quote(ticker, force_refresh=False, quote_source=None):
+        calls.append((ticker, force_refresh, quote_source))
+        return {
+            "regularMarketPrice": 10.0,
+            "quoteProvider": quote_source,
+            "quoteLastUpdated": "2026-12-17T17:54:00-03:00",
+        }
+
+    monkeypatch.setattr(wallet, "cotacao", fake_quote)
+    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["brapi", "hgbrasil", "yahoo"])
+    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda: 600)
+    monkeypatch.setattr(wallet, "_b3_market_session_open", lambda: next(session_states))
+    monkeypatch.setattr(wallet, "_wallet_snapshot_store",
+                        lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
+    monkeypatch.setattr(wallet, "DASHBOARD_FULL_REFRESH_LOCK",
+                        type("Lock", (), {"locked": lambda self: True})())
+
+    result = wallet._run_background_cache_refresh_task((
+        "portfolio-quotes-round",
+        {"tickers": ["ABCD", "EFGH", "IJKL"], "quote_source": "yahoo", "next_provider_index": 0},
+    ))
+    assert calls == [("ABCD", True, "yahoo")]
+    assert result["market_closed"] is True
+    assert saved["portfolio-quote-round:v1"]["round_incomplete_market_closed"] is True
+    assert saved["portfolio-quote-round:v1"]["next_provider_index"] == 2
