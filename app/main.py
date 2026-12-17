@@ -843,7 +843,7 @@ BRAPI_REQUEST_LOCK = threading.RLock()
 # Pluggy, indicadores e páginas de mercado nunca fazem requisições simultâneas.
 EXTERNAL_HTTP_REQUEST_LOCK = threading.RLock()
 DASHBOARD_FULL_REFRESH_LOCK = threading.Lock()
-_PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'yahoo', 'bcb', 'ibge', 'fred', 'coingecko')}
+_PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'bolsai', 'yahoo', 'bcb', 'ibge', 'fred', 'coingecko')}
 _API_CACHE_CLEANUP_LOCK = threading.Lock()
 _API_CACHE_LAST_CLEANUP = 0.0
 _API_CACHE_MAX_BODY = 8 * 1024 * 1024
@@ -4718,7 +4718,8 @@ API_PROVIDERS = {
     'b3': {'name':'B3 · APIs oficiais', 'category':'Brasil · dados oficiais de mercado e investidor', 'description':'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença e autorização do investidor; a B3 informa que as APIs do catálogo são voltadas a clientes B2B.', 'auth':False, 'url':'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/', 'docs':'https://developers.b3.com.br/apis'},
     'yahoo': {'name':'Yahoo Finance', 'category':'Global · fonte complementar', 'description':'Histórico e cotações usados como fonte complementar por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença para uso comercial.', 'auth':False, 'url':'https://finance.yahoo.com/', 'docs':'https://finance.yahoo.com/'},
     'coingecko': {'name':'CoinGecko', 'category':'Global · dados de criptomoedas', 'description':'Fonte complementar para preço, capitalização de mercado, volume, oferta circulante, classificação, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica dependem do plano.', 'auth':True, 'url':'https://www.coingecko.com/en/api', 'docs':'https://docs.coingecko.com/reference/introduction'},
-    'dadosb3': {'name':'Dados B3 · Índices históricos', 'category':'Brasil · índices de retorno total', 'description':'Séries diárias de IBOV, IFIX, SMLL e IDIV, com retorno total. Sem chave, a API libera apenas os últimos 30 pregões; a chave grátis libera a série completa (200 consultas/dia). Serviço independente que organiza dados públicos da B3, não é a API oficial da B3.', 'auth':True, 'url':'https://dadosb3.com/chave-gratis?de=api', 'docs':'https://dadosb3.com/api'},
+    'dadosb3': {'name':'Dados B3', 'category':'Brasil · fechamentos diários e fundamentos', 'description':'Fechamento diário de ações, FIIs e ETFs, índices históricos e dados fundamentalistas. Fonte complementar de preço de fim de dia, não intradiária. Chave grátis: 200 consultas/dia.', 'auth':True, 'url':'https://dadosb3.com/chave-gratis?de=api', 'docs':'https://dadosb3.com/api'},
+    'bolsai': {'name':'Bolsai', 'category':'Brasil · cotações e dados financeiros', 'description':'Último preço publicado de ações, FIIs, ETFs e BDRs, além de fundamentos e histórico. A cotação disponível no plano gratuito é de fechamento diário, não intradiária. Chave grátis: 200 consultas/dia.', 'auth':True, 'url':'https://usebolsai.com/', 'docs':'https://api.usebolsai.com/docs'},
 }
 
 
@@ -7257,7 +7258,7 @@ def api_integrations_list():
                 packed = _api_fernet().decrypt(row['token_encrypted'].encode()).decode()
                 pluggy_credentials = json.loads(packed)
             except Exception: pluggy_credentials = {}
-        providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'updated_at':row['updated_at'] if row else None})
+        providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','bolsai','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'updated_at':row['updated_at'] if row else None})
     return jsonify({'providers':providers})
 
 
@@ -7268,7 +7269,7 @@ def api_integrations_save(provider):
     if request.method == 'DELETE':
         token_db().execute('DELETE FROM api_credentials WHERE provider=?', (provider,)); token_db().commit()
         if provider == 'pluggy': _pluggy_auth_cache().update(api_key='', expires_at=0)
-        if provider in ('brapi','hgbrasil','dadosb3','fred','coingecko'):
+        if provider in ('brapi','hgbrasil','dadosb3','bolsai','fred','coingecko'):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True})
     payload = request.get_json(silent=True) or {}
@@ -7279,7 +7280,7 @@ def api_integrations_save(provider):
         token_db().commit()
         if provider == 'pluggy' and not enabled:
             _pluggy_auth_cache().update(api_key='', expires_at=0)
-        if provider in ('brapi','hgbrasil','dadosb3','fred','coingecko'):
+        if provider in ('brapi','hgbrasil','dadosb3','bolsai','fred','coingecko'):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True,'enabled':bool(enabled),'configured':bool(token_db().execute('SELECT 1 FROM api_credentials WHERE provider=?',(provider,)).fetchone())})
     if provider == 'pluggy':
@@ -7301,7 +7302,7 @@ def api_integrations_save(provider):
     else:
         token_db().execute('UPDATE api_credentials SET enabled=?,updated_at=? WHERE provider=?', (1 if enabled else 0,datetime.now(TZ).isoformat(timespec='seconds'),provider))
     token_db().commit()
-    if provider in ('brapi','hgbrasil','dadosb3','fred','coingecko'):
+    if provider in ('brapi','hgbrasil','dadosb3','bolsai','fred','coingecko'):
         CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
     return jsonify({'ok':True,'configured':bool(_get_api_token(provider))})
 
@@ -7342,6 +7343,12 @@ def api_integrations_test(provider):
             response = _provider_get('fred', 'https://api.stlouisfed.org/fred/series', params={'series_id':'GDP','api_key':token,'file_type':'json'}, timeout=15, cache_ttl=15 * 60, stale_ttl=15 * 60)
         elif provider == 'dadosb3':
             response = _provider_get('dadosb3', 'https://dadosb3.com/indices/IFIX/precos', headers={'X-API-Key':token}, timeout=15, cache_ttl=15 * 60, stale_ttl=15 * 60)
+        elif provider == 'bolsai':
+            response = _provider_get(
+                'bolsai', 'https://api.usebolsai.com/api/v1/stocks/PETR4/quote',
+                headers={'X-API-Key':token, 'Accept':'application/json'},
+                timeout=15, cache_ttl=5 * 60, stale_ttl=60 * 60
+            )
         elif provider == 'coingecko':
             response = _provider_get('coingecko', 'https://api.coingecko.com/api/v3/ping',
                                      headers={'x-cg-demo-api-key': token, 'Accept': 'application/json'},
@@ -7485,6 +7492,8 @@ def _latest_quote_fetch_info(candidates):
         'brapi': 'BRAPI',
         'hgbrasil': 'HG Brasil',
         'yahoo': 'Yahoo Finance',
+        'bolsai': 'Bolsai · fechamento diário',
+        'dadosb3': 'Dados B3 · fechamento diário',
     }
     fetched = []
     for provider, candidate in (candidates or {}).items():
@@ -7740,7 +7749,7 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
 
     providers = _quote_rotation_providers()
     selected_provider = str(quote_source or _quote_rotation_provider_for_ticker(ticker)).strip().lower()
-    if selected_provider not in ('brapi', 'hgbrasil', 'yahoo'):
+    if selected_provider not in providers:
         selected_provider = providers[0] if providers else 'brapi'
 
     # Exactly one market-data provider is contacted during this quote cycle.
@@ -7808,7 +7817,7 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
             if data.get('quoteTimestampUnavailable'):
                 data['quoteIsStale'] = True
             _store_market_quote_candidate(ticker, 'brapi', data)
-    elif selected_provider in ('hgbrasil', 'yahoo'):
+    elif selected_provider in providers:
         _fallback_market_quote(ticker, selected_provider=selected_provider)
 
     # Compare the actual market timestamps from this and earlier provider turns.
@@ -7826,7 +7835,7 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
     else:
         available_candidates = [
             cached_candidates.get(provider) or {}
-            for provider in (selected_provider, 'brapi', 'hgbrasil', 'yahoo')
+            for provider in (selected_provider, *providers)
             if provider in providers
         ]
         selected_candidate = next((
@@ -7949,15 +7958,41 @@ def _investidor10_market_quote(ticker):
 
 
 def _quote_rotation_providers():
-    """Return timestamped quote sources that can participate in the live rotation."""
+    """Return every enabled API that can contribute a price candidate for the portfolio."""
     providers = ['brapi']
-    try:
-        if _get_api_token('hgbrasil'):
-            providers.append('hgbrasil')
-    except Exception:
-        pass
-    providers.append('yahoo')
+    for provider in ('hgbrasil', 'bolsai', 'dadosb3'):
+        try:
+            if _get_api_token(provider):
+                providers.append(provider)
+        except Exception:
+            continue
+    # Yahoo remains the public fallback source already used by existing wallets.
+    providers.insert(2 if 'hgbrasil' in providers else 1, 'yahoo')
     return providers
+
+
+QUOTE_SOURCE_REVISIT_WINDOWS = {
+    # The configured market-data window is 30 minutes for each rotating source.
+    # BRAPI may require a longer delay depending on its verified plan/quota.
+    'hgbrasil': 30 * 60,
+    'yahoo': 30 * 60,
+    'bolsai': 30 * 60,
+    'dadosb3': 30 * 60,
+}
+
+
+def _quote_rotation_max_wait_seconds(providers=None):
+    """Return the longest source revisit window among the enabled quote APIs."""
+    active = list(providers or _quote_rotation_providers())
+    windows = []
+    if 'brapi' in active:
+        windows.append(max(1, int(_quote_rotation_provider_cache_ttl())))
+    windows.extend(
+        QUOTE_SOURCE_REVISIT_WINDOWS[provider]
+        for provider in active
+        if provider in QUOTE_SOURCE_REVISIT_WINDOWS
+    )
+    return max(windows) if windows else 30 * 60
 
 
 def _quote_rotation_provider_cache_ttl():
@@ -7979,12 +8014,12 @@ def _quote_rotation_provider_cache_ttl():
 
 
 def _quote_rotation_interval_seconds(ticker=None, providers=None):
-    """Split the last verified plan's quote window across active timestamped sources."""
+    """Use max(source wait) / number of enabled APIs participating in the quote."""
     active = list(providers or _quote_rotation_providers())
     if not active:
         return 30 * 60
-    shared_window = max(1, int(_quote_rotation_provider_cache_ttl()))
-    return max(60, int(math.ceil(shared_window / max(1, len(active)))))
+    max_wait = _quote_rotation_max_wait_seconds(active)
+    return max(60, int(math.ceil(max_wait / len(active))))
 
 
 def _quote_rotation_source_for_index(index, providers=None):
@@ -8036,6 +8071,100 @@ def _store_market_quote_candidate(ticker, provider, candidate):
     )
 
 
+def _daily_market_close_timestamp(value):
+    """Map an end-of-day provider's trading date to the official B3 close in São Paulo time."""
+    if value in (None, ''):
+        return None
+    try:
+        trade_day = date.fromisoformat(str(value).strip()[:10])
+        return datetime.combine(trade_day, MARKET_CLOSE, tzinfo=TZ).isoformat(timespec='seconds')
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _fallback_daily_quote_candidate(ticker, provider):
+    """Read one configured daily-close API and persist its dated price candidate."""
+    symbol = str(ticker or '').strip().upper()
+    if not symbol:
+        return {}
+
+    asset_type = str(_asset_type_map().get(symbol) or '').strip().lower()
+    token = _get_api_token(provider)
+    if not token:
+        return {}
+
+    headers = {'Accept':'application/json', 'X-API-Key':token}
+    base_cache_ttl = 12 * 60 * 60
+    try:
+        if provider == 'bolsai':
+            if asset_type == 'fii':
+                url = f'https://api.usebolsai.com/api/v1/fiis/{requests.utils.quote(symbol, safe="")}'
+            else:
+                # The /stocks quote endpoint covers B3 stocks, ETFs and BDR tickers.
+                url = f'https://api.usebolsai.com/api/v1/stocks/{requests.utils.quote(symbol, safe="")}/quote'
+            response = _provider_get(
+                'bolsai', url, headers=headers, timeout=12,
+                cache_ttl=base_cache_ttl, stale_ttl=7 * 86400
+            )
+            response.raise_for_status()
+            payload = response.json() if isinstance(response.json(), dict) else {}
+            if asset_type == 'fii':
+                price = _first_positive_price(payload.get('close_price'), payload.get('close'), payload.get('price'))
+                trade_date = payload.get('reference_date') or payload.get('trade_date') or payload.get('date')
+            else:
+                price = _first_positive_price(payload.get('close'), payload.get('close_price'), payload.get('price'))
+                trade_date = payload.get('trade_date') or payload.get('reference_date') or payload.get('date')
+            provider_name = 'Bolsai · fechamento diário'
+        elif provider == 'dadosb3':
+            if asset_type == 'fii':
+                url = f'https://dadosb3.com/fiis/{requests.utils.quote(symbol, safe="")}'
+            elif asset_type == 'etf':
+                url = f'https://dadosb3.com/etfs/{requests.utils.quote(symbol, safe="")}'
+            elif asset_type in ('acao', 'acoes', 'bdr', 'bdri', 'bdrs'):
+                url = f'https://dadosb3.com/empresas/{requests.utils.quote(symbol, safe="")}/multiplos'
+            else:
+                return {}
+            response = _provider_get(
+                'dadosb3', url, headers=headers, timeout=12,
+                cache_ttl=base_cache_ttl, stale_ttl=7 * 86400
+            )
+            response.raise_for_status()
+            payload = response.json() if isinstance(response.json(), dict) else {}
+            if asset_type in ('fii', 'etf'):
+                close = payload.get('ultimo_fechamento') if isinstance(payload.get('ultimo_fechamento'), dict) else {}
+                price = _first_positive_price(close.get('fechamento'), close.get('close'), close.get('preco'))
+                trade_date = close.get('data') or close.get('data_preco')
+            else:
+                valuation = payload.get('valuation') if isinstance(payload.get('valuation'), dict) else {}
+                price = _first_positive_price(valuation.get('preco'), valuation.get('fechamento'), valuation.get('close'))
+                trade_date = valuation.get('data_preco') or valuation.get('data')
+            provider_name = 'Dados B3 · fechamento diário'
+        else:
+            return {}
+
+        market_timestamp = _daily_market_close_timestamp(trade_date)
+        if price <= 0 or not market_timestamp:
+            return {}
+        fetched_at = response.headers.get('X-LonelyWallet-Fetched-At') or datetime.now(TZ).isoformat(timespec='seconds')
+        candidate = {
+            'regularMarketPrice':price,
+            'longName':payload.get('name') or payload.get('nome') or symbol,
+            'quoteProvider':provider_name,
+            'quoteFetchedProvider':provider_name,
+            'quoteLastUpdated':market_timestamp,
+            'quoteTimestampUnavailable':False,
+            'quoteFetchedAt':fetched_at,
+            'quoteIsStale':True,
+            'quoteDailyClose':True,
+            'currency':'BRL',
+        }
+        _store_market_quote_candidate(symbol, provider, candidate)
+        return candidate
+    except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+        app.logger.debug('Cotação diária %s indisponível para %s: %s', provider, symbol, safe_error_text(exc, 120))
+        return {}
+
+
 def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
     """Fetch exactly one selected secondary provider; never fan out across sources."""
     symbol = str(ticker or '').strip().upper()
@@ -8044,7 +8173,12 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
     provider = str(selected_provider or _quote_rotation_provider_for_ticker(symbol)).strip().lower()
     headers = {'User-Agent': USER_AGENT}
 
-    if provider == 'hgbrasil':
+    if provider in ('bolsai', 'dadosb3'):
+        candidate = _fallback_daily_quote_candidate(symbol, provider)
+        if candidate:
+            return candidate
+
+    elif provider == 'hgbrasil':
         token = _get_api_token('hgbrasil')
         if not token:
             return {}
