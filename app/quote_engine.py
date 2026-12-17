@@ -244,7 +244,7 @@ def load_quote(connection: sqlite3.Connection, ticker: str) -> dict[str, Any]:
         "quoteLastUpdated": str(row["quoted_at"]),
         "quoteTimestampUnavailable": False,
         "quoteFetchedAt": str(row["fetched_at"]),
-        "quoteIsStale": str(row["status"]) == "stale",
+        "quoteIsStale": str(row["status"]) in ("stale", "closing"),
     })
     if row["change_percent"] is not None:
         payload["regularMarketChangePercent"] = float(row["change_percent"])
