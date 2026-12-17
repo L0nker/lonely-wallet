@@ -42,7 +42,7 @@ def test_patrimony_lists_include_asset_logos_and_category_marks():
 
 def test_provider_icons_use_provider_brand_assets_not_generic_initial_tiles():
     assert "const API_PROVIDER_BRAND_ASSETS={" in HTML
-    for provider in ["pluggy", "brapi", "hgbrasil", "fred", "bcb", "ibge", "tesouro", "cvm", "b3", "yahoo", "coingecko", "dadosb3"]:
+    for provider in ["pluggy", "brapi", "hgbrasil", "fred", "bcb", "ibge", "tesouro", "cvm", "b3", "yahoo", "coingecko", "dadosb3", "bolsai"]:
         assert f"{provider}:" in HTML
     assert "'/static/api-providers/pluggy.png'" in HTML
     assert "class=\"api-provider-logo\"" in HTML
