@@ -183,8 +183,8 @@ def test_fallback_comparison_uses_the_newest_market_timestamp_not_a_fresh_respon
 
 
 def test_quote_rotation_splits_thirty_minute_provider_window_across_three_sources(monkeypatch):
-    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "hg-token")
-    monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 30 * 60)
+    configured = {"hgbrasil": "hg-token"}
+    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: configured.get(provider))
     monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 30 * 60)
 
     providers = wallet._quote_rotation_providers()
@@ -194,6 +194,21 @@ def test_quote_rotation_splits_thirty_minute_provider_window_across_three_source
         wallet._quote_rotation_source_for_index(index, providers)
         for index in range(6)
     ] == ["brapi", "hgbrasil", "yahoo", "brapi", "hgbrasil", "yahoo"]
+
+
+def test_quote_rotation_adds_bolsai_and_dadosb3_and_uses_max_wait_divided_by_active_apis(monkeypatch):
+    configured = {
+        "hgbrasil": "hg-token",
+        "bolsai": "bolsai-token",
+        "dadosb3": "dadosb3-token",
+    }
+    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: configured.get(provider))
+    monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 30 * 60)
+
+    providers = wallet._quote_rotation_providers()
+    assert providers == ["brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"]
+    assert wallet._quote_rotation_max_wait_seconds(providers) == 30 * 60
+    assert wallet._quote_rotation_interval_seconds(providers=providers) == 6 * 60
 
 
 def test_quote_rotation_uses_two_providers_when_hgbrasil_is_not_configured(monkeypatch):
@@ -524,3 +539,79 @@ def test_latest_quote_fetch_info_keeps_api_name_and_timestamp_from_same_cache_re
 def test_portfolio_payload_exposes_api_name_for_quote_tooltip():
     assert "'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source" in MAIN
     assert "'cotacao_api_consultada': quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or 'API'" in MAIN
+
+
+
+def test_daily_market_close_timestamp_uses_b3_close_and_preserves_trade_date():
+    assert wallet._daily_market_close_timestamp("2026-12-16") == "2026-12-16T17:55:00-03:00"
+    assert wallet._daily_market_close_timestamp("invalid-date") is None
+
+
+def test_bolsai_fii_daily_quote_is_cached_and_marked_as_end_of_day(monkeypatch):
+    calls = []
+
+    class FakeResponse:
+        headers = {"X-LonelyWallet-Fetched-At": "2026-12-17T10:06:00-03:00"}
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {
+                "ticker": "HGLG11",
+                "close_price": 162.45,
+                "reference_date": "2026-12-16",
+            }
+
+    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "bolsai-token")
+    monkeypatch.setattr(wallet, "_asset_type_map", lambda: {"HGLG11": "fii"})
+    monkeypatch.setattr(wallet, "_provider_get", lambda provider, url, **kwargs: (
+        calls.append((provider, url, kwargs.get("cache_ttl"), kwargs.get("headers"))) or FakeResponse()
+    ))
+    monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda ticker, provider, candidate: True)
+
+    quote = wallet._fallback_daily_quote_candidate("HGLG11", "bolsai")
+    assert calls[0][0] == "bolsai"
+    assert calls[0][1].endswith("/api/v1/fiis/HGLG11")
+    assert calls[0][2] == 12 * 60 * 60
+    assert calls[0][3]["X-API-Key"] == "bolsai-token"
+    assert quote["regularMarketPrice"] == 162.45
+    assert quote["quoteLastUpdated"] == "2026-12-16T17:55:00-03:00"
+    assert quote["quoteDailyClose"] is True
+    assert quote["quoteIsStale"] is True
+
+
+def test_dadosb3_stock_daily_quote_reads_latest_valuation_close(monkeypatch):
+    calls = []
+
+    class FakeResponse:
+        headers = {"X-LonelyWallet-Fetched-At": "2026-12-17T10:12:00-03:00"}
+        def raise_for_status(self):
+            return None
+        def json(self):
+            return {
+                "ticker": "PETR4",
+                "valuation": {"preco": 38.21, "data_preco": "2026-12-16"},
+            }
+
+    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "dadosb3-token")
+    monkeypatch.setattr(wallet, "_asset_type_map", lambda: {"PETR4": "acao"})
+    monkeypatch.setattr(wallet, "_provider_get", lambda provider, url, **kwargs: (
+        calls.append((provider, url, kwargs.get("cache_ttl"), kwargs.get("headers"))) or FakeResponse()
+    ))
+    monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda ticker, provider, candidate: True)
+
+    quote = wallet._fallback_daily_quote_candidate("PETR4", "dadosb3")
+    assert calls[0][0] == "dadosb3"
+    assert calls[0][1].endswith("/empresas/PETR4/multiplos")
+    assert calls[0][2] == 12 * 60 * 60
+    assert calls[0][3]["X-API-Key"] == "dadosb3-token"
+    assert quote["regularMarketPrice"] == 38.21
+    assert quote["quoteLastUpdated"] == "2026-12-16T17:55:00-03:00"
+    assert quote["quoteDailyClose"] is True
+    assert quote["quoteIsStale"] is True
+
+
+def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_freshness_sources():
+    assert "'bolsai': 'Bolsai · fechamento diário'" in MAIN
+    assert "'dadosb3': 'Dados B3 · fechamento diário'" in MAIN
+    assert "'quoteDailyClose':True" in MAIN
+    assert "base_cache_ttl = 12 * 60 * 60" in MAIN
