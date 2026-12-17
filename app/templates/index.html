@@ -9689,10 +9689,13 @@ async function pollDashboardSnapshotCache(){
   const currentQuoteValueSignature=dashboardQuoteValueSignature(state);
   const quoteValuesChanged=latestQuoteValueSignature!==currentQuoteValueSignature;
   if(!snapshotChanged&&!quoteTimestampsChanged&&!quoteValuesChanged)return;
-  if((summary&&!summaryVisible)||(proventos&&!proventosVisible))return;
+  const summaryStillVisible=Boolean(summary&&!summary.classList.contains('hidden'));
+  const proventosStillVisible=Boolean(proventos&&!proventos.classList.contains('hidden'));
+  if(!summaryStillVisible&&!proventosStillVisible)return;
+  if(document.visibilityState==='hidden')return;
   state=latest;
   hydrateDashboardDistributionTargets(state);
-  if(summaryVisible){
+  if(summaryStillVisible){
    if(snapshotChanged||quoteValuesChanged){
     render();
     applyPositionColumnPrefs();
@@ -9702,7 +9705,7 @@ async function pollDashboardSnapshotCache(){
     refreshPortfolioQuoteTooltipHints(latest);
    }
   }
-  if(snapshotChanged&&proventosVisible&&typeof renderProventosDashboard==='function'){
+  if((snapshotChanged||quoteValuesChanged)&&proventosStillVisible&&typeof renderProventosDashboard==='function'){
    renderProventosDashboard();
   }
  }catch(error){
