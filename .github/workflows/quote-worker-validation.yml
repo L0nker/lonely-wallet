@@ -12,9 +12,11 @@ on:
 permissions:
   contents: read
 
+# A unique group per run prevents a newer queued push from cancelling
+# the validation and Docker build for this commit.
 concurrency:
-  group: quote-worker-validation-${{ github.ref }}
-  cancel-in-progress: true
+  group: quote-worker-validation-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   tests:

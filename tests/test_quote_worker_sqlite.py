@@ -148,7 +148,7 @@ def test_browser_dashboard_refresh_rebuilds_snapshot_without_live_quote_requests
     ).read_text(encoding="utf-8")
     refresh = template[
         template.index("async function refreshDashboardInBackground(showWait=true):"):
-        template.index("function categoryKeyFromName(")
+        template.index("function categoryKeyFromName")
     ]
 
     assert "api('/api/dashboard?full=1&refresh_quotes=0'" in refresh
