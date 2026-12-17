@@ -11362,7 +11362,7 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
         # the local trade history cannot yet establish the position quantity.
         # The paid Pluggy receipt can reconcile that quantity independently.
         total = round(qty * rate, 2) if qty > 1e-8 else 0.0
-        if total <= 0:
+        if total <= 0 and not (is_investidor10_event and record_date and payment_date):
             ignored += 1
             continue
         raw_label = str(event.get('label') or event.get('type') or '').strip().upper()
