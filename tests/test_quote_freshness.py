@@ -490,8 +490,9 @@ def test_quote_flow_uses_latest_successful_fetch_without_changing_market_timesta
         MAIN.index("def _investidor10_market_quote(ticker):")
     ]
     assert "selected_candidate = max(dated_candidates, key=_quote_timestamp_epoch)" in quote_flow
-    assert "latest_fetch_at = _latest_quote_fetch_at(cached_candidates)" in quote_flow
-    assert "data['quoteFetchedAt'] = latest_fetch_at" in quote_flow
+    assert "latest_fetch_info = _latest_quote_fetch_info(cached_candidates)" in quote_flow
+    assert "data['quoteFetchedAt'] = latest_fetch_info['fetched_at']" in quote_flow
+    assert "data['quoteFetchedProvider'] = latest_fetch_info['provider_name']" in quote_flow
 
 
 
