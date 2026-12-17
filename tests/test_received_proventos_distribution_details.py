@@ -60,7 +60,7 @@ def _load_helper(connection):
     return namespace["_pluggy_received_provento_details"]
 
 
-class PaidProventoDistributionDetailsTests:
+class TestPaidProventoDistributionDetails:
     def setup_method(self):
         self.connection = sqlite3.connect(":memory:")
         self.connection.row_factory = sqlite3.Row
