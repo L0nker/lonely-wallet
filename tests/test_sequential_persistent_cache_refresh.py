@@ -334,17 +334,33 @@ def test_benchmarks_endpoint_never_performs_a_full_external_refresh_inline():
 
 def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
     cycle = function_source("_background_cache_refresh_cycle")
+    quote_cycle = function_source("_background_portfolio_quotes_refresh_cycle")
     runner = function_source("_run_background_cache_refresh_task")
-    assert "quote_round_due" in cycle
-    assert "_quote_rotation_interval_seconds()" in cycle
-    assert "quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (" in cycle
-    assert "'quote_source': quote_source" in cycle
+    assert "quote_round_due" not in cycle
     assert "item[0] not in ('portfolio-quote', 'dashboard')" in cycle
+    assert "quote_round_due" in quote_cycle
+    assert "_quote_rotation_interval_seconds(providers=providers)" in quote_cycle
+    assert "quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (" in quote_cycle
+    assert "'quote_source': quote_source" in quote_cycle
+    assert "EXTERNAL_HTTP_REQUEST_LOCK" in quote_cycle
+    assert "PLUGGY_SYNC_LOCK.locked()" not in quote_cycle
+    assert "_proventos_sync_state().get('status') == 'running'" not in quote_cycle
+    assert "_performance_history_state().get('status') == 'running'" not in quote_cycle
     assert "for ticker in tickers:" in runner
     assert "cotacao(ticker, force_refresh=True, quote_source=quote_source)" in runner
     assert "'portfolio-quote-round:v1'" in runner
     assert "_wallet_snapshot_store(" in runner
     assert "DASHBOARD_FULL_REFRESH_LOCK.locked()" in runner
+
+
+def test_quote_scheduler_checks_due_rounds_independently_of_the_pluggy_loop():
+    scheduler = function_source("_portfolio_quote_scheduler_loop")
+    starter = function_source("_start_pluggy_local_scheduler")
+    assert "PORTFOLIO_QUOTE_SCHEDULER_CHECK_SECONDS = 15" in MAIN
+    assert "PORTFOLIO_QUOTE_SCHEDULER_STOP.wait(PORTFOLIO_QUOTE_SCHEDULER_CHECK_SECONDS)" in scheduler
+    assert "_background_portfolio_quotes_refresh_cycle()" in scheduler
+    assert "PORTFOLIO_QUOTE_SCHEDULER_THREAD" in starter
+    assert "portfolio-quote-refresh" in starter
 
 
 def test_portfolio_quote_round_does_not_run_quote_requests_in_parallel():
