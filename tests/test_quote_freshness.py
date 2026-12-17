@@ -724,3 +724,41 @@ def test_daily_quote_api_cache_uses_its_configured_revisit_window():
     assert "'bolsai': 30 * 60" in MAIN
     assert "'dadosb3': 30 * 60" in MAIN
     assert "base_cache_ttl = max(1, int(QUOTE_SOURCE_REVISIT_WINDOWS.get(provider, 30 * 60)))" in daily_fallback
+
+def test_brapi_rotation_window_uses_persisted_quota_without_a_usage_api_call(monkeypatch):
+    token = "brapi-token-for-test"
+    fingerprint = wallet.hashlib.sha256(token.encode("utf-8")).hexdigest()[:20]
+    cached_usage = {
+        "planName": "free",
+        "remainingUsage": 73,
+        "usageWindow": {"end": "2027-01-16T00:00:00-03:00"},
+    }
+    cached = {
+        "updated_at": 12345,
+        "payload": {"token_fingerprint": fingerprint, "usage": cached_usage},
+    }
+    observed = {}
+
+    monkeypatch.setattr(wallet, "_b3_market_session_open", lambda *args, **kwargs: True)
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: token)
+    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: cached)
+    monkeypatch.setattr(
+        wallet, "_brapi_usage_adjust_local_requests",
+        lambda usage, updated_at: {**usage, "remainingUsage": usage["remainingUsage"] - 3},
+    )
+    monkeypatch.setattr(wallet, "_brapi_market_asset_count", lambda: 20)
+
+    def quote_ttl(usage, asset_count, token_configured):
+        observed.update(usage=usage, asset_count=asset_count, token_configured=token_configured)
+        return 4321
+
+    monkeypatch.setattr(wallet, "_brapi_quote_cache_ttl_for_usage", quote_ttl)
+    monkeypatch.setattr(
+        wallet, "_brapi_account_usage_snapshot",
+        lambda: (_ for _ in ()).throw(AssertionError("Não deve consultar a API de uso ao agendar.")),
+    )
+
+    assert wallet._quote_rotation_provider_cache_ttl() == 4321
+    assert observed["usage"]["remainingUsage"] == 70
+    assert observed["asset_count"] == 20
+    assert observed["token_configured"] is True
