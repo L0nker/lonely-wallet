@@ -7,6 +7,7 @@ VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 COMPOSE = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 DOCKERFILE = (ROOT / "Dockerfile").read_text(encoding="utf-8")
+ANDROID_README = (ROOT / "android" / "README.md").read_text(encoding="utf-8")
 STATUS = json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))
 
 
@@ -20,6 +21,8 @@ def test_release_metadata_uses_version_file_as_single_source_of_truth():
     assert COMPOSE.count(f"v={VERSION}") == 2
     assert f'ARG APP_VERSION={VERSION}' in DOCKERFILE
     assert 'org.opencontainers.image.version="${APP_VERSION}"' in DOCKERFILE
+    assert "**Cliente Android:** v7.0.42" in ANDROID_README
+    assert "**Servidor compatível:** v7.0.43" in ANDROID_README
     assert STATUS["application_version"] == VERSION
 
 
