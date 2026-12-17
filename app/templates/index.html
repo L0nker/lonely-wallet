@@ -5706,7 +5706,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   }],
   ['quantidade','Quant.',i=>`<td data-col="quantidade">${Number(i.quantidade).toLocaleString('pt-BR',{maximumFractionDigits:4})}</td>`],
   ['preco_medio','Preço Médio',i=>`<td data-col="preco_medio">${brl(i.preco_medio)}</td>`],
-  ['preco_atual','Preço Atual',i=>{const hasReference=Boolean(i.cotacao_referencia_disponivel||i.cotacao_disponivel);const priceText=hasReference&&Number(i.preco_atual)>0?`<span class="price-update-tooltip-trigger" data-quote-ticker="${escapeHTML(i.ticker)}" data-hint="${escapeHTML(quoteUpdatedHint(i.cotacao_ultima_atualizacao,i.cotacao_ultima_consulta,i.cotacao_horario_nao_informado))}" aria-label="${escapeHTML(quoteUpdatedHint(i.cotacao_ultima_atualizacao,i.cotacao_ultima_consulta,i.cotacao_horario_nao_informado))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${brl(i.preco_atual)}</span>`:(i.tipo==='renda_fixa'?(i.aviso_calculo==='Indexador ou taxa não informado'?'Informe o indexador':'Cálculo indisponível'):'Sem cotação');return `<td data-col="preco_atual">${priceText}${i.tipo==='renda_fixa'&&i.cotacao_disponivel?`<div class="mini">${i.valor_atual_origem==='Indexador'?'Calculado pelo indexador':i.valor_atual_origem==='Saldo atual informado pela instituição'?'Saldo informado pela instituição':''}</div>`:''}</td>`;}],
+  ['preco_atual','Preço Atual',i=>{const hasReference=Boolean(i.cotacao_referencia_disponivel||i.cotacao_disponivel);const priceText=hasReference&&Number(i.preco_atual)>0?`<span class="price-update-tooltip-trigger" data-quote-ticker="${escapeHTML(i.ticker)}" data-hint="${escapeHTML(quoteUpdatedHint(i.cotacao_api_consultada||i.cotacao_origem,i.cotacao_ultima_consulta))}" aria-label="${escapeHTML(quoteUpdatedHint(i.cotacao_api_consultada||i.cotacao_origem,i.cotacao_ultima_consulta))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${brl(i.preco_atual)}</span>`:(i.tipo==='renda_fixa'?(i.aviso_calculo==='Indexador ou taxa não informado'?'Informe o indexador':'Cálculo indisponível'):'Sem cotação');return `<td data-col="preco_atual">${priceText}${i.tipo==='renda_fixa'&&i.cotacao_disponivel?`<div class="mini">${i.valor_atual_origem==='Indexador'?'Calculado pelo indexador':i.valor_atual_origem==='Saldo atual informado pela instituição'?'Saldo informado pela instituição':''}</div>`:''}</td>`;}],
   ['preco_alvo','Meu Preço-Alvo',i=>`<td data-col="preco_alvo">—</td>`],
   ['preco_graham','Preço Justo (Graham)',i=>`<td data-col="preco_graham">—</td>`],
   ['preco_teto_bazin','Preço-teto (Bazin)',i=>`<td data-col="preco_teto_bazin">${i.preco_teto_bazin?brl(i.preco_teto_bazin):'—'}</td>`],
@@ -5875,17 +5875,14 @@ function moveIdealBalanceTooltip(event,el){
  if(tip && document.activeElement!==el)showIdealBalanceTooltip(event,el);
 }
 
-function quoteUpdatedHint(value,fetchedAt,timestampUnknown){
- const timestamp=fetchedAt||value;
- if(!timestamp)return 'Atualizado: data e horário indisponíveis';
- const raw=String(timestamp);
- const dayOnly=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
- if(dayOnly)return `Atualizado: ${dayOnly[3]}/${dayOnly[2]}/${dayOnly[1]}`;
- const parsed=new Date(raw);
- if(Number.isNaN(parsed.getTime()))return 'Atualizado: data e horário indisponíveis';
+function quoteUpdatedHint(apiName,fetchedAt){
+ const provider=String(apiName||'API indisponível').trim()||'API indisponível';
+ if(!fetchedAt)return `${provider}\nData e hora indisponíveis`;
+ const parsed=new Date(String(fetchedAt));
+ if(Number.isNaN(parsed.getTime()))return `${provider}\nData e hora indisponíveis`;
  const dateText=parsed.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
  const timeText=parsed.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
- return `Atualizado: ${dateText} às ${timeText}`;
+ return `${provider}\n${dateText} às ${timeText}`;
 }
 
 function variationMoneyHint(item,change){
@@ -9637,8 +9634,8 @@ function dashboardQuoteTimestampSignature(payload){
  const items=Array.isArray(payload?.itens)?payload.itens:[];
  return items.map(item=>[
   String(item?.ticker||'').trim().toUpperCase(),
-  String(item?.cotacao_ultima_consulta||''),
-  String(item?.cotacao_ultima_atualizacao||'')
+  String(item?.cotacao_api_consultada||item?.cotacao_origem||''),
+  String(item?.cotacao_ultima_consulta||'')
  ].join('|')).sort().join(';;');
 }
 function refreshPortfolioQuoteTooltipHints(payload){
@@ -9647,7 +9644,7 @@ function refreshPortfolioQuoteTooltipHints(payload){
  document.querySelectorAll('.price-update-tooltip-trigger[data-quote-ticker]').forEach(el=>{
   const item=byTicker.get(String(el.dataset.quoteTicker||'').trim().toUpperCase());
   if(!item)return;
-  const hint=quoteUpdatedHint(item.cotacao_ultima_atualizacao,item.cotacao_ultima_consulta,item.cotacao_horario_nao_informado);
+  const hint=quoteUpdatedHint(item.cotacao_api_consultada||item.cotacao_origem,item.cotacao_ultima_consulta);
   if(el.dataset.hint===hint)return;
   el.dataset.hint=hint;
   el.setAttribute('aria-label',hint);
