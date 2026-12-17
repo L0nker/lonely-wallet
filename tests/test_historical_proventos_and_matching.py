@@ -436,6 +436,10 @@ class ReceivedProventosLedgerTests(unittest.TestCase):
                               and node.name == '_pluggy_match_tolerance')
         details_node = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                             and node.name == '_pluggy_received_provento_details')
+        inference_node = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                              and node.name == '_pluggy_infer_provento_category')
+        related_node = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                            and node.name == '_pluggy_related_income_transactions')
         connection = sqlite3.connect(':memory:')
         connection.row_factory = sqlite3.Row
         try:
@@ -508,7 +512,7 @@ class ReceivedProventosLedgerTests(unittest.TestCase):
                 '_is_income_event': lambda value: 'AMORTIZA' not in str(value or '').upper(),
                 'typesafe_asset_type': lambda ticker: 'fii' if str(ticker).upper().endswith('11') else 'acao',
             }
-            exec(compile(ast.Module(body=[amount_node, tolerance_node, category_node, income_node, details_node, node], type_ignores=[]), '<received-proventos>', 'exec'), namespace)
+            exec(compile(ast.Module(body=[amount_node, tolerance_node, category_node, income_node, related_node, inference_node, details_node, node], type_ignores=[]), '<received-proventos>', 'exec'), namespace)
             rows = namespace['_received_proventos_records'](['PETR4'])
             self.assertEqual([row['pluggy_transaction_id'] for row in rows], ['good', 'jcp-gross-net', 'other-income'])
             self.assertEqual([row['valor_total'] for row in rows], [10.0, 85.0, 70.0])
