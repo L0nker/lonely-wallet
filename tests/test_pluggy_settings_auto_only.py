@@ -97,7 +97,7 @@ def test_removed_pluggy_connections_are_offered_for_cleanup_only_while_data_rema
     assert "Todas as conexões desativadas com dados" in loader
 
     cleaner_start = HTML.index("async function clearPluggyImportedData(){")
-    cleaner_end = HTML.index("\nasync function removePluggyItem(itemId){", cleaner_start)
+    cleaner_end = HTML.index("\nasync function togglePluggyItem(itemId,enable){", cleaner_start)
     cleaner = HTML[cleaner_start:cleaner_end]
     assert "window.pluggyConnectionsPendingClear||[]" in cleaner
     assert "Não há conexões desativadas com dados pendentes de limpeza." in cleaner
