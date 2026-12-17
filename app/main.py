@@ -7380,6 +7380,25 @@ def _quote_timestamp(value):
         return None
 
 
+def _latest_quote_fetch_at(candidates):
+    """Return the latest successful API fetch across persisted provider candidates.
+
+    The displayed price is still selected by the newest verifiable market
+    timestamp. The tooltip, however, must show the most recent successful
+    consultation, even when that provider's market timestamp is not newer.
+    Failed requests keep the previous candidate and therefore do not advance
+    this timestamp.
+    """
+    fetched_at = []
+    for candidate in (candidates or {}).values():
+        if not isinstance(candidate, dict):
+            continue
+        normalized = _quote_timestamp(candidate.get('quoteFetchedAt'))
+        if normalized:
+            fetched_at.append(normalized)
+    return max(fetched_at) if fetched_at else None
+
+
 def _quote_updated_at(quote):
     """Get the actual quote/close date supplied by a provider when possible."""
     if not isinstance(quote, dict) or quote.get('quoteTimestampUnavailable'):
@@ -7705,6 +7724,13 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
         data.update(selected_candidate)
     if not _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')):
         data = _load_last_valid_quote(ticker)
+
+    # O preço continua vindo do candidato com o timestamp de mercado mais novo.
+    # O tooltip usa a consulta bem-sucedida mais recente entre todas as fontes,
+    # inclusive quando uma fonte consultada agora não supera o preço escolhido.
+    latest_fetch_at = _latest_quote_fetch_at(cached_candidates)
+    if latest_fetch_at:
+        data['quoteFetchedAt'] = latest_fetch_at
 
     has_valid_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
     if has_valid_price:
