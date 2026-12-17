@@ -11588,6 +11588,202 @@ def _is_pluggy_income_movement(movement_type, description='', raw_movement=None)
     ))
 
 
+def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_movement,
+                                      receipt_amount, transaction_quantity=0,
+                                      transaction_unit_value=0):
+    """Recover record date and per-unit details only from matching source records.
+
+    A confirmed Pluggy credit is reconciled with the corresponding announced
+    event using ticker, payment date, category, record date and gross/net values.
+    When no unique forecast is available, explicit Pluggy quantity/value fields
+    are accepted only if their product reconciles with a persisted transaction
+    amount. A quantity reconstructed from the position ledger is marked as an
+    estimate in remarks.
+    """
+    symbol = str(ticker or '').strip().upper()
+    payment_day = _api_date(payment_date)
+    if not symbol or not payment_day:
+        return {'data_com': None, 'quantidade': None, 'valor_por_ativo': None, 'remarks': ''}
+
+    movement = raw_movement
+    if isinstance(movement, str):
+        try:
+            movement = json.loads(movement or '{}')
+        except (TypeError, ValueError):
+            movement = {}
+    if not isinstance(movement, dict):
+        movement = {}
+
+    record_date = ''
+    estimated_record_date = False
+    for key in ('recordDate', 'lastDatePrior', 'referenceDate'):
+        record_date = _api_date(movement.get(key))
+        if record_date:
+            break
+    if not record_date:
+        ex_date = _api_date(movement.get('exDate'))
+        if ex_date:
+            try:
+                record_date = previous_b3_session(date.fromisoformat(ex_date)).isoformat()
+                estimated_record_date = True
+            except (TypeError, ValueError):
+                record_date = ''
+
+    amount_candidates = _pluggy_amount_candidates(movement, fallback=receipt_amount)
+    try:
+        fallback_amount = abs(float(receipt_amount or 0))
+    except (TypeError, ValueError):
+        fallback_amount = 0.0
+    if math.isfinite(fallback_amount) and fallback_amount > 0 and all(
+        abs(fallback_amount - item) > 0.000001 for item in amount_candidates
+    ):
+        amount_candidates.append(fallback_amount)
+
+    expected_category = _normalize_provento_category(event_type, symbol)
+    forecasts = db().execute(
+        """SELECT event_key,tipo_evento,data_com,data_pagamento,valor_por_ativo,
+                  quantidade,valor_total,remarks
+           FROM proventos_api
+           WHERE UPPER(ticker)=?
+             AND date(data_pagamento) BETWEEN date(?,'-1 day') AND date(?,'+1 day')
+           ORDER BY ABS(julianday(data_pagamento)-julianday(?)),event_key""",
+        (symbol, payment_day, payment_day, payment_day)
+    ).fetchall()
+
+    matched = []
+    for raw in forecasts:
+        forecast = dict(raw)
+        try:
+            total = abs(float(forecast.get('valor_total') or 0))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(total) or total <= 0 or not amount_candidates:
+            continue
+        amount_difference = min(abs(total - candidate) for candidate in amount_candidates)
+        if amount_difference > _pluggy_match_tolerance(total):
+            continue
+
+        forecast_category = _normalize_provento_category(
+            forecast.get('tipo_evento'), symbol
+        )
+        if expected_category and forecast_category and expected_category != forecast_category:
+            continue
+        forecast_record_date = _api_date(forecast.get('data_com'))
+        if record_date and forecast_record_date and record_date != forecast_record_date:
+            continue
+        forecast_payment_date = _api_date(forecast.get('data_pagamento'))
+        try:
+            date_distance = abs((
+                date.fromisoformat(forecast_payment_date) -
+                date.fromisoformat(payment_day)
+            ).days)
+        except (TypeError, ValueError):
+            continue
+        score = (
+            date_distance,
+            amount_difference,
+            0 if expected_category and forecast_category == expected_category else 1
+        )
+        matched.append((score, forecast))
+
+    forecast = None
+    if matched:
+        matched.sort(key=lambda item: item[0])
+        best_score = matched[0][0]
+        best = [item[1] for item in matched if item[0] == best_score]
+        # Do not pick arbitrarily when equally good events disagree on the
+        # record date, quantity or per-unit value.
+        distribution_signatures = set()
+        for row in best:
+            try:
+                quantity_value = float(row.get('quantidade') or 0)
+            except (TypeError, ValueError):
+                quantity_value = 0.0
+            try:
+                rate_value = float(row.get('valor_por_ativo') or 0)
+            except (TypeError, ValueError):
+                rate_value = 0.0
+            distribution_signatures.add((
+                _api_date(row.get('data_com')),
+                round(quantity_value, 8) if math.isfinite(quantity_value) else 0.0,
+                round(rate_value, 8) if math.isfinite(rate_value) else 0.0
+            ))
+        if len(distribution_signatures) == 1:
+            forecast = best[0]
+
+    remarks = str((forecast or {}).get('remarks') or '').strip()
+    if forecast and _api_date(forecast.get('data_com')):
+        record_date = _api_date(forecast.get('data_com'))
+
+    quantity = None
+    unit_value = None
+    if forecast:
+        try:
+            candidate_quantity = float(forecast.get('quantidade') or 0)
+            if math.isfinite(candidate_quantity) and candidate_quantity > 0:
+                quantity = candidate_quantity
+        except (TypeError, ValueError):
+            pass
+        try:
+            candidate_rate = float(forecast.get('valor_por_ativo') or 0)
+            if math.isfinite(candidate_rate) and candidate_rate > 0:
+                unit_value = candidate_rate
+        except (TypeError, ValueError):
+            pass
+
+    # Pluggy persists the movement's quantity and unit value separately.
+    # Accept the pair only when quantity × unit value matches an amount explicitly
+    # returned by the provider (gross or net), within the existing cent tolerance.
+    try:
+        raw_quantity = abs(float(
+            transaction_quantity if transaction_quantity is not None
+            else movement.get('quantity') or 0
+        ))
+        raw_unit_value = abs(float(
+            transaction_unit_value if transaction_unit_value is not None
+            else movement.get('value') or 0
+        ))
+    except (TypeError, ValueError):
+        raw_quantity = raw_unit_value = 0.0
+    if (
+        raw_quantity > 0 and raw_unit_value > 0
+        and math.isfinite(raw_quantity) and math.isfinite(raw_unit_value)
+        and amount_candidates
+        and any(
+            abs(raw_quantity * raw_unit_value - candidate) <= _pluggy_match_tolerance(candidate)
+            for candidate in amount_candidates
+        )
+    ):
+        if quantity is None:
+            quantity = raw_quantity
+        if unit_value is None:
+            unit_value = raw_unit_value
+
+    if quantity is None and record_date:
+        try:
+            reconstructed, method = position_quantity_on_date_details(symbol, record_date)
+        except Exception:
+            reconstructed, method = 0.0, ''
+        if math.isfinite(float(reconstructed or 0)) and float(reconstructed or 0) > 0:
+            quantity = float(reconstructed)
+            if method and ('estimada' in str(method).lower() or 'reconstru' in str(method).lower()):
+                remarks = (remarks + ' Quantidade estimada: ' + str(method) + '.').strip()
+
+    if unit_value is None and quantity is not None and quantity > 0 and fallback_amount > 0:
+        unit_value = fallback_amount / quantity
+        remarks = (remarks + ' Valor por ativo calculado pelo crédito efetivamente recebido dividido pela quantidade.').strip()
+
+    if estimated_record_date and record_date:
+        remarks = (remarks + ' Data-com estimada pela última sessão B3 anterior ao ex-date informado pela Pluggy.').strip()
+
+    return {
+        'data_com': record_date or None,
+        'quantidade': round(quantity, 8) if quantity is not None and math.isfinite(quantity) and quantity > 0 else None,
+        'valor_por_ativo': round(unit_value, 8) if unit_value is not None and math.isfinite(unit_value) and unit_value > 0 else None,
+        'remarks': remarks
+    }
+
+
 def _received_proventos_records(active_tickers=None):
     """Return only income receipts backed by imported Pluggy transactions.
 
@@ -11606,6 +11802,8 @@ def _received_proventos_records(active_tickers=None):
                     COALESCE(tx.movement_type,'') AS movement_type,
                     COALESCE(tx.description,'') AS movement_description,
                     COALESCE(tx.amount,0) AS transaction_amount,
+                    COALESCE(tx.quantity,0) AS transaction_quantity,
+                    COALESCE(tx.unit_value,0) AS transaction_unit_value,
                     COALESCE(tx.raw_json,'{}') AS movement_raw
              FROM pluggy_imported_events pe
              JOIN proventos p ON p.id=pe.target_id
@@ -11679,11 +11877,20 @@ def _received_proventos_records(active_tickers=None):
                 # Pluggy's generic INTEREST without category metadata remains
                 # classified as dividend for display; never assume JCP.
                 event_type = 'DIVIDENDO'
+        distribution = _pluggy_received_provento_details(
+            ticker, payment_date[:10], event_type, row.get('movement_raw'),
+            amount, transaction_quantity=row.get('transaction_quantity'),
+            transaction_unit_value=row.get('transaction_unit_value')
+        )
         records.append({
             'ticker': ticker, 'tipo': 'Provento', 'tipo_ativo': typesafe_asset_type(ticker),
-            'status': 'Pago', 'data_com': None, 'data_pagamento': payment_date[:10],
-            'quantidade': None, 'valor_por_ativo': None, 'valor_total': round(amount, 2),
+            'status': 'Pago', 'data_com': distribution.get('data_com'),
+            'data_pagamento': payment_date[:10],
+            'quantidade': distribution.get('quantidade'),
+            'valor_por_ativo': distribution.get('valor_por_ativo'),
+            'valor_total': round(amount, 2),
             'origem': 'Pluggy', 'tipo_evento': event_type,
+            'remarks': distribution.get('remarks') or '',
             'pluggy_transaction_id': str(row.get('external_id') or ''),
             'confirmacao': 'confirmado_por_transacao_pluggy'
         })
