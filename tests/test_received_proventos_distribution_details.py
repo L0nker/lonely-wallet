@@ -330,3 +330,4 @@ def test_my_proventos_table_displays_the_classified_event_type():
     html_path = ROOT / "app" / "templates" / "index.html"
     html = html_path.read_text(encoding="utf-8")
     assert "${escapeHTML(x.tipo_evento||x.tipo||'Provento')}" in html
+    assert "${x.remarks?" not in html
