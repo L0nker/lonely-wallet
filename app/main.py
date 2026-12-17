@@ -10894,8 +10894,16 @@ def _normalize_provento_category(value, ticker=None, description='', raw_movemen
     if ('JUROS SOBRE CAPITAL' in text or re.search(r'\bJCP\b', text)
             or re.search(r'\bJSCP\b', text) or 'INTEREST_ON_EQUITY' in text):
         return 'JCP'
+    raw_asset_kind = unicodedata.normalize(
+        'NFKD', str(typesafe_asset_type(ticker) or '').strip().lower()
+    )
+    asset_kind = ''.join(ch for ch in raw_asset_kind if not unicodedata.combining(ch)).replace('_', ' ')
+    is_fii = asset_kind in {
+        'fii', 'fiis', 'fundo imobiliario', 'fundos imobiliarios',
+        'fundo imobiliario listado', 'fundos imobiliarios listados',
+    }
     if 'DIVIDEND' in text or 'DIVIDENDO' in text:
-        return 'DIVIDENDO'
+        return 'RENDIMENTO' if is_fii else 'DIVIDENDO'
     if 'REND' in text or 'RENTAL' in text or 'ALUGUEL' in text:
         return 'RENDIMENTO'
     if any(token in text for token in ('INTEREST', 'DISTRIBUTION', 'INCOME')):
