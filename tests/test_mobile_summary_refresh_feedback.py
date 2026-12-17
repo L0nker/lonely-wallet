@@ -71,4 +71,4 @@ def test_dados_b3_tooltip_uses_short_provider_name_even_for_legacy_cached_quotes
         "function quoteUpdatedHint(apiName,fetchedAt){",
         "function variationMoneyHint",
     )
-    assert "rawProvider.replace(/^Dados B3\\\\s*·\\\\s*fechamento diário$/i,'Dados B3')" in hint
+    assert "rawProvider.replace(/^Dados B3\\s*·\\s*fechamento diário$/i,'Dados B3')" in hint
