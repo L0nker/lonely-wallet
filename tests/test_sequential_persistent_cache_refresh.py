@@ -86,7 +86,8 @@ def test_external_http_requests_from_market_and_pluggy_share_one_global_lock():
 def test_portfolio_quote_refresh_is_sequential_not_four_parallel_workers():
     portfolio = function_source("carteira")
     assert "for ticker in market_tickers:" in portfolio
-    assert "_cotacao_worker(ticker, True)" in portfolio
+    assert "_cotacao_worker(ticker, True, quote_source=quote_source)" in portfolio
+    assert "if quote_source else _cotacao_worker(ticker, True)" in portfolio
     assert "ThreadPoolExecutor" not in portfolio
     assert "max_workers=4" not in portfolio
 
@@ -153,25 +154,19 @@ def test_background_cache_scheduler_runs_one_task_and_persists_its_cursor():
     assert "PLUGGY_SCHEDULER_CHECK_SECONDS = 60" in MAIN
 
 
-def test_browser_keeps_summary_updated_from_the_persistent_snapshot_without_a_manual_button():
+def test_browser_refreshes_only_when_the_page_is_loaded_or_reloaded():
     summary = HTML[HTML.index('<section id="page-resumo"'):HTML.index('<section id="page-proventos"')]
     assert "summary-refresh-button" not in summary
     assert 'onclick="refresh()"' not in summary
-    poller = HTML[HTML.index("async function pollDashboardSnapshotCache()"):HTML.index("function startDashboardSnapshotPolling()")]
-    assert "api('/api/dashboard'" in poller
-    assert "setInterval(pollDashboardSnapshotCache,15*1000)" in HTML
-    assert "dashboardDataRevision" in poller
-    assert "summaryVisible" in poller and "proventosVisible" in poller
-    assert "render();" in poller
-    assert "renderProventosDashboard();" in poller
-    initializer = HTML[HTML.index("async function startWalletInitialization()"):HTML.index("startWalletInitialization();")]
+    initializer = HTML[
+        HTML.index("async function startWalletInitialization()"):
+        HTML.index("startWalletInitialization();")
+    ]
     assert "await detectDashboardBoot();" in initializer
-    assert "api('/api/dashboard'" in initializer
-    assert "cached.cache_info?.cached" in initializer
-    assert initializer.count("if(!loadedPersistedSnapshot)await refresh();") == 1
-    assert initializer.count("await refresh();") == 1
-    assert "startDashboardSnapshotPolling();" in initializer
-
+    assert "await refresh();" in initializer
+    assert "startDashboardSnapshotPolling" not in HTML
+    assert "pollDashboardSnapshotCache" not in HTML
+    assert "dashboardSnapshotPollTimer" not in HTML
 
 
 def test_dashboard_full_refresh_is_shared_by_browser_and_background_worker():
