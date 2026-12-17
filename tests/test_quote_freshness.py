@@ -20,6 +20,16 @@ MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
 
 
+def test_cached_http_response_preserves_original_network_fetch_time():
+    fetched_at = datetime(2026, 12, 17, 11, 48, tzinfo=ZoneInfo("America/Sao_Paulo")).timestamp()
+    response = wallet._cached_http_response(
+        b'{"ok":true}', "https://example.test/quote",
+        status_code=200, stale=True, fetched_at=fetched_at,
+    )
+    assert response.headers["X-LonelyWallet-Cache"] == "stale"
+    assert response.headers["X-LonelyWallet-Fetched-At"] == "2026-12-17T11:48:00-03:00"
+
+
 def test_quote_age_uses_provider_timestamp_and_enforces_ten_minute_session_window():
     tz = ZoneInfo("America/Sao_Paulo")
     now = datetime(2026, 12, 15, 14, 0, tzinfo=tz)
@@ -125,10 +135,10 @@ def test_investidor10_has_no_verifiable_timestamp_and_is_excluded_from_live_rota
 
 
 
-def test_portfolio_exposes_source_fetch_time_and_tooltip_distinguishes_it_from_trade_time():
+def test_portfolio_exposes_api_fetch_time_and_tooltip_prioritizes_it_over_trade_time():
     assert "'cotacao_ultima_consulta':quote.get('quoteFetchedAt')" in MAIN
     assert "'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao')" in MAIN
-    assert "timestampUnknown==='sim'" in HTML
+    assert "const timestamp=fetchedAt||value" in HTML
     assert "return `Atualizado: ${dateText} às ${timeText}`" in HTML
     assert "Horário da cotação não informado pela fonte" not in HTML
     assert "Último pregão informado pela fonte" not in HTML
@@ -201,7 +211,7 @@ def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkey
 
     class FakeResponse:
         status_code = 200
-        headers = {}
+        headers = {"X-LonelyWallet-Fetched-At": "2026-12-16T14:06:00-03:00"}
         def raise_for_status(self):
             return None
         def json(self):
@@ -210,7 +220,7 @@ def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkey
             }}}}
 
     def fake_provider_get(provider, url, **kwargs):
-        calls.append(provider)
+        calls.append((provider, kwargs.get("cache_ttl"), kwargs.get("stale_ttl")))
         return FakeResponse()
 
     monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "hg-token")
@@ -222,8 +232,9 @@ def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkey
                         lambda ticker, provider, payload: candidates.__setitem__(provider, dict(payload)) or True)
 
     result = wallet._fallback_market_quote("ABCD", selected_provider="hgbrasil")
-    assert calls == ["hgbrasil"]
+    assert calls == [("hgbrasil", 0, 7 * 86400)]
     assert result["quoteProvider"] == "HG Brasil"
+    assert result["quoteFetchedAt"] == "2026-12-16T14:06:00-03:00"
 
 
 def test_quote_round_worker_uses_one_provider_for_every_ticker_and_advances_cursor(monkeypatch):

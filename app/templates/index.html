@@ -5876,7 +5876,7 @@ function moveIdealBalanceTooltip(event,el){
 }
 
 function quoteUpdatedHint(value,fetchedAt,timestampUnknown){
- const timestamp=(timestampUnknown==='sim'||timestampUnknown===true)?fetchedAt:(value||fetchedAt);
+ const timestamp=fetchedAt||value;
  if(!timestamp)return 'Atualizado: data e horário indisponíveis';
  const raw=String(timestamp);
  const dayOnly=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);

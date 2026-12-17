@@ -1433,7 +1433,7 @@ def _api_update_request_status(request_id, status_code):
             connection.close()
 
 
-def _cached_http_response(payload, url, status_code=200, stale=False):
+def _cached_http_response(payload, url, status_code=200, stale=False, fetched_at=None):
     response = requests.Response()
     response.status_code = int(status_code)
     response._content = bytes(payload)
@@ -1442,6 +1442,13 @@ def _cached_http_response(payload, url, status_code=200, stale=False):
     response.reason = 'OK' if status_code == 200 else 'Cached response'
     response.headers['Content-Type'] = 'application/json; charset=utf-8'
     response.headers['X-LonelyWallet-Cache'] = 'stale' if stale else 'hit'
+    if fetched_at:
+        try:
+            response.headers['X-LonelyWallet-Fetched-At'] = datetime.fromtimestamp(
+                float(fetched_at), TZ
+            ).isoformat(timespec='seconds')
+        except (TypeError, ValueError, OverflowError, OSError):
+            pass
     return response
 
 
@@ -1541,7 +1548,7 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
     cached = _api_cache_row(cache_key)
     if cached and cached['expires_at'] > now:
         _api_cache_record_hit(provider, stale=False)
-        return _cached_http_response(cached['payload'], url, cached['status_code'], stale=False)
+        return _cached_http_response(cached['payload'], url, cached['status_code'], stale=False, fetched_at=cached.get('fetched_at'))
 
     lock = BRAPI_REQUEST_LOCK if provider == 'brapi' else _PROVIDER_REQUEST_LOCKS.setdefault(provider, threading.RLock())
     with lock:
@@ -1549,7 +1556,7 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
         cached = _api_cache_row(cache_key)
         if cached and cached['expires_at'] > now:
             _api_cache_record_hit(provider, stale=False)
-            return _cached_http_response(cached['payload'], url, cached['status_code'], stale=False)
+            return _cached_http_response(cached['payload'], url, cached['status_code'], stale=False, fetched_at=cached.get('fetched_at'))
 
         stale_ttl = float(stale_ttl if stale_ttl is not None else max(cache_ttl * 4, 24 * 3600))
         # `budgeted` é mantido apenas por compatibilidade com chamadas antigas;
@@ -1570,7 +1577,7 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
         if cooldown_until > now:
             if cached and cached['stale_until'] > now:
                 _api_cache_record_hit(provider, stale=True)
-                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True)
+                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True, fetched_at=cached.get('fetched_at'))
             return _synthetic_api_response(429, f'Consultas ao provedor {provider} pausadas temporariamente após limite de requisições.', url, retry_after=max(1, int(cooldown_until - now)))
 
         try:
@@ -1587,7 +1594,7 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
         if provider == 'pluggy' and not request_id:
             if cached and cached['stale_until'] > now:
                 _api_cache_record_hit(provider, stale=True)
-                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True)
+                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True, fetched_at=cached.get('fetched_at'))
             return _synthetic_api_response(503, 'Não foi possível registrar o consumo da API com segurança; a chamada externa foi bloqueada.', url, retry_after=300)
         try:
             with EXTERNAL_HTTP_REQUEST_LOCK:
@@ -1597,7 +1604,7 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
             _provider_set_cooldown(provider, 30, 0, 'network_error')
             if cached and cached['stale_until'] > now:
                 _api_cache_record_hit(provider, stale=True)
-                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True)
+                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True, fetched_at=cached.get('fetched_at'))
             raise
 
         _api_update_request_status(request_id, response.status_code)
@@ -1628,7 +1635,7 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
                     connection.close()
             if cached and cached['stale_until'] > now:
                 _api_cache_record_hit(provider, stale=True)
-                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True)
+                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True, fetched_at=cached.get('fetched_at'))
         elif response.status_code in (408, 425) or response.status_code >= 500:
             retry_header = response.headers.get('Retry-After')
             cooldown_seconds = _retry_after_seconds(retry_header, default=30, minimum=1, maximum=2_147_483_647) if retry_header else 30
@@ -1636,9 +1643,13 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
             _provider_set_cooldown(provider, cooldown_seconds, response.status_code, reason)
             if cached and cached['stale_until'] > now:
                 _api_cache_record_hit(provider, stale=True)
-                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True)
+                return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True, fetched_at=cached.get('fetched_at'))
         elif 200 <= response.status_code < 300:
+            fetched_at = time.time()
             _api_cache_store(cache_key, provider, endpoint, response.content, response.status_code, cache_ttl, stale_ttl)
+            response.headers['X-LonelyWallet-Fetched-At'] = datetime.fromtimestamp(
+                fetched_at, TZ
+            ).isoformat(timespec='seconds')
         return response
 
 
@@ -7658,7 +7669,7 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
         if _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0:
             data['quoteLastUpdated'] = _quote_updated_at(data)
             data['quoteTimestampUnavailable'] = not bool(data['quoteLastUpdated'])
-            data['quoteFetchedAt'] = data.get('quoteFetchedAt') or datetime.now(TZ).isoformat(timespec='seconds')
+            data['quoteFetchedAt'] = response.headers.get('X-LonelyWallet-Fetched-At') or data.get('quoteFetchedAt') or datetime.now(TZ).isoformat(timespec='seconds')
             if data.get('quoteTimestampUnavailable'):
                 data['quoteIsStale'] = True
             _store_market_quote_candidate(ticker, 'brapi', data)
@@ -7897,7 +7908,7 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
             response = _provider_get(
                 'hgbrasil', 'https://api.hgbrasil.com/finance',
                 params={'key': token, 'symbol': symbol}, headers=headers, timeout=10,
-                cache_ttl=_quote_rotation_provider_cache_ttl(), stale_ttl=7 * 86400
+                cache_ttl=0, stale_ttl=7 * 86400
             )
             response.raise_for_status()
             payload = response.json()
@@ -7915,7 +7926,7 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
                     'quoteProvider': 'HG Brasil',
                     'quoteLastUpdated': updated,
                     'quoteTimestampUnavailable': not bool(updated),
-                    'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
+                    'quoteFetchedAt': response.headers.get('X-LonelyWallet-Fetched-At') or datetime.now(TZ).isoformat(timespec='seconds'),
                     'quoteIsStale': not bool(updated) or response.headers.get('X-LonelyWallet-Cache') == 'stale',
                 }
                 _store_market_quote_candidate(symbol, 'hgbrasil', candidate)
@@ -7931,7 +7942,7 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
                     'yahoo',
                     f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
                     params={'range': '5d', 'interval': '1m' if _b3_market_session_open() else '1d'},
-                    headers=headers, timeout=10, cache_ttl=_quote_rotation_provider_cache_ttl(), stale_ttl=7 * 86400
+                    headers=headers, timeout=10, cache_ttl=0, stale_ttl=7 * 86400
                 )
                 response.raise_for_status()
                 result = next(iter(response.json().get('chart', {}).get('result') or []), None)
@@ -7971,7 +7982,7 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
                     'quoteIsStale': stale_close or response.headers.get('X-LonelyWallet-Cache') == 'stale' or not bool(updated_at),
                     'quoteLastUpdated': updated_at,
                     'quoteTimestampUnavailable': not bool(updated_at),
-                    'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
+                    'quoteFetchedAt': response.headers.get('X-LonelyWallet-Fetched-At') or datetime.now(TZ).isoformat(timespec='seconds'),
                     'currency': meta.get('currency') or 'BRL',
                 }
                 if price > 0:
