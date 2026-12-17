@@ -11960,12 +11960,16 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
                         quantity is not None and quantity > 0
                         and abs(quantity * unit_value - gross_total) <= _pluggy_match_tolerance(gross_total)
                     )
-                    if not existing_reconciles:
+                    if not existing_reconciles and (not used_net_credit or quantity is None):
                         quantity = implied_quantity
                         if used_net_credit:
                             remarks = (remarks + ' Quantidade estimada pelo crédito líquido dividido pelo valor unitário; pode divergir em JCP com retenção.').strip()
                         else:
                             remarks = (remarks + f' Quantidade reconciliada pelo {gross_source} da Pluggy dividido pelo valor por ativo do Investidor10.').strip()
+                    elif used_net_credit and quantity is not None:
+                        # Do not replace a position-derived quantity with a
+                        # smaller JCP quantity caused by withholding tax.
+                        remarks = (remarks + ' Quantidade preservada pelo histórico de posição; o crédito líquido da Pluggy não representa o valor bruto do provento.').strip()
 
     if quantity is None and record_date:
         try:
