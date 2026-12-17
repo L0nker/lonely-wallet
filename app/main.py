@@ -7829,8 +7829,13 @@ def _load_last_valid_quote(ticker):
 
 
 def cotacao_cacheada(ticker):
-    """Retorna cotação já disponível localmente, sem iniciar chamadas externas."""
+    """Retorna a cotação canônica SQLite; recorre ao snapshot antigo só na migração."""
     symbol = str(ticker or '').strip().upper()
+    canonical = _load_canonical_quote(symbol)
+    if canonical:
+        if _b3_market_session_open() and not _quote_is_fresh_for_market(canonical):
+            canonical['quoteIsStale'] = True
+        return canonical
     cached = CACHE.get(symbol)
     if cached:
         cached_at, payload = cached
@@ -7840,6 +7845,50 @@ def cotacao_cacheada(ticker):
                 result['quoteIsStale'] = True
             return result
     return _load_last_valid_quote(symbol)
+
+
+def _store_canonical_quote(ticker, quote):
+    """Persist the frontend-compatible quote payload in the authoritative quotes table."""
+    if not isinstance(quote, dict):
+        return False
+    symbol = str(ticker or '').strip().upper()
+    price = _first_positive_price(
+        quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+    )
+    quoted_at = iso_market_datetime(
+        quote.get('quoteLastUpdated') or _quote_updated_at(quote)
+    )
+    if not symbol or price <= 0 or not quoted_at or quote.get('quoteTimestampUnavailable'):
+        return False
+    fetched_at = iso_market_datetime(quote.get('quoteFetchedAt')) or datetime.now(TZ).isoformat(timespec='seconds')
+    status = (
+        'closing' if quote.get('quoteDailyClose')
+        else ('stale' if quote.get('quoteIsStale') else 'fresh')
+    )
+    candidate = {
+        'ticker': symbol,
+        'price': price,
+        'currency': quote.get('currency') or 'BRL',
+        'source': quote.get('quoteProvider') or quote.get('quoteFetchedProvider') or 'Provedor de cotação',
+        'quoted_at': quoted_at,
+        'fetched_at': fetched_at,
+        'status': status,
+        'change_percent': quote.get('regularMarketChangePercent'),
+        'payload': dict(quote),
+    }
+    try:
+        if has_app_context():
+            return upsert_quote(db(), candidate)
+        connection = sqlite3.connect(active_db_path(), timeout=15)
+        try:
+            connection.execute('PRAGMA busy_timeout=15000')
+            connection.execute('PRAGMA journal_mode=WAL')
+            return upsert_quote(connection, candidate)
+        finally:
+            connection.close()
+    except (sqlite3.Error, TypeError, ValueError, OSError) as exc:
+        app.logger.warning('Não foi possível gravar a cotação canônica de %s: %s', symbol, safe_error_text(exc, 140))
+        return False
 
 
 def _save_last_valid_quote(ticker, quote):
@@ -7860,6 +7909,7 @@ def _save_last_valid_quote(ticker, quote):
         }
         symbol = str(ticker).upper()
         stored = _wallet_snapshot_store('quote:' + symbol, record, source=record['quoteProvider'])
+        _store_canonical_quote(symbol, quote)
         if stored:
             return
         # Preserve quote availability even when the SQLite cache is temporarily busy.
@@ -7884,7 +7934,7 @@ def _save_last_valid_quote(ticker, quote):
         pass
 
 
-def cotacao(ticker, force_refresh=False, quote_source=None):
+def _refresh_quote_from_existing_providers(ticker, force_refresh=False, quote_source=None):
     now = time.time()
     ticker = str(ticker or '').strip().upper()
     if not force_refresh and ticker in CACHE and now - CACHE[ticker][0] < CACHE_TTL:
@@ -8026,6 +8076,38 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
     data = _enrich_quote_fundamentals(ticker, data)
     CACHE[ticker] = (now, data)
     return data
+
+
+def _load_canonical_quote(ticker):
+    """Read the current portfolio quote from SQLite; never perform HTTP here."""
+    symbol = str(ticker or '').strip().upper()
+    if not symbol:
+        return {}
+    try:
+        if has_app_context():
+            return load_quote(db(), symbol)
+        connection = sqlite3.connect(active_db_path(), timeout=15)
+        try:
+            connection.execute('PRAGMA busy_timeout=15000')
+            connection.execute('PRAGMA journal_mode=WAL')
+            return load_quote(connection, symbol)
+        finally:
+            connection.close()
+    except (sqlite3.Error, ValueError, TypeError, OSError):
+        return {}
+
+
+def cotacao(ticker, force_refresh=False, quote_source=None):
+    """Ordinary application reads are SQLite-only; the quote worker owns refreshes."""
+    symbol = str(ticker or '').strip().upper()
+    if not symbol:
+        return {}
+    if force_refresh:
+        return _refresh_quote_from_existing_providers(
+            symbol, force_refresh=True, quote_source=quote_source
+        )
+    return cotacao_cacheada(symbol)
+
 
 
 
