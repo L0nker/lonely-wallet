@@ -227,6 +227,7 @@ MARKET_OPEN = clock_time(10, 0)
 MARKET_CLOSE = clock_time(17, 55)
 CACHE, CACHE_TTL = {}, 300
 QUOTE_FRESHNESS_MAX_AGE_SECONDS = 10 * 60
+FALLBACK_QUOTE_ROTATION_SECONDS = 5 * 60
 FAVORITES_QUOTE_CACHE = {}
 FAVORITES_QUOTE_CACHE_LOCK = threading.RLock()
 FAVORITES_QUOTE_CACHE_TTL = 300
@@ -7609,11 +7610,10 @@ def cotacao(ticker, force_refresh=False):
         except Exception:
             pass
 
-    # Compare all secondary providers on every quote refresh, even when BRAPI
-    # already returned a price. Provider caches and plan-specific TTLs prevent
-    # this from becoming an unbounded series of external requests.
+    # BRAPI stays primary. Only one time-stamped secondary source is checked
+    # per rotation cycle; previously found candidates are reused for comparison.
     if ticker:
-        fallback = _fallback_market_quote(ticker)
+        fallback = _fallback_market_quote(ticker, current_quote=data)
         if fallback and _should_use_fallback_quote(data, fallback):
             preserved = {
                 key: value for key, value in data.items()
@@ -7725,122 +7725,196 @@ def _investidor10_market_quote(ticker):
         return {}
 
 
-def _fallback_market_quote(ticker):
-    """Check HG Brasil, Yahoo Finance and Investidor10; return the newest dated quote."""
-    headers = {'User-Agent': USER_AGENT}
-    hg_candidate = {}
-    yahoo_candidate = {}
-    yahoo_candidates = []
+def _fallback_quote_provider_for_ticker(ticker, now=None):
+    """Alternate timestamped secondary quote sources in five-minute slots."""
+    symbol = str(ticker or '').strip().upper()
+    providers = []
+    try:
+        if _get_api_token('hgbrasil'):
+            providers.append('hgbrasil')
+    except Exception:
+        pass
+    providers.append('yahoo')
+    if len(providers) == 1:
+        return providers[0]
 
-    # HG Brasil may cover B3 assets. Keep its candidate for comparison instead
-    # of returning early when it looks fresh: Yahoo may have a newer market stamp.
-    token = _get_api_token('hgbrasil')
-    if token:
+    try:
+        epoch = float(time.time() if now is None else now)
+    except (TypeError, ValueError, OverflowError):
+        epoch = time.time()
+    slot = int(epoch // max(1, FALLBACK_QUOTE_ROTATION_SECONDS))
+    ticker_offset = int(hashlib.sha256(symbol.encode('utf-8')).hexdigest()[:8], 16) if symbol else 0
+    return providers[(slot + ticker_offset) % len(providers)]
+
+
+def _market_quote_candidate_cache_key(ticker, provider):
+    return f"market-quote-candidate:{str(provider or '').strip().lower()}:{str(ticker or '').strip().upper()}"
+
+
+def _load_market_quote_candidate(ticker, provider):
+    cached = _wallet_snapshot_get(_market_quote_candidate_cache_key(ticker, provider))
+    payload = cached.get('payload') if isinstance(cached, dict) else None
+    if not isinstance(payload, dict):
+        return {}
+    if _first_positive_price(payload.get('regularMarketPrice'), payload.get('close'), payload.get('price')) <= 0:
+        return {}
+    return payload
+
+
+def _store_market_quote_candidate(ticker, provider, candidate):
+    if not isinstance(candidate, dict):
+        return False
+    if _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')) <= 0:
+        return False
+    payload = dict(candidate)
+    payload['quoteCandidateProvider'] = str(provider or '').strip().lower()
+    return _wallet_snapshot_store(
+        _market_quote_candidate_cache_key(ticker, provider),
+        payload,
+        source=f'Cotação complementar · {provider}'
+    )
+
+
+def _fallback_market_quote(ticker, current_quote=None):
+    """Fetch one secondary source per cycle and compare all persisted dated candidates."""
+    symbol = str(ticker or '').strip().upper()
+    if not symbol:
+        return {}
+
+    headers = {'User-Agent': USER_AGENT}
+    hg_token = _get_api_token('hgbrasil')
+    active_providers = (['hgbrasil'] if hg_token else []) + ['yahoo']
+    selected_provider = _fallback_quote_provider_for_ticker(symbol)
+    if selected_provider not in active_providers:
+        selected_provider = active_providers[0]
+
+    # Only one time-stamped secondary provider is contacted in each rotation
+    # slot. Yahoo may need two symbol variants, but they are the same provider.
+    if selected_provider == 'hgbrasil' and hg_token:
         try:
             response = _provider_get(
                 'hgbrasil', 'https://api.hgbrasil.com/finance',
-                params={'key': token, 'symbol': ticker}, headers=headers, timeout=10,
+                params={'key': hg_token, 'symbol': symbol}, headers=headers, timeout=10,
                 cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
             )
             response.raise_for_status()
             payload = response.json()
             results = payload.get('results') or {}
             stocks = results.get('stocks') or results
-            item = stocks.get(ticker) or stocks.get(ticker.upper()) or {}
+            item = stocks.get(symbol) or stocks.get(symbol.upper()) or {}
             price = item.get('price') or item.get('close')
             change = item.get('change_percent') or item.get('changePercent')
             if price and float(price) > 0:
                 updated = _quote_updated_at(item)
-                hg_candidate = {
+                candidate = {
                     'regularMarketPrice': float(price),
                     'regularMarketChangePercent': float(change) if change is not None else None,
-                    'longName': item.get('name') or ticker,
+                    'longName': item.get('name') or symbol,
                     'quoteProvider': 'HG Brasil',
                     'quoteLastUpdated': updated,
                     'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
-                    'quoteIsStale': not bool(updated),
+                    'quoteIsStale': not bool(updated) or response.headers.get('X-LonelyWallet-Cache') == 'stale',
                 }
+                _store_market_quote_candidate(symbol, 'hgbrasil', candidate)
         except (requests.RequestException, ValueError, TypeError, AttributeError):
             pass
 
-    # Check both the B3 suffix and the unsuffixed symbol when applicable.
-    # A valid response from the first symbol must not prevent checking the second.
-    yahoo_symbols = [ticker] if '.' in ticker else [ticker + '.SA', ticker]
-    for yahoo_symbol in yahoo_symbols:
-        try:
-            response = _provider_get(
-                'yahoo',
-                f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
-                params={'range': '5d', 'interval': '1m' if _b3_market_session_open() else '1d'},
-                headers=headers, timeout=10, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
-            )
-            response.raise_for_status()
-            result = next(iter(response.json().get('chart', {}).get('result') or []), None)
-            if not result:
+    elif selected_provider == 'yahoo':
+        yahoo_candidates = []
+        yahoo_symbols = [symbol] if '.' in symbol else [symbol + '.SA', symbol]
+        for yahoo_symbol in yahoo_symbols:
+            try:
+                response = _provider_get(
+                    'yahoo',
+                    f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
+                    params={'range': '5d', 'interval': '1m' if _b3_market_session_open() else '1d'},
+                    headers=headers, timeout=10, cache_ttl=_brapi_market_cache_ttl(), stale_ttl=7 * 86400
+                )
+                response.raise_for_status()
+                result = next(iter(response.json().get('chart', {}).get('result') or []), None)
+                if not result:
+                    continue
+                meta = result.get('meta') or {}
+                returned_symbol = str(meta.get('symbol') or yahoo_symbol).upper()
+                if returned_symbol != yahoo_symbol.upper():
+                    continue
+                price = _first_positive_price(meta.get('regularMarketPrice'))
+                previous = _first_positive_price(meta.get('chartPreviousClose'), meta.get('previousClose'))
+                quote_time = meta.get('regularMarketTime')
+                candle_date = None
+                stale_close = False
+                candles = ((result.get('indicators') or {}).get('quote') or [{}])[0]
+                closes = candles.get('close') or []
+                timestamps = result.get('timestamp') or []
+                last_index = next((
+                    idx for idx in range(len(closes) - 1, -1, -1)
+                    if _first_positive_price(closes[idx]) > 0
+                ), None)
+                if price <= 0 and last_index is not None:
+                    price = _first_positive_price(closes[last_index])
+                    quote_time = timestamps[last_index] if last_index < len(timestamps) else quote_time
+                    candle_date = _quote_candle_date(quote_time)
+                    stale_close = True
+                elif quote_time is None and last_index is not None:
+                    quote_time = timestamps[last_index] if last_index < len(timestamps) else None
+                    candle_date = _quote_candle_date(quote_time)
+                    stale_close = True
+                updated_at = candle_date or _quote_timestamp(quote_time)
+                candidate = {
+                    'regularMarketPrice': price,
+                    'regularMarketChangePercent': ((price / previous) - 1) * 100 if price > 0 and previous > 0 else None,
+                    'longName': meta.get('longName') or meta.get('shortName') or symbol,
+                    'quoteProvider': 'Yahoo Finance · último fechamento' if stale_close else 'Yahoo Finance',
+                    'quoteIsStale': stale_close or response.headers.get('X-LonelyWallet-Cache') == 'stale',
+                    'quoteLastUpdated': updated_at,
+                    'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
+                    'currency': meta.get('currency') or 'BRL',
+                }
+                if price > 0:
+                    yahoo_candidates.append(candidate)
+            except (requests.RequestException, ValueError, TypeError, AttributeError):
                 continue
-            meta = result.get('meta') or {}
-            returned_symbol = str(meta.get('symbol') or yahoo_symbol).upper()
-            if returned_symbol != yahoo_symbol.upper():
-                continue
-            price = _first_positive_price(meta.get('regularMarketPrice'))
-            previous = _first_positive_price(meta.get('chartPreviousClose'), meta.get('previousClose'))
-            quote_time = meta.get('regularMarketTime')
-            candle_date = None
-            stale_close = False
-            candles = ((result.get('indicators') or {}).get('quote') or [{}])[0]
-            closes = candles.get('close') or []
-            timestamps = result.get('timestamp') or []
-            last_index = next((
-                idx for idx in range(len(closes) - 1, -1, -1)
-                if _first_positive_price(closes[idx]) > 0
-            ), None)
-            if price <= 0 and last_index is not None:
-                price = _first_positive_price(closes[last_index])
-                quote_time = timestamps[last_index] if last_index < len(timestamps) else quote_time
-                candle_date = _quote_candle_date(quote_time)
-                stale_close = True
-            elif quote_time is None and last_index is not None:
-                quote_time = timestamps[last_index] if last_index < len(timestamps) else None
-                candle_date = _quote_candle_date(quote_time)
-                stale_close = True
-            updated_at = candle_date or _quote_timestamp(quote_time)
-            candidate = {
-                'regularMarketPrice': price,
-                'regularMarketChangePercent': ((price / previous) - 1) * 100 if price > 0 and previous > 0 else None,
-                'longName': meta.get('longName') or meta.get('shortName') or ticker,
-                'quoteProvider': 'Yahoo Finance · último fechamento' if stale_close else 'Yahoo Finance',
-                'quoteIsStale': stale_close,
-                'quoteLastUpdated': updated_at,
-                'quoteFetchedAt': datetime.now(TZ).isoformat(timespec='seconds'),
-                'currency': meta.get('currency') or 'BRL',
-            }
-            if price > 0:
-                yahoo_candidate = candidate
-                yahoo_candidates.append(candidate)
-        except (requests.RequestException, ValueError, TypeError, AttributeError):
-            continue
+        if yahoo_candidates:
+            dated_yahoo = [item for item in yahoo_candidates if _quote_timestamp_epoch(item) is not None]
+            best_yahoo = max(dated_yahoo, key=_quote_timestamp_epoch) if dated_yahoo else yahoo_candidates[-1]
+            _store_market_quote_candidate(symbol, 'yahoo', best_yahoo)
 
-    # Always inspect Investidor10 too, but its public page omits the trade time.
-    # It is deliberately excluded from timestamp comparisons and remains the
-    # last resort when no dated Yahoo/HG quote is available.
-    investidor10_candidate = _investidor10_market_quote(ticker)
-
+    # Keep the best result found by earlier cycles. Otherwise alternating
+    # providers could temporarily replace a newer quote with an older one.
+    cached_candidates = {
+        provider: _load_market_quote_candidate(symbol, provider)
+        for provider in active_providers
+    }
     dated_candidates = [
-        candidate for candidate in [hg_candidate, *yahoo_candidates]
-        if _first_positive_price(
-            candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')
-        ) > 0 and _quote_timestamp_epoch(candidate) is not None
+        candidate for candidate in cached_candidates.values()
+        if _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')) > 0
+        and _quote_timestamp_epoch(candidate) is not None
     ]
     if dated_candidates:
-        return max(dated_candidates, key=lambda candidate: _quote_timestamp_epoch(candidate))
+        return max(dated_candidates, key=_quote_timestamp_epoch)
 
-    # No source time: don't fabricate recency from quoteFetchedAt. Keep the
-    # provider fallback order deterministic and mark these candidates stale.
-    if yahoo_candidate:
-        return yahoo_candidate
-    if hg_candidate:
-        return hg_candidate
+    current_price = _first_positive_price(
+        (current_quote or {}).get('regularMarketPrice'),
+        (current_quote or {}).get('close'),
+        (current_quote or {}).get('price')
+    ) if isinstance(current_quote, dict) else 0
+    if current_price > 0:
+        # An undated source cannot prove that it is newer than the primary quote.
+        return {}
+
+    # Investidor10 has no verifiable market timestamp, so it is deliberately
+    # reserved for cases where neither BRAPI nor a dated secondary source has a price.
+    for provider in ('yahoo', 'hgbrasil'):
+        candidate = cached_candidates.get(provider) or {}
+        if candidate:
+            return candidate
+    investidor10_candidate = _load_market_quote_candidate(symbol, 'investidor10')
+    if not investidor10_candidate:
+        investidor10_candidate = _investidor10_market_quote(symbol)
+        if investidor10_candidate:
+            _store_market_quote_candidate(symbol, 'investidor10', investidor10_candidate)
     return investidor10_candidate or {}
+
 
 
 def _load_sgs_cache_from_disk():
