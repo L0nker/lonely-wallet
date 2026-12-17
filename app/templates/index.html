@@ -7999,7 +7999,8 @@ const API_PROVIDER_FALLBACK=[
  {id:'b3',name:'B3 · APIs oficiais',category:'Brasil · dados oficiais',description:'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença B2B e autorização do investidor.',auth:false,url:'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/',docs:'https://developers.b3.com.br/apis'},
  {id:'yahoo',name:'Yahoo Finance',category:'Global · fonte complementar',description:'Histórico e cotações por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença comercial.',auth:false,url:'https://finance.yahoo.com/',docs:'https://finance.yahoo.com/'},
  {id:'coingecko',name:'CoinGecko',category:'Global · dados de criptomoedas',description:'Preço, capitalização de mercado, volume, oferta circulante, ranking, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica variam por plano.',auth:true,url:'https://www.coingecko.com/en/api',docs:'https://docs.coingecko.com/reference/introduction'},
- {id:'dadosb3',name:'Dados B3 · Índices históricos',connected:true,category:'Brasil · índices de retorno total',description:'Séries diárias de IBOV, IFIX, SMLL e IDIV, com retorno total. Sem chave, a API libera apenas os últimos 30 pregões; a chave grátis libera a série completa (200 consultas/dia). Serviço independente que organiza dados públicos da B3, não é a API oficial da B3.',auth:true,url:'https://dadosb3.com/chave-gratis?de=api',docs:'https://dadosb3.com/api'}
+ {id:'dadosb3',name:'Dados B3',connected:true,category:'Brasil · fechamentos diários e fundamentos',description:'Fechamento diário de ações, FIIs e ETFs, índices históricos e dados fundamentalistas. Fonte complementar de preço de fim de dia, não intradiária. Chave grátis: 200 consultas/dia.',auth:true,url:'https://dadosb3.com/chave-gratis?de=api',docs:'https://dadosb3.com/api'},
+ {id:'bolsai',name:'Bolsai',connected:true,category:'Brasil · cotações e dados financeiros',description:'Último preço publicado de ações, FIIs, ETFs e BDRs, além de fundamentos e histórico. No plano gratuito, os preços são de fechamento diário, não intradiários. Chave grátis: 200 consultas/dia.',auth:true,url:'https://usebolsai.com/',docs:'https://api.usebolsai.com/docs'}
 ];
 let apiProviders=[];
 async function loadAPIUsage(){
@@ -8009,7 +8010,7 @@ async function loadAPIUsage(){
   const payload=await api('/api/integracoes/consumo',{skipAutoRefresh:true});
   const item=payload.brapi||{},used=Number(item.requests_last_30_days||0);
   const last=item.last_request_epoch?new Date(Number(item.last_request_epoch)*1000).toLocaleString('pt-BR'):'Nenhuma chamada registrada';
-  const labels={pluggy:'Pluggy',hgbrasil:'HG Brasil',dadosb3:'Dados B3',fred:'FRED',yahoo:'Yahoo Finance',coingecko:'CoinGecko'};
+  const labels={pluggy:'Pluggy',hgbrasil:'HG Brasil',dadosb3:'Dados B3',bolsai:'Bolsai',fred:'FRED',yahoo:'Yahoo Finance',coingecko:'CoinGecko'};
   const otherUsage=Object.entries(item.providers||{}).filter(([name])=>name!=='brapi').map(([name,stats])=>`${escapeHTML(labels[name]||name)}: ${Number(stats.requests_last_30_days||0).toLocaleString('pt-BR')}`).join(' · ');
   const budgetEnabled = item.budget_enabled === true;
   const budgetMetric = budgetEnabled ? `<div><span class="mini">Orçamento interno</span><strong>Ativo</strong></div>` : '';
@@ -8028,9 +8029,10 @@ const API_PROVIDER_BRAND_ASSETS={
  b3:'https://simplywall.st/cdn-cgi/image/format%3Dauto%2Cfit%3Dcover%2Cq%3D80%2Cblur%3D0%2Cmetadata%3Dnone/https%3A/images.simplywall.st/asset/logos/www.b3.com.br?size=40',
  yahoo:'https://logowik.com/content/uploads/images/yahoo-finance-horizontal2184.logowik.com.webp',
  coingecko:'https://logowik.com/content/uploads/images/coingecko7318.jpg',
- dadosb3:'https://dadosb3.com/favicon.ico'
+ dadosb3:'https://dadosb3.com/favicon.ico',
+ bolsai:'https://usebolsai.com/favicon.ico'
 };
-const API_PROVIDER_WORDMARKS={pluggy:'pluggy',brapi:'brapi',hgbrasil:'HG',fred:'FRED',bcb:'BCB',ibge:'IBGE',tesouro:'Tesouro',cvm:'CVM',b3:'B3',yahoo:'yahoo!',coingecko:'CoinGecko',dadosb3:'Dados B3'};
+const API_PROVIDER_WORDMARKS={pluggy:'pluggy',brapi:'brapi',hgbrasil:'HG',fred:'FRED',bcb:'BCB',ibge:'IBGE',tesouro:'Tesouro',cvm:'CVM',b3:'B3',yahoo:'yahoo!',coingecko:'CoinGecko',dadosb3:'Dados B3',bolsai:'Bolsai'};
 function apiProviderIconMarkup(id){
  const source=API_PROVIDER_BRAND_ASSETS[id];
  const wordmark=API_PROVIDER_WORDMARKS[id]||String(id||'API').toUpperCase();
