@@ -41,6 +41,8 @@ def test_summary_snapshot_is_refreshed_automatically_in_background():
     assert "setInterval(pollDashboardSnapshotCache,15*1000)" in starter
     assert "dashboardQuoteTimestampSignature(latest)" in poller
     assert "refreshPortfolioQuoteTooltipHints(latest)" in poller
+    assert "String(item?.cotacao_api_consultada||item?.cotacao_origem||'')" in HTML
+    assert "quoteUpdatedHint(item.cotacao_api_consultada||item.cotacao_origem,item.cotacao_ultima_consulta)" in HTML
     assert "snapshotChanged" in poller
     assert "pollDashboardSnapshotCache();" in starter
     assert "visibilitychange" in starter
