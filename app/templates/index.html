@@ -8107,6 +8107,7 @@ async function loadPluggyState(){
  try{
   const data=await api('/api/pluggy/state',{skipAutoRefresh:true});
   const allConnections=Array.isArray(data.items)?data.items:[];
+  const visibleConnections=allConnections.filter(item=>!String(item.removed_at||'').trim());
   const removedConnections=allConnections.filter(item=>Number(item.active)!==1);
   const removedConnectionsPendingClear=removedConnections.filter(item=>Number(item.imported_data_count||0)>0);
   window.pluggyConnections=allConnections;
@@ -8114,18 +8115,18 @@ async function loadPluggyState(){
   const clearSelect=document.getElementById('pluggyClearItemSelect');
   if(clearSelect){
    const previous=clearSelect.value;
-   const options=['<option value="">Selecione uma conexão desativada</option>'];
+   const options=['<option value="">Selecione uma conexão desativada ou removida</option>'];
    if(removedConnectionsPendingClear.length){
-    options.push('<option value="__all__">Todas as conexões desativadas com dados</option>');
-    options.push(...removedConnectionsPendingClear.map(item=>'<option value="'+escapeHTML(item.item_id)+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+' · desativada</option>'));
+    options.push('<option value="__all__">Todas as conexões desativadas ou removidas com dados</option>');
+    options.push(...removedConnectionsPendingClear.map(item=>'<option value="'+escapeHTML(item.item_id)+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+(String(item.removed_at||'').trim()?' · removida':' · desativada')+'</option>'));
    }
    clearSelect.innerHTML=options.join('');
    if(previous==='__all__'&&removedConnectionsPendingClear.length||removedConnectionsPendingClear.some(item=>item.item_id===previous))clearSelect.value=previous;
   }
-  if(!allConnections.length){
+  if(!visibleConnections.length){
    host.innerHTML='Nenhuma conexão cadastrada. Adicione o itemId do MeuPluggy para conectar uma instituição.';
   }else{
-   host.innerHTML=allConnections.map(item=>{
+   host.innerHTML=visibleConnections.map(item=>{
     const isActive=Number(item.active)===1;
     const investments=Number(item.investments_count||0);
     const investmentTransactions=Number(item.investment_transactions_count||0);
@@ -8142,7 +8143,8 @@ async function loadPluggyState(){
     const toggleClass='ghost pluggy-toggle-button '+(isActive?'is-active':'is-inactive');
     const toggleButton='<button class="'+toggleClass+'" type="button" onclick="togglePluggyItem(this.dataset.itemId,'+(!isActive)+')" data-item-id="'+escapeHTML(item.item_id)+'">'+toggleLabel+'</button>';
     const clearButton=!isActive&&importedCount>0?'<button class="ghost pluggy-clear-row-button" type="button" onclick="clearPluggyItemDataFromRow(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Apagar dados</button>':'';
-    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div></div><div class="pluggy-item-actions">'+toggleButton+clearButton+'</div></div>';
+    const removeButton='<button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Remover</button>';
+    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div></div><div class="pluggy-item-actions">'+toggleButton+clearButton+removeButton+'</div></div>';
    }).join('');
   }
   const invHost=document.getElementById('pluggyInvestments');
@@ -8261,7 +8263,7 @@ async function clearPluggyImportedData(){
  const removedConnections=(window.pluggyConnectionsPendingClear||[]);
  const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId);
  if(!connections.length){toast('Não há conexões desativadas com dados pendentes de limpeza.');return;}
- const label=all?'todas as conexões desativadas':(select.options[select.selectedIndex]?.text||'conexão removida');
+ const label=all?'todas as conexões desativadas ou removidas':(select.options[select.selectedIndex]?.text||'conexão desativada ou removida');
  if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. Os registros removidos e as credenciais serão preservados. Lançamentos manuais ou conciliados com a B3 não serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
  try{
   let operations=0,dividends=0;
@@ -8283,6 +8285,17 @@ async function togglePluggyItem(itemId,enable){
   await loadPluggyState();
   toast(result.message||(enable?'Conexão ativada. Nova sincronização iniciada em segundo plano.':'Conexão desativada. Os dados importados foram preservados.'));
  }catch(error){toast(error.message||'Não foi possível alterar o estado da conexão.');}
+}
+async function removePluggyItem(itemId){
+ const item=(window.pluggyConnections||[]).find(connection=>String(connection.item_id)===String(itemId));
+ if(!item||String(item.removed_at||'').trim()){toast('Esta conexão não está mais disponível para remoção.');await loadPluggyState();return;}
+ const label=item.label||item.connector_name||'conexão Pluggy';
+ if(!await appConfirm('Remover conexão Pluggy','A conexão '+label+' será desvinculada e deixará de aparecer nesta lista. A sincronização será interrompida. Os dados já importados serão preservados e poderão ser apagados na seção de dados importados.','Remover conexão'))return;
+ try{
+  await api('/api/pluggy/items/'+encodeURIComponent(itemId),{method:'DELETE',skipAutoRefresh:true});
+  await loadPluggyState();
+  toast('Conexão removida. Os dados importados foram preservados.');
+ }catch(error){toast(error.message||'Não foi possível remover a conexão.');}
 }
 async function savePluggyCredentials(){
  const clientId=document.getElementById('apiClientId_pluggy')?.value.trim()||'',clientSecret=document.getElementById('apiClientSecret_pluggy')?.value.trim()||'';
