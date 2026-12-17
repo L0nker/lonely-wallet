@@ -116,3 +116,40 @@ def test_investidor10_fallback_does_not_replace_the_confirmed_pluggy_cash_amount
     receipt = MAIN[receipt_start:receipt_end]
     assert "'valor_total': round(amount, 2)" in receipt
     assert "distribution.get('valor_por_ativo')" in receipt
+
+
+def test_investidor10_fallback_normalizes_all_project_asset_type_aliases():
+    html = """
+    <html><body>
+      <h2>Histórico de Dividendos</h2>
+      <table><tr><td>Dividendos</td><td>01/08/2026</td><td>15/08/2026</td><td>0,50</td></tr></table>
+    </body></html>
+    """
+    aliases = {
+        "acoes": ("PETR4", "https://investidor10.com.br/acoes/petr4/"),
+        "Ações": ("PETR4", "https://investidor10.com.br/acoes/petr4/"),
+        "fundos imobiliarios": ("HGRU11", "https://investidor10.com.br/fiis/hgru11/"),
+        "Fundos Imobiliários": ("HGRU11", "https://investidor10.com.br/fiis/hgru11/"),
+        "fundos imobiliarios listados": ("HGRU11", "https://investidor10.com.br/fiis/hgru11/"),
+        "bdrs": ("BBDC4", "https://investidor10.com.br/bdrs/bbdc4/"),
+        "etfs": ("XXXX11", "https://investidor10.com.br/etfs/xxxx11/"),
+    }
+    for asset_type, (ticker, expected_url) in aliases.items():
+        fetch, calls = _load_fallback(None, html)
+        events, error = fetch(ticker, asset_type)
+        assert error == "", (asset_type, error)
+        assert len(events) == 1, asset_type
+        assert calls[0][1] == expected_url, asset_type
+
+
+def test_investidor10_fallback_recognizes_jscp_as_jcp():
+    html = """
+    <html><body>
+      <h2>Histórico de Dividendos</h2>
+      <table><tr><td>JSCP</td><td>01/08/2026</td><td>15/08/2026</td><td>0,50</td></tr></table>
+    </body></html>
+    """
+    fetch, _ = _load_fallback(None, html)
+    events, error = fetch("PETR4", "acoes")
+    assert error == ""
+    assert events[0]["label"] == "JCP"
