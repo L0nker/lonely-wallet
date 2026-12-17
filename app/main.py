@@ -6854,6 +6854,8 @@ def _run_background_cache_refresh_task(task):
             next_provider_index = (current_index + 1) % max(1, len(providers))
 
         updated = stale = failed = 0
+        source_ok = source_failed = 0
+        source_failures = []
         market_closed = False
         for ticker in tickers:
             if not _b3_market_session_open():
@@ -6864,6 +6866,17 @@ def _run_background_cache_refresh_task(task):
                 price = _first_positive_price(
                     quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
                 )
+                source_candidate = _load_market_quote_candidate(ticker, quote_source) or {}
+                if source_candidate:
+                    source_ok += 1
+                else:
+                    source_failed += 1
+                    if len(source_failures) < 8:
+                        source_failures.append(ticker)
+                    app.logger.warning(
+                        'Fonte %s não entregou candidato para %s; o preço exibido permanece vindo do cache de outra fonte.',
+                        quote_source, ticker
+                    )
                 if price > 0:
                     updated += 1
                     stale += int(bool(quote.get('quoteIsStale')))
@@ -6882,6 +6895,9 @@ def _run_background_cache_refresh_task(task):
             'updated': updated,
             'stale': stale,
             'failed': failed,
+            'source_success': source_ok,
+            'source_failed': source_failed,
+            'source_failures_sample': source_failures,
             'source_provider': quote_source,
             # If the market closes mid-round, resume this provider next session.
             'next_provider_index': (
@@ -6912,6 +6928,9 @@ def _run_background_cache_refresh_task(task):
             'records': updated,
             'stale': stale,
             'failed': failed,
+            'source_success': source_ok,
+            'source_failed': source_failed,
+            'source_failures_sample': source_failures,
             'market_closed': bool(market_closed),
             'dashboard_updated': not bool(dashboard_result.get('cached', False)),
         }
@@ -7066,11 +7085,12 @@ def _background_portfolio_quotes_refresh_cycle():
                 source='Agendador independente de cotações da carteira'
             )
             app.logger.info(
-                'Rodada automática de cotações concluída: fonte=%s, ativos=%s, atualizados=%s, falhas=%s, intervalo=%ss.',
+                'Rodada automática de cotações concluída: fonte=%s, ativos=%s, preços disponíveis=%s, respostas da fonte=%s, falhas da fonte=%s, intervalo=%ss.',
                 quote_source,
                 len(quote_tickers),
                 int(result.get('records') or 0),
-                int(result.get('failed') or 0),
+                int(result.get('source_success') or 0),
+                int(result.get('source_failed') or 0),
                 quote_round_interval
             )
             return True
@@ -8106,9 +8126,23 @@ def _fallback_daily_quote_candidate(ticker, provider):
     if not symbol:
         return {}
 
-    asset_type = str(_asset_type_map().get(symbol) or '').strip().lower()
+    raw_asset_type = str(_asset_type_map().get(symbol) or '').strip().lower()
+    raw_asset_type = (raw_asset_type
+        .replace('á', 'a').replace('ã', 'a').replace('â', 'a')
+        .replace('é', 'e').replace('ê', 'e')
+        .replace('í', 'i').replace('ó', 'o').replace('ô', 'o')
+        .replace('ú', 'u'))
+    if raw_asset_type in ('fii', 'fiis', 'fundo imobiliario', 'fundos imobiliarios'):
+        asset_type = 'fii'
+    elif raw_asset_type in ('etf', 'etfs', 'fiagro', 'fiagros'):
+        asset_type = 'etf'
+    elif raw_asset_type in ('acao', 'acoes', 'stock', 'stocks', 'bdr', 'bdrs', 'bdri'):
+        asset_type = 'acao'
+    else:
+        asset_type = raw_asset_type
     token = _get_api_token(provider)
     if not token:
+        app.logger.warning('Fonte %s selecionada para %s, mas não há chave ativa no banco de integrações.', provider, symbol)
         return {}
 
     headers = {'Accept':'application/json', 'X-API-Key':token}
@@ -8176,6 +8210,10 @@ def _fallback_daily_quote_candidate(ticker, provider):
 
         market_timestamp = _daily_market_close_timestamp(trade_date)
         if price <= 0 or not market_timestamp:
+            app.logger.warning(
+                'Fonte diária %s não retornou preço/data válidos para %s (tipo=%s; campos=%s).',
+                provider, symbol, asset_type, ','.join(sorted(str(key) for key in payload.keys())[:20])
+            )
             return {}
         fetched_at = response.headers.get('X-LonelyWallet-Fetched-At') or datetime.now(TZ).isoformat(timespec='seconds')
         candidate = {
@@ -8193,7 +8231,7 @@ def _fallback_daily_quote_candidate(ticker, provider):
         _store_market_quote_candidate(symbol, provider, candidate)
         return candidate
     except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
-        app.logger.debug('Cotação diária %s indisponível para %s: %s', provider, symbol, safe_error_text(exc, 120))
+        app.logger.warning('Falha na consulta diária %s para %s: %s', provider, symbol, safe_error_text(exc, 180))
         return {}
 
 
@@ -8249,8 +8287,13 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
                     'currency': item.get('currency') or 'BRL',
                 }
                 _store_market_quote_candidate(symbol, 'hgbrasil', candidate)
+            else:
+                app.logger.warning(
+                    'HG Brasil respondeu sem cotação utilizável para %s (HTTP %s; results=%s).',
+                    symbol, getattr(response, 'status_code', '?'), len(results)
+                )
         except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
-            app.logger.debug('Cotação HG Brasil indisponível para %s: %s', symbol, safe_error_text(exc, 120))
+            app.logger.warning('Falha na consulta HG Brasil para %s: %s', symbol, safe_error_text(exc, 180))
 
     elif provider == 'yahoo':
         yahoo_candidates = []
