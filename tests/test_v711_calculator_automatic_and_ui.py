@@ -135,3 +135,17 @@ def test_investidor10_fii_parser_accepts_historico_de_proventos_heading():
     assert result["dividends"][0]["record_date"] == "2026-09-30"
     assert result["dividends"][0]["paymentDate"] == "2026-10-14"
     assert result["dividends"][1]["value"] == 0.95
+
+
+def test_investidor10_dividend_history_parser_accepts_currency_prefixed_values_and_full_jcp_label():
+    source = """
+    <main><h2>Histórico de Dividendos</h2><table>
+      <tr><td>Juros sobre Capital Próprio</td><td>21/08/2026</td><td>21/12/2026</td><td>R$ 0,20</td></tr>
+      <tr><td>Dividendos</td><td>07/12/2026</td><td>23/12/2026</td><td>R$ 1,21</td></tr>
+    </table><h2>Radar de Proventos</h2></main>
+    """
+    result = parse_favorite_asset_calculator_data(source, "acao")
+    assert len(result["dividends"]) == 2
+    assert result["dividends"][0]["type"] == "juros sobre capital proprio"
+    assert result["dividends"][0]["value"] == 0.20
+    assert result["dividends"][1]["value"] == 1.21
