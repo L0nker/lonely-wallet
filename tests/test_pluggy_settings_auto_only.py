@@ -14,8 +14,9 @@ def test_pluggy_settings_has_no_manual_sync_all_or_per_connection_button():
     assert "async function syncPluggyConnection(" not in HTML
     assert "async function syncPluggy()" not in HTML
     assert "async function togglePluggyItem(itemId,enable)" in HTML
-    assert "async function removePluggyItem(" not in HTML
+    assert "async function removePluggyItem(itemId)" in HTML
     assert "onclick=\"togglePluggyItem(this.dataset.itemId," in HTML
+    assert 'onclick="removePluggyItem(this.dataset.itemId)"' in HTML
 
 
 def test_automatic_local_pluggy_polling_remains_enabled():
@@ -54,13 +55,15 @@ def test_disabled_pluggy_connections_remain_visible_and_are_available_for_cleanu
     end = HTML.index("\nasync function addPluggyItem(){", start)
     loader = HTML[start:end]
     assert "removedConnections=allConnections.filter(item=>Number(item.active)!==1)" in loader
-    assert "allConnections.map(item=>" in loader
+    assert "visibleConnections=allConnections.filter(item=>!String(item.removed_at||'').trim())" in loader
+    assert "visibleConnections.map(item=>" in loader
     assert "pluggy-item-name '+(isActive?'is-active':'is-inactive')" in loader
+    assert "const removeButton=" in loader
     assert "Apagar dados" in loader
     assert "Dados recebidos · " not in loader
     assert "removedConnectionsPendingClear=removedConnections.filter(item=>Number(item.imported_data_count||0)>0)" in loader
     assert "removedConnectionsPendingClear.map(item=>" in loader
-    assert "Todas as conexões desativadas com dados" in loader
+    assert "Todas as conexões desativadas ou removidas com dados" in loader
     assert "window.pluggyConnections=allConnections" in loader
     assert "window.pluggyConnectionsPendingClear=removedConnectionsPendingClear" in loader
 
@@ -94,7 +97,7 @@ def test_removed_pluggy_connections_are_offered_for_cleanup_only_while_data_rema
     assert "removedConnectionsPendingClear=removedConnections.filter(item=>Number(item.imported_data_count||0)>0)" in loader
     assert "window.pluggyConnectionsPendingClear=removedConnectionsPendingClear" in loader
     assert "removedConnectionsPendingClear.map(item=>" in loader
-    assert "Todas as conexões desativadas com dados" in loader
+    assert "Todas as conexões desativadas ou removidas com dados" in loader
 
     cleaner_start = HTML.index("async function clearPluggyImportedData(){")
     cleaner_end = HTML.index("\nasync function togglePluggyItem(itemId,enable){", cleaner_start)
