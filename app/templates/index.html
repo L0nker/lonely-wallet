@@ -8130,7 +8130,6 @@ async function loadPluggyState(){
     const isActive=Number(item.active)===1;
     const investments=Number(item.investments_count||0);
     const investmentTransactions=Number(item.investment_transactions_count||0);
-    const importedCount=Number(item.imported_data_count||0);
     const synced=Boolean(item.last_synced_at);
     const statusKey=String(item.status||'').trim().toUpperCase();
     const syncState=String(item.last_sync_status||'').trim().toLowerCase();
@@ -8142,9 +8141,8 @@ async function loadPluggyState(){
     const toggleLabel=isActive?'Desativar':'Ativar';
     const toggleClass='ghost pluggy-toggle-button '+(isActive?'is-active':'is-inactive');
     const toggleButton='<button class="'+toggleClass+'" type="button" onclick="togglePluggyItem(this.dataset.itemId,'+(!isActive)+')" data-item-id="'+escapeHTML(item.item_id)+'">'+toggleLabel+'</button>';
-    const clearButton=!isActive&&importedCount>0?'<button class="ghost pluggy-clear-row-button" type="button" onclick="clearPluggyItemDataFromRow(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Apagar dados</button>':'';
     const removeButton='<button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Remover</button>';
-    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div></div><div class="pluggy-item-actions">'+toggleButton+clearButton+removeButton+'</div></div>';
+    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div></div><div class="pluggy-item-actions">'+toggleButton+removeButton+'</div></div>';
    }).join('');
   }
   const invHost=document.getElementById('pluggyInvestments');
@@ -8242,19 +8240,6 @@ function closePluggyManager(){
  const panel=document.getElementById('pluggyManageModal');
  if(panel)panel.style.display='none';
  document.getElementById('pluggyManageToggle')?.setAttribute('aria-expanded','false');
-}
-async function clearPluggyItemDataFromRow(itemId){
- const item=(window.pluggyConnections||[]).find(connection=>String(connection.item_id)===String(itemId));
- if(!item||Number(item.active)===1){toast('Desative a conexão antes de apagar os dados importados.');return;}
- const label=item.label||item.connector_name||'conexão Pluggy';
- if(!await appConfirm('Apagar dados importados', 'Os dados importados de '+label+' serão apagados. Lançamentos manuais ou conciliados com a B3 serão preservados. Esta ação não pode ser desfeita.', 'Apagar dados'))return;
- try{
-  const result=await api('/api/pluggy/items/'+encodeURIComponent(itemId)+'/clear',{method:'POST',body:'{}',skipAutoRefresh:true});
-  const deleted=result.deleted||{};
-  await loadPluggyState();
-  toast('Dados apagados: '+Number(deleted.operacoes||0)+' lançamentos e '+Number(deleted.proventos||0)+' proventos.');
-  refresh();loadDistribution();
- }catch(error){toast(error.message||'Não foi possível apagar os dados importados.');await loadPluggyState();}
 }
 async function clearPluggyImportedData(){
  const select=document.getElementById('pluggyClearItemSelect'),itemId=select?.value||'';
