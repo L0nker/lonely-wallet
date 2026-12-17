@@ -341,6 +341,44 @@ class TestPaidProventoDistributionDetails:
         assert result["valor_por_ativo"] == 0.20
         assert result["fonte_detalhes"] == "Investidor10"
 
+    def test_generic_interest_recovers_shared_details_without_guessing_between_categories(self):
+        self.add_forecast(
+            event_key="jcp-event",
+            category="JCP",
+            record_date="2026-12-01",
+            payment_date="2026-12-10",
+            rate=0.20,
+            quantity=0,
+            total=0,
+        )
+        self.add_forecast(
+            event_key="dividend-event",
+            category="DIVIDENDO",
+            record_date="2026-12-01",
+            payment_date="2026-12-10",
+            rate=0.20,
+            quantity=0,
+            total=0,
+        )
+        self.connection.execute(
+            "UPDATE proventos_api SET remarks=?",
+            ("Fonte oficial do evento e do valor por ativo: Investidor10.",),
+        )
+        self.connection.commit()
+
+        result = self.details(
+            "PETR4",
+            "2026-12-10",
+            "PROVENTO",
+            {"type": "INTEREST", "movementType": "CREDIT", "amount": 8.60},
+            8.60,
+        )
+
+        assert result["data_com"] == "2026-12-01"
+        assert result["quantidade"] == 43.0
+        assert result["valor_por_ativo"] == 0.20
+        assert result["fonte_detalhes"] == "Investidor10"
+
     def test_investidor10_rate_recalculates_quantity_even_inside_cent_tolerance(self):
         self.add_forecast(
             event_key="investidor10-rounded-position",
