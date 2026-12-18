@@ -8388,7 +8388,7 @@ def _quote_rotation_status_for_api():
         elif last_skip:
             message = 'Pulado na última rodada: ' + str(last_skip.get('message') or last_skip.get('reason') or 'janela mínima.')
         else:
-            message = 'Somente fallback por ativo, com a B3 fechada ou sem preço intradiário válido.'
+            message = 'Somente fallback por ativo enquanto a B3 estiver fechada.'
         fallback_sources.append({
             'id': provider,
             'name': names.get(provider, provider),
@@ -20018,22 +20018,33 @@ def _quote_worker_process_active_wallet():
             started = time.perf_counter()
             candidate = None
             stored = False
+            source_request_started_epoch = time.time()
             try:
-                quote = cotacao(ticker, force_refresh=True, quote_source=provider)
-                source_candidate = _load_market_quote_candidate(ticker, provider) or quote or {}
+                cotacao(ticker, force_refresh=True, quote_source=provider)
+                # Only the selected provider's own persisted candidate is evidence
+                # that this source returned a price. Never fall back to cotacao()'s
+                # merged portfolio result, which may belong to another provider.
+                source_candidate = _load_market_quote_candidate(ticker, provider) or {}
                 candidate = _quote_worker_normalize_candidate(
                     ticker, provider, source_candidate
                 )
-                # Intraday rotation must not count a cached stale response (including
-                # an HTTP 429 stale-cache response) as a fresh provider price.
+                fetched_epoch = _cache_epoch(source_candidate.get('quoteFetchedAt'))
+                new_response = (
+                    fetched_epoch > 0
+                    and fetched_epoch >= int(source_request_started_epoch)
+                )
+                # Intraday rotation must not count a daily close, an old candidate,
+                # or a stale response served while the provider is in HTTP 429 cooldown.
                 if candidate is not None and (
-                    source_candidate.get('quoteIsStale')
+                    not new_response
+                    or source_candidate.get('quoteIsStale')
                     or source_candidate.get('quoteDailyClose')
                     or getattr(candidate, 'status', None) in ('stale', 'closing')
                 ):
                     candidate = None
                 if candidate is not None:
                     local_valid.add(ticker)
+                    failed_tickers.discard(ticker)
                     stored = _quote_worker_store_candidate(candidate, provider)
                     if not stored:
                         after_quote = _load_canonical_quote(ticker)
@@ -20212,6 +20223,7 @@ def _quote_worker_process_active_wallet():
 
                 if source_success_count == 0 and not cycle_immediate_advance_used and not market_closed_during_round:
                     cycle_immediate_advance_used = True
+                    immediate_advance_used = True
                     app.logger.warning(
                         'Fonte %s retornou zero preços válidos; avanço imediato para a próxima fonte intradiária neste ciclo.',
                         selected_provider,
@@ -20265,9 +20277,14 @@ def _quote_worker_process_active_wallet():
                     if str(item.get('ticker') or '').strip().upper() not in cycle_valid_tickers
                 ]
                 if unresolved_assets:
-                    close_fallback_targets(
-                        unresolved_assets,
-                        'nenhuma fonte intradiária retornou preço válido para o ativo no ciclo',
+                    unresolved_tickers = [
+                        str(item.get('ticker') or '').strip().upper()
+                        for item in unresolved_assets
+                    ]
+                    app.logger.warning(
+                        'Ciclo intradiário encerrado sem preço válido para %s ativo(s): %s. B3 permanece aberta; fallback diário Bolsai/Dados B3 bloqueado e último preço do cache preservado.',
+                        len(unresolved_tickers),
+                        ','.join(unresolved_tickers[:12]),
                     )
                 provider_index = 0
                 cycle_attempted = set()
