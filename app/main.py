@@ -20481,6 +20481,8 @@ def _quote_worker_process_active_wallet():
         round_payload['preserved'] = max(0, len(attempted_tickers) - len(updated_tickers))
         round_payload['tickers'] = len(attempted_tickers)
         round_payload['failed'] = len(failed_tickers)
+        round_payload['source_failed'] = len(failed_tickers)
+        round_payload['source_failures_sample'] = sorted(failed_tickers)[:12]
         round_payload['skipped_providers'] = skipped_providers
         round_payload['last_run_at'] = datetime.now(TZ).isoformat(timespec='seconds')
 
