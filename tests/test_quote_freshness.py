@@ -672,42 +672,35 @@ def test_daily_close_sources_are_only_per_asset_fallbacks_and_never_intraday_rot
 
 
 
-def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
-    configured = ["yahoo", "brapi", "hgbrasil"]
-    saved = {"payload": {"next_provider_index": 2}}
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: configured)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get",
-                        lambda key: saved if key == "portfolio-quote-round:v1" else None)
-    # This test isolates the persisted round-robin cursor from live account limits.
-    monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
-    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 0)
-
-    selected, next_index, providers = wallet._quote_source_for_page_reload()
-
-    assert providers == configured
-    assert selected == "hgbrasil"
-    assert next_index == 0
-
-    saved["payload"]["next_provider_index"] = 4
-    selected, next_index, _ = wallet._quote_source_for_page_reload()
-    assert selected == "brapi"
-    assert next_index == 2
+def test_quote_worker_schedule_rotates_three_sources_every_fifteen_minutes():
+    providers = ["yahoo", "brapi", "hgbrasil"]
+    cases = [
+        (datetime(2026, 12, 18, 9, 59, tzinfo=TZ), None),
+        (datetime(2026, 12, 18, 10, 0, tzinfo=TZ), "yahoo"),
+        (datetime(2026, 12, 18, 10, 15, tzinfo=TZ), "brapi"),
+        (datetime(2026, 12, 18, 10, 30, tzinfo=TZ), "hgbrasil"),
+        (datetime(2026, 12, 18, 10, 45, tzinfo=TZ), "yahoo"),
+        (datetime(2026, 12, 18, 17, 45, tzinfo=TZ), "brapi"),
+        (datetime(2026, 12, 18, 18, 0, tzinfo=TZ), None),
+    ]
+    for current, expected in cases:
+        slot = wallet._quote_worker_scheduled_slot(current, providers=providers)
+        assert (slot or {}).get("provider") == expected
 
 
-def test_page_quote_refresh_uses_persisted_ten_minute_success_window_and_cooldowns(monkeypatch):
-    now = 20_000.0
-    saved = {"payload": {"last_successful_refresh_epoch": now - 599}}
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi"])
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get",
-                        lambda key: saved if key == "portfolio-quote-round:v1" else None)
-    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 0)
-
-    assert not wallet._quote_page_refresh_due(now=now)
-    saved["payload"]["last_successful_refresh_epoch"] = now - 600
-    assert wallet._quote_page_refresh_due(now=now)
-
-    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 120)
-    assert not wallet._quote_page_refresh_due(now=now)
+def test_quote_worker_slot_identity_is_persisted_and_page_never_selects_a_provider():
+    worker = MAIN[
+        MAIN.index("def _quote_worker_process_active_wallet():"):
+        MAIN.index("def _quote_worker_tick():")
+    ]
+    dashboard = MAIN[
+        MAIN.index("def dashboard():"):
+        MAIN.index("@app.route('/api/", MAIN.index("def dashboard():"))
+    ]
+    assert "scheduled_slot_key" in worker
+    assert "_quote_worker_scheduled_slot(" in worker
+    assert "_quote_source_for_page_reload()" not in dashboard
+    assert "carteira(use_cached_quotes=True).json" in dashboard
 
 
 def test_portfolio_passes_the_page_reload_provider_to_each_sequential_quote(monkeypatch):
