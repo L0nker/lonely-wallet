@@ -866,12 +866,8 @@ def _bounded_int_setting(name, default, minimum, maximum):
 
 YFINANCE_DOWNLOAD_THREADS = _bounded_int_setting('YFINANCE_DOWNLOAD_THREADS', 5, 4, 6)  # Compatibilidade legada; worker não usa lote Yahoo.
 QUOTE_FALLBACK_MAX_WORKERS = _bounded_int_setting('QUOTE_FALLBACK_MAX_WORKERS', 4, 4, 6)  # Compatibilidade legada; worker não usa pool.
-LONELY_WALLET_QUOTE_ROUND_SECONDS = _bounded_int_setting('LONELY_WALLET_QUOTE_ROUND_SECONDS', 900, 300, 2_147_483_647)
 YAHOO_RATE_LIMIT_COOLDOWN_SECONDS = _bounded_int_setting('YAHOO_RATE_LIMIT_COOLDOWN_SECONDS', 900, 300, 86400)
 HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS = _bounded_int_setting('HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS', 21600, 3600, 604800)
-B3_QUOTE_REFRESH_INTERVAL_SECONDS = _bounded_int_setting('B3_QUOTE_REFRESH_INTERVAL_SECONDS', 600, 60, 3600)
-USD_QUOTE_REFRESH_INTERVAL_SECONDS = _bounded_int_setting('USD_QUOTE_REFRESH_INTERVAL_SECONDS', 300, 60, 3600)
-CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS = _bounded_int_setting('CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS', 300, 60, 3600)
 _API_CACHE_CLEANUP_LOCK = threading.Lock()
 _API_CACHE_LAST_CLEANUP = 0.0
 _API_CACHE_MAX_BODY = 8 * 1024 * 1024
@@ -19436,7 +19432,7 @@ def _record_quote_cycle_metrics(started_at, duration_ms, asset_count,
 def _quote_worker_process_active_wallet(now=None):
     """Execute the current fixed 15-minute slot, resuming per-asset progress from SQLite."""
     slot = scheduled_quote_slot(now or datetime.now(TZ))
-    if slot is None:
+    if slot is None or not _b3_market_session_open(now):
         return False
     state_key = 'quote-worker-schedule:v1'
     cached = _wallet_snapshot_get(state_key) or {}
