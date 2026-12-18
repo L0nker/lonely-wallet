@@ -93,8 +93,7 @@ def test_portfolio_quote_refresh_is_sequential_not_four_parallel_workers():
     assert "max_workers=4" not in portfolio
 
     tasks = function_source("_background_cache_refresh_tasks")
-    assert "carteira(use_cached_quotes=True)" in tasks
-    assert "('portfolio-quote'," in tasks
+    assert "('portfolio-quote'," not in tasks
     runner = function_source("_run_background_cache_refresh_task")
     assert "cotacao(ticker, force_refresh=True, quote_source=quote_source)" in runner
     assert "'/api/dashboard?full=1&refresh_quotes=0&cache_only=1'" in runner
