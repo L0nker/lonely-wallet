@@ -19967,11 +19967,14 @@ def _quote_worker_process_active_wallet():
             attempted_tickers.add(ticker)
             result = _quote_worker_refresh_one_fallback(ticker, providers=eligible_closing)
             add_provider_metrics(result.get('provider_metrics'))
+            for provider, metric in (result.get('provider_metrics') or {}).items():
+                if int(metric.get('attempts') or 0) > 0 and provider not in used_providers:
+                    used_providers.append(provider)
             if result.get('updated'):
                 updated_tickers.add(ticker)
-                if result.get('provider') and result.get('provider') not in used_providers:
-                    used_providers.append(result['provider'])
-            if not result.get('valid'):
+            if result.get('valid'):
+                failed_tickers.discard(ticker)
+            else:
                 failed_tickers.add(ticker)
 
         for provider in eligible_closing:
@@ -19981,6 +19984,7 @@ def _quote_worker_process_active_wallet():
         return eligible_closing
 
     def run_intraday_provider(provider, selected_assets):
+        nonlocal market_closed_during_round
         local_valid = set()
         local_failed = set()
         source_started = time.perf_counter()
@@ -20062,11 +20066,6 @@ def _quote_worker_process_active_wallet():
                 failures=0 if candidate is not None else 1,
             )
 
-        _quote_worker_add_provider_metric(
-            provider_metrics,
-            provider,
-            duration_ms=(time.perf_counter() - source_started) * 1000.0,
-        )
         return local_valid, local_failed
 
     def select_intraday_provider(start_index, attempted_in_cycle):
@@ -20424,7 +20423,17 @@ def _quote_worker_process_active_wallet():
                 }
 
         if round_payload is None:
-            return False
+            round_payload = {
+                'schema_version': 7,
+                'mode': 'crypto_only' if crypto_assets else 'no_market_assets',
+                'source_provider': 'coingecko' if 'coingecko' in used_providers else None,
+                'source_name': source_names.get('coingecko', ''),
+                'source_providers': list(dict.fromkeys(used_providers)),
+                'skipped_providers': skipped_providers,
+                'provider_last_run_at': provider_last_run_at,
+                'rotation_interval_seconds': interval_seconds,
+                'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
+            }
         round_payload['provider_last_run_at'] = provider_last_run_at
         round_payload['source_providers'] = list(dict.fromkeys(
             round_payload.get('source_providers') or used_providers
@@ -20469,6 +20478,10 @@ def _quote_worker_process_active_wallet():
         attempted_count = len(attempted_tickers)
         new_count = len(updated_tickers)
         preserved_count = max(0, attempted_count - new_count)
+        immediate_advance_used = bool(
+            round_payload.get('cycle_immediate_advance_used')
+            or immediate_advance_used
+        )
         app.logger.info(
             'Rodada de cotações concluída: fontes=%s; ativos_consultados=%s; novos=%s; preservados=%s; falhas_sem_preço=%s; avanço_imediato=%s; intervalo=%ss; revisita_intradiária=%ss.',
             ','.join(round_payload.get('source_providers') or used_providers) or 'nenhuma',
