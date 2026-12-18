@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/quotes-worker-sqlite-swr
+      - feat/quote-rotation-15m
   pull_request:
     branches:
       - main
@@ -85,3 +86,17 @@ jobs:
           context: .
           push: false
           tags: lonely-wallet:quote-worker-validation
+
+  source-package:
+    name: Empacotar código-fonte validado
+    needs: [tests, docker-build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Criar ZIP completo do projeto
+        run: git archive --format=zip --prefix=lonely-wallet-v7.0.44/ HEAD -o lonely-wallet-v7.0.44-source.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lonely-wallet-v7.0.44-source
+          path: lonely-wallet-v7.0.44-source.zip
+          retention-days: 7
