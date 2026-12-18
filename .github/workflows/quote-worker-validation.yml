@@ -5,6 +5,7 @@ on:
     branches:
       - feat/quotes-worker-sqlite-swr
       - feat/quote-rotation-15m
+      - feat/quote-worker-clean-rebuild
   pull_request:
     branches:
       - main
