@@ -83,6 +83,57 @@ def test_page_refresh_falls_back_to_yahoo_after_ten_minutes_when_all_sources_wai
     assert select_with_cooldown(now=now) == (None, 0, ["yahoo", "brapi", "hgbrasil"])
 
 
+def test_page_quote_selector_can_skip_failed_provider_for_one_sequential_advance():
+    now = 1_000_000
+    rotation = {"payload": {"next_provider_index": 0, "provider_last_run_at": {}}}
+    select = _page_quote_selector([{"market": "b3"}], rotation)
+    assert select(now=now, exclude_providers={"yahoo"}) == (
+        "brapi", 2, ["yahoo", "brapi", "hgbrasil"]
+    )
+
+
+def test_page_quote_success_count_requires_a_new_fresh_dated_response():
+    source = _function_source("_page_quote_source_success_count")
+    candidates = {
+        "FRESH3": {
+            "regularMarketPrice": 12.0,
+            "quoteLastUpdated": "2026-12-18T12:30:00-03:00",
+            "quoteFetchedAt": 1_800_000_000,
+        },
+        "STALE3": {
+            "regularMarketPrice": 11.0,
+            "quoteLastUpdated": "2026-12-18T11:49:00-03:00",
+            "quoteFetchedAt": 1_799_999_900,
+        },
+        "OLD3": {
+            "regularMarketPrice": 10.0,
+            "quoteLastUpdated": "2026-12-18T12:29:00-03:00",
+            "quoteFetchedAt": 1_799_999_999,
+        },
+    }
+    scope = {
+        "_load_market_quote_candidate": lambda ticker, provider: candidates.get(ticker, {}),
+        "_first_positive_price": lambda *values: next((float(v) for v in values if v), 0.0),
+        "_quote_timestamp_epoch": lambda item: 1_800_000_000 if item.get("quoteLastUpdated") else None,
+        "_cache_epoch": lambda value: float(value or 0),
+    }
+    exec(compile(source, str(ROOT / "app" / "main.py"), "exec"), scope)
+    assert scope["_page_quote_source_success_count"](
+        [{"ticker": "FRESH3"}, {"ticker": "STALE3"}, {"ticker": "OLD3"}],
+        "yahoo",
+        1_800_000_000,
+    ) == 1
+
+
+def test_dashboard_page_refresh_advances_once_when_selected_source_returns_no_fresh_prices():
+    dashboard = _function_source("dashboard")
+    assert "if source_success == 0:" in dashboard
+    assert "_quote_source_for_page_reload(\n                    exclude_providers={quote_source}" in dashboard
+    assert "carteira(\n                        force_refresh_quotes=True,\n                        quote_source=fallback_source," in dashboard
+    assert "'immediate_advance_used': len(quote_attempts) > 1" in dashboard
+    assert "Nenhum segundo avanço será feito neste carregamento." in dashboard
+
+
 def test_page_quote_selector_never_sends_usd_portfolios_to_b3_only_sources():
     now = 1_000_000
     rotation = {

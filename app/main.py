@@ -8433,8 +8433,39 @@ def _quote_page_refresh_due(now=None):
     return not last_success or current - last_success >= QUOTE_PAGE_CACHE_TTL_SECONDS
 
 
-def _quote_source_for_page_reload(now=None):
-    """Select a market-eligible source whose persisted minimum revisit window elapsed."""
+def _page_quote_source_success_count(items, provider, request_started_epoch):
+    """Count only fresh, dated responses fetched by this exact provider attempt."""
+    selected = str(provider or '').strip().lower()
+    if not selected:
+        return 0
+    try:
+        request_epoch = int(float(request_started_epoch or 0))
+    except (TypeError, ValueError, OverflowError):
+        request_epoch = 0
+    successes = 0
+    for item in items if isinstance(items, list) else []:
+        ticker = str(item.get('ticker') or '').strip().upper() if isinstance(item, dict) else ''
+        if not ticker:
+            continue
+        candidate = _load_market_quote_candidate(ticker, selected)
+        if not isinstance(candidate, dict):
+            continue
+        price = _first_positive_price(
+            candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')
+        )
+        if price <= 0 or candidate.get('quoteIsStale') or candidate.get('quoteDailyClose'):
+            continue
+        if candidate.get('quoteTimestampUnavailable') or _quote_timestamp_epoch(candidate) is None:
+            continue
+        fetched_epoch = _cache_epoch(candidate.get('quoteFetchedAt'))
+        if fetched_epoch >= request_epoch:
+            successes += 1
+    return successes
+
+
+def _quote_source_for_page_reload(now=None, exclude_providers=None):
+    """Select one eligible source for a page refresh, optionally skipping failed attempts."""
+    excluded = {str(item or '').strip().lower() for item in (exclude_providers or set())}
     providers = _quote_rotation_providers()
     try:
         assets = _quote_worker_portfolio_assets()
@@ -8469,6 +8500,8 @@ def _quote_source_for_page_reload(now=None):
     for offset in range(len(providers)):
         index = (provider_index + offset) % len(providers)
         selected = providers[index]
+        if selected in excluded:
+            continue
         try:
             last_source_epoch = float(provider_last_run_at.get(selected) or 0)
         except (TypeError, ValueError, OverflowError):
@@ -8484,7 +8517,7 @@ def _quote_source_for_page_reload(now=None):
     # Se nenhuma fonte atingiu sua janela normal, ainda permita uma nova
     # consulta pública ao Yahoo quando o cache do dashboard (10 min) vencer.
     # Isso evita que as janelas de 30 min de todas as APIs bloqueiem a carteira.
-    if 'yahoo' in providers:
+    if 'yahoo' in providers and 'yahoo' not in excluded:
         yahoo_index = providers.index('yahoo')
         try:
             yahoo_last_run = float(provider_last_run_at.get('yahoo') or 0)
@@ -15266,11 +15299,57 @@ def dashboard():
         if force_quotes:
             quote_source, next_provider_index, quote_providers = _quote_source_for_page_reload()
             force_quotes = bool(quote_source)
+        quote_attempts = []
+        quote_source_started_epoch = time.time() if force_quotes and quote_source and not cache_only else 0
         portfolio_before_sync = (
             carteira(use_cached_market_quotes=True).json if cache_only
             else carteira(force_refresh_quotes=force_quotes, quote_source=quote_source).json
         )
-        if force_quotes and quote_source:
+        if force_quotes and quote_source and not cache_only:
+            quote_attempts.append({
+                'provider': quote_source,
+                'started_epoch': quote_source_started_epoch,
+            })
+            source_success = _page_quote_source_success_count(
+                portfolio_before_sync.get('itens', []),
+                quote_source,
+                quote_source_started_epoch,
+            )
+
+            # The page-triggered path gets the same single immediate advance as
+            # the quote worker: when a selected source returns zero fresh prices,
+            # try one next eligible source, sequentially, never in parallel.
+            if source_success == 0:
+                fallback_source, fallback_next_index, _ = _quote_source_for_page_reload(
+                    exclude_providers={quote_source}
+                )
+                if fallback_source:
+                    app.logger.warning(
+                        'Fonte %s não retornou preço novo com timestamp válido; avanço imediato e sequencial para %s.',
+                        quote_source, fallback_source,
+                    )
+                    quote_source = fallback_source
+                    next_provider_index = fallback_next_index
+                    fallback_started_epoch = time.time()
+                    quote_attempts.append({
+                        'provider': fallback_source,
+                        'started_epoch': fallback_started_epoch,
+                    })
+                    portfolio_before_sync = carteira(
+                        force_refresh_quotes=True,
+                        quote_source=fallback_source,
+                    ).json
+                    source_success = _page_quote_source_success_count(
+                        portfolio_before_sync.get('itens', []),
+                        fallback_source,
+                        fallback_started_epoch,
+                    )
+                    if source_success == 0:
+                        app.logger.warning(
+                            'Fonte %s também não retornou preço novo com timestamp válido; os preços anteriores foram preservados. Nenhum segundo avanço será feito neste carregamento.',
+                            fallback_source,
+                        )
+
             previous_rotation = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
             previous_payload = previous_rotation.get('payload') if isinstance(previous_rotation, dict) else {}
             previous_payload = previous_payload if isinstance(previous_payload, dict) else {}
@@ -15283,54 +15362,45 @@ def dashboard():
                 last_success_epoch = float(previous_rotation.get('updated_at') or 0)
 
             fetched_now = datetime.now(TZ)
-            source_success = 0
-            for quote_item in portfolio_before_sync.get('itens', []):
-                ticker = str(quote_item.get('ticker') or '').strip().upper()
-                if not ticker:
-                    continue
-                candidate = _load_market_quote_candidate(ticker, quote_source)
-                if not candidate:
-                    continue
-                try:
-                    fetched_at = datetime.fromisoformat(
-                        str(candidate.get('quoteFetchedAt') or '').strip().replace('Z', '+00:00')
-                    )
-                    if fetched_at.tzinfo is None:
-                        fetched_at = fetched_at.replace(tzinfo=TZ)
-                    fetched_age = (fetched_now - fetched_at.astimezone(TZ)).total_seconds()
-                    if -60 <= fetched_age <= QUOTE_PAGE_CACHE_TTL_SECONDS:
-                        source_success += 1
-                except (TypeError, ValueError, OverflowError):
-                    continue
-            if source_success:
-                last_success_epoch = time.time()
-            attempted_at = fetched_now.isoformat(timespec='seconds')
+            current_epoch = time.time()
             provider_last_run_at = dict(previous_payload.get('provider_last_run_at') or {})
-            provider_last_run_at[quote_source] = time.time()
+            for attempted in quote_attempts:
+                provider_last_run_at[attempted['provider']] = attempted['started_epoch']
+            if source_success:
+                last_success_epoch = current_epoch
+
+            attempted_providers = [item['provider'] for item in quote_attempts]
             _wallet_snapshot_store(
                 'portfolio-quote-round:v1',
                 {
-                    'schema_version': 3,
+                    'schema_version': 4,
                     'source_provider': quote_source,
                     'next_provider_index': next_provider_index,
                     'provider_last_run_at': provider_last_run_at,
-                    'last_run_at': attempted_at,
-                    'last_attempt_epoch': time.time(),
+                    'last_run_at': fetched_now.isoformat(timespec='seconds'),
+                    'last_attempt_epoch': current_epoch,
                     'last_successful_refresh_epoch': last_success_epoch,
                     'last_successful_refresh_at': (
                         datetime.fromtimestamp(last_success_epoch, TZ).isoformat(timespec='seconds')
                         if last_success_epoch else None
                     ),
                     'source_success': source_success,
+                    'attempted_providers': attempted_providers,
+                    'immediate_advance_used': len(quote_attempts) > 1,
                     'rotation_interval_seconds': QUOTE_PAGE_CACHE_TTL_SECONDS,
                     'trigger': 'page-load-cache-expiry',
                 },
                 source='Rodízio sob demanda ao abrir a página'
             )
             app.logger.info(
-                'Consulta de cotações acionada pela abertura da página: fonte=%s, preços válidos da fonte=%s, cache=%ss.',
-                quote_source, source_success, QUOTE_PAGE_CACHE_TTL_SECONDS
+                'Consulta de cotações ao abrir o Resumo: fontes tentadas=%s, fonte final=%s, preços novos válidos=%s.',
+                ','.join(attempted_providers), quote_source, source_success,
             )
+            if source_success == 0:
+                app.logger.warning(
+                    'Nenhuma das fontes tentadas (%s) entregou cotação nova válida; o último cache foi mantido.',
+                    ','.join(attempted_providers),
+                )
         if current_only:
             sync_status = _proventos_sync_cache().get('result') or {
                 'ok': True,
