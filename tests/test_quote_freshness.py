@@ -642,6 +642,9 @@ def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: configured)
     monkeypatch.setattr(wallet, "_wallet_snapshot_get",
                         lambda key: saved if key == "portfolio-quote-round:v1" else None)
+    # This test isolates the persisted round-robin cursor from live account limits.
+    monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
+    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 0)
 
     selected, next_index, providers = wallet._quote_source_for_page_reload()
 
