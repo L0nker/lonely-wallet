@@ -1,66 +1,53 @@
-# Worker de cotações · servidor v7.0.43
+# Worker de cotações · servidor v7.0.44
 
 ## Execução e persistência
 
-A aplicação continua em Flask + SQLite, servida por Gunicorn com um worker e quatro threads HTTP. O QuoteWorker roda em thread dedicada, eleito por lease SQLite com heartbeat. A tabela canônica quotes, o endpoint /api/cotacoes/poll, o polling do frontend e o backup da migração permanecem preservados.
+A aplicação continua em Flask + SQLite, servida por Gunicorn com um worker e quatro threads HTTP. O QuoteWorker roda em thread dedicada, eleito por lease SQLite com heartbeat. O polling da interface continua em 20 segundos e lê somente o endpoint `/api/cotacoes/poll`, que consulta a tabela canônica `quotes`. O backup de migração da tabela de cotações foi preservado.
 
-A telemetria é aditiva. Na primeira execução, são criadas somente as tabelas quote_cycle_metrics e quote_provider_metrics no banco da carteira. Nenhuma tabela existente é apagada ou reconstruída.
+A telemetria é aditiva. São mantidas as tabelas `quote_cycle_metrics` e `quote_provider_metrics`; cada rodada registra início, fim, duração total, ativos elegíveis, atualizados, falhos e métricas da fonte usada. Nenhuma tabela financeira existente é apagada ou reconstruída.
 
-## Ciclo de atualização
+## Rodízio sequencial
 
-1. O worker coleta as posições atuais pelo caminho de leitura SQLite.
-2. Os tickers B3 e USD elegíveis entram em uma única invocação yfinance.download.
-3. YFINANCE_DOWNLOAD_THREADS controla a concorrência interna (padrão 5; mínimo 4, máximo 6).
-4. Apenas tickers B3 sem preço positivo e timestamp de mercado válido avançam para BRAPI → HG Brasil → Bolsai → Dados B3.
-5. Cada ticker executa sua sequência de fallback individual. Até QUOTE_FALLBACK_MAX_WORKERS tickers são processados em paralelo; locks por provedor impedem duas requisições simultâneas para a mesma API.
-6. Cripto usa uma chamada CoinGecko em lote, no seu próprio intervalo.
-7. A cotação canônica só é substituída por preço positivo com timestamp válido mais novo. Falhas mantêm a última cotação.
+Uma rodada consulta **uma única fonte** e percorre todos os ativos elegíveis para aquela fonte, um por vez. A rodada seguinte avança para a próxima fonte, em ordem circular. Não existe lote Yahoo como primeira etapa, fallback por ticker, nem concorrência entre fontes.
 
-Ações em USD usam Yahoo/yfinance. Os provedores brasileiros não são chamados como fallback para ações USD.
+O intervalo é configurado por:
 
-## Cota BRAPI e recusas HG
+- `LONELY_WALLET_QUOTE_ROUND_SECONDS`: padrão 900 segundos (15 minutos), mínimo 300 segundos (5 minutos).
+- Com duas ou mais fontes ativas, cada rodada ocorre no intervalo configurado.
+- Com menos de duas fontes, o intervalo efetivo é o maior entre o configurado e a janela mínima da única fonte. A janela mínima padrão é 30 minutos; para BRAPI é obtida do plano verificado salvo no SQLite.
+- O tempo aproximado para uma fonte ser consultada de novo é: **intervalo entre rodadas × quantidade de fontes ativas**.
 
-Antes de cada preço BRAPI, o worker consulta o snapshot de consumo persistido, desconta as chamadas locais desde a última leitura e preserva 30% da cota como reserva. Se o token estiver ausente, o snapshot for presumido/não verificável ou a margem segura for zero, BRAPI não é chamada e o ticker avança para HG Brasil. Cada chamada de preço BRAPI recebe apenas um ticker.
+Exemplo com BRAPI, HG Brasil, Yahoo Finance, Bolsai e Dados B3 ativos: uma rodada a cada 15 minutos e cada fonte revisitada aproximadamente a cada 75 minutos. Com apenas BRAPI ativa, o intervalo efetivo passa a pelo menos 30 minutos ou a janela do plano se for maior.
 
-Recusas HG relacionadas ao plano (HTTP 402/403 ou mensagens explícitas de plano no corpo JSON) geram cooldown persistido de seis horas em api_provider_state. O cooldown impede repetir a tentativa a cada ciclo. Respostas 429 de qualquer provedor respeitam Retry-After e cooldown.
+O worker só começa uma rodada quando a sessão B3 está aberta e verifica novamente a sessão antes de cada chamada. Isso inclui ativos em USD e criptomoedas: nenhuma fonte é consultada fora da janela aberta da B3 neste ciclo.
 
-## Cooldown Yahoo
+## Limites, cooldowns e avanço de fonte
 
-O yfinance é chamado com threads=N, usando o limite configurado. O cooldown de 429 usa a tabela SQLite api_provider_state e sobrevive ao reinício do container. Erros YFRateLimitError/HTTP 429 ou mensagens de rate-limit no logger yfinance ativam a pausa. O padrão é 900 segundos, ajustável por YAHOO_RATE_LIMIT_COOLDOWN_SECONDS.
+Antes de uma rodada BRAPI, o worker lê a cota mensal verificada, desconta chamadas locais já registradas e mantém uma reserva de 30%. A BRAPI só é escolhida quando a margem segura cobre todos os ativos B3 elegíveis da carteira. Se não cobrir, a rodada BRAPI inteira é pulada, o motivo e as quantidades são gravados no snapshot/log, e o cursor avança para a próxima fonte.
 
-## Janelas de mercado
+Cada fonte mantém o horário da última rodada. Quando a janela mínima do provedor ainda não terminou, a fonte é pulada antes de qualquer requisição. Cooldowns persistidos ativos também causam salto. Respostas HTTP 429 respeitam `Retry-After` e gravam `cooldown_until`, código e motivo em `api_provider_state`, sobrevivendo a reinícios do container. Recusas de plano HG Brasil mantêm cooldown persistido de seis horas.
 
-- B3: padrão 600 segundos; não consulta provedores brasileiros quando a sessão BVMF estiver fechada.
-- Ações em USD: padrão 300 segundos, somente durante a sessão NYSE.
-- Cripto: padrão 300 segundos, mercado 24/7.
+Na tela Configurações → Integrações e APIs são exibidos o intervalo, a ordem das fontes, a próxima revisita aproximada e as fontes puladas com o motivo. O worker não ultrapassa uma janela mínima de fonte para cumprir os 15 minutos.
 
-As três janelas são persistidas separadamente no SQLite e configuráveis por B3_QUOTE_REFRESH_INTERVAL_SECONDS, USD_QUOTE_REFRESH_INTERVAL_SECONDS e CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS.
+## Fontes e ativos elegíveis
+
+- BRAPI, HG Brasil, Bolsai e Dados B3 percorrem todos os ativos B3 elegíveis da carteira.
+- Yahoo Finance percorre ativos B3 e ativos em USD elegíveis, um ticker por chamada.
+- CoinGecko, quando habilitado e havendo criptomoedas na carteira, percorre todas as criptomoedas elegíveis em uma única consulta em lote.
+- Uma fonte não chama outra fonte como fallback durante a mesma rodada.
+
+As fontes podem devolver preços com timestamps diferentes. Para cada ativo, o preço canônico exibido é sempre o candidato positivo com o timestamp de mercado mais recente entre todas as fontes persistidas. Timestamp de busca não substitui timestamp de mercado. Um preço mais antigo nunca sobrescreve um mais novo; em falhas, o último preço válido permanece no cache.
 
 ## Locks de rede
 
-Os provedores de cotação BRAPI, HG Brasil, Bolsai, Dados B3, Yahoo e CoinGecko usam locks próprios. O lote Yahoo mantém somente o lock Yahoo durante o download. As requisições de provedores diferentes podem ocorrer em paralelo, mas nunca duas chamadas concorrentes para o mesmo provedor.
-
-EXTERNAL_HTTP_REQUEST_LOCK continua protegendo:
-- _provider_get para provedores que não são cotações (BCB, IBGE, FRED e outras fontes macro/indicadores);
-- autenticação Pluggy, no POST para /auth;
-- chamadas da API Pluggy via requests.request durante sincronização de itens e investimentos.
-
-O paralelismo novo é limitado ao subsistema de cotações. Pluggy e indicadores não ganham concorrência adicional.
-
-## Métricas SQLite
-
-Cada ciclo executado grava início, término, duração de parede, quantidade de ativos, atualizados e falhos em quote_cycle_metrics. Os tempos acumulados, tentativas, sucessos, falhas e saltos por fonte ficam em quote_provider_metrics. Como os provedores podem rodar paralelamente, a soma dos tempos dos provedores pode ser maior que a duração total do ciclo.
-
-A telemetria não é usada para alterar preços, quotas ou a política de atualização. Se a gravação das métricas falhar, a cotação válida já gravada continua disponível.
-
-## Benchmark e medição real
-
-scripts/benchmark_quote_worker.py executa uma simulação determinística sem rede, comparando 25 esperas sequenciais com um pool limitado a cinco tarefas simultâneas. O resultado é medição da simulação, não do Yahoo ou do ZimaOS.
-
-O worker anterior não persistia duração de ciclos; por isso não há medição real histórica antes para comparar. A partir da v7.0.43, a duração real após implantação e os tempos por provedor ficam gravados no SQLite.
+O lock global `EXTERNAL_HTTP_REQUEST_LOCK` permanece ativo para toda requisição HTTP. Locks por provedor e a lease SQLite continuam protegendo o estado e evitando ciclos concorrentes. O worker não usa `ThreadPoolExecutor`, `yfinance.download(threads=True)` ou chamadas simultâneas entre APIs.
 
 ## Tabela quotes e polling
 
-A tabela quotes mantém preço, moeda, fonte, timestamp de mercado, timestamp de busca e payload compatível com o frontend. O endpoint /api/cotacoes/poll continua lendo apenas SQLite. Não foi adicionada chamada externa no caminho normal de leitura.
+A tabela `quotes` mantém ticker, preço, moeda, fonte, timestamp de mercado, timestamp da consulta, status e variação. O endpoint `/api/cotacoes/poll` continua lendo apenas SQLite. A interface continua fazendo polling em 20 segundos; a cadência de 15 minutos governa somente o worker de atualização externa.
 
-O APK Android permanece em v7.0.42. Esta entrega altera somente o servidor para v7.0.43; o APK não foi recompilado.
+## Métricas SQLite
+
+Cada rodada grava início, término, duração de parede, total de ativos, atualizados e falhos em `quote_cycle_metrics`. O detalhamento da fonte escolhida e fontes puladas fica em `quote_provider_metrics`. A telemetria não altera preços, quotas ou a política de rotação. Se a gravação das métricas falhar, a cotação válida já gravada continua disponível.
+
+O APK Android permanece em v7.0.42. Esta entrega altera somente o servidor para v7.0.44; o APK não foi recompilado.
