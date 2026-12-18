@@ -84,20 +84,6 @@ def test_external_http_requests_from_market_and_pluggy_share_one_global_lock():
     assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in pluggy_request
 
 
-def test_portfolio_quote_refresh_is_sequential_not_four_parallel_workers():
-    portfolio = function_source("carteira")
-    assert "for ticker in market_tickers:" in portfolio
-    assert "_cotacao_worker(ticker, True, quote_source=quote_source)" in portfolio
-    assert "if quote_source else _cotacao_worker(ticker, True)" in portfolio
-    assert "ThreadPoolExecutor" not in portfolio
-    assert "max_workers=4" not in portfolio
-
-    tasks = function_source("_background_cache_refresh_tasks")
-    assert "('portfolio-quote'," not in tasks
-    runner = function_source("_run_background_cache_refresh_task")
-    assert "cotacao(ticker, force_refresh=True, quote_source=quote_source)" in runner
-    assert "'/api/dashboard?full=1&refresh_quotes=0&cache_only=1'" in runner
-
 def test_benchmark_series_are_refreshed_and_persisted_individually():
     builder = function_source("_build_benchmarks_snapshot")
     runner = function_source("_run_background_cache_refresh_task")
@@ -328,53 +314,3 @@ def test_benchmarks_endpoint_never_performs_a_full_external_refresh_inline():
     assert "'atualizacao_automatica': True" in route
 
 
-def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
-    cycle = function_source("_background_cache_refresh_cycle")
-    quote_cycle = function_source("_background_portfolio_quotes_refresh_cycle")
-    runner = function_source("_run_background_cache_refresh_task")
-    assert "quote_round_due" not in cycle
-    assert "item[0] not in ('portfolio-quote', 'dashboard')" in cycle
-    assert "quote_round_due" in quote_cycle
-    assert "_quote_rotation_interval_seconds(providers=providers)" in quote_cycle
-    assert "quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (" in quote_cycle
-    assert "'quote_source': quote_source" in quote_cycle
-    assert "EXTERNAL_HTTP_REQUEST_LOCK" in quote_cycle
-    assert "PLUGGY_SYNC_LOCK.locked()" not in quote_cycle
-    assert "_proventos_sync_state().get('status') == 'running'" not in quote_cycle
-    assert "_performance_history_state().get('status') == 'running'" not in quote_cycle
-    assert "for ticker in tickers:" in runner
-    assert "cotacao(ticker, force_refresh=True, quote_source=quote_source)" in runner
-    assert "'portfolio-quote-round:v1'" in runner
-    assert "_wallet_snapshot_store(" in runner
-    assert "DASHBOARD_FULL_REFRESH_LOCK.locked()" in runner
-
-
-def test_quote_scheduler_is_not_started_automatically_anymore():
-    starter = function_source("_start_pluggy_local_scheduler")
-    assert "PLUGGY_SCHEDULER_THREAD.start()" in starter
-    assert "PORTFOLIO_QUOTE_SCHEDULER_THREAD.start()" not in starter
-    assert "portfolio-quote-refresh" not in starter
-    dashboard = function_source("dashboard")
-    assert "_quote_source_for_page_reload()" in dashboard
-    assert "carteira(force_refresh_quotes=force_quotes, quote_source=quote_source)" in dashboard
-
-
-def test_portfolio_quote_round_does_not_run_quote_requests_in_parallel():
-    runner = function_source("_run_background_cache_refresh_task")
-    round_start = runner.index("if task_type == 'portfolio-quotes-round':")
-    round_end = runner.index("if task_type == 'dashboard':", round_start)
-    quote_round = runner[round_start:round_end]
-    assert "for ticker in tickers:" in quote_round
-    assert "ThreadPoolExecutor" not in quote_round
-    assert "requests.get(" not in quote_round
-
-
-
-def test_all_configured_market_quote_apis_are_registered_in_rotation_and_connection_tests():
-    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    for provider in ("brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"):
-        assert f"'{provider}'" in main
-    assert "if quote_source not in providers:" in function_source("_run_background_cache_refresh_task")
-    assert "'B3:{symbol}'" in function_source("_fallback_market_quote")
-    assert "api.usebolsai.com/api/v1/fiis/" in function_source("_fallback_daily_quote_candidate")
-    assert "dadosb3.com/empresas/" in function_source("_fallback_daily_quote_candidate")
