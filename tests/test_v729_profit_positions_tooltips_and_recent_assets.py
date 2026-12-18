@@ -94,7 +94,7 @@ def test_summary_allocation_cells_use_plain_values_and_action_borders():
 def test_opportunity_table_uses_the_same_portfolio_and_ideal_value_format_as_summary_assets():
     assert '<th>% Carteira</th><th>% Ideal</th>' in HTML
     opportunity_start = HTML.index("function renderOpportunityModal(){")
-    opportunity_end = HTML.index("\\nfunction changeOpportunityPage", opportunity_start)
+    opportunity_end = HTML.index("function changeOpportunityPage", opportunity_start)
     opportunity = HTML[opportunity_start:opportunity_end]
     assert '<td>${portfolioShareLabel(item.portfolioPct)}</td>' in opportunity
     assert "idealBalanceStatusMarkup(item.portfolioPct,item.idealPct,Number(item.idealPct).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%')" in opportunity
