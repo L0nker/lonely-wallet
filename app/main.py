@@ -26,7 +26,7 @@ from app.quote_engine import (
     mark_quotes_stale, parse_market_datetime, upsert_quote, yfinance_batch_candidates,
 )
 from app.quote_worker import QuoteWorker
-from app.quote_schedule import QUOTE_PROVIDER_SEQUENCE, scheduled_quote_slot
+from app.quote_schedule import QUOTE_INTERVAL_SECONDS, QUOTE_PROVIDER_SEQUENCE, scheduled_quote_slot
 
 app = Flask(__name__)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '0').lower() in ('1', 'true', 'yes'), PERMANENT_SESSION_LIFETIME=timedelta(minutes=30), MAX_CONTENT_LENGTH=(16 * 1024 * 1024) + (256 * 1024), MAX_FORM_MEMORY_SIZE=500_000, MAX_FORM_PARTS=100)
@@ -8016,21 +8016,19 @@ def _quote_schedule_status_for_api():
     cached = _wallet_snapshot_get('quote-worker-schedule:v1') or {}
     payload = cached.get('payload') if isinstance(cached, dict) else {}
     payload = payload if isinstance(payload, dict) else {}
-    names = {'yahoo': 'Yahoo Finance', 'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil'}
+    names = {'yahoo': 'Yahoo Finance'}
     last_provider = names.get(payload.get('provider'))
     return {
         'mode': 'scheduled_background',
-        'source_order': ['Yahoo Finance', 'BRAPI', 'HG Brasil'],
-        'active_source_count': 3,
-        'interval_minutes': 15,
-        'source_revisit_minutes': 45,
+        'source_order': ['Yahoo Finance'],
+        'active_source_count': 1,
+        'interval_minutes': max(1, int(QUOTE_INTERVAL_SECONDS // 60)),
+        'source_revisit_minutes': max(1, int(QUOTE_INTERVAL_SECONDS // 60)),
         'last_source': last_provider,
         'last_run_at': payload.get('completed_at') or payload.get('started_at'),
         'last_skipped': {},
         'sources': [
-            {'id': 'yahoo', 'message': 'Consulta automática às 10:00, 10:45, 11:30 e assim por diante.'},
-            {'id': 'brapi', 'message': 'Consulta automática às 10:15, 11:00, 11:45 e assim por diante.'},
-            {'id': 'hgbrasil', 'message': 'Consulta automática às 10:30, 11:15, 12:00 e assim por diante; exige credencial ativa.'},
+            {'id': 'yahoo', 'message': 'Consulta automática do Yahoo Finance a cada 30 minutos.'},
         ],
     }
 
@@ -19526,7 +19524,7 @@ def _quote_worker_process_active_wallet(now=None):
         payload['status'] = 'dashboard_refresh_pending'
         _wallet_snapshot_store(state_key, payload, source='Snapshot do Resumo pendente')
         return False
-    next_slot = scheduled_quote_slot(datetime.fromisoformat(slot['scheduled_at']) + timedelta(seconds=900))
+    next_slot = scheduled_quote_slot(datetime.fromisoformat(slot['scheduled_at']) + timedelta(seconds=QUOTE_INTERVAL_SECONDS))
     payload.update({
         'status': 'completed', 'completed_slot_id': slot_id,
         'completed_at': datetime.now(TZ).isoformat(timespec='seconds'),
