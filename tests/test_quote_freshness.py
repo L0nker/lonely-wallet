@@ -265,7 +265,7 @@ def test_active_quote_worker_uses_intraday_sources_and_one_immediate_advance():
     assert "intraday_providers" in worker
     assert "cycle_immediate_advance_used" in worker
     assert "if source_success_count == 0" in worker
-    assert "no segundo avanço imediato" in worker
+    assert "nenhum segundo avanço imediato será feito neste ciclo" in worker
     assert "_quote_worker_brapi_monthly_margin()" in worker
     assert "next_provider_index" in worker
 
@@ -637,7 +637,7 @@ def test_daily_close_sources_are_only_per_asset_fallbacks_and_never_intraday_rot
 
 
 def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
-    configured = ["brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"]
+    configured = ["yahoo", "brapi", "hgbrasil"]
     saved = {"payload": {"next_provider_index": 2}}
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: configured)
     monkeypatch.setattr(wallet, "_wallet_snapshot_get",
@@ -646,13 +646,13 @@ def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
     selected, next_index, providers = wallet._quote_source_for_page_reload()
 
     assert providers == configured
-    assert selected == "yahoo"
-    assert next_index == 3
+    assert selected == "hgbrasil"
+    assert next_index == 0
 
     saved["payload"]["next_provider_index"] = 4
     selected, next_index, _ = wallet._quote_source_for_page_reload()
-    assert selected == "dadosb3"
-    assert next_index == 0
+    assert selected == "brapi"
+    assert next_index == 2
 
 
 def test_portfolio_passes_the_page_reload_provider_to_each_sequential_quote(monkeypatch):
@@ -670,12 +670,14 @@ def test_quote_worker_uses_one_sequential_source_per_round_without_yahoo_batch()
         MAIN.index("def _quote_worker_tick():")
     ]
 
-    assert "selected_provider = provider" in worker
-    assert "cotacao(ticker, force_refresh=True, quote_source=selected_provider)" in worker
+    assert "selected_provider, selected_index, selected_assets = select_intraday_provider(" in worker
+    assert "cotacao(ticker, force_refresh=True, quote_source=provider)" in worker
     assert "_quote_worker_download_yahoo_batch" not in worker
     assert "ThreadPoolExecutor" not in worker
     assert "next_provider_index" in worker
-    assert "_quote_worker_fetch_coingecko_batch(selected_assets)" in worker
+    assert "_quote_worker_fetch_coingecko_batch(crypto_assets)" in worker
+    assert "intraday_providers" in worker
+    assert "cycle_immediate_advance_used" in worker
 
 
 def test_daily_quote_api_cache_uses_its_configured_revisit_window():
