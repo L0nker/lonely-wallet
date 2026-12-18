@@ -8264,8 +8264,6 @@ QUOTE_SOURCE_MIN_INTERVAL_SECONDS = {
 
 def _quote_rotation_provider_cache_ttl():
     """Estimate the effective BRAPI quote wait from persisted quota data, without HTTP."""
-    if not _b3_market_session_open():
-        return 12 * 60 * 60
     token = _brapi_token()
     if not token:
         return BRAPI_PLAN_MARKET_DELAYS['free']
@@ -8348,13 +8346,23 @@ def _quote_rotation_status_for_api():
         'bolsai': 'Bolsai', 'dadosb3': 'Dados B3', 'coingecko': 'CoinGecko',
     }
     skipped = payload.get('skipped_providers') if isinstance(payload.get('skipped_providers'), dict) else {}
+    provider_last_run_at = payload.get('provider_last_run_at') if isinstance(payload.get('provider_last_run_at'), dict) else {}
     sources = []
     for provider in providers:
         remaining = _provider_cooldown_remaining(provider)
         last_skip = skipped.get(provider) if isinstance(skipped.get(provider), dict) else None
+        try:
+            last_source_epoch = float(provider_last_run_at.get(provider) or 0)
+        except (TypeError, ValueError, OverflowError):
+            last_source_epoch = 0
+        minimum_wait = _quote_rotation_source_min_interval_seconds(provider)
+        minimum_remaining = max(0, minimum_wait - int(time.time() - last_source_epoch)) if last_source_epoch else 0
         if remaining > 0:
             minutes = max(1, int(math.ceil(remaining / 60)))
             message = f'Pausada por limite do provedor. Nova tentativa em aproximadamente {minutes} min.'
+        elif minimum_remaining > 0:
+            minutes = max(1, int(math.ceil(minimum_remaining / 60)))
+            message = f'Aguardando janela mínima da fonte. Nova consulta em aproximadamente {minutes} min.'
         elif last_skip:
             message = 'Pulada na última rodada: ' + str(last_skip.get('message') or last_skip.get('reason') or 'limite do provedor.')
         else:
@@ -19852,6 +19860,7 @@ def _quote_worker_process_active_wallet():
         return False
     state_payload = previous_round.get('payload') if isinstance(previous_round, dict) else {}
     state_payload = state_payload if isinstance(state_payload, dict) else {}
+    provider_last_run_at = dict(state_payload.get('provider_last_run_at') or {})
     try:
         provider_index = max(0, int(state_payload.get('next_provider_index') or 0)) % len(providers)
     except (TypeError, ValueError, OverflowError):
@@ -19881,6 +19890,26 @@ def _quote_worker_process_active_wallet():
             }
             _quote_worker_add_provider_metric(provider_metrics, provider, skipped=1)
             continue
+        minimum_wait_seconds = _quote_rotation_source_min_interval_seconds(provider)
+        try:
+            last_provider_epoch = float(provider_last_run_at.get(provider) or 0)
+        except (TypeError, ValueError, OverflowError):
+            last_provider_epoch = 0
+        minimum_remaining = max(0, minimum_wait_seconds - int(now_epoch - last_provider_epoch)) if last_provider_epoch else 0
+        if minimum_remaining > 0:
+            retry_minutes = max(1, int(math.ceil(minimum_remaining / 60)))
+            skipped_providers[provider] = {
+                'reason': 'minimum_interval',
+                'retry_after_seconds': minimum_remaining,
+                'message': f'Janela mínima da fonte: nova consulta permitida em aproximadamente {retry_minutes} min.',
+            }
+            _quote_worker_add_provider_metric(provider_metrics, provider, skipped=1)
+            app.logger.warning(
+                'Rodízio: fonte %s pulada porque a janela mínima de %ss ainda não terminou (%ss restantes); avançando para a próxima fonte.',
+                provider, minimum_wait_seconds, minimum_remaining,
+            )
+            continue
+
         cooldown_seconds = _provider_cooldown_remaining(provider)
         if cooldown_seconds > 0:
             retry_seconds = int(math.ceil(cooldown_seconds))
@@ -20013,6 +20042,8 @@ def _quote_worker_process_active_wallet():
             if selected_provider is None else
             (selected_index if market_closed else (selected_index + 1) % len(providers))
         )
+        if selected_provider:
+            provider_last_run_at[selected_provider] = now_epoch
         source_names = {
             'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil', 'yahoo': 'Yahoo Finance',
             'bolsai': 'Bolsai', 'dadosb3': 'Dados B3', 'coingecko': 'CoinGecko',
@@ -20030,6 +20061,7 @@ def _quote_worker_process_active_wallet():
             'failed': len(set(failed_tickers)),
             'skipped_providers': skipped_providers,
             'next_provider_index': next_provider_index,
+            'provider_last_run_at': provider_last_run_at,
             'round_incomplete_market_closed': bool(market_closed),
             'rotation_interval_seconds': interval_seconds,
             'active_source_count': len(providers),
