@@ -26,9 +26,11 @@ def test_dashboard_lock_is_not_based_on_quote_cache_expiration():
     assert "should_lock = not cached_snapshot" in source
 
 
-def test_quote_tooltip_formats_the_exact_fetch_time_in_sao_paulo():
-    assert "function quoteUpdatedHint(apiName,fetchedAt)" in HTML
-    assert "timeZone:'America/Sao_Paulo'" in HTML
-    assert "second:'2-digit'" in HTML
-    assert "i.cotacao_api_consultada||i.cotacao_origem" in HTML
-    assert "i.cotacao_ultima_consulta" in HTML
+def test_quote_tooltip_shows_only_date_and_minute_in_sao_paulo():
+    hint = HTML[HTML.index("function quoteUpdatedHint("):HTML.index("function variationMoneyHint")]
+    assert "function quoteUpdatedHint(fetchedAt)" in hint
+    assert "timeZone:'America/Sao_Paulo'" in hint
+    assert "hour:'2-digit',minute:'2-digit'" in hint
+    assert "second:" not in hint
+    assert "apiName" not in hint
+    assert "quoteUpdatedHint(i.cotacao_ultima_consulta)" in HTML

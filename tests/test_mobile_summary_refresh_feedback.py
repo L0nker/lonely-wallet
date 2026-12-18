@@ -61,22 +61,19 @@ def test_returning_to_summary_page_checks_the_persistent_quote_cache():
     assert "if(name==='resumo'&&previousPage&&previousPage!==targetPage)refresh();" in navigation
 
 
-def test_dados_b3_tooltip_uses_short_provider_name_even_for_legacy_cached_quotes():
+def test_quote_tooltip_shows_only_date_and_minute_without_provider_names():
     hint = block_after(
         HTML,
-        "function quoteUpdatedHint(apiName,fetchedAt){",
+        "function quoteUpdatedHint(fetchedAt){",
         "function variationMoneyHint",
     )
-    assert r".replace(/^Dados B3\s*·\s*fechamento diário$/i,'Dados B3')" in hint
-
-
-def test_bolsai_daily_close_tooltip_uses_only_provider_name():
-    hint = block_after(
-        HTML,
-        "function quoteUpdatedHint(apiName,fetchedAt){",
-        "function variationMoneyHint",
-    )
-    assert r"replace(/^Bolsai\s*·\s*fechamento diário$/i,'Bolsai')" in hint
+    assert "function quoteUpdatedHint(fetchedAt)" in hint
+    assert "hour:'2-digit',minute:'2-digit'" in hint
+    assert "second:" not in hint
+    assert "apiName" not in hint
+    assert "Dados B3" not in hint
+    assert "Bolsai" not in hint
+    assert "quoteUpdatedHint(i.cotacao_ultima_consulta)" in HTML
 
 
 def test_mobile_pull_down_at_page_top_reloads_only_after_release_threshold():
