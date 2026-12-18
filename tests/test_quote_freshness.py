@@ -532,7 +532,7 @@ def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_fres
 
 def test_daily_close_sources_are_separate_from_the_fixed_intraday_sequence():
     from app.quote_schedule import QUOTE_PROVIDER_SEQUENCE
-    assert QUOTE_PROVIDER_SEQUENCE == ("yahoo", "brapi", "hgbrasil")
+    assert QUOTE_PROVIDER_SEQUENCE == ("yahoo", "brapi")
     assert "QUOTE_SOURCE_MIN_INTERVAL_SECONDS" in MAIN
     assert "'bolsai': 'Bolsai · fechamento diário'" in MAIN
     assert "'dadosb3': 'Dados B3 · fechamento diário'" in MAIN
