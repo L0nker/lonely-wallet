@@ -19859,10 +19859,15 @@ def _quote_worker_process_active_wallet():
     market_assets = [item for item in assets if item not in crypto_assets]
     b3_assets = [item for item in market_assets if _quote_worker_asset_market(item) == 'b3']
     usd_assets = [item for item in market_assets if _quote_worker_asset_market(item) == 'usd']
-    market_open = bool(b3_session_window().get('is_open'))
+    b3_market_open = bool(b3_session_window().get('is_open'))
+    us_market_open = bool(us_market_session_window().get('is_open'))
+    active_b3_assets = b3_assets if b3_market_open else []
+    active_usd_assets = usd_assets if us_market_open else []
+    active_intraday_assets = active_b3_assets + active_usd_assets
+    market_open = bool(active_intraday_assets)
 
-    intraday_providers = _quote_rotation_providers() if market_assets else []
-    if not b3_assets and usd_assets:
+    intraday_providers = _quote_rotation_providers() if active_intraday_assets else []
+    if not active_b3_assets and active_usd_assets:
         intraday_providers = ['yahoo'] if 'yahoo' in intraday_providers else []
     closing_providers = _quote_close_fallback_providers()
 
@@ -19873,9 +19878,9 @@ def _quote_worker_process_active_wallet():
     now_epoch = time.time()
     last_round_at = float(previous_round.get('updated_at') or 0)
 
-    if market_open and intraday_providers:
+    if active_intraday_assets and intraday_providers:
         interval_providers = intraday_providers
-    elif not market_open and closing_providers:
+    elif not b3_market_open and b3_assets and closing_providers:
         interval_providers = closing_providers
     elif crypto_assets and _get_api_token('coingecko'):
         interval_providers = ['coingecko']
@@ -19989,9 +19994,16 @@ def _quote_worker_process_active_wallet():
         local_failed = set()
         source_started = time.perf_counter()
         for asset in selected_assets:
-            if not b3_session_window().get('is_open'):
-                market_closed_during_round = True
-                break
+            asset_market = _quote_worker_asset_market(asset)
+            asset_market_open = (
+                bool(us_market_session_window().get('is_open'))
+                if asset_market == 'usd'
+                else bool(b3_session_window().get('is_open'))
+            )
+            if not asset_market_open:
+                if asset_market == 'b3':
+                    market_closed_during_round = True
+                continue
             ticker = str(asset.get('ticker') or '').strip().upper()
             if not ticker:
                 continue
@@ -20087,7 +20099,7 @@ def _quote_worker_process_active_wallet():
             provider = intraday_providers[candidate_index]
             if provider in attempted_in_cycle:
                 continue
-            eligible = market_assets if provider == 'yahoo' else b3_assets
+            eligible = active_intraday_assets if provider == 'yahoo' else active_b3_assets
             if not eligible:
                 skipped_providers[provider] = {
                     'reason': 'no_eligible_assets',
@@ -20176,7 +20188,7 @@ def _quote_worker_process_active_wallet():
 
     try:
         round_payload = None
-        if market_open and market_assets and intraday_providers:
+        if active_intraday_assets and intraday_providers:
             stored_order = list(state_payload.get('intraday_provider_order') or [])
             session_day = datetime.now(TZ).date().isoformat()
             if (
@@ -20267,13 +20279,13 @@ def _quote_worker_process_active_wallet():
                     cycle_attempted.discard(selected_provider)
                     provider_index = selected_index
                 close_targets = [
-                    item for item in b3_assets
+                    item for item in active_b3_assets
                     if str(item.get('ticker') or '').strip().upper() not in cycle_valid_tickers
                 ]
                 close_fallback_targets(close_targets, 'pregão encerrou durante a rodada')
             elif cycle_complete:
                 unresolved_assets = [
-                    item for item in b3_assets
+                    item for item in active_b3_assets
                     if str(item.get('ticker') or '').strip().upper() not in cycle_valid_tickers
                 ]
                 if unresolved_assets:
@@ -20332,7 +20344,7 @@ def _quote_worker_process_active_wallet():
                 'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
             }
 
-        elif not market_open and b3_assets:
+        elif not b3_market_open and b3_assets:
             if not closing_providers:
                 skipped_providers['closing_fallback'] = {
                     'reason': 'no_credentials',
@@ -20412,16 +20424,26 @@ def _quote_worker_process_active_wallet():
                 else:
                     crypto_started = time.perf_counter()
                     candidates = _quote_worker_fetch_coingecko_batch(crypto_assets) or {}
-                    crypto_valid = 0
+                    crypto_tickers = {
+                        str(item.get('ticker') or '').strip().upper()
+                        for item in crypto_assets
+                        if str(item.get('ticker') or '').strip()
+                    }
+                    attempted_tickers.update(crypto_tickers)
+                    crypto_valid_tickers = set()
                     for ticker, raw in candidates.items():
                         symbol = str(ticker or '').strip().upper()
+                        if not symbol or symbol not in crypto_tickers:
+                            continue
                         normalized = _quote_worker_normalize_candidate(symbol, 'coingecko', raw)
                         if normalized is None:
                             continue
-                        crypto_valid += 1
-                        attempted_tickers.add(symbol)
+                        crypto_valid_tickers.add(symbol)
+                        failed_tickers.discard(symbol)
                         if _quote_worker_store_candidate(normalized, 'coingecko'):
                             updated_tickers.add(symbol)
+                    failed_tickers.update(crypto_tickers - crypto_valid_tickers)
+                    crypto_valid = len(crypto_valid_tickers)
                     _quote_worker_add_provider_metric(
                         provider_metrics,
                         'coingecko',
@@ -20478,7 +20500,7 @@ def _quote_worker_process_active_wallet():
                     source_names.get(provider, provider) for provider in round_payload['source_providers']
                 )
                 if round_payload.get('source_providers')
-                else ('Fallback diário · ' + ', '.join(closing_providers) if not market_open else 'Rodízio intradiário · fontes sem preço válido')
+                else ('Fallback diário · ' + ', '.join(closing_providers) if not b3_market_open else 'Rodízio intradiário · fontes sem preço válido')
             ),
         )
 

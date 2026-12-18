@@ -296,6 +296,7 @@ def test_closed_b3_uses_daily_fallback_only_for_b3_assets(monkeypatch):
     saved = {}
     _fake_quote_worker_common(monkeypatch, assets)
     monkeypatch.setattr(wallet, "b3_session_window", lambda: {"is_open": False, "is_session": False})
+    monkeypatch.setattr(wallet, "us_market_session_window", lambda: {"is_open": False, "is_session": False})
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi"])
     monkeypatch.setattr(wallet, "_quote_close_fallback_providers", lambda: ["bolsai", "dadosb3"])
     monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
@@ -478,6 +479,94 @@ def test_provider_lock_policy_preserves_global_lock_for_all_http_requests():
     provider_get = source[source.index("def _provider_get("):source.index("BRAPI_ACCOUNT_USAGE_CACHE_KEY")]
     assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in provider_get
     assert "QUOTE_HTTP_PROVIDERS" not in provider_get
+
+
+def test_usd_assets_refresh_during_us_session_when_b3_is_closed(monkeypatch):
+    assets = [
+        {"ticker": "PETR4", "tipo": "acao", "currency": "BRL"},
+        {"ticker": "AAPL", "tipo": "stocks", "currency": "USD"},
+    ]
+    calls = []
+    saved = {}
+    source_candidates = {}
+    _fake_quote_worker_common(monkeypatch, assets)
+    monkeypatch.setattr(wallet, "b3_session_window", lambda: {"is_open": False, "is_session": False})
+    monkeypatch.setattr(wallet, "us_market_session_window", lambda: {"is_open": True, "is_session": True})
+    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi", "hgbrasil"])
+    monkeypatch.setattr(wallet, "_quote_close_fallback_providers", lambda: ["bolsai", "dadosb3"])
+    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
+    monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
+    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: 0)
+
+    def fake_cotacao(ticker, force_refresh=False, quote_source=None):
+        calls.append((ticker, quote_source))
+        now = datetime.now(TZ).isoformat(timespec="seconds")
+        source_candidates[(ticker, quote_source)] = {
+            "regularMarketPrice": 10.0,
+            "quoteLastUpdated": now,
+            "quoteFetchedAt": now,
+            "quoteProvider": quote_source,
+            "currency": "USD",
+        }
+        return source_candidates[(ticker, quote_source)]
+
+    monkeypatch.setattr(wallet, "cotacao", fake_cotacao)
+    monkeypatch.setattr(
+        wallet, "_load_market_quote_candidate",
+        lambda ticker, provider: source_candidates.get((ticker, provider), {}),
+    )
+    monkeypatch.setattr(wallet, "_quote_worker_normalize_candidate",
+                        lambda ticker, provider, raw: raw if raw else None)
+    monkeypatch.setattr(wallet, "_quote_worker_store_candidate", lambda candidate, provider: True)
+    monkeypatch.setattr(wallet, "_load_canonical_quote", lambda ticker: {"regularMarketPrice": 10.0})
+    monkeypatch.setattr(wallet, "_wallet_snapshot_store",
+                        lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
+
+    assert wallet._quote_worker_process_active_wallet() is True
+    assert calls == [("AAPL", "yahoo")]
+    payload = saved["portfolio-quote-round:v1"]
+    assert payload["source_providers"] == ["yahoo"]
+    assert payload["active_source_count"] == 1
+    assert payload["tickers"] == 1
+
+
+def test_coingecko_missing_batch_ticker_is_counted_as_failed_and_marked_stale(monkeypatch):
+    assets = [
+        {"ticker": "BTC", "tipo": "cripto", "currency": "BRL"},
+        {"ticker": "ETH", "tipo": "cripto", "currency": "BRL"},
+    ]
+    saved = {}
+    stale = []
+    _fake_quote_worker_common(monkeypatch, assets)
+    monkeypatch.setattr(wallet, "b3_session_window", lambda: {"is_open": False, "is_session": False})
+    monkeypatch.setattr(wallet, "us_market_session_window", lambda: {"is_open": False, "is_session": False})
+    monkeypatch.setattr(wallet, "_quote_close_fallback_providers", lambda: [])
+    monkeypatch.setattr(wallet, "_get_api_token",
+                        lambda provider: "coingecko-token" if provider == "coingecko" else None)
+    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
+    monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
+    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: 0)
+    monkeypatch.setattr(wallet, "_quote_worker_fetch_coingecko_batch",
+                        lambda selected_assets: {"BTC": {"price": 100000.0}})
+    monkeypatch.setattr(wallet, "_quote_worker_normalize_candidate",
+                        lambda ticker, provider, raw: {"ticker": ticker} if raw else None)
+    monkeypatch.setattr(wallet, "_quote_worker_store_candidate", lambda candidate, provider: True)
+    monkeypatch.setattr(wallet, "_load_canonical_quote",
+                        lambda ticker: {"regularMarketPrice": 1.0, "ticker": ticker})
+    monkeypatch.setattr(wallet, "_quote_source_age_seconds",
+                        lambda quote: wallet.QUOTE_FRESHNESS_MAX_AGE_SECONDS + 1)
+    monkeypatch.setattr(wallet, "db", lambda: object())
+    monkeypatch.setattr(wallet, "mark_quotes_stale",
+                        lambda connection, tickers: stale.extend(tickers))
+    monkeypatch.setattr(wallet, "_wallet_snapshot_store",
+                        lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
+
+    assert wallet._quote_worker_process_active_wallet() is True
+    payload = saved["portfolio-quote-round:v1"]
+    assert payload["tickers"] == 2
+    assert payload["failed"] == 1
+    assert payload["source_failures_sample"] == ["ETH"]
+    assert stale == ["ETH"]
 
 
 def test_us_market_window_is_independent_from_b3_session():
