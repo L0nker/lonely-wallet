@@ -19210,13 +19210,18 @@ def _quote_worker_brapi_monthly_margin():
     if not token:
         return 0, 'token_not_configured'
     snapshot = _brapi_account_usage_snapshot()
-    if (
-        not isinstance(snapshot, dict)
-        or not snapshot.get('token_configured')
-        or snapshot.get('assumed')
-    ):
+    if not isinstance(snapshot, dict) or not snapshot.get('token_configured'):
         return 0, 'usage_unverified'
     usage = snapshot.get('usage') if isinstance(snapshot.get('usage'), dict) else {}
+    # When BRAPI's usage endpoint is temporarily unavailable, the durable
+    # conservative free-plan fallback (1,000 calls / rolling 30 days) is still
+    # usable. Keep the existing 30% reserve and subtract locally recorded calls.
+    # Never treat a missing token or an explicitly exhausted verified quota as usable.
+    if snapshot.get('assumed'):
+        if str(usage.get('planName') or '').strip().lower() != 'free':
+            return 0, 'assumed_plan_not_free'
+        if int(usage.get('planLimit') or 0) != 1000:
+            return 0, 'assumed_plan_limit_unknown'
     if usage.get('_local_usage_unavailable'):
         return 0, 'local_usage_unavailable'
 
@@ -19457,13 +19462,19 @@ def _quote_worker_process_active_wallet(now=None):
             continue
         outcome = 'failed'
         try:
-            if provider == 'hgbrasil' and not _get_api_token('hgbrasil'):
-                outcome = 'skipped'
-                app.logger.info('HG Brasil ignorada para %s: credencial não configurada.', ticker)
-            elif provider == 'brapi' and _quote_worker_brapi_monthly_margin()[0] <= 0:
-                outcome = 'skipped'
-                app.logger.info('BRAPI ignorada para %s: margem mensal segura indisponível ou não verificável.', ticker)
+            if provider == 'brapi':
+                available_calls, quota_state = _quote_worker_brapi_monthly_margin()
+                if not _brapi_token():
+                    outcome = 'skipped'
+                    app.logger.warning('BRAPI ignorada para %s: token não configurado ou desativado.', ticker)
+                elif available_calls <= 0:
+                    outcome = 'skipped'
+                    app.logger.warning('BRAPI ignorada para %s: cota indisponível (%s).', ticker, quota_state)
+                else:
+                    app.logger.info('Iniciando cotação BRAPI para %s; margem segura estimada=%s (%s).', ticker, available_calls, quota_state)
+                    cotacao(ticker, force_refresh=True, quote_source=provider)
             else:
+                app.logger.info('Iniciando cotação Yahoo Finance para %s.', ticker)
                 cotacao(ticker, force_refresh=True, quote_source=provider)
                 candidate = _load_market_quote_candidate(ticker, provider) or {}
                 price = _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price'))
