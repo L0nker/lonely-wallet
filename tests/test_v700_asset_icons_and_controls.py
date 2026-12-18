@@ -35,7 +35,7 @@ def test_portfolio_highlights_show_two_best_and_two_worst_with_icons():
     assert "Melhores posições" in insights
     assert "Piores posições" in insights
     assert "assetLogoMarkup(item.ticker,item.tipo)" in insights
-    assert "Compara a variação do capital investido nas posições com custo e valor atual disponíveis" in insights
+    assert "mesmo percentual da coluna Rentabilidade em Meus ativos" in insights
     assert "const hasVerifiedValuation=item=>" in insights
     assert "!hasVerifiedValuation(item)" in insights
 
