@@ -25,6 +25,7 @@ def test_worker_runs_one_fixed_provider_sequentially_and_persists_slot_progress(
         calls.append((ticker, force_refresh, quote_source))
         candidates[ticker] = {"regularMarketPrice": 12.5, "quoteFetchedAt": "2026-12-18T10:15:02-03:00", "quoteFetchedProvider": "BRAPI"}
         return candidates[ticker]
+    monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (10, "verified"))
     monkeypatch.setattr(wallet, "cotacao", fake_quote)
     monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda ticker, provider: candidates.get(ticker, {}))
     monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
@@ -59,3 +60,21 @@ def test_tooltip_metadata_remains_bound_to_the_provider_that_supplied_the_price(
     assert wallet._quote_fetch_info_for_candidate("brapi", quote) == {
         "provider_id": "brapi", "provider_name": "BRAPI", "fetched_at": "2026-12-18T10:15:02-03:00"
     }
+
+
+
+def test_worker_skips_brapi_when_safe_monthly_quota_is_unavailable(monkeypatch):
+    state = {}
+    calls = []
+    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {"payload": dict(state)} if state else None)
+    monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
+    monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}])
+    monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (0, "usage_unverified"))
+    monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: calls.append(args) or {})
+    monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda *args: {})
+    monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
+    monkeypatch.setattr(wallet, "dashboard", lambda: {})
+    assert wallet._quote_worker_process_active_wallet(datetime(2026, 12, 18, 10, 15, tzinfo=TZ)) is True
+    assert calls == []
+    assert state["skipped"] == 1
+    assert state["status"] == "completed"
