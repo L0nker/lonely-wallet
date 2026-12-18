@@ -36,6 +36,14 @@ def _candidate(ticker, price=10.0, source="Yahoo Finance (yfinance)"):
 def _fake_quote_worker_common(monkeypatch, assets):
     monkeypatch.setattr(wallet, "BACKGROUND_CACHE_REFRESH_STARTED_AT", -1_000_000_000)
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: assets)
+    monkeypatch.setattr(
+        wallet, "_quote_worker_scheduled_slot",
+        lambda now=None, providers=None: {
+            "key": "2026-12-18:0", "index": 0,
+            "started_at": "2026-12-18T10:00:00-03:00",
+            "provider": (providers or ["yahoo"])[0],
+        },
+    )
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: None)
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda *args, **kwargs: True)
     monkeypatch.setattr(wallet, "_load_canonical_quote", lambda ticker: {})
@@ -208,69 +216,48 @@ def test_close_only_sources_are_never_used_when_b3_is_open_and_intraday_returns_
     assert "fallback diário Bolsai/Dados B3 bloqueado" in caplog.text
 
 
-def test_yahoo_429_starts_persisted_cooldown_and_immediately_tries_brapi(monkeypatch):
-    assets = [
-        {"ticker": "PETR4", "tipo": "acao", "currency": "BRL"},
-        {"ticker": "VALE3", "tipo": "acao", "currency": "BRL"},
-    ]
+def test_yahoo_429_persists_cooldown_without_same_slot_fallback(monkeypatch):
+    assets = [{"ticker": "PETR4", "tipo": "acao", "currency": "BRL"}]
     calls = []
     cooldown = {"yahoo": 0}
-    candidates = {}
     saved = {}
     _fake_quote_worker_common(monkeypatch, assets)
     monkeypatch.setattr(wallet, "b3_session_window", lambda: {"is_open": True, "is_session": True})
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi", "hgbrasil"])
-    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
     monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
     monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: cooldown.get(provider, 0))
     monkeypatch.setattr(wallet, "_provider_set_cooldown",
                         lambda provider, seconds, status, reason: cooldown.update({provider: seconds}))
-    monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (100, "verified"))
 
     def fake_cotacao(ticker, force_refresh=False, quote_source=None):
         calls.append((ticker, quote_source))
-        if quote_source == "yahoo":
-            wallet._provider_set_cooldown("yahoo", 900, 429, "simulated_429")
-            raise wallet.requests.HTTPError("HTTP 429 Too Many Requests")
-        now = datetime.now(TZ).isoformat(timespec="seconds")
-        candidates[(ticker, quote_source)] = {
-            "regularMarketPrice": 10.0,
-            "quoteProvider": "BRAPI",
-            "quoteLastUpdated": now,
-            "quoteFetchedAt": now,
-            "currency": "BRL",
-        }
-        return candidates[(ticker, quote_source)]
+        wallet._provider_set_cooldown("yahoo", 900, 429, "simulated_429")
+        raise wallet.requests.HTTPError("HTTP 429 Too Many Requests")
 
     monkeypatch.setattr(wallet, "cotacao", fake_cotacao)
-    monkeypatch.setattr(wallet, "_load_market_quote_candidate",
-                        lambda ticker, provider: candidates.get((ticker, provider), {}))
+    monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda ticker, provider: {})
     monkeypatch.setattr(wallet, "_load_canonical_quote", lambda ticker: {})
-    monkeypatch.setattr(wallet, "_quote_worker_store_candidate", lambda candidate, provider: True)
     monkeypatch.setattr(wallet, "_wallet_snapshot_store",
                         lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
 
     assert wallet._quote_worker_process_active_wallet() is True
-    assert calls[0] == ("PETR4", "yahoo")
-    assert [provider for _, provider in calls].count("yahoo") == 1
-    assert [provider for _, provider in calls].count("brapi") == 2
+    assert calls == [("PETR4", "yahoo")]
     assert cooldown["yahoo"] == 900
     payload = saved["portfolio-quote-round:v1"]
-    assert payload["updated"] == 2
-    assert payload["cycle_immediate_advance_used"] is True
+    assert payload["updated"] == 0
+    assert payload["scheduled_provider"] == "yahoo"
+    assert payload["cycle_immediate_advance_used"] is False
 
 
-def test_zero_valid_prices_advances_immediately_only_once_in_the_intraday_cycle(monkeypatch):
+def test_zero_valid_prices_do_not_trigger_another_api_in_the_same_slot(monkeypatch):
     assets = [{"ticker": "PETR4", "tipo": "acao", "currency": "BRL"}]
     calls = []
     saved = {}
     _fake_quote_worker_common(monkeypatch, assets)
     monkeypatch.setattr(wallet, "b3_session_window", lambda: {"is_open": True, "is_session": True})
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi", "hgbrasil"])
-    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
     monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
     monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: 0)
-    monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (100, "verified"))
     monkeypatch.setattr(wallet, "cotacao",
                         lambda ticker, force_refresh=False, quote_source=None: calls.append(quote_source) or {})
     monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda ticker, provider: {})
@@ -279,44 +266,25 @@ def test_zero_valid_prices_advances_immediately_only_once_in_the_intraday_cycle(
                         lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
 
     assert wallet._quote_worker_process_active_wallet() is True
-    assert calls == ["yahoo", "brapi"]
+    assert calls == ["yahoo"]
     payload = saved["portfolio-quote-round:v1"]
-    assert payload["cycle_immediate_advance_used"] is True
-    assert set(payload["cycle_attempted_providers"]) == {"yahoo", "brapi"}
-    assert payload["next_provider_index"] == 2
+    assert payload["scheduled_provider"] == "yahoo"
+    assert payload["cycle_immediate_advance_used"] is False
+    assert payload["scheduled_slot_key"] == "2026-12-18:0"
 
 
-def test_closed_b3_uses_daily_fallback_only_for_b3_assets(monkeypatch):
-    assets = [
-        {"ticker": "PETR4", "tipo": "acao", "currency": "BRL"},
-        {"ticker": "AAPL", "tipo": "stocks", "currency": "USD"},
-        {"ticker": "BTC", "tipo": "cripto", "currency": "BRL"},
-    ]
+def test_closed_b3_does_not_run_daily_close_sources_in_intraday_schedule(monkeypatch):
+    assets = [{"ticker": "PETR4", "tipo": "acao", "currency": "BRL"}]
     calls = []
-    saved = {}
     _fake_quote_worker_common(monkeypatch, assets)
     monkeypatch.setattr(wallet, "b3_session_window", lambda: {"is_open": False, "is_session": False})
-    monkeypatch.setattr(wallet, "us_market_session_window", lambda: {"is_open": False, "is_session": False})
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi"])
+    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi", "hgbrasil"])
     monkeypatch.setattr(wallet, "_quote_close_fallback_providers", lambda: ["bolsai", "dadosb3"])
-    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
-    monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
-    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: 0)
     monkeypatch.setattr(wallet, "_get_api_token", lambda provider: None)
-    def fake_daily_fallback(ticker, providers=None):
-        calls.append((ticker, list(providers or [])))
-        return {
-            "updated": True, "valid": True, "provider": "bolsai",
-            "provider_metrics": {"bolsai": {"attempts": 1, "success_count": 1}},
-        }
-    monkeypatch.setattr(wallet, "_quote_worker_refresh_one_fallback", fake_daily_fallback)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_store",
-                        lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
-
-    assert wallet._quote_worker_process_active_wallet() is True
-    assert calls == [("PETR4", ["bolsai", "dadosb3"])]
-    assert saved["portfolio-quote-round:v1"]["mode"] == "closing_fallback_per_asset"
-    assert saved["portfolio-quote-round:v1"]["updated"] == 1
+    monkeypatch.setattr(wallet, "_quote_worker_refresh_one_fallback",
+                        lambda *args, **kwargs: calls.append(args) or {})
+    assert wallet._quote_worker_process_active_wallet() is False
+    assert calls == []
 
 
 def test_brapi_without_monthly_margin_is_skipped_before_quote_request(monkeypatch):
@@ -365,6 +333,13 @@ def test_brapi_is_skipped_for_the_entire_round_when_safe_quota_is_below_wallet_s
     monkeypatch.setattr(wallet, "_wallet_snapshot_store",
                         lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi"])
+    monkeypatch.setattr(
+        wallet, "_quote_worker_scheduled_slot",
+        lambda now=None, providers=None: {
+            "key": "2026-12-18:1", "index": 1,
+            "started_at": "2026-12-18T10:15:00-03:00", "provider": "brapi",
+        },
+    )
     monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
     monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
     monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: 0)
