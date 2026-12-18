@@ -10,16 +10,15 @@ def _function(start, end):
     return HTML[HTML.index(start):HTML.index(end, HTML.index(start))]
 
 
-def test_background_refresh_shows_only_the_transient_status_and_clears_it():
-    refresh = _function(
-        "async function refreshDashboardInBackground(showWait=true){",
-        "function showChartEmptyState("
+def test_portfolio_quote_refresh_is_not_run_in_the_background():
+    assert "async function refreshDashboardInBackground(" not in HTML
+    assert "refreshDashboardInBackground(" not in HTML
+    assert "Atualizando em segundo plano" not in HTML
+    retry = _function(
+        "function scheduleDashboardFullRetry(showWait=true){",
+        "function startPerformanceHistoryPolling("
     )
-    assert "updated.textContent='Atualizando em segundo plano';" in refresh
-    assert "updated.textContent='';" in refresh
-    assert "Atualizando dados em segundo plano" not in refresh
-    assert "Atualizado " not in refresh
-    assert "Falha ao atualizar" not in refresh
+    assert "refresh();" in retry
 
 
 def test_cached_snapshot_does_not_leave_a_permanent_cache_legend():
