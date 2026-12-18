@@ -484,16 +484,52 @@ def test_tooltip_fetch_time_uses_latest_successful_source_even_when_price_source
     }) == "2026-12-17T12:11:00-03:00"
 
 
-def test_quote_flow_uses_latest_successful_fetch_without_changing_market_timestamp_selection():
+def test_quote_flow_binds_tooltip_metadata_to_the_candidate_that_supplies_the_price():
     quote_flow = MAIN[
         MAIN.index("def cotacao(ticker, force_refresh=False, quote_source=None):"):
         MAIN.index("def _investidor10_market_quote(ticker):")
     ]
-    assert "selected_candidate = max(dated_candidates, key=_quote_timestamp_epoch)" in quote_flow
-    assert "latest_fetch_info = _latest_quote_fetch_info(cached_candidates)" in quote_flow
-    assert "data['quoteFetchedAt'] = latest_fetch_info['fetched_at']" in quote_flow
-    assert "data['quoteFetchedProvider'] = latest_fetch_info['provider_name']" in quote_flow
+    assert "(provider, candidate)" in quote_flow
+    assert "selected_candidate_provider, selected_candidate = max(" in quote_flow
+    assert "_quote_fetch_info_for_candidate(\n        selected_candidate_provider, selected_candidate" in quote_flow
+    assert "latest_fetch_info = _latest_quote_fetch_info(cached_candidates)" not in quote_flow
 
+
+
+
+
+def test_tooltip_fetch_metadata_follows_the_displayed_price_source_not_the_latest_api_call():
+    candidates = {
+        "brapi": {
+            "regularMarketPrice": 10.0,
+            "quoteProvider": "brapi",
+            "quoteLastUpdated": "2026-12-17T12:10:00-03:00",
+            "quoteFetchedAt": "2026-12-17T12:11:00-03:00",
+        },
+        "yahoo": {
+            "regularMarketPrice": 9.9,
+            "quoteProvider": "Yahoo Finance",
+            "quoteLastUpdated": "2026-12-17T12:09:00-03:00",
+            "quoteFetchedAt": "2026-12-17T12:25:00-03:00",
+        },
+    }
+
+    # BRAPI's market timestamp wins, so the displayed quote tooltip must stay
+    # paired with BRAPI's fetch time rather than Yahoo's later, non-winning call.
+    info = wallet._quote_fetch_info_for_candidate("brapi", candidates["brapi"])
+    assert info == {
+        "provider_id": "brapi",
+        "provider_name": "BRAPI",
+        "fetched_at": "2026-12-17T12:11:00-03:00",
+    }
+
+    # When Yahoo supplies the winning market timestamp, its own fetch metadata follows it.
+    info = wallet._quote_fetch_info_for_candidate("yahoo", candidates["yahoo"])
+    assert info == {
+        "provider_id": "yahoo",
+        "provider_name": "Yahoo Finance",
+        "fetched_at": "2026-12-17T12:25:00-03:00",
+    }
 
 
 def test_latest_quote_fetch_info_keeps_api_name_and_timestamp_from_same_cache_record():

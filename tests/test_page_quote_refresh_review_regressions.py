@@ -159,7 +159,8 @@ def test_mixed_b3_and_usd_portfolios_use_yahoo_as_the_shared_eligible_source():
 def test_page_refresh_persists_last_attempt_per_provider_even_after_failed_source_turn():
     dashboard = _function_source("dashboard")
     assert "provider_last_run_at = dict(previous_payload.get('provider_last_run_at') or {})" in dashboard
-    assert "provider_last_run_at[quote_source] = time.time()" in dashboard
+    assert "provider_last_run_at[attempted['provider']] = attempted['started_epoch']" in dashboard
+    assert "provider_last_run_at[quote_source] = time.time()" not in dashboard
     assert "'provider_last_run_at': provider_last_run_at" in dashboard
 
 

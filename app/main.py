@@ -7687,6 +7687,35 @@ def _latest_quote_fetch_info(candidates):
     }
 
 
+
+def _quote_fetch_info_for_candidate(provider, candidate):
+    """Return fetch metadata for the exact provider candidate supplying the displayed price."""
+    if not isinstance(candidate, dict):
+        return None
+    fetched_at = _quote_timestamp(candidate.get('quoteFetchedAt'))
+    if not fetched_at:
+        return None
+    provider_id = str(provider or '').strip().lower()
+    provider_names = {
+        'brapi': 'BRAPI',
+        'hgbrasil': 'HG Brasil',
+        'yahoo': 'Yahoo Finance',
+        'bolsai': 'Bolsai',
+        'dadosb3': 'Dados B3',
+        'coingecko': 'CoinGecko',
+    }
+    provider_name = (
+        str(candidate.get('quoteFetchedProvider') or '').strip()
+        or provider_names.get(provider_id)
+        or str(candidate.get('quoteProvider') or provider_id or 'API').strip()
+    )
+    return {
+        'provider_id': provider_id,
+        'provider_name': provider_name,
+        'fetched_at': fetched_at,
+    }
+
+
 def _latest_quote_fetch_at(candidates):
     """Compatibility helper returning only the time of the latest cache response."""
     info = _latest_quote_fetch_info(candidates)
@@ -8050,22 +8079,25 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
         for provider in providers
     }
     dated_candidates = [
-        candidate for candidate in cached_candidates.values()
+        (provider, candidate)
+        for provider, candidate in cached_candidates.items()
         if _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')) > 0
         and _quote_timestamp_epoch(candidate) is not None
     ]
     if dated_candidates:
-        selected_candidate = max(dated_candidates, key=_quote_timestamp_epoch)
+        selected_candidate_provider, selected_candidate = max(
+            dated_candidates, key=lambda item: _quote_timestamp_epoch(item[1])
+        )
     else:
         available_candidates = [
-            cached_candidates.get(provider) or {}
+            (provider, cached_candidates.get(provider) or {})
             for provider in (selected_provider, *providers)
             if provider in providers
         ]
-        selected_candidate = next((
-            candidate for candidate in available_candidates
+        selected_candidate_provider, selected_candidate = next((
+            (provider, candidate) for provider, candidate in available_candidates
             if _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price')) > 0
-        ), {})
+        ), (None, {}))
 
     # Preserve BRAPI fundamentals when another provider has the newest quote.
     data = dict(cached_candidates.get('brapi') or {})
@@ -8074,14 +8106,17 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
     if not _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')):
         data = _load_last_valid_quote(ticker)
 
-    # O preço continua vindo do candidato com o timestamp de mercado mais novo.
-    # O tooltip usa a consulta bem-sucedida mais recente entre todas as fontes,
-    # inclusive quando uma fonte consultada agora não supera o preço escolhido.
-    latest_fetch_info = _latest_quote_fetch_info(cached_candidates)
-    if latest_fetch_info:
-        # Nome da API e horário pertencem ao mesmo registro de resposta em cache.
-        data['quoteFetchedAt'] = latest_fetch_info['fetched_at']
-        data['quoteFetchedProvider'] = latest_fetch_info['provider_name']
+    # O tooltip identifica a mesma fonte que forneceu o preço exibido.
+    # Uma consulta posterior em outra API não deve trocar a data/hora da cotação
+    # escolhida quando essa outra fonte não venceu a comparação de timestamp.
+    data.pop('quoteFetchedAt', None)
+    data.pop('quoteFetchedProvider', None)
+    selected_fetch_info = _quote_fetch_info_for_candidate(
+        selected_candidate_provider, selected_candidate
+    )
+    if selected_fetch_info:
+        data['quoteFetchedAt'] = selected_fetch_info['fetched_at']
+        data['quoteFetchedProvider'] = selected_fetch_info['provider_name']
 
     has_valid_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
     if has_valid_price:
