@@ -182,43 +182,30 @@ def test_fallback_comparison_uses_the_newest_market_timestamp_not_a_fresh_respon
     ) is True
 
 
-def test_quote_rotation_splits_thirty_minute_provider_window_across_three_sources(monkeypatch):
-    configured = {"hgbrasil": "hg-token"}
+def test_quote_rotation_interval_is_fixed_at_fifteen_minutes_with_five_sources(monkeypatch):
+    configured = {"hgbrasil": "hg-token", "bolsai": "bolsai-token", "dadosb3": "dadosb3-token"}
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "brapi-token")
     monkeypatch.setattr(wallet, "_get_api_token", lambda provider: configured.get(provider))
-    monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 30 * 60)
-
-    providers = wallet._quote_rotation_providers()
-    assert providers == ["brapi", "hgbrasil", "yahoo"]
-    assert wallet._quote_rotation_interval_seconds(providers=providers) == 10 * 60
-    assert [
-        wallet._quote_rotation_source_for_index(index, providers)
-        for index in range(6)
-    ] == ["brapi", "hgbrasil", "yahoo", "brapi", "hgbrasil", "yahoo"]
-
-
-def test_quote_rotation_adds_bolsai_and_dadosb3_and_uses_max_wait_divided_by_active_apis(monkeypatch):
-    configured = {
-        "hgbrasil": "hg-token",
-        "bolsai": "bolsai-token",
-        "dadosb3": "dadosb3-token",
-    }
-    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: configured.get(provider))
-    monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 30 * 60)
-
+    monkeypatch.setattr(wallet, "LONELY_WALLET_QUOTE_ROUND_SECONDS", 900)
     providers = wallet._quote_rotation_providers()
     assert providers == ["brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"]
-    assert wallet._quote_rotation_max_wait_seconds(providers) == 30 * 60
-    assert wallet._quote_rotation_interval_seconds(providers=providers) == 6 * 60
+    assert wallet._quote_rotation_interval_seconds(providers=providers) == 900
+    assert 900 * len(providers) == 75 * 60
+    assert [wallet._quote_rotation_source_for_index(i, providers) for i in range(6)] == [
+        "brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3", "brapi"
+    ]
 
 
-def test_quote_rotation_uses_two_providers_when_hgbrasil_is_not_configured(monkeypatch):
-    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: None)
-    monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 30 * 60)
-    monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 30 * 60)
+def test_single_source_respects_at_least_thirty_minutes_or_source_minimum(monkeypatch):
+    monkeypatch.setattr(wallet, "LONELY_WALLET_QUOTE_ROUND_SECONDS", 900)
+    monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 45 * 60)
+    assert wallet._quote_rotation_interval_seconds(providers=["brapi"]) == 45 * 60
+    assert wallet._quote_rotation_interval_seconds(providers=["yahoo"]) == 30 * 60
 
-    providers = wallet._quote_rotation_providers()
-    assert providers == ["brapi", "yahoo"]
-    assert wallet._quote_rotation_interval_seconds(providers=providers) == 15 * 60
+
+def test_quote_rotation_interval_uses_configured_round_seconds_for_two_sources(monkeypatch):
+    monkeypatch.setattr(wallet, "LONELY_WALLET_QUOTE_ROUND_SECONDS", 1200)
+    assert wallet._quote_rotation_interval_seconds(providers=["brapi", "yahoo"]) == 1200
 
 
 def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkeypatch):
@@ -260,16 +247,18 @@ def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkey
     assert result["quoteFetchedAt"] == "2026-12-16T14:06:00-03:00"
 
 
-def test_active_quote_worker_no_longer_uses_provider_round_robin():
+def test_active_quote_worker_keeps_one_source_per_round_without_yahoo_batch():
     worker = MAIN[
         MAIN.index("def _quote_worker_process_active_wallet():"):
         MAIN.index("def _quote_worker_tick():")
     ]
-    assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in worker
-    assert "ThreadPoolExecutor" in worker
-    assert "_quote_worker_refresh_one_fallback" in worker
-    assert "source_provider = _quote_rotation_source_for_index" not in worker
-    assert "next_provider_index" not in worker
+    assert "selected_provider = provider" in worker
+    assert "cotacao(ticker, force_refresh=True, quote_source=selected_provider)" in worker
+    assert "_quote_worker_download_yahoo_batch" not in worker
+    assert "ThreadPoolExecutor" not in worker
+    assert "skipped_providers" in worker
+    assert "_quote_worker_brapi_monthly_margin()" in worker
+    assert "next_provider_index" in worker
 
 
 def test_cotacao_contacts_only_the_selected_secondary_source(monkeypatch):
@@ -603,7 +592,7 @@ def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_fres
     assert "'bolsai': 'Bolsai · fechamento diário'" in MAIN
     assert "'dadosb3': 'Dados B3 · fechamento diário'" in MAIN
     assert "'quoteDailyClose':True" in MAIN
-    assert "base_cache_ttl = max(1, int(QUOTE_SOURCE_REVISIT_WINDOWS.get(provider, 30 * 60)))" in MAIN
+    assert "base_cache_ttl = max(1, int(QUOTE_SOURCE_MIN_INTERVAL_SECONDS.get(provider, 30 * 60)))" in MAIN
 
 
 
@@ -667,7 +656,7 @@ def test_daily_quote_api_cache_uses_its_configured_revisit_window():
     ]
     assert "'bolsai': 30 * 60" in MAIN
     assert "'dadosb3': 30 * 60" in MAIN
-    assert "base_cache_ttl = max(1, int(QUOTE_SOURCE_REVISIT_WINDOWS.get(provider, 30 * 60)))" in daily_fallback
+    assert "base_cache_ttl = max(1, int(QUOTE_SOURCE_MIN_INTERVAL_SECONDS.get(provider, 30 * 60)))" in daily_fallback
 
 def test_brapi_rotation_window_uses_persisted_quota_without_a_usage_api_call(monkeypatch):
     token = "brapi-token-for-test"
@@ -706,3 +695,10 @@ def test_brapi_rotation_window_uses_persisted_quota_without_a_usage_api_call(mon
     assert observed["usage"]["remainingUsage"] == 70
     assert observed["asset_count"] == 20
     assert observed["token_configured"] is True
+
+
+def test_quote_round_seconds_setting_has_default_and_minimum():
+    source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+    assert "LONELY_WALLET_QUOTE_ROUND_SECONDS', 900, 300" in source
+    assert "QUOTE_SOURCE_REVISIT_WINDOWS" not in source
+    assert "_quote_rotation_max_wait_seconds" not in source
