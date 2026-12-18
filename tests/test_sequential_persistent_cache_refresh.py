@@ -350,7 +350,7 @@ def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
 
 
 def test_quote_worker_starts_automatically_and_dashboard_uses_sqlite_quotes():
-    assert "\\n_start_quote_worker()\\n" in MAIN
+    assert "\n_start_quote_worker()\n" in MAIN
     dashboard = function_source("dashboard")
     assert "_quote_source_for_page_reload()" not in dashboard
     assert "carteira(use_cached_quotes=True).json" in dashboard
