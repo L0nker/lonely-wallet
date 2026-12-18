@@ -253,16 +253,19 @@ def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkey
     assert result["quoteFetchedAt"] == "2026-12-16T14:06:00-03:00"
 
 
-def test_active_quote_worker_keeps_one_source_per_round_without_yahoo_batch():
+def test_active_quote_worker_uses_intraday_sources_and_one_immediate_advance():
     worker = MAIN[
         MAIN.index("def _quote_worker_process_active_wallet():"):
         MAIN.index("def _quote_worker_tick():")
     ]
-    assert "selected_provider = provider" in worker
-    assert "cotacao(ticker, force_refresh=True, quote_source=selected_provider)" in worker
+    assert "selected_provider, selected_index, selected_assets = select_intraday_provider(" in worker
+    assert "cotacao(ticker, force_refresh=True, quote_source=provider)" in worker
     assert "_quote_worker_download_yahoo_batch" not in worker
     assert "ThreadPoolExecutor" not in worker
-    assert "skipped_providers" in worker
+    assert "intraday_providers" in worker
+    assert "cycle_immediate_advance_used" in worker
+    assert "if source_success_count == 0" in worker
+    assert "no segundo avanço imediato" in worker
     assert "_quote_worker_brapi_monthly_margin()" in worker
     assert "next_provider_index" in worker
 
