@@ -8098,19 +8098,35 @@ document.addEventListener('error',event=>{
  const fallback=image.nextElementSibling;
  if(fallback?.classList.contains('api-provider-wordmark'))fallback.hidden=false;
 },true);
+let apiQuoteRotation = {};
+function apiQuoteSourceStatus(id){
+ const source=(apiQuoteRotation.sources||[]).find(item=>item.id===id);
+ if(!source)return '';
+ return '<div class="api-status api-quote-rotation-status">'+escapeHTML(source.message||'Ativa no rodízio sequencial.')+'</div>';
+}
 async function loadAPIProviders(){
  const host=document.getElementById('apiProvidersGrid');if(!host)return;
- try{const data=await api('/api/integracoes',{skipAutoRefresh:true});apiProviders=data.providers||API_PROVIDER_FALLBACK;}
- catch(error){apiProviders=API_PROVIDER_FALLBACK.map(p=>({...p,configured:false,enabled:false,masked:''}));}
+ try{const data=await api('/api/integracoes',{skipAutoRefresh:true});apiProviders=data.providers||API_PROVIDER_FALLBACK;apiQuoteRotation=data.quote_rotation||{};}
+ catch(error){apiProviders=API_PROVIDER_FALLBACK.map(p=>({...p,configured:false,enabled:false,masked:''}));apiQuoteRotation={};}
  renderAPIProviders();
  if(apiProviders.some(p=>p.id==='pluggy'&&p.configured&&p.enabled))loadPluggyState();
 }
 function renderAPIProviders(){
  const host=document.getElementById('apiProvidersGrid'),pluggyHost=document.getElementById('apiPluggyGrid');if(!host)return;
+ let rotationSummary=document.getElementById('apiQuoteRotationSummary');
+ if(!rotationSummary){rotationSummary=document.createElement('div');rotationSummary.id='apiQuoteRotationSummary';rotationSummary.className='api-security-note';host.parentNode.insertBefore(rotationSummary,host);}
+ const names=(apiQuoteRotation.source_order||[]).join(' → ');
+ if(apiQuoteRotation.active_source_count){
+  const interval=Number(apiQuoteRotation.interval_minutes||15);
+  const revisit=Number(apiQuoteRotation.source_revisit_minutes||interval);
+  const skipped=Object.entries(apiQuoteRotation.last_skipped||{}).map(([id,item])=>id+': '+(item.message||item.reason||'pulada')).join(' · ');
+  rotationSummary.textContent='Rodízio sequencial: uma fonte consulta todos os ativos elegíveis a cada '+interval+' min. '+apiQuoteRotation.active_source_count+' fonte(s) ativa(s); cada fonte é revisitada em aproximadamente '+revisit+' min. Ordem: '+(names||'—')+'.'+(apiQuoteRotation.last_source?' Última rodada: '+apiQuoteRotation.last_source+'.':'')+(skipped?' Fontes puladas na última rodada: '+skipped:'');
+ }else{rotationSummary.textContent='Rodízio sequencial indisponível: configure ao menos uma fonte de cotação ativa.';}
  const pluggy=apiProviders.filter(p=>p.id==='pluggy'),credentialed=apiProviders.filter(p=>p.auth&&p.id!=='pluggy');
  const card=p=>`<article class="panel api-provider-card ${p.id==='pluggy'?'api-pluggy':''}" data-api-provider="${p.id}">
   <div class="api-provider-head"><div class="api-provider-heading"><h3 class="api-provider-name">${apiProviderIconMarkup(p.id)}<span>${escapeHTML(p.name)}${p.id==='pluggy'?'<span class="api-recommended-badge">(Recomendado)</span>':''}</span></h3><div class="api-provider-category">${escapeHTML(p.category||'')}</div></div><span class="api-status-pill ${p.configured&&p.enabled?'configured':p.configured?'warning':''}">${p.configured?(p.enabled?'Ativa · credenciais cadastradas':'Desativada · token preservado'):'Credenciais não configuradas'}</span></div>
   <div class="api-provider-desc">${escapeHTML(p.description||'')}</div>
+  ${apiQuoteSourceStatus(p.id)}
   ${p.id==='pluggy'?`<div class="mini">Open Finance. As credenciais são usadas exclusivamente no servidor; a vinculação de bancos e corretoras requer o fluxo Pluggy Connect.</div>
   <div class="api-credential-fields"><label class="mini" for="apiClientId_pluggy">Client ID<input type="text" id="apiClientId_pluggy" autocomplete="off" placeholder="${p.client_id_masked?'Cadastrado: '+p.client_id_masked:'Client ID da Pluggy'}"></label><label class="mini" for="apiClientSecret_pluggy">Client Secret<input type="password" id="apiClientSecret_pluggy" autocomplete="new-password" placeholder="${p.configured?'Cadastrado: ••••••••':'Client Secret da Pluggy'}"></label></div>
   <div class="api-provider-actions"><button class="primary" type="button" onclick="savePluggyCredentials()">Salvar credenciais</button><button class="ghost" type="button" onclick="testAPIProvider('pluggy')">Testar conexão</button>${p.configured?`<button class="ghost ${p.enabled?'':'api-action-positive'}" type="button" onclick="toggleAPIProvider('pluggy',${!p.enabled})">${p.enabled?'Desativar':'Ativar'}</button><button class="ghost lw-remove-action" type="button" onclick="deleteAPIProvider('pluggy')">Remover</button>`:''}</div>
