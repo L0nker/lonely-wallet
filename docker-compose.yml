@@ -30,8 +30,7 @@ services:
       EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "1.0"
       BRAPI_SANDBOX_REQUEST_GAP_SECONDS: "4.0"
       COINGECKO_PUBLIC_REQUEST_GAP_SECONDS: "12.0"
-      YFINANCE_DOWNLOAD_THREADS: "5"
-      QUOTE_FALLBACK_MAX_WORKERS: "4"
+      LONELY_WALLET_QUOTE_ROUND_SECONDS: "900"
       YAHOO_RATE_LIMIT_COOLDOWN_SECONDS: "900"
       HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS: "21600"
       B3_QUOTE_REFRESH_INTERVAL_SECONDS: "600"
@@ -45,7 +44,7 @@ services:
     volumes:
       - /DATA/AppData/lonely-wallet/data:/data
     labels:
-      icon: "/static/lonely-wallet-logo.png?v=7.0.43"
+      icon: "/static/lonely-wallet-logo.png?v=7.0.44"
     deploy:
       resources:
         limits:
@@ -56,7 +55,7 @@ services:
           cpus: "0.00"
 
 x-casaos:
-  version: "7.0.43"
+  version: "7.0.44"
   hostname: ""
   architectures:
     - amd64
@@ -66,7 +65,7 @@ x-casaos:
     pt_BR: Carteira pessoal para acompanhar investimentos, posições e proventos.
     en_US: Personal investment portfolio dashboard.
   developer: Lonely Wallet
-  icon: "/static/lonely-wallet-logo.png?v=7.0.43"
+  icon: "/static/lonely-wallet-logo.png?v=7.0.44"
   index: /
   is_uncontrolled: false
   main: lonely-wallet
