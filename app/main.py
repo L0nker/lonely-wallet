@@ -20790,8 +20790,8 @@ for _wallet_context in _all_wallet_contexts():
 
 # Start local polling only after all routes, helpers and startup recovery are registered.
 _start_pluggy_local_scheduler()
-# O worker periódico de cotações fica desativado: a carteira atualiza
-# cotações somente quando a página é aberta após o vencimento do cache.
+# O worker de cotações é iniciado no container e executa sem depender do navegador.
+_start_quote_worker()
 
 
 if __name__ == '__main__': app.run(host='0.0.0.0',port=8080)
