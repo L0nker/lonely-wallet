@@ -7088,12 +7088,9 @@ def _background_cache_refresh_cycle():
 
             if task[0] == 'dashboard' and DASHBOARD_FULL_REFRESH_LOCK.locked():
                 return False
-            task_name = str(task[0]) + (':' + str(task[1]) if task[1] is not None and task[0] not in ('favorite', 'portfolio-quotes-round') else '')
+            task_name = str(task[0]) + (':' + str(task[1]) if task[1] is not None and task[0] != 'favorite' else '')
             if task[0] == 'favorite':
                 task_name = 'favorite:' + str(task[1].get('tipo') or '') + ':' + str(task[1].get('ticker') or '')
-            if task[0] == 'portfolio-quotes-round':
-                round_config = task[1] if isinstance(task[1], dict) else {'tickers': task[1]}
-                task_name = 'portfolio-quotes-round:' + str(round_config.get('quote_source') or '') + ' (' + str(len(round_config.get('tickers') or [])) + ' ativos)'
             error = ''
             result = {}
             try:
