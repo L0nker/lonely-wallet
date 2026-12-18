@@ -20,6 +20,7 @@ def test_worker_runs_one_fixed_provider_sequentially_and_persists_slot_progress(
     state, candidates, calls = {}, {}, []
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {"payload": dict(state)} if state else None)
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
+    monkeypatch.setattr(wallet, "b3_session_window", lambda now=None: {"is_session": True, "is_open": True})
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}, {"ticker": "BBB4"}])
     def fake_quote(ticker, force_refresh=False, quote_source=None):
         calls.append((ticker, force_refresh, quote_source))
@@ -44,6 +45,7 @@ def test_worker_skips_hgbrasil_without_credentials_and_records_skip(monkeypatch)
     state = {}
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {"payload": dict(state)} if state else None)
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
+    monkeypatch.setattr(wallet, "b3_session_window", lambda now=None: {"is_session": True, "is_open": True})
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}])
     monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "")
     monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("HG sem credencial não deve chamar API")))
@@ -78,3 +80,12 @@ def test_worker_skips_brapi_when_safe_monthly_quota_is_unavailable(monkeypatch):
     assert calls == []
     assert state["skipped"] == 1
     assert state["status"] == "completed"
+
+
+
+def test_worker_does_not_query_on_b3_holidays_or_outside_the_exchange_session(monkeypatch):
+    calls = []
+    monkeypatch.setattr(wallet, "b3_session_window", lambda now=None: {"is_session": False, "is_open": False})
+    monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: calls.append(args))
+    assert wallet._quote_worker_process_active_wallet(datetime(2026, 12, 18, 10, 15, tzinfo=TZ)) is False
+    assert calls == []
