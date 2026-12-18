@@ -78,27 +78,44 @@ def test_release_version_remains_729():
     assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.44"
 
 
-def test_summary_allocation_cells_use_plain_values_and_action_borders():
-    asset_columns = HTML[HTML.index("['portfolioPct','% Carteira'"):HTML.index("['comprar','Comprar?'")]
-    assert "summaryMode?portfolioShareLabel(share):portfolioShareTooltipMarkup(i,share,totalPortfolio)" in asset_columns
-    assert "summaryMode?idealBalanceStatusMarkup(share,ideal,label):idealBalanceTooltipMarkup(current,share,ideal,totalPortfolio,label)" in asset_columns
-    assert "function portfolioShareLabel(share)" in HTML
-    assert "function idealBalanceStatusMarkup(share,ideal,label)" in HTML
-    assert 'class="ideal-balance-status ${action===' in HTML
-    assert '.ideal-balance-status.is-buy{border-color:var(--green)}' in HTML
-    assert '.ideal-balance-status.is-sell{border-color:var(--red)}' in HTML
+def test_summary_ideal_column_keeps_calculation_tooltip_with_default_style():
+    asset_columns = HTML[HTML.index("['idealPct','% Ideal'"):HTML.index("['comprar','Comprar?'")]
+    assert "idealBalanceTooltipMarkup(current,share,ideal,totalPortfolio,label)" in asset_columns
+    assert "idealBalanceStatusMarkup" not in HTML
+    assert "function idealBalanceTooltipMarkup(assetValue,share,ideal,totalPortfolio,label)" in HTML
+    helper_start = HTML.index("function idealBalanceTooltipMarkup(")
+    helper_end = HTML.index("\\nfunction hideIdealBalanceTooltip", helper_start)
+    helper = HTML[helper_start:helper_end]
+    for event in (
+        'onmouseenter="showIdealBalanceTooltip(event,this)"',
+        'onmousemove="moveIdealBalanceTooltip(event,this)"',
+        'onmouseleave="hideIdealBalanceTooltip()"',
+        'onfocus="showIdealBalanceTooltip(event,this)"',
+        'onblur="hideIdealBalanceTooltip()"',
+        'tabindex="0"',
+    ):
+        assert event in helper
+    assert ".ideal-balance-floating-tooltip.is-buy{border-color:var(--green,#20bd82)!important}" in HTML
+    assert ".ideal-balance-floating-tooltip.is-sell{border-color:var(--red,#ef6680)!important}" in HTML
+    style_start = HTML.index(".ideal-balance-floating-tooltip{")
+    style_end = HTML.index("/* v2.0.30", style_start)
+    tooltip_style = HTML[style_start:style_end]
+    assert "background:var(--panel2,#20232c)!important;" in tooltip_style
+    assert "color:var(--text,#f4f6fa)!important;" in tooltip_style
+    assert "border-color:var(--green,#20bd82)!important" in tooltip_style
+    assert "border-color:var(--red,#ef6680)!important" in tooltip_style
     assert 'title="Ordenar por ${escapeHTML(label)}"' in HTML
-    assert "showIdealBalanceTooltip(event,this)" not in HTML[HTML.index("function idealBalanceStatusMarkup("):HTML.index("function portfolioShareMoneyHint(")]
+    assert "summaryMode?portfolioShareLabel(share):portfolioShareTooltipMarkup(i,share,totalPortfolio)" in HTML
 
 
-def test_opportunity_table_uses_the_same_portfolio_and_ideal_value_format_as_summary_assets():
+def test_opportunity_table_shows_the_same_ideal_balance_tooltip_as_summary():
     assert '<th>% Carteira</th><th>% Ideal</th>' in HTML
     opportunity_start = HTML.index("function renderOpportunityModal(){")
     opportunity_end = HTML.index("function changeOpportunityPage", opportunity_start)
     opportunity = HTML[opportunity_start:opportunity_end]
     assert '<td>${portfolioShareLabel(item.portfolioPct)}</td>' in opportunity
-    assert "idealBalanceStatusMarkup(item.portfolioPct,item.idealPct,Number(item.idealPct).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%')" in opportunity
-    assert 'idealBalanceTooltipMarkup(verifiedPositionCurrentValue(item)' not in opportunity
+    assert "idealBalanceTooltipMarkup(verifiedPositionCurrentValue(item),item.portfolioPct,item.idealPct,item.portfolioTotal,Number(item.idealPct).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%')" in opportunity
+    assert "idealBalanceStatusMarkup" not in opportunity
 
 def test_opportunity_portfolio_percentage_uses_the_same_verified_total_as_asset_rows():
     start = HTML.index("function getOpportunityRows(){")
