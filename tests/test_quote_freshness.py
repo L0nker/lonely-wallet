@@ -627,7 +627,7 @@ def test_daily_close_sources_are_only_per_asset_fallbacks_and_never_intraday_rot
     assert "providers.append('hgbrasil')" in rotation
     assert "'bolsai'" not in rotation and "'dadosb3'" not in rotation
     assert "for provider in ('bolsai', 'dadosb3'):" in daily
-    assert "only per-asset fallback" in fallback
+    assert "per-asset fallback after B3 has closed" in fallback
     assert "elif cycle_complete:" in worker
     cycle_complete = worker[worker.index("elif cycle_complete:"):worker.index("else:", worker.index("elif cycle_complete:"))]
     assert "close_fallback_targets" not in cycle_complete
