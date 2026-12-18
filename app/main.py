@@ -19756,7 +19756,7 @@ def _quote_worker_add_provider_metric(metrics, provider, duration_ms=0, attempts
 
 
 def _quote_worker_refresh_one_fallback(ticker, providers=None):
-    """Try close-only APIs for one asset; callers decide when this fallback is allowed."""
+    """Try close-only providers only as a per-asset fallback after B3 has closed."""
     symbol = str(ticker or '').strip().upper()
     metrics = {}
     valid = False
