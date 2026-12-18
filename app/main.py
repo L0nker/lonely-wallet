@@ -19476,6 +19476,8 @@ def _quote_worker_process_active_wallet(now=None):
             else:
                 app.logger.info('Iniciando cotação Yahoo Finance para %s.', ticker)
                 cotacao(ticker, force_refresh=True, quote_source=provider)
+
+            if outcome != 'skipped':
                 candidate = _load_market_quote_candidate(ticker, provider) or {}
                 price = _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price'))
                 if price > 0:
