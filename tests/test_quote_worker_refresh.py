@@ -164,6 +164,7 @@ def test_each_quote_round_uses_one_selected_source_for_every_eligible_asset(monk
         "quoteFetchedAt": now, "quoteProvider": provider,
     })
     monkeypatch.setattr(wallet, "_load_canonical_quote", lambda ticker: {"regularMarketPrice": 10})
+    monkeypatch.setattr(wallet, "_quote_worker_store_candidate", lambda candidate, provider: True)
     monkeypatch.setattr(wallet, "_run_background_cache_refresh_task", lambda task: {"cached": True})
 
     assert wallet._quote_worker_process_active_wallet() is True
@@ -233,6 +234,7 @@ def test_brapi_is_skipped_for_the_entire_round_when_safe_quota_is_below_wallet_s
         "quoteFetchedAt": now, "quoteProvider": provider,
     })
     monkeypatch.setattr(wallet, "_load_canonical_quote", lambda ticker: {"regularMarketPrice": 10})
+    monkeypatch.setattr(wallet, "_quote_worker_store_candidate", lambda candidate, provider: True)
     monkeypatch.setattr(wallet, "_run_background_cache_refresh_task", lambda task: {"cached": True})
 
     assert wallet._quote_worker_process_active_wallet() is True
@@ -276,6 +278,7 @@ def test_worker_skips_provider_until_its_minimum_revisit_window_expires(monkeypa
         "quoteFetchedAt": now, "quoteProvider": provider,
     })
     monkeypatch.setattr(wallet, "_load_canonical_quote", lambda ticker: {"regularMarketPrice": 10})
+    monkeypatch.setattr(wallet, "_quote_worker_store_candidate", lambda candidate, provider: True)
     assert wallet._quote_worker_process_active_wallet() is True
     assert calls == [("PETR4", "yahoo"), ("VALE3", "yahoo")]
     assert saved["portfolio-quote-round:v1"]["skipped_providers"]["brapi"]["reason"] == "minimum_interval"
