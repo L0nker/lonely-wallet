@@ -863,8 +863,9 @@ def _bounded_int_setting(name, default, minimum, maximum):
     return min(int(maximum), max(int(minimum), value))
 
 
-YFINANCE_DOWNLOAD_THREADS = _bounded_int_setting('YFINANCE_DOWNLOAD_THREADS', 5, 4, 6)
-QUOTE_FALLBACK_MAX_WORKERS = _bounded_int_setting('QUOTE_FALLBACK_MAX_WORKERS', 4, 4, 6)
+YFINANCE_DOWNLOAD_THREADS = _bounded_int_setting('YFINANCE_DOWNLOAD_THREADS', 5, 4, 6)  # Compatibilidade legada; worker não usa lote Yahoo.
+QUOTE_FALLBACK_MAX_WORKERS = _bounded_int_setting('QUOTE_FALLBACK_MAX_WORKERS', 4, 4, 6)  # Compatibilidade legada; worker não usa pool.
+LONELY_WALLET_QUOTE_ROUND_SECONDS = _bounded_int_setting('LONELY_WALLET_QUOTE_ROUND_SECONDS', 900, 300, 2_147_483_647)
 YAHOO_RATE_LIMIT_COOLDOWN_SECONDS = _bounded_int_setting('YAHOO_RATE_LIMIT_COOLDOWN_SECONDS', 900, 300, 86400)
 HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS = _bounded_int_setting('HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS', 21600, 3600, 604800)
 B3_QUOTE_REFRESH_INTERVAL_SECONDS = _bounded_int_setting('B3_QUOTE_REFRESH_INTERVAL_SECONDS', 600, 60, 3600)
@@ -1644,11 +1645,8 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
                 return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True, fetched_at=cached.get('fetched_at'))
             return _synthetic_api_response(503, 'Não foi possível registrar o consumo da API com segurança; a chamada externa foi bloqueada.', url, retry_after=300)
         try:
-            request_lock = (
-                BRAPI_REQUEST_LOCK if provider == 'brapi'
-                else _PROVIDER_REQUEST_LOCKS.setdefault(provider, threading.RLock())
-            ) if provider in QUOTE_HTTP_PROVIDERS else EXTERNAL_HTTP_REQUEST_LOCK
-            with request_lock:
+            # Keep the global network lock: provider rotation never adds concurrent HTTP traffic.
+            with EXTERNAL_HTTP_REQUEST_LOCK:
                 response = requests.get(url, params=params, headers=headers, timeout=timeout)
         except requests.RequestException:
             _api_update_request_status(request_id, 0)
@@ -7428,7 +7426,13 @@ def api_integrations_list():
                 pluggy_credentials = json.loads(packed)
             except Exception: pluggy_credentials = {}
         providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','bolsai','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'updated_at':row['updated_at'] if row else None})
-    return jsonify({'providers':providers})
+    rotation_status = _quote_rotation_status_for_api()
+    rotation_sources = {item['id']: item for item in rotation_status.get('sources', [])}
+    for item in providers:
+        state = rotation_sources.get(item['id'])
+        item['quote_rotation_active'] = bool(state)
+        item['quote_rotation_message'] = state.get('message', '') if state else ''
+    return jsonify({'providers':providers, 'quote_rotation':rotation_status})
 
 
 @app.route('/api/integracoes/<provider>', methods=['POST','DELETE'])
@@ -8224,42 +8228,38 @@ def _investidor10_market_quote(ticker):
 
 
 def _quote_rotation_providers():
-    """Return every enabled API that can contribute a price candidate for the portfolio."""
-    providers = ['brapi']
-    for provider in ('hgbrasil', 'bolsai', 'dadosb3'):
+    """Return active market-price sources in the stable sequential rotation order."""
+    providers = []
+    try:
+        if _brapi_token():
+            providers.append('brapi')
+    except Exception:
+        pass
+    try:
+        if _get_api_token('hgbrasil'):
+            providers.append('hgbrasil')
+    except Exception:
+        pass
+    # Yahoo is public and is deliberately queried one ticker at a time.
+    providers.append('yahoo')
+    for provider in ('bolsai', 'dadosb3'):
         try:
             if _get_api_token(provider):
                 providers.append(provider)
         except Exception:
             continue
-    # Yahoo remains the public fallback source already used by existing wallets.
-    providers.insert(2 if 'hgbrasil' in providers else 1, 'yahoo')
     return providers
 
 
-QUOTE_SOURCE_REVISIT_WINDOWS = {
-    # The configured market-data window is 30 minutes for each rotating source.
-    # BRAPI may require a longer delay depending on its verified plan/quota.
+QUOTE_SOURCE_MIN_INTERVAL_SECONDS = {
+    # Janela mínima conservadora para fontes que publicam/atualizam em intervalos maiores.
+    # BRAPI usa a janela mínima efetiva do plano verificado no cache SQLite.
     'hgbrasil': 30 * 60,
     'yahoo': 30 * 60,
     'bolsai': 30 * 60,
     'dadosb3': 30 * 60,
     'coingecko': 30 * 60,
 }
-
-
-def _quote_rotation_max_wait_seconds(providers=None):
-    """Return the longest source revisit window among the enabled quote APIs."""
-    active = list(providers or _quote_rotation_providers())
-    windows = []
-    if 'brapi' in active:
-        windows.append(max(1, int(_quote_rotation_provider_cache_ttl())))
-    windows.extend(
-        QUOTE_SOURCE_REVISIT_WINDOWS[provider]
-        for provider in active
-        if provider in QUOTE_SOURCE_REVISIT_WINDOWS
-    )
-    return max(windows) if windows else 30 * 60
 
 
 def _quote_rotation_provider_cache_ttl():
@@ -8292,13 +8292,21 @@ def _quote_rotation_provider_cache_ttl():
         app.logger.exception('Não foi possível estimar a janela BRAPI a partir do cache SQLite; usando o intervalo do plano Free.')
         return BRAPI_PLAN_MARKET_DELAYS['free']
 
+def _quote_rotation_source_min_interval_seconds(provider):
+    """Return a provider's minimum safe revisit window without triggering HTTP."""
+    source = str(provider or '').strip().lower()
+    if source == 'brapi':
+        return max(300, int(_quote_rotation_provider_cache_ttl()))
+    return max(300, int(QUOTE_SOURCE_MIN_INTERVAL_SECONDS.get(source, 30 * 60)))
+
+
 def _quote_rotation_interval_seconds(ticker=None, providers=None):
-    """Use max(source wait) / number of enabled APIs participating in the quote."""
+    """Use fixed round cadence; a single source must honor its own minimum window."""
     active = list(providers or _quote_rotation_providers())
-    if not active:
-        return 30 * 60
-    max_wait = _quote_rotation_max_wait_seconds(active)
-    return max(60, int(math.ceil(max_wait / len(active))))
+    interval = max(300, int(LONELY_WALLET_QUOTE_ROUND_SECONDS))
+    if len(active) < 2 and active:
+        interval = max(interval, _quote_rotation_source_min_interval_seconds(active[0]))
+    return interval
 
 
 def _quote_rotation_source_for_index(index, providers=None):
@@ -8310,6 +8318,69 @@ def _quote_rotation_source_for_index(index, providers=None):
     except (TypeError, ValueError, OverflowError):
         normalized = 0
     return active[normalized % len(active)]
+
+
+def _quote_rotation_status_for_api():
+    """Expose cadence, circular order and provider pause reasons without network calls."""
+    try:
+        assets = _quote_worker_portfolio_assets()
+    except Exception:
+        assets = []
+    crypto_assets = [
+        item for item in assets
+        if str(item.get('tipo') or '').strip().lower() in ('cripto', 'crypto', 'cryptocurrency')
+    ]
+    market_assets = [item for item in assets if item not in crypto_assets]
+    b3_assets = [item for item in market_assets if _quote_worker_asset_market(item) == 'b3']
+    usd_assets = [item for item in market_assets if _quote_worker_asset_market(item) == 'usd']
+    providers = _quote_rotation_providers() if market_assets else []
+    if not b3_assets and usd_assets:
+        providers = ['yahoo'] if 'yahoo' in providers else []
+    if crypto_assets and _get_api_token('coingecko'):
+        providers.append('coingecko')
+    providers = list(dict.fromkeys(providers))
+    interval = _quote_rotation_interval_seconds(providers=providers)
+    state = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+    payload = state.get('payload') if isinstance(state, dict) else {}
+    payload = payload if isinstance(payload, dict) else {}
+    names = {
+        'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil', 'yahoo': 'Yahoo Finance',
+        'bolsai': 'Bolsai', 'dadosb3': 'Dados B3', 'coingecko': 'CoinGecko',
+    }
+    skipped = payload.get('skipped_providers') if isinstance(payload.get('skipped_providers'), dict) else {}
+    sources = []
+    for provider in providers:
+        remaining = _provider_cooldown_remaining(provider)
+        last_skip = skipped.get(provider) if isinstance(skipped.get(provider), dict) else None
+        if remaining > 0:
+            minutes = max(1, int(math.ceil(remaining / 60)))
+            message = f'Pausada por limite do provedor. Nova tentativa em aproximadamente {minutes} min.'
+        elif last_skip:
+            message = 'Pulada na última rodada: ' + str(last_skip.get('message') or last_skip.get('reason') or 'limite do provedor.')
+        else:
+            message = 'Ativa no rodízio sequencial.'
+        sources.append({
+            'id': provider,
+            'name': names.get(provider, provider),
+            'cooldown_seconds': int(math.ceil(remaining)),
+            'last_skip': last_skip,
+            'message': message,
+        })
+    count = len(providers)
+    revisit = interval * count
+    return {
+        'interval_seconds': interval,
+        'interval_minutes': round(interval / 60, 2),
+        'active_source_count': count,
+        'source_revisit_seconds': revisit,
+        'source_revisit_minutes': round(revisit / 60, 2),
+        'sources': sources,
+        'source_order': [names.get(provider, provider) for provider in providers],
+        'last_source': payload.get('source_name') or payload.get('source_provider'),
+        'last_run_at': payload.get('last_run_at'),
+        'last_skipped': skipped,
+        'note': 'Uma fonte consulta todos os ativos elegíveis por rodada. O cursor é circular e limites/cooldowns persistidos sempre prevalecem.',
+    }
 
 
 def _quote_source_for_page_reload():
@@ -8403,7 +8474,7 @@ def _fallback_daily_quote_candidate(ticker, provider):
 
     headers = {'Accept':'application/json', 'X-API-Key':token}
     # Respect the configured 30-minute revisit window for daily quote APIs.
-    base_cache_ttl = max(1, int(QUOTE_SOURCE_REVISIT_WINDOWS.get(provider, 30 * 60)))
+    base_cache_ttl = max(1, int(QUOTE_SOURCE_MIN_INTERVAL_SECONDS.get(provider, 30 * 60)))
     try:
         if provider == 'bolsai':
             if asset_type == 'fii':
@@ -19742,231 +19813,255 @@ def _record_quote_cycle_metrics(started_at, duration_ms, asset_count,
 
 
 def _quote_worker_process_active_wallet():
-    """Run Yahoo-first market batches, then bounded per-ticker fallbacks."""
+    """Refresh every eligible asset from exactly one source in each B3-open round."""
+    if not b3_session_window().get('is_open'):
+        app.logger.debug('Rodízio de cotações aguardando a abertura da B3.')
+        return False
     if time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT < BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS:
         return False
 
     assets = _quote_worker_portfolio_assets()
     if not assets:
         return False
+    crypto_assets = [
+        item for item in assets
+        if str(item.get('tipo') or '').strip().lower() in ('cripto', 'crypto', 'cryptocurrency')
+    ]
+    market_assets = [item for item in assets if item not in crypto_assets]
+    b3_assets = [item for item in market_assets if _quote_worker_asset_market(item) == 'b3']
+    usd_assets = [item for item in market_assets if _quote_worker_asset_market(item) == 'usd']
 
-    by_market = {'b3': [], 'usd': [], 'crypto': []}
-    for asset in assets:
-        by_market[_quote_worker_asset_market(asset)].append(asset)
-
-    b3_session = b3_session_window()
-    usd_session = us_market_session_window()
-    b3_due = bool(by_market['b3']) and bool(b3_session.get('is_open')) and _quote_worker_window_due(
-        'b3', B3_QUOTE_REFRESH_INTERVAL_SECONDS
-    )
-    usd_due = bool(by_market['usd']) and bool(usd_session.get('is_open')) and _quote_worker_window_due(
-        'usd', USD_QUOTE_REFRESH_INTERVAL_SECONDS
-    )
-    crypto_due = bool(by_market['crypto']) and _quote_worker_window_due(
-        'crypto', CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS
-    )
-
-    yahoo_assets = (by_market['b3'] if b3_due else []) + (by_market['usd'] if usd_due else [])
-    crypto_assets = by_market['crypto'] if crypto_due else []
-    if not yahoo_assets and not crypto_assets:
+    providers = _quote_rotation_providers() if market_assets else []
+    if not b3_assets and usd_assets:
+        providers = ['yahoo'] if 'yahoo' in providers else []
+    if crypto_assets:
+        try:
+            if _get_api_token('coingecko'):
+                providers.append('coingecko')
+        except Exception:
+            app.logger.exception('Não foi possível verificar a credencial CoinGecko para o rodízio.')
+    providers = list(dict.fromkeys(providers))
+    if not providers:
         return False
+
+    interval_seconds = _quote_rotation_interval_seconds(providers=providers)
+    previous_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+    last_round_at = float(previous_round.get('updated_at') or 0)
+    now_epoch = time.time()
+    if last_round_at and now_epoch - last_round_at < interval_seconds:
+        return False
+    state_payload = previous_round.get('payload') if isinstance(previous_round, dict) else {}
+    state_payload = state_payload if isinstance(state_payload, dict) else {}
+    try:
+        provider_index = max(0, int(state_payload.get('next_provider_index') or 0)) % len(providers)
+    except (TypeError, ValueError, OverflowError):
+        provider_index = 0
 
     started_perf = time.perf_counter()
     started_at = datetime.now(TZ).isoformat(timespec='seconds')
     provider_metrics = {}
+    skipped_providers = {}
+    selected_provider = None
+    selected_index = None
+    selected_assets = []
+    required_brapi_calls = len(b3_assets)
+
+    # Paused providers are skipped before a request. The circular cursor advances
+    # to the next source that can query the complete eligible asset set.
+    for offset in range(len(providers)):
+        candidate_index = (provider_index + offset) % len(providers)
+        provider = providers[candidate_index]
+        eligible = crypto_assets if provider == 'coingecko' else (
+            market_assets if provider == 'yahoo' else b3_assets
+        )
+        if not eligible:
+            skipped_providers[provider] = {
+                'reason': 'no_eligible_assets',
+                'message': 'Não há ativos elegíveis para esta fonte nesta carteira.',
+            }
+            _quote_worker_add_provider_metric(provider_metrics, provider, skipped=1)
+            continue
+        cooldown_seconds = _provider_cooldown_remaining(provider)
+        if cooldown_seconds > 0:
+            retry_seconds = int(math.ceil(cooldown_seconds))
+            retry_minutes = max(1, int(math.ceil(retry_seconds / 60)))
+            skipped_providers[provider] = {
+                'reason': 'cooldown_active',
+                'retry_after_seconds': retry_seconds,
+                'message': f'Limite do provedor ativo; nova tentativa em aproximadamente {retry_minutes} min.',
+            }
+            _quote_worker_add_provider_metric(provider_metrics, provider, skipped=1)
+            app.logger.warning(
+                'Rodízio: fonte %s pulada por cooldown persistido (%ss restantes); avançando para a próxima fonte.',
+                provider, retry_seconds,
+            )
+            continue
+        if provider == 'brapi':
+            available_calls, quota_state = _quote_worker_brapi_monthly_margin()
+            if available_calls < required_brapi_calls:
+                skipped_providers[provider] = {
+                    'reason': 'quota_insufficient',
+                    'available_safe_calls': int(available_calls),
+                    'required_calls': int(required_brapi_calls),
+                    'quota_state': str(quota_state),
+                    'message': (
+                        f'Cota segura insuficiente para a carteira inteira: '
+                        f'{available_calls} chamadas disponíveis para {required_brapi_calls} ativos B3 elegíveis.'
+                    ),
+                }
+                _quote_worker_add_provider_metric(provider_metrics, provider, skipped=1)
+                app.logger.warning(
+                    'Rodízio: BRAPI pulada por cota mensal insuficiente (%s chamadas seguras; %s necessárias; estado=%s); avançando para a próxima fonte.',
+                    available_calls, required_brapi_calls, quota_state,
+                )
+                continue
+        selected_provider = provider
+        selected_index = candidate_index
+        selected_assets = eligible
+        break
+
     updated_count = 0
-    stale_count = 0
+    success_count = 0
     failed_tickers = []
-    fallback_tickers = []
-    fallback_success = 0
-    yahoo_valid_tickers = set()
-    yahoo_stored_tickers = set()
-    crypto_stored_tickers = set()
-    markets_attempted = []
-
+    market_closed = False
+    round_payload = None
     try:
-        if yahoo_assets:
-            yahoo_started = time.perf_counter()
-            yahoo_candidates = _quote_worker_download_yahoo_batch(yahoo_assets) or {}
-            yahoo_duration = (time.perf_counter() - yahoo_started) * 1000.0
-            eligible_symbols = {
+        if selected_provider:
+            source_started = time.perf_counter()
+            eligible_tickers = sorted({
                 str(item.get('ticker') or '').strip().upper()
-                for item in yahoo_assets if str(item.get('ticker') or '').strip()
-            }
-
-            # A valid Yahoo response needs a positive price AND a market timestamp.
-            for ticker, candidate in yahoo_candidates.items():
-                normalized = _quote_worker_normalize_candidate(ticker, 'yahoo', candidate)
-                if normalized is None:
-                    continue
-                symbol = str(ticker).strip().upper()
-                yahoo_valid_tickers.add(symbol)
-                try:
-                    if _quote_worker_store_candidate(normalized, 'yahoo'):
-                        yahoo_stored_tickers.add(symbol)
-                        updated_count += 1
-                        stale_count += int(normalized.status in ('stale', 'closing'))
-                except Exception:
-                    app.logger.exception('Não foi possível gravar a cotação Yahoo de %s.', symbol)
-
-            _quote_worker_add_provider_metric(
-                provider_metrics,
-                'yahoo',
-                duration_ms=yahoo_duration,
-                attempts=1,
-                successes=len(yahoo_valid_tickers),
-                failures=max(0, len(eligible_symbols) - len(yahoo_valid_tickers)),
-            )
-
-            # Only failed B3 tickers use Brazilian providers. USD positions remain
-            # on the NYSE/Yahoo window and do not fall back to BRAPI/HG.
-            b3_symbols = {
-                str(item.get('ticker') or '').strip().upper()
-                for item in (by_market['b3'] if b3_due else [])
-                if str(item.get('ticker') or '').strip()
-            }
-            fallback_tickers = sorted(b3_symbols - yahoo_valid_tickers)
-
-            if fallback_tickers:
-                worker_count = min(QUOTE_FALLBACK_MAX_WORKERS, len(fallback_tickers))
-                with ThreadPoolExecutor(
-                    max_workers=worker_count,
-                    thread_name_prefix='quote-fallback',
-                ) as executor:
-                    fallback_results = list(executor.map(
-                        _quote_worker_refresh_one_fallback, fallback_tickers
-                    ))
-                for item in fallback_results:
-                    fallback_success += int(bool(item.get('updated')))
-                    updated_count += int(bool(item.get('updated')))
-                    if not item.get('updated'):
-                        failed_tickers.append(str(item.get('ticker') or ''))
-                    for provider, metric in (item.get('provider_metrics') or {}).items():
-                        _quote_worker_add_provider_metric(
-                            provider_metrics,
-                            provider,
-                            duration_ms=metric.get('duration_ms', 0),
-                            attempts=metric.get('attempts', 0),
-                            successes=metric.get('success_count', 0),
-                            failures=metric.get('failed_count', 0),
-                            skipped=metric.get('skipped_count', 0),
+                for item in selected_assets if str(item.get('ticker') or '').strip()
+            })
+            if selected_provider == 'coingecko':
+                candidates = _quote_worker_fetch_coingecko_batch(selected_assets) or {}
+                valid_tickers = set()
+                for ticker, candidate in candidates.items():
+                    normalized = _quote_worker_normalize_candidate(ticker, selected_provider, candidate)
+                    if normalized is None:
+                        continue
+                    valid_tickers.add(str(ticker).strip().upper())
+                    try:
+                        if _quote_worker_store_candidate(normalized, selected_provider):
+                            updated_count += 1
+                    except Exception:
+                        app.logger.exception('Não foi possível gravar a cotação CoinGecko de %s.', ticker)
+                success_count = len(valid_tickers)
+                failed_tickers = sorted(set(eligible_tickers) - valid_tickers)
+            else:
+                for asset in selected_assets:
+                    if not b3_session_window().get('is_open'):
+                        market_closed = True
+                        break
+                    ticker = str(asset.get('ticker') or '').strip().upper()
+                    if not ticker:
+                        continue
+                    try:
+                        quote = cotacao(ticker, force_refresh=True, quote_source=selected_provider)
+                        source_candidate = _load_market_quote_candidate(ticker, selected_provider) or {}
+                        normalized = _quote_worker_normalize_candidate(
+                            ticker, selected_provider, source_candidate
                         )
-
-            for item in (by_market['usd'] if usd_due else []):
-                symbol = str(item.get('ticker') or '').strip().upper()
-                if symbol and symbol not in yahoo_valid_tickers:
-                    failed_tickers.append(symbol)
-
-        if crypto_assets:
-            crypto_started = time.perf_counter()
-            crypto_candidates = _quote_worker_fetch_coingecko_batch(crypto_assets) or {}
-            crypto_duration = (time.perf_counter() - crypto_started) * 1000.0
-            crypto_symbols = {
-                str(item.get('ticker') or '').strip().upper()
-                for item in crypto_assets if str(item.get('ticker') or '').strip()
-            }
-            for ticker, candidate in crypto_candidates.items():
-                normalized = _quote_worker_normalize_candidate(ticker, 'coingecko', candidate)
-                if normalized is None:
-                    continue
-                symbol = str(ticker).strip().upper()
-                try:
-                    if _quote_worker_store_candidate(normalized, 'coingecko'):
-                        crypto_stored_tickers.add(symbol)
-                        updated_count += 1
-                        stale_count += int(normalized.status == 'stale')
-                except Exception:
-                    app.logger.exception('Não foi possível gravar a cotação CoinGecko de %s.', symbol)
+                        if normalized is not None:
+                            success_count += 1
+                        else:
+                            failed_tickers.append(ticker)
+                            app.logger.warning(
+                                'Fonte %s não retornou preço com timestamp válido para %s; o último valor do cache foi preservado.',
+                                selected_provider, ticker,
+                            )
+                        # cotacao() compares all persisted source candidates by
+                        # actual market timestamp and writes the newest value to
+                        # the canonical SQLite quotes table.
+                        if _first_positive_price(
+                            quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+                        ) > 0 and _load_canonical_quote(ticker):
+                            updated_count += 1
+                    except Exception as exc:
+                        failed_tickers.append(ticker)
+                        app.logger.warning(
+                            'Consulta da fonte %s falhou para %s; o preço anterior foi preservado: %s',
+                            selected_provider, ticker, safe_error_text(exc, 160),
+                        )
+            elapsed_ms = (time.perf_counter() - source_started) * 1000.0
             _quote_worker_add_provider_metric(
                 provider_metrics,
-                'coingecko',
-                duration_ms=crypto_duration,
-                attempts=1,
-                successes=len(crypto_stored_tickers),
-                failures=max(0, len(crypto_symbols) - len(crypto_stored_tickers)),
+                selected_provider,
+                duration_ms=elapsed_ms,
+                attempts=1 if selected_provider == 'coingecko' else len(eligible_tickers),
+                successes=success_count,
+                failures=max(0, len(eligible_tickers) - success_count),
             )
-            failed_tickers.extend(sorted(crypto_symbols - crypto_stored_tickers))
+        else:
+            failed_tickers = sorted({
+                str(item.get('ticker') or '').strip().upper()
+                for item in assets if str(item.get('ticker') or '').strip()
+            })
+            app.logger.warning(
+                'Rodada de cotações sem fonte elegível: todos os provedores foram pulados por cooldown, cota ou ausência de ativos.'
+            )
 
-        # A failed refresh never erases the last valid price; mark stale only
-        # after the stored provider timestamp is outside the freshness window.
-        for symbol in sorted(set(failed_tickers)):
-            current_quote = _load_canonical_quote(symbol)
+        for ticker in sorted(set(failed_tickers)):
+            current_quote = _load_canonical_quote(ticker)
             if not current_quote:
                 continue
             age = _quote_source_age_seconds(current_quote)
             if age is None or age >= QUOTE_FRESHNESS_MAX_AGE_SECONDS:
-                mark_quotes_stale(db(), [symbol])
+                mark_quotes_stale(db(), [ticker])
 
-        if b3_due:
-            _quote_worker_mark_window('b3', B3_QUOTE_REFRESH_INTERVAL_SECONDS, {
-                'tickers': len(by_market['b3']),
-                'yahoo_valid': len(b3_symbols & yahoo_valid_tickers),
-                'fallback_success': fallback_success,
-            })
-            markets_attempted.append('b3')
-        if usd_due:
-            _quote_worker_mark_window('usd', USD_QUOTE_REFRESH_INTERVAL_SECONDS, {
-                'tickers': len(by_market['usd']),
-                'yahoo_valid': len({
-                    str(item.get('ticker') or '').strip().upper()
-                    for item in by_market['usd']
-                } & yahoo_valid_tickers),
-            })
-            markets_attempted.append('usd')
-        if crypto_due:
-            _quote_worker_mark_window('crypto', CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS, {
-                'tickers': len(by_market['crypto']),
-                'success': len(crypto_stored_tickers),
-            })
-            markets_attempted.append('crypto')
-
-        dashboard_result = {}
-        try:
-            if not DASHBOARD_FULL_REFRESH_LOCK.locked():
-                dashboard_result = _run_background_cache_refresh_task(('dashboard', None))
-        except Exception as exc:
-            app.logger.warning(
-                'Cotações gravadas, mas o snapshot do Resumo será reconstruído depois: %s',
-                safe_error_text(exc, 160),
-            )
-
-        result_payload = {
-            'schema_version': 5,
-            'mode': 'yahoo_batch_then_per_ticker_fallback',
-            'b3_tickers': len(by_market['b3']),
-            'usd_tickers': len(by_market['usd']),
-            'crypto_tickers': len(by_market['crypto']),
-            'yahoo_batch_tickers': len(yahoo_assets),
-            'yahoo_valid': len(yahoo_valid_tickers),
-            'yahoo_stored': len(yahoo_stored_tickers),
-            'fallback_tickers': len(fallback_tickers),
-            'fallback_success': fallback_success,
-            'crypto_stored': len(crypto_stored_tickers),
+        next_provider_index = (
+            (provider_index + 1) % len(providers)
+            if selected_provider is None else
+            (selected_index if market_closed else (selected_index + 1) % len(providers)
+        )
+        source_names = {
+            'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil', 'yahoo': 'Yahoo Finance',
+            'bolsai': 'Bolsai', 'dadosb3': 'Dados B3', 'coingecko': 'CoinGecko',
+        }
+        round_payload = {
+            'schema_version': 6,
+            'mode': 'sequential_one_provider_per_round',
+            'source_provider': selected_provider,
+            'source_name': source_names.get(selected_provider, selected_provider or ''),
+            'source_success': success_count,
+            'source_failed': len(set(failed_tickers)),
+            'source_failures_sample': sorted(set(failed_tickers))[:12],
+            'tickers': len(selected_assets),
             'updated': updated_count,
-            'stale': stale_count,
             'failed': len(set(failed_tickers)),
-            'markets_attempted': markets_attempted,
-            'provider_metrics': provider_metrics,
-            'yfinance_threads': YFINANCE_DOWNLOAD_THREADS,
-            'fallback_max_workers': QUOTE_FALLBACK_MAX_WORKERS,
+            'skipped_providers': skipped_providers,
+            'next_provider_index': next_provider_index,
+            'round_incomplete_market_closed': bool(market_closed),
+            'rotation_interval_seconds': interval_seconds,
+            'active_source_count': len(providers),
+            'source_revisit_seconds': interval_seconds * len(providers),
+            'source_revisit_minutes': int(math.ceil(interval_seconds * len(providers) / 60)),
             'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
-            'dashboard_updated': not bool(dashboard_result.get('cached', False)),
         }
         _wallet_snapshot_store(
             'portfolio-quote-round:v1',
-            result_payload,
-            source='Yahoo em lote + fallback paralelo por ativo',
+            round_payload,
+            source=(
+                f'Rodízio sequencial · {selected_provider}'
+                if selected_provider else 'Rodízio sequencial · fontes temporariamente indisponíveis'
+            ),
         )
-
+        if selected_provider and not market_closed:
+            try:
+                if not DASHBOARD_FULL_REFRESH_LOCK.locked():
+                    _run_background_cache_refresh_task(('dashboard', None))
+            except Exception as exc:
+                app.logger.warning(
+                    'Cotações gravadas, mas o snapshot do Resumo será reconstruído depois: %s',
+                    safe_error_text(exc, 160),
+                )
         app.logger.info(
-            'Ciclo de cotações concluído: B3=%s USD=%s cripto=%s; Yahoo válidos=%s; fallback=%s/%s; atualizados=%s falhas=%s.',
-            len(by_market['b3']),
-            len(by_market['usd']),
-            len(by_market['crypto']),
-            len(yahoo_valid_tickers),
-            fallback_success,
-            len(fallback_tickers),
-            updated_count,
+            'Rodada sequencial concluída: fonte=%s; ativos=%s; fontes puladas=%s; intervalo=%ss; revisita=%ss; válidos=%s; falhas=%s.',
+            selected_provider or 'nenhuma',
+            len(selected_assets),
+            ','.join(sorted(skipped_providers)) or 'nenhuma',
+            interval_seconds,
+            interval_seconds * len(providers),
+            success_count,
             len(set(failed_tickers)),
         )
         return True
@@ -19975,23 +20070,24 @@ def _quote_worker_process_active_wallet():
         _record_quote_cycle_metrics(
             started_at,
             duration_ms,
-            len(yahoo_assets) + len(crypto_assets),
+            len(selected_assets) if selected_assets else len(assets),
             updated_count,
             len(set(failed_tickers)),
-            {
-                'markets_attempted': markets_attempted,
-                'fallback_tickers': len(fallback_tickers),
-                'fallback_success': fallback_success,
-                'yahoo_batch_tickers': len(yahoo_assets),
-                'crypto_tickers': len(crypto_assets),
+            round_payload or {
+                'mode': 'sequential_one_provider_per_round',
+                'source_provider': selected_provider,
+                'skipped_providers': skipped_providers,
+                'rotation_interval_seconds': interval_seconds,
             },
             provider_metrics,
         )
         app.logger.info(
-            'Tempo total do ciclo: %.1f ms; tempos por provedor (ms): %s',
+            'Tempo total da rodada: %.1f ms; fonte=%s; métricas por provedor (ms): %s',
             duration_ms,
+            selected_provider or 'nenhuma',
             json.dumps(provider_metrics, ensure_ascii=False, sort_keys=True),
         )
+
 
 def _quote_worker_tick():
     """Process each registered wallet under its own context and SQLite snapshot."""
