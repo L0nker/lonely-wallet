@@ -3,7 +3,7 @@
 Cliente Android nativo do Lonely Wallet com Tailscale incorporado via `tailscale.com/tsnet`. O app abre a instalação hospedada no ZimaOS/CasaOS; não é um servidor financeiro independente.
 
 **Cliente Android:** v7.0.42  
-**Servidor compatível:** v7.0.43  
+**Servidor compatível:** v7.0.44  
 
 A v7.0.42 restaura a arte horizontal oficial do launcher e do splash, sem deformar os triângulos: área visível de 270 × 170 px numa tela de 512 × 512 px, com 121 px de margem nas laterais e 171 px acima e abaixo. As camadas colorida, monocromática e splash compartilham a mesma geometria. O logotipo completo da tela de conexão e o nome **Lonely Wallet** permanecem inalterados.
 
