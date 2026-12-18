@@ -16,6 +16,36 @@ from app import main as wallet
 TZ = ZoneInfo("America/Sao_Paulo")
 
 
+def test_quote_worker_starts_when_enabled_and_global_is_initialized(monkeypatch):
+    # Reproduz a configuração do Docker sem iniciar chamadas HTTP reais.
+    assert hasattr(wallet, "QUOTE_WORKER")
+    monkeypatch.setattr(wallet, "QUOTE_WORKER", None)
+    monkeypatch.setattr(wallet.app, "debug", False)
+    monkeypatch.delenv("WERKZEUG_RUN_MAIN", raising=False)
+    monkeypatch.setenv("LONELY_WALLET_ENABLE_QUOTE_WORKER", "1")
+
+    instances = []
+
+    class FakeQuoteWorker:
+        def __init__(self, lease_database_path, cycle, **kwargs):
+            self.lease_database_path = lease_database_path
+            self.cycle = cycle
+            self.started = False
+            instances.append(self)
+
+        def start(self):
+            self.started = True
+            return True
+
+    monkeypatch.setattr(wallet, "QuoteWorker", FakeQuoteWorker)
+
+    assert wallet._start_quote_worker() is True
+    assert len(instances) == 1
+    assert instances[0].lease_database_path == wallet.USER_DB_PATH
+    assert callable(instances[0].cycle)
+    assert instances[0].started is True
+
+
 def test_worker_runs_one_fixed_provider_sequentially_and_persists_slot_progress(monkeypatch):
     state, candidates, calls = {}, {}, []
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {"payload": dict(state)} if state else None)
