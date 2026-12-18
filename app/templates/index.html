@@ -4516,6 +4516,24 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 @keyframes lwMobilePullRefreshSpin{to{transform:rotate(360deg)}}
 @media(min-width:761px){.lw-mobile-pull-refresh-indicator{display:none!important}}
 </style>
+<style id="v7-0-44-summary-allocation-values">
+.ideal-balance-status{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ min-height:22px;
+ padding:1px 6px;
+ border:1px solid transparent;
+ border-radius:6px;
+ color:inherit;
+ font-variant-numeric:tabular-nums;
+ line-height:1.25;
+ white-space:nowrap;
+}
+.ideal-balance-status.is-buy{border-color:var(--green)}
+.ideal-balance-status.is-sell{border-color:var(--red)}
+.ideal-balance-status.is-neutral{border-color:transparent}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -4803,7 +4821,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  <div class="modal opportunity-modal">
   <div class="modalhead"><h2>Oportunidades de compra</h2><button class="close" onclick="closeOpportunityModal()">×</button></div>
   <div class="opportunity-note">ⓘ <span id="opportunityMessage">Ativos com preço atual abaixo do seu preço médio de aquisição.</span></div>
-  <div class="tablewrap"><table class="data opportunity-table"><thead><tr><th>Ativo</th><th>P/VP</th><th>Preço Médio</th><th>Preço Atual</th><th>% na carteira</th><th>% Ideal</th></tr></thead><tbody id="opportunityRows"></tbody></table></div>
+  <div class="tablewrap"><table class="data opportunity-table"><thead><tr><th>Ativo</th><th>P/VP</th><th>Preço Médio</th><th>Preço Atual</th><th>% Carteira</th><th>% Ideal</th></tr></thead><tbody id="opportunityRows"></tbody></table></div>
   <div id="opportunityPagination" class="opportunity-pagination"></div>
  </div>
 </div>
@@ -5774,8 +5792,8 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   ['pvp','P/VP',i=>`<td data-col="pvp">${i.pvp==null?'—':Number(i.pvp).toLocaleString('pt-BR',{maximumFractionDigits:2})}</td>`],
   ['roe','ROE',i=>`<td data-col="roe">—</td>`],['margem_liquida','Margem Líquida',i=>`<td data-col="margem_liquida">—</td>`],
   ['margem_bruta','Margem Bruta',i=>`<td data-col="margem_bruta">—</td>`],['cagr_receitas','CAGR Receitas (5 anos)',i=>`<td data-col="cagr_receitas">—</td>`],['cagr_lucros','CAGR Lucros (5 anos)',i=>`<td data-col="cagr_lucros">—</td>`],
-  ['portfolioPct','% Carteira',i=>{const confirmedValue=verifiedPositionCurrentValue(i),share=totalPortfolio&&confirmedValue!==null?confirmedValue/totalPortfolio*100:null;return `<td data-col="portfolioPct">${share===null?'<span class="muted">Dados incompletos</span>':portfolioShareTooltipMarkup(i,share,totalPortfolio)}</td>`;}],
-  ['idealPct','% Ideal',i=>{const ideal=idealPercentForAsset(i),current=verifiedPositionCurrentValue(i);if(ideal===null)return `<td data-col="idealPct"><span class="muted">Não configurada</span></td>`;if(current===null||!totalPortfolio){if(Object.prototype.hasOwnProperty.call(i,'summary_ideal_pct_cache'))return `<td data-col="idealPct">${ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}%</td>`;return `<td data-col="idealPct"><span class="muted">Dados incompletos</span></td>`;}const share=current/totalPortfolio*100;const label=ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';return `<td data-col="idealPct">${idealBalanceTooltipMarkup(current,share,ideal,totalPortfolio,label)}</td>`;}],
+  ['portfolioPct','% Carteira',i=>{const confirmedValue=verifiedPositionCurrentValue(i),share=totalPortfolio&&confirmedValue!==null?confirmedValue/totalPortfolio*100:null;return `<td data-col="portfolioPct">${share===null?'<span class="muted">Dados incompletos</span>':(summaryMode?portfolioShareLabel(share):portfolioShareTooltipMarkup(i,share,totalPortfolio))}</td>`;}],
+  ['idealPct','% Ideal',i=>{const ideal=idealPercentForAsset(i),current=verifiedPositionCurrentValue(i);if(ideal===null)return `<td data-col="idealPct"><span class="muted">Não configurada</span></td>`;if(current===null||!totalPortfolio){if(Object.prototype.hasOwnProperty.call(i,'summary_ideal_pct_cache')){const label=ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';return `<td data-col="idealPct">${summaryMode?idealBalanceStatusMarkup(null,ideal,label):label}</td>`;}return `<td data-col="idealPct"><span class="muted">Dados incompletos</span></td>`;}const share=current/totalPortfolio*100;const label=ideal.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';return `<td data-col="idealPct">${summaryMode?idealBalanceStatusMarkup(share,ideal,label):idealBalanceTooltipMarkup(current,share,ideal,totalPortfolio,label)}</td>`;}],
   ['comprar','Comprar?',i=>{const ideal=idealPercentForAsset(i);if(ideal===null)return `<td data-col="comprar"><span class="muted">Meta não configurada</span></td>`;const decision=buyDecisionForAsset(i,totalPortfolio);if(decision===null)return `<td data-col="comprar"><span class="muted">Dados incompletos</span></td>`;return `<td data-col="comprar">${decision?'<span class="buy-yes">✓ Sim</span>':'<span class="buy-no">⊗ Não</span>'}</td>`;}]
  ];
  host.innerHTML=visibleCategories.map((cat,categoryIndex)=>{
@@ -5966,6 +5984,16 @@ function profitabilityMoneyHint(item,profitability){
  const base=Number(item?.investido??0);
  const amount=Number.isFinite(base)?base*Number(profitability||0)/100:0;
  return `Quanto uma rentabilidade de ${pct(profitability)} representa?\n${brl(amount)}`;
+}
+
+function portfolioShareLabel(share){
+ return Number(share).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%';
+}
+function idealBalanceStatusMarkup(share,ideal,label){
+ const numericShare=Number(share),numericIdeal=Number(ideal);
+ const hasMetrics=share!==null&&share!==undefined&&Number.isFinite(numericShare)&&ideal!==null&&ideal!==undefined&&Number.isFinite(numericIdeal);
+ const action=hasMetrics?(numericShare<numericIdeal-0.005?'buy':numericShare>numericIdeal+0.005?'sell':'neutral'):'neutral';
+ return `<span class="ideal-balance-status ${action==='buy'?'is-buy':action==='sell'?'is-sell':'is-neutral'}">${escapeHTML(String(label??''))}</span>`;
 }
 
 function portfolioShareMoneyHint(item,share,totalPortfolio){
@@ -6279,8 +6307,8 @@ function renderOpportunityModal(){
    <td class="opportunity-pvp">${opportunityPvpMarkup(item)}</td>
    <td>${brl(item.preco_medio)}</td>
    <td class="red">${brl(item.preco_atual)}</td>
-   <td>${idealBalanceTooltipMarkup(verifiedPositionCurrentValue(item),item.portfolioPct,item.idealPct,item.portfolioTotal,Number(item.portfolioPct).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%')}</td>
-   <td>${item.allocationNotConfigured?'Não configurada':pct(item.idealPct)}</td>
+   <td>${portfolioShareLabel(item.portfolioPct)}</td>
+   <td>${item.allocationNotConfigured?'Não configurada':idealBalanceStatusMarkup(item.portfolioPct,item.idealPct,Number(item.idealPct).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%')}</td>
   </tr>`).join(''):rowEmpty(6,'Nenhuma oportunidade encontrada.');
  document.getElementById('opportunityPagination').innerHTML=totalPages>1
   ?`<button type="button" onclick="changeOpportunityPage(${opportunityPage-1})" ${opportunityPage===1?'disabled':''}>Anterior</button>${Array.from({length:totalPages},(_,i)=>`<button type="button" class="${opportunityPage===i+1?'active':''}" onclick="changeOpportunityPage(${i+1})">${i+1}</button>`).join('')}<button type="button" onclick="changeOpportunityPage(${opportunityPage+1})" ${opportunityPage===totalPages?'disabled':''}>Próximo</button>`
