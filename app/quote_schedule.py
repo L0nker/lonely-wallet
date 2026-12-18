@@ -1,15 +1,19 @@
 """Clock-based quote provider schedule for the Lonely Wallet background worker."""
 from __future__ import annotations
 from datetime import datetime, timedelta
+import os
 from zoneinfo import ZoneInfo
 
 QUOTE_TIMEZONE = ZoneInfo("America/Sao_Paulo")
-QUOTE_PROVIDER_SEQUENCE = ("yahoo", "brapi")
-QUOTE_INTERVAL_SECONDS = 15 * 60
+QUOTE_PROVIDER_SEQUENCE = ("yahoo",)
+try:
+    QUOTE_INTERVAL_SECONDS = max(300, int(os.environ.get("LONELY_WALLET_QUOTE_ROUND_SECONDS", "1800")))
+except (TypeError, ValueError, OverflowError):
+    QUOTE_INTERVAL_SECONDS = 1800
 
 
 def scheduled_quote_slot(now: datetime) -> dict[str, str] | None:
-    """Return the current weekday slot, aligned to 15-minute boundaries, 24h/day."""
+    """Return the current weekday slot, aligned to the configured interval, 24h/day."""
     if not isinstance(now, datetime):
         raise TypeError("now precisa ser datetime")
     local = now.replace(tzinfo=QUOTE_TIMEZONE) if now.tzinfo is None else now.astimezone(QUOTE_TIMEZONE)
