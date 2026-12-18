@@ -19420,7 +19420,8 @@ def _record_quote_cycle_metrics(started_at, duration_ms, asset_count,
 def _quote_worker_process_active_wallet(now=None):
     """Execute the current fixed 15-minute slot, resuming per-asset progress from SQLite."""
     slot = scheduled_quote_slot(now or datetime.now(TZ))
-    if slot is None or not _b3_market_session_open(now):
+    market_session = b3_session_window(now or datetime.now(TZ))
+    if slot is None or not market_session.get('is_session') or not market_session.get('is_open'):
         return False
     state_key = 'quote-worker-schedule:v1'
     cached = _wallet_snapshot_get(state_key) or {}
