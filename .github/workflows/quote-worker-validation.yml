@@ -85,38 +85,3 @@ jobs:
           context: .
           push: false
           tags: lonely-wallet:quote-worker-validation
-
-  publish-github-release:
-    name: Publicar GitHub Release v7.0.43
-    needs: [tests, docker-build]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/quotes-worker-sqlite-swr'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-      - name: Gerar ZIP completo do código validado
-        run: |
-          set -euo pipefail
-          archive="Lonely-Wallet-server-v7.0.43.zip"
-          git archive --format=zip --prefix=Lonely-Wallet-server-v7.0.43/ "${GITHUB_SHA}" --output="${archive}"
-          sha256sum "${archive}" > "${archive}.sha256"
-          unzip -t "${archive}"
-      - name: Criar release e anexar os arquivos
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          tag="v7.0.43"
-          if gh release view "${tag}" >/dev/null 2>&1; then
-            echo "A release ${tag} já existe; não será sobrescrita."
-            exit 1
-          fi
-          gh release create "${tag}" \
-            --target "${GITHUB_SHA}" \
-            --title "Lonely Wallet servidor v7.0.43" \
-            --notes-file docs/releases/v7.0.43.md \
-            "Lonely-Wallet-server-v7.0.43.zip" \
-            "Lonely-Wallet-server-v7.0.43.zip.sha256"
