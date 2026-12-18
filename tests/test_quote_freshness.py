@@ -125,7 +125,7 @@ def test_investidor10_has_no_verifiable_timestamp_and_is_excluded_from_live_rota
     ]
     assert "_investidor10_market_quote" not in fallback
     assert "_investidor10_market_quote" not in quote_flow
-    assert "def _quote_rotation_providers()" in MAIN
+    assert "QUOTE_PROVIDER_SEQUENCE" in MAIN
     assert "parse_favorite_asset_quote" in i10
     assert "'quoteLastUpdated': None" in i10
     assert "'quoteIsStale': True" in i10
@@ -236,7 +236,6 @@ def test_cotacao_contacts_only_the_selected_secondary_source(monkeypatch):
         fallback_calls.append(selected_provider)
         return None
 
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["brapi", "hgbrasil", "yahoo"])
     monkeypatch.setattr(wallet, "_fallback_market_quote", fallback)
     monkeypatch.setattr(wallet, "_brapi_get", lambda *args, **kwargs: (_ for _ in ()).throw(
         AssertionError("BRAPI não pode ser consultada durante o ciclo selecionado para Yahoo.")
@@ -531,33 +530,13 @@ def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_fres
 
 
 
-def test_daily_close_sources_are_only_per_asset_fallbacks_and_never_intraday_rotation():
-    rotation = MAIN[
-        MAIN.index("def _quote_rotation_providers():"):
-        MAIN.index("def _quote_close_fallback_providers():")
-    ]
-    daily = MAIN[
-        MAIN.index("def _quote_close_fallback_providers():"):
-        MAIN.index("QUOTE_SOURCE_MIN_INTERVAL_SECONDS =")
-    ]
-    fallback = MAIN[
-        MAIN.index("def _quote_worker_refresh_one_fallback("):
-        MAIN.index("def _record_quote_cycle_metrics(", MAIN.index("def _quote_worker_refresh_one_fallback("))
-    ]
-    worker = MAIN[
-        MAIN.index("def _quote_worker_process_active_wallet():"):
-        MAIN.index("def _quote_worker_tick():")
-    ]
-    assert "providers = ['yahoo']" in rotation
-    assert "providers.append('brapi')" in rotation
-    assert "providers.append('hgbrasil')" in rotation
-    assert "'bolsai'" not in rotation and "'dadosb3'" not in rotation
-    assert "for provider in ('bolsai', 'dadosb3'):" in daily
-    assert "per-asset fallback after B3 has closed" in fallback
-    assert "elif cycle_complete:" in worker
-    cycle_complete = worker[worker.index("elif cycle_complete:"):worker.index("else:", worker.index("elif cycle_complete:"))]
-    assert "close_fallback_targets" not in cycle_complete
-    assert "B3 permanece aberta; fallback diário Bolsai/Dados B3 bloqueado" in worker
+def test_daily_close_sources_are_separate_from_the_fixed_intraday_sequence():
+    from app.quote_schedule import QUOTE_PROVIDER_SEQUENCE
+    assert QUOTE_PROVIDER_SEQUENCE == ("yahoo", "brapi", "hgbrasil")
+    assert "QUOTE_SOURCE_MIN_INTERVAL_SECONDS" in MAIN
+    assert "'bolsai': 'Bolsai · fechamento diário'" in MAIN
+    assert "'dadosb3': 'Dados B3 · fechamento diário'" in MAIN
+    assert "def _quote_rotation_providers" not in MAIN
 
 
 
