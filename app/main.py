@@ -8317,12 +8317,46 @@ def _quote_rotation_source_min_interval_seconds(provider):
 
 
 def _quote_rotation_interval_seconds(ticker=None, providers=None):
-    """Use fixed round cadence; a single source must honor its own minimum window."""
+    """Return the configured minimum interval for a provider rotation."""
     active = list(providers or _quote_rotation_providers())
     interval = max(300, int(LONELY_WALLET_QUOTE_ROUND_SECONDS))
     if len(active) < 2 and active:
         interval = max(interval, _quote_rotation_source_min_interval_seconds(active[0]))
     return interval
+
+
+QUOTE_WORKER_START = clock_time(10, 0)
+QUOTE_WORKER_END = clock_time(18, 0)
+QUOTE_WORKER_SLOT_SECONDS = 15 * 60
+
+
+def _quote_worker_scheduled_slot(now=None, providers=None):
+    """Map each São Paulo 15-minute slot from 10:00 to 17:45 to exactly one API."""
+    current = now or datetime.now(TZ)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=TZ)
+    else:
+        current = current.astimezone(TZ)
+    start = datetime.combine(current.date(), QUOTE_WORKER_START, tzinfo=TZ)
+    end = datetime.combine(current.date(), QUOTE_WORKER_END, tzinfo=TZ)
+    if current < start or current >= end:
+        return None
+    slot_index = int((current - start).total_seconds() // QUOTE_WORKER_SLOT_SECONDS)
+    slot_start = start + timedelta(seconds=slot_index * QUOTE_WORKER_SLOT_SECONDS)
+    active = list(providers if providers is not None else _quote_rotation_providers())
+    if not active:
+        return {
+            'key': f'{current.date().isoformat()}:{slot_index}',
+            'index': slot_index,
+            'started_at': slot_start.isoformat(timespec='seconds'),
+            'provider': None,
+        }
+    return {
+        'key': f'{current.date().isoformat()}:{slot_index}',
+        'index': slot_index,
+        'started_at': slot_start.isoformat(timespec='seconds'),
+        'provider': active[slot_index % len(active)],
+    }
 
 
 def _quote_rotation_source_for_index(index, providers=None):
@@ -15215,7 +15249,7 @@ def _serialize_dashboard_full_refresh(view):
         should_lock = request.args.get('full') == '1'
         if not should_lock:
             cached_snapshot = _read_dashboard_snapshot()
-            should_lock = not cached_snapshot or _quote_page_refresh_due()
+            should_lock = not cached_snapshot
         if not should_lock:
             return view(*args, **kwargs)
         if not DASHBOARD_FULL_REFRESH_LOCK.acquire(blocking=False):
@@ -15250,7 +15284,7 @@ def dashboard():
     cache_only = request.args.get('cache_only') == '1'
     if not full_refresh:
         cached_snapshot = _read_dashboard_snapshot()
-        full_refresh = not cached_snapshot or _quote_page_refresh_due()
+        full_refresh = not cached_snapshot
         if cached_snapshot and not full_refresh:
             cached_payload = dict(cached_snapshot['payload'])
             cached_payload = _apply_summary_rebalance_cache(cached_payload)
@@ -15325,117 +15359,9 @@ def dashboard():
             }
             return jsonify(cached_payload)
     if full_refresh:
-        # A primeira etapa força cotações recentes e indexadores, mas não espera
-        # sincronização de proventos nem histórico de preços para liberar os valores.
-        force_quotes = request.args.get('refresh_quotes') != '0'
-        quote_source = None
-        next_provider_index = None
-        quote_providers = []
-        if force_quotes:
-            quote_source, next_provider_index, quote_providers = _quote_source_for_page_reload()
-            force_quotes = bool(quote_source)
-        quote_attempts = []
-        quote_source_started_epoch = time.time() if force_quotes and quote_source and not cache_only else 0
-        portfolio_before_sync = (
-            carteira(use_cached_market_quotes=True).json if cache_only
-            else carteira(force_refresh_quotes=force_quotes, quote_source=quote_source).json
-        )
-        if force_quotes and quote_source and not cache_only:
-            quote_attempts.append({
-                'provider': quote_source,
-                'started_epoch': quote_source_started_epoch,
-            })
-            source_success = _page_quote_source_success_count(
-                portfolio_before_sync.get('itens', []),
-                quote_source,
-                quote_source_started_epoch,
-            )
-
-            # The page-triggered path gets the same single immediate advance as
-            # the quote worker: when a selected source returns zero fresh prices,
-            # try one next eligible source, sequentially, never in parallel.
-            if source_success == 0:
-                fallback_source, fallback_next_index, _ = _quote_source_for_page_reload(
-                    exclude_providers={quote_source}
-                )
-                if fallback_source:
-                    app.logger.warning(
-                        'Fonte %s não retornou preço novo com timestamp válido; avanço imediato e sequencial para %s.',
-                        quote_source, fallback_source,
-                    )
-                    quote_source = fallback_source
-                    next_provider_index = fallback_next_index
-                    fallback_started_epoch = time.time()
-                    quote_attempts.append({
-                        'provider': fallback_source,
-                        'started_epoch': fallback_started_epoch,
-                    })
-                    portfolio_before_sync = carteira(
-                        force_refresh_quotes=True,
-                        quote_source=fallback_source,
-                    ).json
-                    source_success = _page_quote_source_success_count(
-                        portfolio_before_sync.get('itens', []),
-                        fallback_source,
-                        fallback_started_epoch,
-                    )
-                    if source_success == 0:
-                        app.logger.warning(
-                            'Fonte %s também não retornou preço novo com timestamp válido; os preços anteriores foram preservados. Nenhum segundo avanço será feito neste carregamento.',
-                            fallback_source,
-                        )
-
-            previous_rotation = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
-            previous_payload = previous_rotation.get('payload') if isinstance(previous_rotation, dict) else {}
-            previous_payload = previous_payload if isinstance(previous_payload, dict) else {}
-            last_success_epoch = previous_payload.get('last_successful_refresh_epoch')
-            try:
-                last_success_epoch = float(last_success_epoch or 0)
-            except (TypeError, ValueError, OverflowError):
-                last_success_epoch = 0.0
-            if not last_success_epoch:
-                last_success_epoch = float(previous_rotation.get('updated_at') or 0)
-
-            fetched_now = datetime.now(TZ)
-            current_epoch = time.time()
-            provider_last_run_at = dict(previous_payload.get('provider_last_run_at') or {})
-            for attempted in quote_attempts:
-                provider_last_run_at[attempted['provider']] = attempted['started_epoch']
-            if source_success:
-                last_success_epoch = current_epoch
-
-            attempted_providers = [item['provider'] for item in quote_attempts]
-            _wallet_snapshot_store(
-                'portfolio-quote-round:v1',
-                {
-                    'schema_version': 4,
-                    'source_provider': quote_source,
-                    'next_provider_index': next_provider_index,
-                    'provider_last_run_at': provider_last_run_at,
-                    'last_run_at': fetched_now.isoformat(timespec='seconds'),
-                    'last_attempt_epoch': current_epoch,
-                    'last_successful_refresh_epoch': last_success_epoch,
-                    'last_successful_refresh_at': (
-                        datetime.fromtimestamp(last_success_epoch, TZ).isoformat(timespec='seconds')
-                        if last_success_epoch else None
-                    ),
-                    'source_success': source_success,
-                    'attempted_providers': attempted_providers,
-                    'immediate_advance_used': len(quote_attempts) > 1,
-                    'rotation_interval_seconds': QUOTE_PAGE_CACHE_TTL_SECONDS,
-                    'trigger': 'page-load-cache-expiry',
-                },
-                source='Rodízio sob demanda ao abrir a página'
-            )
-            app.logger.info(
-                'Consulta de cotações ao abrir o Resumo: fontes tentadas=%s, fonte final=%s, preços novos válidos=%s.',
-                ','.join(attempted_providers), quote_source, source_success,
-            )
-            if source_success == 0:
-                app.logger.warning(
-                    'Nenhuma das fontes tentadas (%s) entregou cotação nova válida; o último cache foi mantido.',
-                    ','.join(attempted_providers),
-                )
+        # Cotações são responsabilidade exclusiva do worker agendado.
+        # A abertura/F5 apenas lê o último preço persistido no SQLite.
+        portfolio_before_sync = carteira(use_cached_quotes=True).json
         if current_only:
             sync_status = _proventos_sync_cache().get('result') or {
                 'ok': True,
@@ -15447,7 +15373,7 @@ def dashboard():
                 quote_items=portfolio_before_sync.get('itens', []),
                 active_items=portfolio_before_sync.get('itens', [])
             )
-        portfolio = portfolio_before_sync if cache_only else carteira().json
+        portfolio = portfolio_before_sync
     else:
         portfolio = carteira(use_cached_quotes=True).json
         sync_status = _queue_proventos_sync(
@@ -20096,27 +20022,40 @@ def _quote_worker_process_active_wallet():
     intraday_providers = _quote_rotation_providers() if active_intraday_assets else []
     if not active_b3_assets and active_usd_assets:
         intraday_providers = ['yahoo'] if 'yahoo' in intraday_providers else []
-    closing_providers = _quote_close_fallback_providers()
 
     previous_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
     state_payload = previous_round.get('payload') if isinstance(previous_round, dict) else {}
     state_payload = state_payload if isinstance(state_payload, dict) else {}
     provider_last_run_at = dict(state_payload.get('provider_last_run_at') or {})
     now_epoch = time.time()
-    last_round_at = float(previous_round.get('updated_at') or 0)
+    scheduled_slot = None
 
     if active_intraday_assets and intraday_providers:
+        scheduled_slot = _quote_worker_scheduled_slot(
+            datetime.now(TZ), providers=intraday_providers
+        )
+        if scheduled_slot is None:
+            return False
+        if state_payload.get('scheduled_slot_key') == scheduled_slot['key']:
+            return False
+        # One source per slot. No same-round fallback or immediate source advance.
+        intraday_providers = (
+            [scheduled_slot['provider']] if scheduled_slot.get('provider') else []
+        )
+        if not intraday_providers:
+            return False
         interval_providers = intraday_providers
-    elif not b3_market_open and b3_assets and closing_providers:
-        interval_providers = closing_providers
     elif crypto_assets and _get_api_token('coingecko'):
         interval_providers = ['coingecko']
+        last_round_at = float(previous_round.get('updated_at') or 0)
+        if last_round_at and now_epoch - last_round_at < QUOTE_WORKER_SLOT_SECONDS:
+            return False
     else:
+        # Daily-close APIs are deliberately not part of the 10:00–18:00
+        # intraday schedule. The quote worker never fans out to a fourth source.
         return False
 
-    interval_seconds = _quote_rotation_interval_seconds(providers=interval_providers)
-    if last_round_at and now_epoch - last_round_at < interval_seconds:
-        return False
+    interval_seconds = QUOTE_WORKER_SLOT_SECONDS
 
     started_perf = time.perf_counter()
     started_at = datetime.now(TZ).isoformat(timespec='seconds')
@@ -20712,6 +20651,11 @@ def _quote_worker_process_active_wallet():
         round_payload['source_failures_sample'] = sorted(failed_tickers)[:12]
         round_payload['skipped_providers'] = skipped_providers
         round_payload['last_run_at'] = datetime.now(TZ).isoformat(timespec='seconds')
+        if scheduled_slot:
+            round_payload['scheduled_slot_key'] = scheduled_slot['key']
+            round_payload['scheduled_slot_index'] = scheduled_slot['index']
+            round_payload['scheduled_slot_started_at'] = scheduled_slot['started_at']
+            round_payload['scheduled_provider'] = scheduled_slot['provider']
 
         if failed_tickers:
             for ticker in sorted(failed_tickers):
