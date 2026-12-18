@@ -148,7 +148,8 @@ def test_dashboard_reload_uses_cache_before_showing_boot_overlay():
     assert "refreshDashboardInBackground(" not in refresh
     assert "render();" in refresh
     assert "finishInitialDashboardLoading();" in refresh
-    assert "QUOTE_PAGE_CACHE_TTL_SECONDS = 10 * 60" in MAIN
+    assert "scheduled_quote_slot" in MAIN
+    assert "quote-worker-schedule:v1" in MAIN
     assert '<body>' in HTML and '<body class="dashboard-wait-lock">' not in HTML
 
 

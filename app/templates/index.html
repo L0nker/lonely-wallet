@@ -5838,8 +5838,8 @@ function quoteUpdatedHint(apiName,fetchedAt){
  if(!fetchedAt)return `${provider}\nData e hora indisponíveis`;
  const parsed=new Date(String(fetchedAt));
  if(Number.isNaN(parsed.getTime()))return `${provider}\nData e hora indisponíveis`;
- const dateText=parsed.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
- const timeText=parsed.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ const dateText=parsed.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Sao_Paulo'});
+ const timeText=parsed.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'America/Sao_Paulo'});
  return `${provider}\n${dateText} às ${timeText}`;
 }
 
@@ -8028,10 +8028,9 @@ function renderAPIProviders(){
  const names=(apiQuoteRotation.source_order||[]).join(' → ');
  if(apiQuoteRotation.active_source_count){
   const interval=Number(apiQuoteRotation.interval_minutes||15);
-  const revisit=Number(apiQuoteRotation.source_revisit_minutes||interval);
-  const skipped=Object.entries(apiQuoteRotation.last_skipped||{}).map(([id,item])=>id+': '+(item.message||item.reason||'pulada')).join(' · ');
-  rotationSummary.textContent='Rodízio sequencial: uma fonte consulta todos os ativos elegíveis a cada '+interval+' min. '+apiQuoteRotation.active_source_count+' fonte(s) ativa(s); cada fonte é revisitada em aproximadamente '+revisit+' min. Ordem: '+(names||'—')+'.'+(apiQuoteRotation.last_source?' Última rodada: '+apiQuoteRotation.last_source+'.':'')+(skipped?' Fontes puladas na última rodada: '+skipped:'');
- }else{rotationSummary.textContent='Rodízio sequencial indisponível: configure ao menos uma fonte de cotação ativa.';}
+  const revisit=Number(apiQuoteRotation.source_revisit_minutes||45);
+  rotationSummary.textContent='Atualização automática em segundo plano: das 10h às 18h, a cada '+interval+' min. Sequência: '+(names||'—')+'. Cada API é revisitada a cada '+revisit+' min.'+(apiQuoteRotation.last_source?' Última fonte executada: '+apiQuoteRotation.last_source+'.':'');
+ }else{rotationSummary.textContent='Agendador automático de cotações indisponível.';}
  const pluggy=apiProviders.filter(p=>p.id==='pluggy'),credentialed=apiProviders.filter(p=>p.auth&&p.id!=='pluggy');
  const card=p=>`<article class="panel api-provider-card ${p.id==='pluggy'?'api-pluggy':''}" data-api-provider="${p.id}">
   <div class="api-provider-head"><div class="api-provider-heading"><h3 class="api-provider-name">${apiProviderIconMarkup(p.id)}<span>${escapeHTML(p.name)}${p.id==='pluggy'?'<span class="api-recommended-badge">(Recomendado)</span>':''}</span></h3><div class="api-provider-category">${escapeHTML(p.category||'')}</div></div><span class="api-status-pill ${p.configured&&p.enabled?'configured':p.configured?'warning':''}">${p.configured?(p.enabled?'Ativa · credenciais cadastradas':'Desativada · token preservado'):'Credenciais não configuradas'}</span></div>
