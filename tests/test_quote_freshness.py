@@ -182,17 +182,23 @@ def test_fallback_comparison_uses_the_newest_market_timestamp_not_a_fresh_respon
     ) is True
 
 
-def test_quote_rotation_interval_is_fixed_at_fifteen_minutes_with_five_sources(monkeypatch):
-    configured = {"hgbrasil": "hg-token", "bolsai": "bolsai-token", "dadosb3": "dadosb3-token"}
+def test_intraday_rotation_is_yahoo_first_and_excludes_daily_close_sources(monkeypatch):
+    configured = {
+        "hgbrasil": "hg-token",
+        "bolsai": "bolsai-token",
+        "dadosb3": "dadosb3-token",
+    }
     monkeypatch.setattr(wallet, "_brapi_token", lambda: "brapi-token")
     monkeypatch.setattr(wallet, "_get_api_token", lambda provider: configured.get(provider))
     monkeypatch.setattr(wallet, "LONELY_WALLET_QUOTE_ROUND_SECONDS", 900)
+
     providers = wallet._quote_rotation_providers()
-    assert providers == ["brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"]
+    assert providers == ["yahoo", "brapi", "hgbrasil"]
+    assert wallet._quote_close_fallback_providers() == ["bolsai", "dadosb3"]
     assert wallet._quote_rotation_interval_seconds(providers=providers) == 900
-    assert 900 * len(providers) == 75 * 60
-    assert [wallet._quote_rotation_source_for_index(i, providers) for i in range(6)] == [
-        "brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3", "brapi"
+    assert 900 * len(providers) == 45 * 60
+    assert [wallet._quote_rotation_source_for_index(i, providers) for i in range(4)] == [
+        "yahoo", "brapi", "hgbrasil", "yahoo"
     ]
 
 
@@ -247,16 +253,19 @@ def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkey
     assert result["quoteFetchedAt"] == "2026-12-16T14:06:00-03:00"
 
 
-def test_active_quote_worker_keeps_one_source_per_round_without_yahoo_batch():
+def test_active_quote_worker_uses_intraday_sources_and_one_immediate_advance():
     worker = MAIN[
         MAIN.index("def _quote_worker_process_active_wallet():"):
         MAIN.index("def _quote_worker_tick():")
     ]
-    assert "selected_provider = provider" in worker
-    assert "cotacao(ticker, force_refresh=True, quote_source=selected_provider)" in worker
+    assert "selected_provider, selected_index, selected_assets = select_intraday_provider(" in worker
+    assert "cotacao(ticker, force_refresh=True, quote_source=provider)" in worker
     assert "_quote_worker_download_yahoo_batch" not in worker
     assert "ThreadPoolExecutor" not in worker
-    assert "skipped_providers" in worker
+    assert "intraday_providers" in worker
+    assert "cycle_immediate_advance_used" in worker
+    assert "if source_success_count == 0" in worker
+    assert "nenhum segundo avanço imediato será feito neste ciclo" in worker
     assert "_quote_worker_brapi_monthly_margin()" in worker
     assert "next_provider_index" in worker
 
@@ -596,19 +605,39 @@ def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_fres
 
 
 
-def test_active_fallback_order_includes_bolsai_and_dadosb3_after_hg():
-    worker = MAIN[
+def test_daily_close_sources_are_only_per_asset_fallbacks_and_never_intraday_rotation():
+    rotation = MAIN[
+        MAIN.index("def _quote_rotation_providers():"):
+        MAIN.index("def _quote_close_fallback_providers():")
+    ]
+    daily = MAIN[
+        MAIN.index("def _quote_close_fallback_providers():"):
+        MAIN.index("QUOTE_SOURCE_MIN_INTERVAL_SECONDS =")
+    ]
+    fallback = MAIN[
         MAIN.index("def _quote_worker_refresh_one_fallback("):
         MAIN.index("def _record_quote_cycle_metrics(", MAIN.index("def _quote_worker_refresh_one_fallback("))
     ]
-    assert "for provider in ('brapi', 'hgbrasil', 'bolsai', 'dadosb3'):" in worker
-
+    worker = MAIN[
+        MAIN.index("def _quote_worker_process_active_wallet():"):
+        MAIN.index("def _quote_worker_tick():")
+    ]
+    assert "providers = ['yahoo']" in rotation
+    assert "providers.append('brapi')" in rotation
+    assert "providers.append('hgbrasil')" in rotation
+    assert "'bolsai'" not in rotation and "'dadosb3'" not in rotation
+    assert "for provider in ('bolsai', 'dadosb3'):" in daily
+    assert "per-asset fallback after B3 has closed" in fallback
+    assert "elif cycle_complete:" in worker
+    cycle_complete = worker[worker.index("elif cycle_complete:"):worker.index("else:", worker.index("elif cycle_complete:"))]
+    assert "close_fallback_targets" not in cycle_complete
+    assert "B3 permanece aberta; fallback diário Bolsai/Dados B3 bloqueado" in worker
 
 
 
 
 def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
-    configured = ["brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"]
+    configured = ["yahoo", "brapi", "hgbrasil"]
     saved = {"payload": {"next_provider_index": 2}}
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: configured)
     monkeypatch.setattr(wallet, "_wallet_snapshot_get",
@@ -617,13 +646,13 @@ def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
     selected, next_index, providers = wallet._quote_source_for_page_reload()
 
     assert providers == configured
-    assert selected == "yahoo"
-    assert next_index == 3
+    assert selected == "hgbrasil"
+    assert next_index == 0
 
     saved["payload"]["next_provider_index"] = 4
     selected, next_index, _ = wallet._quote_source_for_page_reload()
-    assert selected == "dadosb3"
-    assert next_index == 0
+    assert selected == "brapi"
+    assert next_index == 2
 
 
 def test_portfolio_passes_the_page_reload_provider_to_each_sequential_quote(monkeypatch):
@@ -641,12 +670,14 @@ def test_quote_worker_uses_one_sequential_source_per_round_without_yahoo_batch()
         MAIN.index("def _quote_worker_tick():")
     ]
 
-    assert "selected_provider = provider" in worker
-    assert "cotacao(ticker, force_refresh=True, quote_source=selected_provider)" in worker
+    assert "selected_provider, selected_index, selected_assets = select_intraday_provider(" in worker
+    assert "cotacao(ticker, force_refresh=True, quote_source=provider)" in worker
     assert "_quote_worker_download_yahoo_batch" not in worker
     assert "ThreadPoolExecutor" not in worker
     assert "next_provider_index" in worker
-    assert "_quote_worker_fetch_coingecko_batch(selected_assets)" in worker
+    assert "_quote_worker_fetch_coingecko_batch(crypto_assets)" in worker
+    assert "intraday_providers" in worker
+    assert "cycle_immediate_advance_used" in worker
 
 
 def test_daily_quote_api_cache_uses_its_configured_revisit_window():
