@@ -6941,21 +6941,6 @@ def _background_cache_refresh_tasks():
 def _run_background_cache_refresh_task(task):
     """Refresh exactly one persisted dataset; all outbound HTTP is globally serialized."""
     task_type, value = task
-    if task_type == 'portfolio-quote':
-        ticker = str(value or '').strip().upper()
-        if not ticker:
-            raise ValueError('Ticker vazio na fila de cotações da carteira.')
-        quote = cotacao(ticker, force_refresh=True)
-        price = _first_positive_price(
-            quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
-        )
-        return {
-            'task': 'portfolio-quote:' + ticker,
-            'records': 1 if price > 0 else 0,
-            'stale': bool(quote.get('quoteIsStale')),
-            'provider': str(quote.get('quoteProvider') or ''),
-        }
-
     if task_type == 'dashboard':
         # Rebuild from already persisted market quotes. External price lookups
         # are separate queue items and are never fanned out by this task.
