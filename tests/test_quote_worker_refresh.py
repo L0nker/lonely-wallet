@@ -52,19 +52,18 @@ def test_worker_runs_one_fixed_provider_sequentially_and_persists_slot_progress(
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
     monkeypatch.setattr(wallet, "b3_session_window", lambda now=None: {"is_session": True, "is_open": True})
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}, {"ticker": "BBB4"}])
-    def fake_quote(ticker, force_refresh=False, quote_source=None):
-        calls.append((ticker, force_refresh, quote_source))
+    def fake_brapi_fetch(ticker):
+        calls.append((ticker, "brapi"))
         candidates[ticker] = {"regularMarketPrice": 12.5, "quoteFetchedAt": "2026-12-18T10:15:02-03:00", "quoteFetchedProvider": "BRAPI"}
-        return candidates[ticker]
-    monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (10, "verified"))
-    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured-token")
-    monkeypatch.setattr(wallet, "cotacao", fake_quote)
+        return candidates[ticker], "ok"
+    monkeypatch.setattr(wallet, "_quote_worker_fetch_brapi_candidate", fake_brapi_fetch)
+    monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("BRAPI deve usar o fetcher dedicado")))
     monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda ticker, provider: candidates.get(ticker, {}))
     monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
     monkeypatch.setattr(wallet, "dashboard", lambda: {})
     now = datetime(2026, 12, 18, 10, 15, tzinfo=TZ)
     assert wallet._quote_worker_process_active_wallet(now) is True
-    assert calls == [("AAA3", True, "brapi"), ("BBB4", True, "brapi")]
+    assert calls == [("AAA3", "brapi"), ("BBB4", "brapi")]
     assert state["completed_slot_id"] == "2026-12-18:01"
     assert state["provider"] == "brapi" and state["status"] == "completed"
     assert state["updated"] == 2
@@ -92,14 +91,13 @@ def test_worker_skips_brapi_when_safe_monthly_quota_is_unavailable(monkeypatch):
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {"payload": dict(state)} if state else None)
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}])
-    monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (0, "usage_unverified"))
-    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured-token")
-    monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: calls.append(args) or {})
+    monkeypatch.setattr(wallet, "_quote_worker_fetch_brapi_candidate", lambda ticker: (calls.append(ticker) or (None, "no_quota")))
+    monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("BRAPI sem cota não deve consultar")))
     monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda *args: {})
     monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
     monkeypatch.setattr(wallet, "dashboard", lambda: {})
     assert wallet._quote_worker_process_active_wallet(datetime(2026, 12, 18, 10, 15, tzinfo=TZ)) is True
-    assert calls == []
+    assert calls == ["AAA3"]
     assert state["skipped"] == 1
     assert state["status"] == "completed"
 
