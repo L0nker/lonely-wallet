@@ -5058,7 +5058,7 @@ async function refresh(){
   try{
    const dashboardAttempts=4;let dashboardError=null;
    for(let attempt=0;attempt<dashboardAttempts;attempt++){
-    try{state=await api('/api/dashboard',{timeoutMs:90000,cache:'no-store'});dashboardError=null;break;}
+    try{state=await api('/api/dashboard',{timeoutMs:1100000,cache:'no-store'});dashboardError=null;break;}
     catch(error){dashboardError=error;if(attempt<dashboardAttempts-1){await new Promise(resolve=>setTimeout(resolve,650*Math.pow(2,attempt)));}}
    }
    if(dashboardError)throw dashboardError;
