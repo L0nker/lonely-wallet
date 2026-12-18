@@ -5,15 +5,15 @@ from app.quote_schedule import QUOTE_PROVIDER_SEQUENCE, scheduled_quote_slot
 TZ = ZoneInfo("America/Sao_Paulo")
 
 
-def test_quote_slots_follow_the_fixed_yahoo_brapi_hg_sequence():
-    expected = [("10:00", "yahoo"), ("10:15", "brapi"), ("10:30", "hgbrasil"),
-                ("10:45", "yahoo"), ("11:00", "brapi"), ("11:15", "hgbrasil"),
+def test_quote_slots_follow_the_fixed_yahoo_brapi_sequence():
+    expected = [("10:00", "yahoo"), ("10:15", "brapi"), ("10:30", "yahoo"),
+                ("10:45", "brapi"), ("11:00", "yahoo"), ("11:15", "brapi"),
                 ("17:45", "brapi")]
     for clock, provider in expected:
         hour, minute = (int(part) for part in clock.split(":"))
         slot = scheduled_quote_slot(datetime(2026, 12, 18, hour, minute, tzinfo=TZ))
         assert slot and slot["provider"] == provider
-    assert QUOTE_PROVIDER_SEQUENCE == ("yahoo", "brapi", "hgbrasil")
+    assert QUOTE_PROVIDER_SEQUENCE == ("yahoo", "brapi")
 
 
 def test_quote_scheduler_is_inactive_outside_window_and_on_weekends():
