@@ -112,13 +112,12 @@ def test_benchmark_series_are_refreshed_and_persisted_individually():
     assert "_build_benchmarks_snapshot()" not in route
 
 
-def test_background_cache_queue_covers_individual_tickers_and_external_datasets():
+def test_background_cache_queue_excludes_portfolio_quote_refreshes():
     tasks = function_source("_background_cache_refresh_tasks")
     runner = function_source("_run_background_cache_refresh_task")
-    assert "carteira(use_cached_quotes=True)" in tasks
-    assert "('portfolio-quote'," in tasks
-    assert "position % 5 == 0" in tasks
-    assert "('dashboard', None)" in tasks
+    assert "('portfolio-quote'," not in tasks
+    assert "('dashboard', None)" not in tasks
+    assert "QUOTE_PAGE_CACHE_TTL_SECONDS" in MAIN
     for kind in ("indices", "moedas", "commodities"):
         assert "('market-overview', '" + kind + "')" in tasks
     assert "('asset-rankings', 'acao')" in tasks
