@@ -5001,6 +5001,7 @@ def _clear_runtime_state_for_deleted_account(user_id=None, all_users=False):
                     if isinstance(value, dict):
                         value.clear()
                 state.clear()
+
     scoped_states = globals().get('_SCOPED_WALLET_STATE', {})
     scoped_lock = globals().get('_SCOPED_WALLET_STATE_LOCK')
     if isinstance(scoped_states, dict):
@@ -9999,7 +10000,8 @@ def valid_operation(data):
             execution=now; status='executada'
         elif requested.date()==now.date() and now.weekday()<5 and now.date() not in b3_holidays(now.year) and MARKET_OPEN<=requested.time()<MARKET_CLOSE and requested<=now_minute:
             execution=requested; status='executada'
-        else:            execution=next_b3_session(requested)
+        else:
+            execution=next_b3_session(requested)
             status='executada' if execution<=now_minute else 'agendada'
         effective_day = execution.date().isoformat()
         if lado == 'venda' and sale_breaks_future_position(ticker, effective_day, -qtd):
@@ -14999,6 +15001,7 @@ def dashboard():
     for event in detailed:
         if _is_income_event(event.get('tipo_evento')):
             type_totals[event['ticker']] = type_totals.get(event['ticker'], 0.0) + float(event.get('valor_total') or 0)
+
     base_date = snapshot_date_for()
     imported_rows = [dict(row) for row in db().execute(
         'SELECT ticker,tipo,quantidade,preco_medio,preco_base,data_base,nome,origem FROM saldos_importados WHERE data_base=? ORDER BY tipo,nome,ticker',
