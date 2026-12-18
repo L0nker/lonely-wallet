@@ -8433,22 +8433,55 @@ def _quote_page_refresh_due(now=None):
     return not last_success or current - last_success >= QUOTE_PAGE_CACHE_TTL_SECONDS
 
 
-def _quote_source_for_page_reload():
-    """Select the next non-cooled-down source for an expired page cache."""
+def _quote_source_for_page_reload(now=None):
+    """Select a market-eligible source whose persisted minimum revisit window elapsed."""
     providers = _quote_rotation_providers()
+    try:
+        assets = _quote_worker_portfolio_assets()
+    except Exception:
+        assets = []
+    asset_markets = {
+        _quote_worker_asset_market(asset)
+        for asset in assets
+        if isinstance(asset, dict)
+    }
+    # Yahoo covers B3 and US tickers. BRAPI/HG Brasil are B3-only; when
+    # the portfolio contains any USD asset, keep the whole page-triggered
+    # round on Yahoo rather than sending foreign tickers to B3-only sources.
+    if 'usd' in asset_markets:
+        providers = ['yahoo'] if 'yahoo' in providers else []
+
     rotation = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
     payload = rotation.get('payload') if isinstance(rotation, dict) else {}
     payload = payload if isinstance(payload, dict) else {}
+    provider_last_run_at = (
+        payload.get('provider_last_run_at')
+        if isinstance(payload.get('provider_last_run_at'), dict) else {}
+    )
+    current = float(now if now is not None else time.time())
     try:
         provider_index = max(0, int(payload.get('next_provider_index') or 0))
     except (TypeError, ValueError, OverflowError):
         provider_index = 0
+    if not providers:
+        return None, 0, []
+
     for offset in range(len(providers)):
         index = (provider_index + offset) % len(providers)
         selected = providers[index]
-        if _provider_cooldown_remaining(selected) <= 0:
+        try:
+            last_source_epoch = float(provider_last_run_at.get(selected) or 0)
+        except (TypeError, ValueError, OverflowError):
+            last_source_epoch = 0.0
+        minimum_wait = _quote_rotation_source_min_interval_seconds(selected)
+        minimum_remaining = (
+            max(0, minimum_wait - int(current - last_source_epoch))
+            if last_source_epoch else 0
+        )
+        cooldown_remaining = _provider_cooldown_remaining(selected, now=current)
+        if cooldown_remaining <= 0 and minimum_remaining <= 0:
             return selected, (index + 1) % len(providers), providers
-    return None, provider_index % max(1, len(providers)), providers
+    return None, provider_index % len(providers), providers
 
 
 def _quote_rotation_provider_for_ticker(ticker=None, provider_index=None):
@@ -15257,12 +15290,15 @@ def dashboard():
             if source_success:
                 last_success_epoch = time.time()
             attempted_at = fetched_now.isoformat(timespec='seconds')
+            provider_last_run_at = dict(previous_payload.get('provider_last_run_at') or {})
+            provider_last_run_at[quote_source] = time.time()
             _wallet_snapshot_store(
                 'portfolio-quote-round:v1',
                 {
                     'schema_version': 3,
                     'source_provider': quote_source,
                     'next_provider_index': next_provider_index,
+                    'provider_last_run_at': provider_last_run_at,
                     'last_run_at': attempted_at,
                     'last_attempt_epoch': time.time(),
                     'last_successful_refresh_epoch': last_success_epoch,
@@ -20690,7 +20726,8 @@ for _wallet_context in _all_wallet_contexts():
 
 # Start local polling only after all routes, helpers and startup recovery are registered.
 _start_pluggy_local_scheduler()
-_start_quote_worker()
+# O worker periódico de cotações fica desativado: a carteira atualiza
+# cotações somente quando a página é aberta após o vencimento do cache.
 
 
 if __name__ == '__main__': app.run(host='0.0.0.0',port=8080)
