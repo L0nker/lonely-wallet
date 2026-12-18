@@ -349,14 +349,11 @@ def test_portfolio_quotes_refresh_as_one_quota_aware_sequential_round():
     assert "DASHBOARD_FULL_REFRESH_LOCK.locked()" in runner
 
 
-def test_quote_scheduler_is_not_started_automatically_anymore():
-    starter = function_source("_start_pluggy_local_scheduler")
-    assert "PLUGGY_SCHEDULER_THREAD.start()" in starter
-    assert "PORTFOLIO_QUOTE_SCHEDULER_THREAD.start()" not in starter
-    assert "portfolio-quote-refresh" not in starter
+def test_quote_worker_starts_automatically_and_dashboard_uses_sqlite_quotes():
+    assert "\\n_start_quote_worker()\\n" in MAIN
     dashboard = function_source("dashboard")
-    assert "_quote_source_for_page_reload()" in dashboard
-    assert "carteira(force_refresh_quotes=force_quotes, quote_source=quote_source)" in dashboard
+    assert "_quote_source_for_page_reload()" not in dashboard
+    assert "carteira(use_cached_quotes=True).json" in dashboard
 
 
 def test_portfolio_quote_round_does_not_run_quote_requests_in_parallel():
