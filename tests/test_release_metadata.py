@@ -22,7 +22,7 @@ def test_release_metadata_uses_version_file_as_single_source_of_truth():
     assert f'ARG APP_VERSION={VERSION}' in DOCKERFILE
     assert 'org.opencontainers.image.version="${APP_VERSION}"' in DOCKERFILE
     assert "**Cliente Android:** v7.0.42" in ANDROID_README
-    assert "**Servidor compatível:** v7.0.43" in ANDROID_README
+    assert "**Servidor compatível:** v7.0.44" in ANDROID_README
     assert STATUS["application_version"] == VERSION
 
 
