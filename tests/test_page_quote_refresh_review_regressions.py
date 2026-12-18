@@ -29,5 +29,6 @@ def test_dashboard_lock_is_not_based_on_quote_cache_expiration():
 def test_quote_tooltip_formats_the_exact_fetch_time_in_sao_paulo():
     assert "function quoteUpdatedHint(apiName,fetchedAt)" in HTML
     assert "timeZone:'America/Sao_Paulo'" in HTML
+    assert "second:'2-digit'" in HTML
     assert "i.cotacao_api_consultada||i.cotacao_origem" in HTML
     assert "i.cotacao_ultima_consulta" in HTML
