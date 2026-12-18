@@ -25,9 +25,13 @@ def test_startup_loader_uses_project_brand_and_loading_indicator():
 def test_startup_loader_is_dismissed_only_after_dashboard_render():
     assert "function finishInitialDashboardLoading()" in HTML
     assert "if(!loader||loader.classList.contains('done')||!dashboardPayloadReady(state))return;" in HTML
-    assert "render();\n    applyPositionColumnPrefs();\n    hideDashboardDataWait();\n    finishInitialDashboardLoading();" in HTML
-    assert "render();\n   applyPositionColumnPrefs();\n   if(complete.performance_history_pending" in HTML
-    assert "hideDashboardDataWait();\n   finishInitialDashboardLoading();" in HTML
+    assert "render();\n   applyPositionColumnPrefs();\n   hideDashboardDataWait();\n   finishInitialDashboardLoading();" in HTML
+    refresh_start = HTML.index("async function refresh(){")
+    refresh_end = HTML.index("function categoryKeyFromName", refresh_start)
+    refresh = HTML[refresh_start:refresh_end]
+    assert refresh.index("render();") < refresh.index("hideDashboardDataWait();")
+    assert "hideDashboardDataWait();\n   finishInitialDashboardLoading();" in refresh
+    assert "refreshDashboardInBackground(" not in HTML
 
 
 def test_refresh_finally_does_not_hide_loader_before_dashboard_ready():

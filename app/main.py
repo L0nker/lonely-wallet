@@ -6923,31 +6923,10 @@ PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR = 0
 
 def _background_cache_refresh_tasks():
     """Queue one variable external dataset per cycle, in a stable and fair order."""
-    # This read is deliberately SQLite/memory-only. It identifies the current
-    # positions without starting network lookups.
-    portfolio_response = carteira(use_cached_quotes=True)
-    portfolio_payload = portfolio_response.get_json(silent=True) if hasattr(portfolio_response, 'get_json') else {}
-    portfolio_items = (portfolio_payload or {}).get('itens') or []
-    fixed_types = {'renda_fixa', 'tesouro', 'tesouro_direto', 'fundos', 'fundos_de_investimento'}
-    portfolio_quote_tasks = [
-        ('portfolio-quote', str(item.get('ticker') or '').strip().upper())
-        for item in portfolio_items
-        if str(item.get('ticker') or '').strip()
-        and str(item.get('tipo') or '').strip().lower() not in fixed_types
-    ]
-
-    # Rebuild the dashboard after at most five individual ticker updates.
-    # This keeps the visible cache reasonably fresh without rebuilding it after
-    # every quote or waiting for a large portfolio to finish.
+    # Portfolio quotes are deliberately excluded from background jobs.
+    # They are refreshed synchronously only when a page load finds the
+    # persistent ten-minute quote cache expired.
     tasks = []
-    for position, task in enumerate(portfolio_quote_tasks, start=1):
-        tasks.append(task)
-        if position % 5 == 0:
-            tasks.append(('dashboard', None))
-    if portfolio_quote_tasks and len(portfolio_quote_tasks) % 5:
-        tasks.append(('dashboard', None))
-    if not portfolio_quote_tasks:
-        tasks.append(('dashboard', None))
 
     tasks.extend([
         ('market-overview', 'indices'),
@@ -8416,19 +8395,93 @@ def _quote_rotation_status_for_api():
     }
 
 
-def _quote_source_for_page_reload():
-    """Select one source per manual page reload and advance the persisted cursor."""
+QUOTE_PAGE_CACHE_TTL_SECONDS = 10 * 60
+
+
+def _quote_page_refresh_due(now=None):
+    """Refresh quotes only when the last successful page-triggered fetch is 10m old."""
+    current = float(now if now is not None else time.time())
     providers = _quote_rotation_providers()
+    if providers and not any(
+        _provider_cooldown_remaining(provider, now=current) <= 0
+        for provider in providers
+    ):
+        return False
+
     rotation = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
     payload = rotation.get('payload') if isinstance(rotation, dict) else {}
     payload = payload if isinstance(payload, dict) else {}
+    if 'last_successful_refresh_epoch' in payload:
+        try:
+            last_success = float(payload.get('last_successful_refresh_epoch') or 0)
+        except (TypeError, ValueError, OverflowError):
+            last_success = 0.0
+    else:
+        # One-time compatibility with snapshots written by the previous worker.
+        stamp = payload.get('last_successful_refresh_at') or payload.get('last_run_at')
+        last_success = 0.0
+        if stamp:
+            try:
+                parsed = datetime.fromisoformat(str(stamp).strip().replace('Z', '+00:00'))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=TZ)
+                last_success = parsed.timestamp()
+            except (TypeError, ValueError, OverflowError):
+                last_success = 0.0
+        if not last_success:
+            last_success = float(rotation.get('updated_at') or 0)
+    return not last_success or current - last_success >= QUOTE_PAGE_CACHE_TTL_SECONDS
+
+
+def _quote_source_for_page_reload(now=None):
+    """Select a market-eligible source whose persisted minimum revisit window elapsed."""
+    providers = _quote_rotation_providers()
+    try:
+        assets = _quote_worker_portfolio_assets()
+    except Exception:
+        assets = []
+    asset_markets = {
+        _quote_worker_asset_market(asset)
+        for asset in assets
+        if isinstance(asset, dict)
+    }
+    # Yahoo covers B3 and US tickers. BRAPI/HG Brasil are B3-only; when
+    # the portfolio contains any USD asset, keep the whole page-triggered
+    # round on Yahoo rather than sending foreign tickers to B3-only sources.
+    if 'usd' in asset_markets:
+        providers = ['yahoo'] if 'yahoo' in providers else []
+
+    rotation = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+    payload = rotation.get('payload') if isinstance(rotation, dict) else {}
+    payload = payload if isinstance(payload, dict) else {}
+    provider_last_run_at = (
+        payload.get('provider_last_run_at')
+        if isinstance(payload.get('provider_last_run_at'), dict) else {}
+    )
+    current = float(now if now is not None else time.time())
     try:
         provider_index = max(0, int(payload.get('next_provider_index') or 0))
     except (TypeError, ValueError, OverflowError):
         provider_index = 0
-    selected = _quote_rotation_source_for_index(provider_index, providers)
-    next_index = (provider_index + 1) % max(1, len(providers))
-    return selected, next_index, providers
+    if not providers:
+        return None, 0, []
+
+    for offset in range(len(providers)):
+        index = (provider_index + offset) % len(providers)
+        selected = providers[index]
+        try:
+            last_source_epoch = float(provider_last_run_at.get(selected) or 0)
+        except (TypeError, ValueError, OverflowError):
+            last_source_epoch = 0.0
+        minimum_wait = _quote_rotation_source_min_interval_seconds(selected)
+        minimum_remaining = (
+            max(0, minimum_wait - int(current - last_source_epoch))
+            if last_source_epoch else 0
+        )
+        cooldown_remaining = _provider_cooldown_remaining(selected, now=current)
+        if cooldown_remaining <= 0 and minimum_remaining <= 0:
+            return selected, (index + 1) % len(providers), providers
+    return None, provider_index % len(providers), providers
 
 
 def _quote_rotation_provider_for_ticker(ticker=None, provider_index=None):
@@ -15074,9 +15127,13 @@ def runtime_status():
 
 
 def _serialize_dashboard_full_refresh(view):
-    """Prevent the browser and the server scheduler from rebuilding the same dashboard concurrently."""
+    """Serialize page-triggered quote refreshes so parallel tabs cannot duplicate API calls."""
     def wrapped(*args, **kwargs):
-        if request.args.get('full') != '1':
+        should_lock = request.args.get('full') == '1'
+        if not should_lock:
+            cached_snapshot = _read_dashboard_snapshot()
+            should_lock = not cached_snapshot or _quote_page_refresh_due()
+        if not should_lock:
             return view(*args, **kwargs)
         if not DASHBOARD_FULL_REFRESH_LOCK.acquire(blocking=False):
             cached_snapshot = _read_dashboard_snapshot()
@@ -15110,7 +15167,8 @@ def dashboard():
     cache_only = request.args.get('cache_only') == '1'
     if not full_refresh:
         cached_snapshot = _read_dashboard_snapshot()
-        if cached_snapshot:
+        full_refresh = not cached_snapshot or _quote_page_refresh_due()
+        if cached_snapshot and not full_refresh:
             cached_payload = dict(cached_snapshot['payload'])
             cached_payload = _apply_summary_rebalance_cache(cached_payload)
             # Lucro total usa todos os recebimentos confirmados da vida da carteira,
@@ -15192,22 +15250,71 @@ def dashboard():
         quote_providers = []
         if force_quotes:
             quote_source, next_provider_index, quote_providers = _quote_source_for_page_reload()
+            force_quotes = bool(quote_source)
         portfolio_before_sync = (
             carteira(use_cached_market_quotes=True).json if cache_only
             else carteira(force_refresh_quotes=force_quotes, quote_source=quote_source).json
         )
         if force_quotes and quote_source:
+            previous_rotation = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
+            previous_payload = previous_rotation.get('payload') if isinstance(previous_rotation, dict) else {}
+            previous_payload = previous_payload if isinstance(previous_payload, dict) else {}
+            last_success_epoch = previous_payload.get('last_successful_refresh_epoch')
+            try:
+                last_success_epoch = float(last_success_epoch or 0)
+            except (TypeError, ValueError, OverflowError):
+                last_success_epoch = 0.0
+            if not last_success_epoch:
+                last_success_epoch = float(previous_rotation.get('updated_at') or 0)
+
+            fetched_now = datetime.now(TZ)
+            source_success = 0
+            for quote_item in portfolio_before_sync.get('itens', []):
+                ticker = str(quote_item.get('ticker') or '').strip().upper()
+                if not ticker:
+                    continue
+                candidate = _load_market_quote_candidate(ticker, quote_source)
+                if not candidate:
+                    continue
+                try:
+                    fetched_at = datetime.fromisoformat(
+                        str(candidate.get('quoteFetchedAt') or '').strip().replace('Z', '+00:00')
+                    )
+                    if fetched_at.tzinfo is None:
+                        fetched_at = fetched_at.replace(tzinfo=TZ)
+                    fetched_age = (fetched_now - fetched_at.astimezone(TZ)).total_seconds()
+                    if -60 <= fetched_age <= QUOTE_PAGE_CACHE_TTL_SECONDS:
+                        source_success += 1
+                except (TypeError, ValueError, OverflowError):
+                    continue
+            if source_success:
+                last_success_epoch = time.time()
+            attempted_at = fetched_now.isoformat(timespec='seconds')
+            provider_last_run_at = dict(previous_payload.get('provider_last_run_at') or {})
+            provider_last_run_at[quote_source] = time.time()
             _wallet_snapshot_store(
                 'portfolio-quote-round:v1',
                 {
-                    'schema_version': 2,
+                    'schema_version': 3,
                     'source_provider': quote_source,
                     'next_provider_index': next_provider_index,
-                    'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
-                    'rotation_interval_seconds': _quote_rotation_interval_seconds(providers=quote_providers),
-                    'trigger': 'page-reload',
+                    'provider_last_run_at': provider_last_run_at,
+                    'last_run_at': attempted_at,
+                    'last_attempt_epoch': time.time(),
+                    'last_successful_refresh_epoch': last_success_epoch,
+                    'last_successful_refresh_at': (
+                        datetime.fromtimestamp(last_success_epoch, TZ).isoformat(timespec='seconds')
+                        if last_success_epoch else None
+                    ),
+                    'source_success': source_success,
+                    'rotation_interval_seconds': QUOTE_PAGE_CACHE_TTL_SECONDS,
+                    'trigger': 'page-load-cache-expiry',
                 },
-                source='Rodizio de APIs por recarregamento da pagina'
+                source='Rodízio sob demanda ao abrir a página'
+            )
+            app.logger.info(
+                'Consulta de cotações acionada pela abertura da página: fonte=%s, preços válidos da fonte=%s, cache=%ss.',
+                quote_source, source_success, QUOTE_PAGE_CACHE_TTL_SECONDS
             )
         if current_only:
             sync_status = _proventos_sync_cache().get('result') or {
@@ -20619,7 +20726,8 @@ for _wallet_context in _all_wallet_contexts():
 
 # Start local polling only after all routes, helpers and startup recovery are registered.
 _start_pluggy_local_scheduler()
-_start_quote_worker()
+# O worker periódico de cotações fica desativado: a carteira atualiza
+# cotações somente quando a página é aberta após o vencimento do cache.
 
 
 if __name__ == '__main__': app.run(host='0.0.0.0',port=8080)

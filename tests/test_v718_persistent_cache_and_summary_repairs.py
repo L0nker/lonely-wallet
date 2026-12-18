@@ -145,7 +145,10 @@ def test_dashboard_reload_uses_cache_before_showing_boot_overlay():
     assert 'setDashboardDataWait(' not in boot
     assert 'dashboardCacheWaitTimer=setTimeout' in refresh
     assert '},700)' in refresh
-    assert 'const hasCompleteCache=Boolean(state&&state.cache_info&&state.cache_info.cached' in refresh
+    assert "refreshDashboardInBackground(" not in refresh
+    assert "render();" in refresh
+    assert "finishInitialDashboardLoading();" in refresh
+    assert "QUOTE_PAGE_CACHE_TTL_SECONDS = 10 * 60" in MAIN
     assert '<body>' in HTML and '<body class="dashboard-wait-lock">' not in HTML
 
 

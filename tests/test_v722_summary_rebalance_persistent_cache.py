@@ -251,10 +251,10 @@ def test_dashboard_distribution_targets_are_hydrated_before_summary_render_and_c
     refresh = HTML[refresh_start:refresh_end]
     assert refresh.index('hydrateDashboardDistributionTargets(state)') < refresh.index('render();')
 
-    background_start = HTML.index('async function refreshDashboardInBackground(showWait=true){')
-    background_end = HTML.index('\nfunction showChartEmptyState', background_start)
-    background = HTML[background_start:background_end]
-    assert background.index('hydrateDashboardDistributionTargets(state)') < background.index('render();')
+    navigation_start = HTML.index("function showPage(name,historyMode='push',requestedMarketTab=null){")
+    navigation_end = HTML.index("document.getElementById('nav').addEventListener('click'", navigation_start)
+    navigation = HTML[navigation_start:navigation_end]
+    assert "if(name==='resumo'&&previousPage&&previousPage!==targetPage)refresh();" in navigation
 
     load_start = HTML.index('async function loadDistribution(){')
     load_end = HTML.index('\nfunction distributionSum()', load_start)

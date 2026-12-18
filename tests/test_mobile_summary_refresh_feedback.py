@@ -30,32 +30,35 @@ def test_summary_refreshes_only_when_the_page_is_loaded_or_reloaded():
     assert "setInterval(" not in initializer
 
 
-def test_page_reload_triggers_one_full_refresh_using_the_cached_snapshot_first():
-    refresh = block_after(
-        HTML,
-        "async function refresh(){",
-        "function categoryKeyFromName",
-    )
-    background = block_after(
-        HTML,
-        "async function refreshDashboardInBackground(showWait=true){",
-        "function showChartEmptyState",
-    )
-    assert "api('/api/dashboard'" in refresh
-    assert "refreshDashboardInBackground(false)" in refresh
-    assert "refreshDashboardInBackground(true)" in refresh
-    assert "api('/api/dashboard?full=1&refresh_quotes=0'" in background
-
-
-def test_summary_still_loads_cached_snapshot_then_runs_full_refresh_in_background():
+def test_page_reload_uses_the_ten_minute_server_cache_without_background_quote_refresh():
     refresh = block_after(
         HTML,
         "async function refresh(){",
         "function categoryKeyFromName",
     )
     assert "api('/api/dashboard'" in refresh
-    assert "refreshDashboardInBackground(false)" in refresh
-    assert "refreshDashboardInBackground(true)" in refresh
+    assert "refreshDashboardInBackground(" not in refresh
+    assert "render();" in refresh
+    assert "finishInitialDashboardLoading();" in refresh
+
+
+def test_dashboard_refresh_is_synchronous_and_only_triggered_by_page_load():
+    refresh = block_after(
+        HTML,
+        "async function refresh(){",
+        "function categoryKeyFromName",
+    )
+    assert "refreshDashboardInBackground(" not in refresh
+    assert "await api('/api/dashboard'" in refresh
+
+
+def test_returning_to_summary_page_checks_the_persistent_quote_cache():
+    navigation = block_after(
+        HTML,
+        "function showPage(name,historyMode='push',requestedMarketTab=null){",
+        "document.getElementById('nav').addEventListener('click'",
+    )
+    assert "if(name==='resumo'&&previousPage&&previousPage!==targetPage)refresh();" in navigation
 
 
 def test_dados_b3_tooltip_uses_short_provider_name_even_for_legacy_cached_quotes():

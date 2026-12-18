@@ -4561,7 +4561,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
   <strong id="dashboardDataWaitTitle">Carregando os dados da carteira…</strong>
   <span id="dashboardDataWaitMessage">Estamos carregando posições, lançamentos e indicadores. A página será exibida quando os dados estiverem prontos.</span>
-  <button id="dashboardDataWaitRetry" type="button" onclick="refreshDashboardInBackground()" style="display:none">Tentar novamente</button>
+  <button id="dashboardDataWaitRetry" type="button" onclick="refresh()" style="display:none">Tentar novamente</button>
  </div>
 </div>
 <main>
@@ -4990,7 +4990,7 @@ function scheduleDashboardFullRetry(showWait=true){
  const delay=dashboardRetryDelay(dashboardFullRetryAttempt);
  dashboardFullRetryTimer=setTimeout(()=>{
   dashboardFullRetryTimer=null;
-  refreshDashboardInBackground(showWait);
+  refresh();
  },delay);
 }
 function startPerformanceHistoryPolling(signature){
@@ -5026,52 +5026,6 @@ function startPerformanceHistoryPolling(signature){
  };
  poll();
 }
-async function refreshDashboardInBackground(showWait=true){
- if(dashboardFullRefreshInFlight){dashboardFullRefreshQueued=true;return;}
- dashboardFullRefreshInFlight=true;
- if(showWait)setDashboardDataWait('Estamos preparando cotações, indexadores, proventos e histórico. Os valores serão exibidos após a atualização completa.',true);
- else{
-  const updated=document.getElementById('updated');
-  if(updated)updated.textContent='Atualizando em segundo plano';
- }
- const revisionAtStart=dashboardDataRevision;
- try{
-  // Em instalação nova gera o primeiro snapshot completo. Nas próximas visitas,
-  // os dados confirmados do cache são exibidos imediatamente enquanto ele é renovado.
-  const complete=await api('/api/dashboard?full=1&refresh_quotes=0',{timeoutMs:600000});
-  if(!dashboardPayloadReady(complete))throw new Error('O servidor concluiu a consulta sem retornar os campos necessários da carteira.');
-  if(revisionAtStart===dashboardDataRevision){
-   state=complete;
-   hydrateDashboardDistributionTargets(state);
-   render();
-   applyPositionColumnPrefs();
-   if(complete.performance_history_pending&&complete.performance_history_signature){
-    startPerformanceHistoryPolling(complete.performance_history_signature);
-   }
-   const updated=document.getElementById('updated');
-   if(updated)updated.textContent='';
-   hideDashboardDataWait();
-   finishInitialDashboardLoading();
-  }else{
-   dashboardFullRefreshQueued=true;
-  }
- }catch(error){
-  console.warn('A atualização completa da carteira não terminou; uma nova tentativa será realizada automaticamente:',error);
-  if(dashboardPayloadReady(state)){
-   const updated=document.getElementById('updated');
-   if(updated)updated.textContent='';
-   scheduleDashboardFullRetry(false);
-  }else{
-   scheduleDashboardFullRetry(showWait);
-  }
- }finally{
-  dashboardFullRefreshInFlight=false;
-  if(dashboardFullRefreshQueued){
-   dashboardFullRefreshQueued=false;
-   if(!dashboardFullRetryTimer)setTimeout(()=>refreshDashboardInBackground(true),900);
-  }
- }
-}
 function showChartEmptyState(id,message){const canvas=document.getElementById(id);if(!canvas)return;if(charts[id]){try{charts[id].destroy()}catch(e){}delete charts[id];}canvas.style.display='none';const host=canvas.parentElement;if(!host)return;let empty=host.querySelector('.chart-empty-state');if(!empty){empty=document.createElement('div');empty.className='chart-empty-state';host.appendChild(empty);}empty.textContent=message||'Nenhum dado disponível para exibir.';}
 function clearChartEmptyState(id){const canvas=document.getElementById(id);if(!canvas)return;canvas.style.display='';const empty=canvas.parentElement?.querySelector('.chart-empty-state');if(empty)empty.remove();}
 function dashboardPayloadReady(payload){return Boolean(payload&&Array.isArray(payload.itens)&&Array.isArray(payload.operacoes)&&payload.resumo&&typeof payload.resumo==='object'&&payload.alocacao&&typeof payload.alocacao==='object');}
@@ -5091,8 +5045,7 @@ function chart(id,type,data,options={}){if(!document.getElementById(id))return;c
 function stat(label,value,sub='',color=''){return `<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div><div class="mini">${sub}</div></div>`}
 function rowEmpty(cols,msg='Nenhum registro encontrado.'){return `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`}
 async function refresh(){
- const alreadyHasDashboard=dashboardPayloadReady(state);
- if(!alreadyHasDashboard){
+ if(!dashboardPayloadReady(state)){
   if(dashboardCacheWaitTimer)clearTimeout(dashboardCacheWaitTimer);
   dashboardCacheWaitTimer=setTimeout(()=>{
    dashboardCacheWaitTimer=null;
@@ -5105,7 +5058,7 @@ async function refresh(){
   try{
    const dashboardAttempts=4;let dashboardError=null;
    for(let attempt=0;attempt<dashboardAttempts;attempt++){
-    try{state=await api('/api/dashboard',{timeoutMs:90000,cache:'no-store'});dashboardError=null;break;}
+    try{state=await api('/api/dashboard',{timeoutMs:1100000,cache:'no-store'});dashboardError=null;break;}
     catch(error){dashboardError=error;if(attempt<dashboardAttempts-1){await new Promise(resolve=>setTimeout(resolve,650*Math.pow(2,attempt)));}}
    }
    if(dashboardError)throw dashboardError;
@@ -5114,27 +5067,16 @@ async function refresh(){
    hydrateDashboardDistributionTargets(state);
    if(dashboardInitialRetryTimer){clearTimeout(dashboardInitialRetryTimer);dashboardInitialRetryTimer=null;}
    dashboardInitialRetryAttempt=0;
-   const hasCompleteCache=Boolean(state&&state.cache_info&&state.cache_info.cached&&dashboardPayloadReady(state));
-   if(hasCompleteCache){
-    render();
-    applyPositionColumnPrefs();
-    hideDashboardDataWait();
-    finishInitialDashboardLoading();
-    const updated=document.getElementById('updated');
-    if(updated)updated.textContent='';
-    refreshDashboardInBackground(false);
-   }else if(alreadyHasDashboard){
-    hideDashboardDataWait();
-    finishInitialDashboardLoading();
-    refreshDashboardInBackground(false);
-   }else{
-    setDashboardDataWait('Aguardando a primeira leitura válida dos dados da carteira…',true);
-    refreshDashboardInBackground(true);
-   }
+   render();
+   applyPositionColumnPrefs();
+   hideDashboardDataWait();
+   finishInitialDashboardLoading();
+   const updated=document.getElementById('updated');
+   if(updated)updated.textContent='';
    const irpfPage=document.getElementById('page-irpf');
    const darfPage=document.getElementById('page-darfs');
-   if(hasCompleteCache&&irpfPage&&!irpfPage.classList.contains('hidden'))await loadIRPF();
-   if(hasCompleteCache&&darfPage&&!darfPage.classList.contains('hidden'))await loadDARFs();
+   if(irpfPage&&!irpfPage.classList.contains('hidden'))await loadIRPF();
+   if(darfPage&&!darfPage.classList.contains('hidden'))await loadDARFs();
    return state;
   }catch(e){
    if(dashboardCacheWaitTimer){clearTimeout(dashboardCacheWaitTimer);dashboardCacheWaitTimer=null;}
@@ -5151,32 +5093,6 @@ async function refresh(){
 }
 
 
-
-
-let quotePollDashboardUpdatedAt=0;
-async function pollPortfolioQuoteSnapshots(){
- if(document.hidden)return;
- try{
-  const snapshot=await api('/api/cotacoes/poll',{
-   timeoutMs:8000,skipAutoRefresh:true,cache:'no-store'
-  });
-  const revision=Number(snapshot.dashboard_updated_at||0);
-  if(!snapshot.dashboard||!dashboardPayloadReady(snapshot.dashboard)||revision<=quotePollDashboardUpdatedAt)return;
-  quotePollDashboardUpdatedAt=revision;
-  state=snapshot.dashboard;
-  hydrateDashboardDistributionTargets(state);
-  render();
-  applyPositionColumnPrefs();
- }catch(error){
-  console.debug('Polling local de cotações indisponível nesta tentativa:',error?.message||error);
- }
-}
-setInterval(()=>{
- if(!document.hidden)pollPortfolioQuoteSnapshots();
-},20000);
-document.addEventListener('visibilitychange',()=>{
- if(!document.hidden)pollPortfolioQuoteSnapshots();
-});
 
 
 function categoryKeyFromName(name){
@@ -8979,6 +8895,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
   window.history.replaceState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
  }
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();
+ if(name==='resumo'&&previousPage&&previousPage!==targetPage)refresh();
  if(name==='patrimonio')renderPatrimonyDashboard();
  if(name==='distribuicao')loadDistribution();
  if(name==='rankings')selectMarketHubTab(requestedMarketTab||'rankings','none');
