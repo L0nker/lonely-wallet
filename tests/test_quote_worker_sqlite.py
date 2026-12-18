@@ -153,6 +153,6 @@ def test_browser_dashboard_refresh_does_not_launch_a_background_quote_request():
 
     assert "api('/api/dashboard'" in refresh
     assert "refreshDashboardInBackground(" not in refresh
-    assert "QUOTE_PAGE_CACHE_TTL_SECONDS = 10 * 60" in main
-    assert "full_refresh = not cached_snapshot or _quote_page_refresh_due()" in main
+    assert "_quote_page_refresh_due" not in main
+    assert "full_refresh = not cached_snapshot" in main
 
