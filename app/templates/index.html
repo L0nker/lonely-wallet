@@ -5364,16 +5364,7 @@ function renderPositionInsights(rows){
  const investedValue=item=>Number(item?.investido||0);
  const actualValue=item=>Number(item?.valor_atual||0);
  const hasVerifiedValuation=item=>Boolean(item?.cotacao_referencia_disponivel||item?.cotacao_disponivel||item?.pluggy_snapshot);
- const appreciationPct=item=>{
-  const pluggy=item?.pluggy_variacao_pct;
-  if(pluggy!==null&&pluggy!==undefined&&pluggy!==''&&Number.isFinite(Number(pluggy)))return Number(pluggy);
-  if(item?.rentabilidade_parcial===true||!hasVerifiedValuation(item))return null;
-  const raw=item?.variacao_pct;
-  if(raw!==null&&raw!==undefined&&raw!==''&&Number.isFinite(Number(raw)))return Number(raw);
-  const cost=investedValue(item),actual=actualValue(item);
-  return cost>0&&actual>=0?(actual-cost)/cost*100:null;
- };
- // O card e o modal usam exatamente os campos publicados em Meus ativos.
+ // Usa exatamente a mesma rentabilidade acumulada exibida na coluna Rentabilidade de Meus ativos.
  const totalReturnPct=item=>profitPositionReturnPct(item);
  const incomplete=[];
  eligibleRows.forEach(item=>{
@@ -5397,17 +5388,17 @@ function renderPositionInsights(rows){
  const positionsBarBackground=countableRows.length
   ? `linear-gradient(90deg,#20bd82 0%,#20bd82 ${positivePct}%,#f17898 ${positivePct}%,#f17898 100%)`
   : 'var(--line)';
- const sorted=eligibleRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&appreciationPct(item)!==null)
-  .slice().sort((a,b)=>appreciationPct(b)-appreciationPct(a));
+ const sorted=eligibleRows.filter(item=>investedValue(item)>0&&actualValue(item)>0&&totalReturnPct(item)!==null)
+  .slice().sort((a,b)=>totalReturnPct(b)-totalReturnPct(a));
  const bestCount=Math.min(2,sorted.length);
  const bestPositions=sorted.slice(0,bestCount);
  const selectedBest=new Set(bestPositions);
  const worstPositions=sorted.slice().reverse().filter(item=>!selectedBest.has(item)).slice(0,2);
  const renderPositionHighlight=item=>{
-  const value=appreciationPct(item),positive=value>=0;
+  const value=totalReturnPct(item),positive=value>=0;
   const signClass=positive?'positive':'negative';
   const arrow=mobileSafeArrowSvg(positive?'up-right':'down-right');
-  const title=`Variação do capital investido: ${brl(actualValue(item)-investedValue(item))}`;
+  const title=profitabilityMoneyHint(item,value);
   const safeTitle=escapeHTML(title);
   return `<div class="insight-ranking-item"><span class="asset-inline-label">${assetLogoMarkup(item.ticker,item.tipo)}<b>${escapeHTML(item.ticker)}</b></span><span class="insight-highlight-pill ${signClass}" data-hint="${safeTitle}" aria-label="${safeTitle}" tabindex="0" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()">${pct(value)} <span aria-hidden="true">${arrow}</span></span></div>`;
  };
@@ -5431,7 +5422,7 @@ function renderPositionInsights(rows){
    </div>
   </article>
   <article class="insight-card">
-   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Compara a variação do capital investido nas posições com custo e valor atual disponíveis, sem presumir dados ausentes.">i</span></div>
+   <div class="insight-title">Destaques da carteira<span class="info-tip" tabindex="0" aria-label="Sobre os destaques da carteira" data-tip="Mostra as maiores e menores rentabilidades acumuladas, usando o mesmo percentual da coluna Rentabilidade em Meus ativos. Posições sem retorno confirmado são excluídas.">i</span></div>
    <div class="insight-split insight-ranking-split">
     <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Melhores posições</span><div class="insight-ranking-items">${bestPositions.length?bestPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Aguardando dados de custo e valuation confiáveis</span>'}</div></div>
     <div class="insight-highlight-column insight-ranking-column"><span class="insight-sub">Piores posições</span><div class="insight-ranking-items">${worstPositions.length?worstPositions.map(renderPositionHighlight).join(''):'<span class="insight-ranking-empty">Aguardando dados de custo e valuation confiáveis</span>'}</div></div>

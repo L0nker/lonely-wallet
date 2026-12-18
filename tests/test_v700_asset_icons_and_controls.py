@@ -35,21 +35,22 @@ def test_portfolio_highlights_show_two_best_and_two_worst_with_icons():
     assert "Melhores posições" in insights
     assert "Piores posições" in insights
     assert "assetLogoMarkup(item.ticker,item.tipo)" in insights
-    assert "Compara a variação do capital investido nas posições com custo e valor atual disponíveis" in insights
+    assert "mesmo percentual da coluna Rentabilidade em Meus ativos" in insights
     assert "const hasVerifiedValuation=item=>" in insights
     assert "!hasVerifiedValuation(item)" in insights
 
 
-def test_portfolio_highlights_rank_by_variation_without_dividends():
+def test_portfolio_highlights_use_the_same_accumulated_return_as_asset_table():
     insights = block_after("function renderPositionInsights(rows){", "\nfunction toggleAssetGroup(")
-    assert "const appreciationPct=item=>" in insights
-    assert "item?.pluggy_variacao_pct" in insights
-    assert "item?.variacao_pct" in insights
-    assert "appreciationPct(item)!==null" in insights
-    assert "sort((a,b)=>appreciationPct(b)-appreciationPct(a))" in insights
-    assert "Rentabilidade desde a primeira compra" not in insights
-    assert "Variação do capital investido" in insights
     assert "const totalReturnPct=item=>profitPositionReturnPct(item);" in insights
+    assert "totalReturnPct(item)!==null" in insights
+    assert ".sort((a,b)=>totalReturnPct(b)-totalReturnPct(a));" in insights
+    assert "const value=totalReturnPct(item),positive=value>=0;" in insights
+    assert "const title=profitabilityMoneyHint(item,value);" in insights
+    assert "appreciationPct" not in insights
+    assert "pluggy_variacao_pct" not in insights
+    assert "Variação do capital investido" not in insights
+    assert "mesmo percentual da coluna Rentabilidade em Meus ativos" in insights
 
 
 def test_fixed_income_operations_asset_column_is_left_aligned_like_other_asset_groups():
