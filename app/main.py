@@ -19992,19 +19992,14 @@ def _quote_worker_process_active_wallet():
                         )
                         if normalized is not None:
                             success_count += 1
+                            if _quote_worker_store_candidate(normalized, selected_provider):
+                                updated_count += 1
                         else:
                             failed_tickers.append(ticker)
                             app.logger.warning(
                                 'Fonte %s não retornou preço com timestamp válido para %s; o último valor do cache foi preservado.',
                                 selected_provider, ticker,
                             )
-                        # cotacao() compares all persisted source candidates by
-                        # actual market timestamp and writes the newest value to
-                        # the canonical SQLite quotes table.
-                        if _first_positive_price(
-                            quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
-                        ) > 0 and _load_canonical_quote(ticker):
-                            updated_count += 1
                     except Exception as exc:
                         failed_tickers.append(ticker)
                         app.logger.warning(
