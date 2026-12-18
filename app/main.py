@@ -19449,7 +19449,9 @@ def _quote_worker_process_active_wallet(now=None):
             'processed_tickers': [], 'updated': 0, 'failed': 0, 'skipped': 0,
             'status': 'running',
         }
-        _wallet_snapshot_store(state_key, payload, source='Novo agendador de cotações')
+        if not _wallet_snapshot_store(state_key, payload, source='Novo agendador de cotações'):
+            app.logger.error('Não foi possível persistir o início da janela de cotações; nenhuma API será consultada.')
+            return False
     provider = slot['provider']
     names = {'yahoo': 'Yahoo Finance', 'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil'}
     processed = {str(item).upper() for item in payload.get('processed_tickers') or []}
@@ -19485,14 +19487,21 @@ def _quote_worker_process_active_wallet(now=None):
         payload['last_ticker'] = ticker
         payload['last_ticker_status'] = outcome
         payload['last_progress_at'] = datetime.now(TZ).isoformat(timespec='seconds')
-        _wallet_snapshot_store(state_key, payload, source='Progresso persistente do worker')
+        if not _wallet_snapshot_store(state_key, payload, source='Progresso persistente do worker'):
+            app.logger.error('Não foi possível persistir o progresso de %s; a rodada será retomada antes de avançar.', ticker)
+            return False
     try:
         with app.test_request_context('/api/dashboard?full=1&cache_only=1&current_only=1'):
             dashboard_response = dashboard()
-        response_status = int(getattr(dashboard_response, 'status_code', 200) or 200)
+        if isinstance(dashboard_response, tuple):
+            response_object = dashboard_response[0]
+            response_status = int(dashboard_response[1]) if len(dashboard_response) > 1 else 200
+        else:
+            response_object = dashboard_response
+            response_status = int(getattr(response_object, 'status_code', 200) or 200)
         response_payload = (
-            dashboard_response.get_json(silent=True)
-            if hasattr(dashboard_response, 'get_json') else None
+            response_object.get_json(silent=True)
+            if hasattr(response_object, 'get_json') else None
         )
         if response_status >= 400 or (
             isinstance(response_payload, dict)
@@ -19511,7 +19520,9 @@ def _quote_worker_process_active_wallet(now=None):
         'next_provider': next_slot['provider'] if next_slot else None,
         'next_run_at': next_slot['scheduled_at'] if next_slot else None,
     })
-    _wallet_snapshot_store(state_key, payload, source='Rodada de cotações concluída')
+    if not _wallet_snapshot_store(state_key, payload, source='Rodada de cotações concluída'):
+        app.logger.error('Não foi possível persistir a conclusão da janela %s.', slot_id)
+        return False
     app.logger.info(
         'Rodada fixa concluída: slot=%s, provedor=%s, ativos=%s, atualizados=%s, falhas=%s, ignorados=%s.',
         slot_id, provider, len(tickers), payload.get('updated', 0), payload.get('failed', 0), payload.get('skipped', 0),
