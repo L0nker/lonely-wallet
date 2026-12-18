@@ -19471,6 +19471,9 @@ def _quote_worker_process_active_wallet(now=None):
             if provider == 'hgbrasil' and not _get_api_token('hgbrasil'):
                 outcome = 'skipped'
                 app.logger.info('HG Brasil ignorada para %s: credencial não configurada.', ticker)
+            elif provider == 'brapi' and _quote_worker_brapi_monthly_margin()[0] <= 0:
+                outcome = 'skipped'
+                app.logger.info('BRAPI ignorada para %s: margem mensal segura indisponível ou não verificável.', ticker)
             else:
                 cotacao(ticker, force_refresh=True, quote_source=provider)
                 candidate = _load_market_quote_candidate(ticker, provider) or {}
