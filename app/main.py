@@ -20022,6 +20022,7 @@ def _quote_worker_process_active_wallet():
     intraday_providers = _quote_rotation_providers() if active_intraday_assets else []
     if not active_b3_assets and active_usd_assets:
         intraday_providers = ['yahoo'] if 'yahoo' in intraday_providers else []
+    closing_providers = []  # Close-only sources are not part of this scheduled rotation.
 
     previous_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
     state_payload = previous_round.get('payload') if isinstance(previous_round, dict) else {}
