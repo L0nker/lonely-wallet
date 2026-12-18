@@ -5091,7 +5091,6 @@ function chart(id,type,data,options={}){if(!document.getElementById(id))return;c
 function stat(label,value,sub='',color=''){return `<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div><div class="mini">${sub}</div></div>`}
 function rowEmpty(cols,msg='Nenhum registro encontrado.'){return `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`}
 async function refresh(){
- const alreadyHasDashboard=dashboardPayloadReady(state);
  if(!alreadyHasDashboard){
   if(dashboardCacheWaitTimer)clearTimeout(dashboardCacheWaitTimer);
   dashboardCacheWaitTimer=setTimeout(()=>{
@@ -5114,23 +5113,12 @@ async function refresh(){
    hydrateDashboardDistributionTargets(state);
    if(dashboardInitialRetryTimer){clearTimeout(dashboardInitialRetryTimer);dashboardInitialRetryTimer=null;}
    dashboardInitialRetryAttempt=0;
-   const hasCompleteCache=Boolean(state&&state.cache_info&&state.cache_info.cached&&dashboardPayloadReady(state));
-   if(hasCompleteCache){
-    render();
-    applyPositionColumnPrefs();
-    hideDashboardDataWait();
-    finishInitialDashboardLoading();
-    const updated=document.getElementById('updated');
-    if(updated)updated.textContent='';
-    refreshDashboardInBackground(false);
-   }else if(alreadyHasDashboard){
-    hideDashboardDataWait();
-    finishInitialDashboardLoading();
-    refreshDashboardInBackground(false);
-   }else{
-    setDashboardDataWait('Aguardando a primeira leitura válida dos dados da carteira…',true);
-    refreshDashboardInBackground(true);
-   }
+   render();
+   applyPositionColumnPrefs();
+   hideDashboardDataWait();
+   finishInitialDashboardLoading();
+   const updated=document.getElementById('updated');
+   if(updated)updated.textContent='';
    const irpfPage=document.getElementById('page-irpf');
    const darfPage=document.getElementById('page-darfs');
    if(hasCompleteCache&&irpfPage&&!irpfPage.classList.contains('hidden'))await loadIRPF();
