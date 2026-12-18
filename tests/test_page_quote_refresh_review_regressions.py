@@ -125,13 +125,11 @@ def test_page_quote_success_count_requires_a_new_fresh_dated_response():
     ) == 1
 
 
-def test_dashboard_page_refresh_advances_once_when_selected_source_returns_no_fresh_prices():
+def test_dashboard_page_load_never_queries_quote_providers():
     dashboard = _function_source("dashboard")
-    assert "if source_success == 0:" in dashboard
-    assert "_quote_source_for_page_reload(\n                    exclude_providers={quote_source}" in dashboard
-    assert "carteira(\n                        force_refresh_quotes=True,\n                        quote_source=fallback_source," in dashboard
-    assert "'immediate_advance_used': len(quote_attempts) > 1" in dashboard
-    assert "Nenhum segundo avanço será feito neste carregamento." in dashboard
+    assert "_quote_source_for_page_reload()" not in dashboard
+    assert "force_refresh_quotes=True" not in dashboard
+    assert "carteira(use_cached_quotes=True).json" in dashboard
 
 
 def test_page_quote_selector_never_sends_usd_portfolios_to_b3_only_sources():
@@ -156,17 +154,15 @@ def test_mixed_b3_and_usd_portfolios_use_yahoo_as_the_shared_eligible_source():
     assert select(now=now) == ("yahoo", 0, ["yahoo"])
 
 
-def test_page_refresh_persists_last_attempt_per_provider_even_after_failed_source_turn():
-    dashboard = _function_source("dashboard")
-    assert "provider_last_run_at = dict(previous_payload.get('provider_last_run_at') or {})" in dashboard
-    assert "provider_last_run_at[attempted['provider']] = attempted['started_epoch']" in dashboard
-    assert "provider_last_run_at[quote_source] = time.time()" not in dashboard
-    assert "'provider_last_run_at': provider_last_run_at" in dashboard
+def test_quote_worker_persists_scheduled_slot_even_when_page_is_closed():
+    worker = _function_source("_quote_worker_process_active_wallet")
+    assert "'scheduled_slot_key': scheduled_slot['key']" in worker
+    assert "'scheduled_provider': scheduled_slot['provider']" in worker
 
 
-def test_scheduled_quote_worker_is_not_started_in_page_triggered_mode():
-    assert "\n_start_quote_worker()\n" not in MAIN
-    assert "LONELY_WALLET_ENABLE_QUOTE_WORKER=0" in DOCKERFILE
+def test_scheduled_quote_worker_is_enabled_in_the_container():
+    assert "\n_start_quote_worker()\n" in MAIN
+    assert "LONELY_WALLET_ENABLE_QUOTE_WORKER=1" in DOCKERFILE
 
 
 def test_synchronous_dashboard_request_timeout_is_aligned_with_gunicorn_limit():
