@@ -27,6 +27,7 @@ jobs:
     timeout-minutes: 20
     env:
       TZ: America/Sao_Paulo
+      LONELY_WALLET_ENABLE_QUOTE_WORKER: "0"
       DATA_DIR: /tmp/lonely-wallet-ci
       DB_PATH: /tmp/lonely-wallet-ci/carteira.db
       ASSETS_DB_PATH: /tmp/lonely-wallet-ci/ativos.db
