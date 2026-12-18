@@ -5363,8 +5363,8 @@ def _pluggy_expenses_total(movement):
     return round(total, 2)
 
 
-def _pluggy_average_purchase_price(ticker):
-    """Calcula preço médio ponderado com compras/vendas efetivamente importadas."""
+def _pluggy_average_purchase_price(ticker, current_quantity=None):
+    """Total desembolsado nas compras dividido pela quantidade atual em carteira."""
     rows = db().execute(
         "SELECT movement_type,quantity,unit_value,amount,raw_json FROM pluggy_investment_transactions "
         "WHERE UPPER(ticker)=? ORDER BY transaction_date,transaction_id", (str(ticker).upper(),)
@@ -5378,19 +5378,13 @@ def _pluggy_average_purchase_price(ticker):
         price = abs(float(row['unit_value'] or 0))
         if price <= 0: price = abs(float(row['amount'] or 0)) / qty
         if movement == 'BUY':
-            try: raw = json.loads(row['raw_json'] or '{}')
-            except (TypeError, ValueError): raw = {}
-            # Preço médio ponderado: soma dos valores de compra dividida
-            # pela quantidade de cotas, sem incorporar proventos ou taxas.
             quantity += qty
             cost += qty * price
             found_buy = True
-        elif movement == 'SELL' and quantity > 0:
-            sold = min(qty, quantity)
-            average = cost / quantity
-            quantity -= sold
-            cost = max(0.0, cost - sold * average)
-    return (cost / quantity) if found_buy and quantity > 1e-8 else None
+        elif movement == 'SELL':
+            quantity = max(0.0, quantity - min(qty, quantity))
+    denominator = max(0.0, float(current_quantity)) if current_quantity is not None else quantity
+    return (cost / denominator) if found_buy and denominator > 1e-8 else None
 
 
 def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_text):
@@ -9595,12 +9589,26 @@ def asset_type_for_ticker(ticker, reference_date=None):
     return None
 
 
-def posicao(ticker, as_of=None):
-    """Calcula posição usando o último saldo-base e apenas operações posteriores.
+def _position_purchase_cost(quantity, purchase_cost, operations):
+    """Soma o desembolso bruto das compras e mantém apenas a quantidade líquida.
 
-    A fotografia é global e completa: ativos ausentes nela começam com saldo zero.
-    Isso evita somar novamente todo o histórico anterior à importação.
+    Vendas reduzem a quantidade em carteira, mas não apagam valores pagos
+    anteriormente. O preço médio é o total das compras dividido pelo saldo atual.
     """
+    quantity = max(0.0, float(quantity or 0))
+    purchase_cost = max(0.0, float(purchase_cost or 0))
+    for operation in operations or ():
+        qty = max(0.0, float(operation['quantidade'] or 0))
+        if operation['lado'] == 'compra':
+            quantity += qty
+            purchase_cost += qty * max(0.0, float(operation['preco'] or 0))
+        else:
+            quantity = max(0.0, quantity - min(quantity, qty))
+    return quantity, purchase_cost
+
+
+def posicao(ticker, as_of=None):
+    """Calcula posição pelo saldo-base e o desembolso acumulado nas compras."""
     cutoff = as_of or datetime.now(TZ).date().isoformat()
     base_date = snapshot_date_for(cutoff)
     balance = imported_balance(ticker, cutoff) if base_date else None
@@ -9617,17 +9625,8 @@ def posicao(ticker, as_of=None):
             "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data<=? ORDER BY data,id",
             (str(ticker).upper(), cutoff)
         ).fetchall()
-    for op in ops:
-        q = float(op['quantidade']); valor = q * float(op['preco'])
-        # Preço médio = soma dos valores efetivos de compra / quantidade adquirida.
-        # Taxas/custos operacionais não alteram o preço médio unitário solicitado.
-        if op['lado'] == 'compra':
-            qtd += q; custo += valor
-        elif qtd > 0:
-            pm = custo / qtd
-            vendido = min(q, qtd)
-            qtd -= vendido; custo = max(0.0, custo - vendido * pm)
-    return max(qtd, 0), (custo / qtd if qtd > 0 else 0)
+    qtd, custo = _position_purchase_cost(qtd, custo, ops)
+    return qtd, (custo / qtd if qtd > 0 else 0)
 
 
 def json_error(message, status=400):
@@ -10865,8 +10864,8 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             portfolio_cutoff = datetime.now(TZ).date().isoformat()
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
             original = float(pluggy_position['amount_original'] or 0)
-            history_average = _pluggy_average_purchase_price(ticker)
-            avg = history_average if history_average and history_average > 0 else (original / snapshot_quantity if original > 0 and snapshot_quantity > 0 else avg)
+            history_average = _pluggy_average_purchase_price(ticker, qty)
+            avg = history_average if history_average and history_average > 0 else (original / qty if original > 0 and qty > 0 else avg)
         if qty <= 1e-8: continue
         imported = imported_balance(ticker)
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
