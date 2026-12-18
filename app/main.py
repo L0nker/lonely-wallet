@@ -20038,6 +20038,27 @@ def _quote_worker_process_active_wallet():
             return False
         if state_payload.get('scheduled_slot_key') == scheduled_slot['key']:
             return False
+        # Claim the slot durably before network I/O so a container restart cannot
+        # repeat a provider request that may already have reached the API.
+        slot_claim = dict(state_payload)
+        slot_claim.update({
+            'scheduled_slot_key': scheduled_slot['key'],
+            'scheduled_slot_index': scheduled_slot['index'],
+            'scheduled_slot_started_at': scheduled_slot['started_at'],
+            'scheduled_provider': scheduled_slot['provider'],
+            'scheduled_slot_status': 'started',
+        })
+        if not _wallet_snapshot_store(
+            'portfolio-quote-round:v1',
+            slot_claim,
+            source='Agendamento de cotações · janela reservada',
+        ):
+            app.logger.error(
+                'Janela %s não executada: não foi possível reservar o slot no SQLite.',
+                scheduled_slot['key'],
+            )
+            return False
+        state_payload = slot_claim
         # One source per slot. No same-round fallback or immediate source advance.
         intraday_providers = (
             [scheduled_slot['provider']] if scheduled_slot.get('provider') else []
