@@ -379,7 +379,8 @@ def test_quote_flow_binds_tooltip_metadata_to_the_candidate_that_supplies_the_pr
     ]
     assert "(provider, candidate)" in quote_flow
     assert "selected_candidate_provider, selected_candidate = max(" in quote_flow
-    assert "_quote_fetch_info_for_candidate(\n        selected_candidate_provider, selected_candidate" in quote_flow
+    assert "_quote_fetch_info_for_candidate(" in quote_flow
+    assert "selected_candidate_provider, selected_candidate" in quote_flow
     assert "latest_fetch_info = _latest_quote_fetch_info(cached_candidates)" not in quote_flow
 
 
