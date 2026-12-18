@@ -8895,6 +8895,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
   window.history.replaceState({page:name,tab:requestedMarketTab||'rankings'},'',canonicalUrl);
  }
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();
+ if(name==='resumo'&&previousPage&&previousPage!==targetPage)refresh();
  if(name==='patrimonio')renderPatrimonyDashboard();
  if(name==='distribuicao')loadDistribution();
  if(name==='rankings')selectMarketHubTab(requestedMarketTab||'rankings','none');
