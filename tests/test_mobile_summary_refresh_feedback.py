@@ -52,6 +52,15 @@ def test_dashboard_refresh_is_synchronous_and_only_triggered_by_page_load():
     assert "await api('/api/dashboard'" in refresh
 
 
+def test_returning_to_summary_page_checks_the_persistent_quote_cache():
+    navigation = block_after(
+        HTML,
+        "function showPage(name,historyMode='push',requestedMarketTab=null){",
+        "document.getElementById('nav').addEventListener('click'",
+    )
+    assert "if(name==='resumo'&&previousPage&&previousPage!==targetPage)refresh();" in navigation
+
+
 def test_dados_b3_tooltip_uses_short_provider_name_even_for_legacy_cached_quotes():
     hint = block_after(
         HTML,
