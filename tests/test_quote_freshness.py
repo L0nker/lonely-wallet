@@ -182,17 +182,23 @@ def test_fallback_comparison_uses_the_newest_market_timestamp_not_a_fresh_respon
     ) is True
 
 
-def test_quote_rotation_interval_is_fixed_at_fifteen_minutes_with_five_sources(monkeypatch):
-    configured = {"hgbrasil": "hg-token", "bolsai": "bolsai-token", "dadosb3": "dadosb3-token"}
+def test_intraday_rotation_is_yahoo_first_and_excludes_daily_close_sources(monkeypatch):
+    configured = {
+        "hgbrasil": "hg-token",
+        "bolsai": "bolsai-token",
+        "dadosb3": "dadosb3-token",
+    }
     monkeypatch.setattr(wallet, "_brapi_token", lambda: "brapi-token")
     monkeypatch.setattr(wallet, "_get_api_token", lambda provider: configured.get(provider))
     monkeypatch.setattr(wallet, "LONELY_WALLET_QUOTE_ROUND_SECONDS", 900)
+
     providers = wallet._quote_rotation_providers()
-    assert providers == ["brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3"]
+    assert providers == ["yahoo", "brapi", "hgbrasil"]
+    assert wallet._quote_close_fallback_providers() == ["bolsai", "dadosb3"]
     assert wallet._quote_rotation_interval_seconds(providers=providers) == 900
-    assert 900 * len(providers) == 75 * 60
-    assert [wallet._quote_rotation_source_for_index(i, providers) for i in range(6)] == [
-        "brapi", "hgbrasil", "yahoo", "bolsai", "dadosb3", "brapi"
+    assert 900 * len(providers) == 45 * 60
+    assert [wallet._quote_rotation_source_for_index(i, providers) for i in range(4)] == [
+        "yahoo", "brapi", "hgbrasil", "yahoo"
     ]
 
 
@@ -596,13 +602,33 @@ def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_fres
 
 
 
-def test_active_fallback_order_includes_bolsai_and_dadosb3_after_hg():
-    worker = MAIN[
+def test_daily_close_sources_are_only_per_asset_fallbacks_and_never_intraday_rotation():
+    rotation = MAIN[
+        MAIN.index("def _quote_rotation_providers():"):
+        MAIN.index("def _quote_close_fallback_providers():")
+    ]
+    daily = MAIN[
+        MAIN.index("def _quote_close_fallback_providers():"):
+        MAIN.index("QUOTE_SOURCE_MIN_INTERVAL_SECONDS =")
+    ]
+    fallback = MAIN[
         MAIN.index("def _quote_worker_refresh_one_fallback("):
         MAIN.index("def _record_quote_cycle_metrics(", MAIN.index("def _quote_worker_refresh_one_fallback("))
     ]
-    assert "for provider in ('brapi', 'hgbrasil', 'bolsai', 'dadosb3'):" in worker
-
+    worker = MAIN[
+        MAIN.index("def _quote_worker_process_active_wallet():"):
+        MAIN.index("def _quote_worker_tick():")
+    ]
+    assert "providers = ['yahoo']" in rotation
+    assert "providers.append('brapi')" in rotation
+    assert "providers.append('hgbrasil')" in rotation
+    assert "'bolsai'" not in rotation and "'dadosb3'" not in rotation
+    assert "for provider in ('bolsai', 'dadosb3'):" in daily
+    assert "only per-asset fallback" in fallback
+    assert "elif cycle_complete:" in worker
+    cycle_complete = worker[worker.index("elif cycle_complete:"):worker.index("else:", worker.index("elif cycle_complete:"))]
+    assert "close_fallback_targets" not in cycle_complete
+    assert "B3 permanece aberta; fallback diário Bolsai/Dados B3 bloqueado" in worker
 
 
 
