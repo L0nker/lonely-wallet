@@ -20011,7 +20011,7 @@ def _quote_worker_process_active_wallet():
         next_provider_index = (
             (provider_index + 1) % len(providers)
             if selected_provider is None else
-            (selected_index if market_closed else (selected_index + 1) % len(providers)
+            (selected_index if market_closed else (selected_index + 1) % len(providers))
         )
         source_names = {
             'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil', 'yahoo': 'Yahoo Finance',
