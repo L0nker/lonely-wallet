@@ -38,6 +38,9 @@ USER_DB_PATH = os.environ.get('USER_DB_PATH', str(Path(DB_PATH).parent / 'users.
 DATA_ROOT = Path(os.environ.get('DATA_DIR') or Path(DB_PATH).parent).expanduser().resolve()
 ACTIVE_WALLET_CONTEXT = contextvars.ContextVar('lonely_wallet_active_context', default=None)
 
+# Instância do worker criada na inicialização somente quando a opção estiver habilitada.
+QUOTE_WORKER = None
+
 
 class WalletDeletionInProgress(RuntimeError):
     """Raised when a background task reaches storage being removed."""
