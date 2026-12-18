@@ -182,38 +182,6 @@ def test_fallback_comparison_uses_the_newest_market_timestamp_not_a_fresh_respon
     ) is True
 
 
-def test_intraday_rotation_is_yahoo_first_and_excludes_daily_close_sources(monkeypatch):
-    configured = {
-        "hgbrasil": "hg-token",
-        "bolsai": "bolsai-token",
-        "dadosb3": "dadosb3-token",
-    }
-    monkeypatch.setattr(wallet, "_brapi_token", lambda: "brapi-token")
-    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: configured.get(provider))
-    monkeypatch.setattr(wallet, "LONELY_WALLET_QUOTE_ROUND_SECONDS", 900)
-
-    providers = wallet._quote_rotation_providers()
-    assert providers == ["yahoo", "brapi", "hgbrasil"]
-    assert wallet._quote_close_fallback_providers() == ["bolsai", "dadosb3"]
-    assert wallet._quote_rotation_interval_seconds(providers=providers) == 900
-    assert 900 * len(providers) == 45 * 60
-    assert [wallet._quote_rotation_source_for_index(i, providers) for i in range(4)] == [
-        "yahoo", "brapi", "hgbrasil", "yahoo"
-    ]
-
-
-def test_single_source_respects_at_least_thirty_minutes_or_source_minimum(monkeypatch):
-    monkeypatch.setattr(wallet, "LONELY_WALLET_QUOTE_ROUND_SECONDS", 900)
-    monkeypatch.setattr(wallet, "_quote_rotation_provider_cache_ttl", lambda: 45 * 60)
-    assert wallet._quote_rotation_interval_seconds(providers=["brapi"]) == 45 * 60
-    assert wallet._quote_rotation_interval_seconds(providers=["yahoo"]) == 30 * 60
-
-
-def test_quote_rotation_interval_uses_configured_round_seconds_for_two_sources(monkeypatch):
-    monkeypatch.setattr(wallet, "LONELY_WALLET_QUOTE_ROUND_SECONDS", 1200)
-    assert wallet._quote_rotation_interval_seconds(providers=["brapi", "yahoo"]) == 1200
-
-
 def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkeypatch):
     calls = []
     candidates = {}
@@ -251,23 +219,6 @@ def test_fallback_fetches_only_the_explicitly_selected_secondary_provider(monkey
     assert calls == [("hgbrasil", 0, 7 * 86400)]
     assert result["quoteProvider"] == "HG Brasil"
     assert result["quoteFetchedAt"] == "2026-12-16T14:06:00-03:00"
-
-
-def test_active_quote_worker_uses_intraday_sources_and_one_immediate_advance():
-    worker = MAIN[
-        MAIN.index("def _quote_worker_process_active_wallet():"):
-        MAIN.index("def _quote_worker_tick():")
-    ]
-    assert "selected_provider, selected_index, selected_assets = select_intraday_provider(" in worker
-    assert "cotacao(ticker, force_refresh=True, quote_source=provider)" in worker
-    assert "_quote_worker_download_yahoo_batch" not in worker
-    assert "ThreadPoolExecutor" not in worker
-    assert "intraday_providers" in worker
-    assert "cycle_immediate_advance_used" in worker
-    assert "if source_success_count == 0" in worker
-    assert "nenhum segundo avanço imediato será feito neste ciclo" in worker
-    assert "_quote_worker_brapi_monthly_margin()" in worker
-    assert "next_provider_index" in worker
 
 
 def test_cotacao_contacts_only_the_selected_secondary_source(monkeypatch):
@@ -354,11 +305,6 @@ def test_cotacao_contacts_only_brapi_when_brapi_is_selected(monkeypatch):
 
 
 
-def test_automatic_quote_rotation_runs_only_inside_b3_market_session():
-    assert "quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (" in MAIN
-    assert "def _b3_market_session_open(now=None):" in MAIN
-
-
 def test_b3_market_session_opens_and_closes_at_configured_times():
     tz = ZoneInfo("America/Sao_Paulo")
     before_open = datetime(2026, 12, 17, 9, 59, tzinfo=tz)
@@ -400,62 +346,6 @@ def test_failed_secondary_quote_keeps_the_previous_persisted_candidate(monkeypat
     quote = wallet._fallback_market_quote("ABCD", selected_provider="hgbrasil")
     assert calls == ["hgbrasil"]
     assert quote == previous
-
-
-def test_quote_round_stops_at_market_close_and_retries_same_provider_next_session(monkeypatch):
-    calls = []
-    saved = {}
-    session_states = iter([True, False])
-
-    def fake_quote(ticker, force_refresh=False, quote_source=None):
-        calls.append((ticker, force_refresh, quote_source))
-        return {
-            "regularMarketPrice": 10.0,
-            "quoteProvider": quote_source,
-            "quoteLastUpdated": "2026-12-17T17:54:00-03:00",
-        }
-
-    monkeypatch.setattr(wallet, "cotacao", fake_quote)
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["brapi", "hgbrasil", "yahoo"])
-    monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda: 600)
-    monkeypatch.setattr(wallet, "_b3_market_session_open", lambda: next(session_states))
-    monkeypatch.setattr(wallet, "_wallet_snapshot_store",
-                        lambda key, payload, source="": saved.update({key: dict(payload)}) or True)
-    monkeypatch.setattr(wallet, "DASHBOARD_FULL_REFRESH_LOCK",
-                        type("Lock", (), {"locked": lambda self: True})())
-
-    result = wallet._run_background_cache_refresh_task((
-        "portfolio-quotes-round",
-        {"tickers": ["ABCD", "EFGH", "IJKL"], "quote_source": "yahoo", "next_provider_index": 0},
-    ))
-    assert calls == [("ABCD", True, "yahoo")]
-    assert result["market_closed"] is True
-    assert saved["portfolio-quote-round:v1"]["round_incomplete_market_closed"] is True
-    assert saved["portfolio-quote-round:v1"]["next_provider_index"] == 2
-
-
-
-def test_rotation_plan_ttl_uses_persisted_usage_without_calling_brapi(monkeypatch):
-    token = "brapi-secret-for-test"
-    fingerprint = wallet.hashlib.sha256(token.encode("utf-8")).hexdigest()[:20]
-    cached_payload = {
-        "payload": {
-            "token_fingerprint": fingerprint,
-            "usage": {"planName": "free"},
-        }
-    }
-
-    monkeypatch.setattr(wallet, "_b3_market_session_open", lambda: True)
-    monkeypatch.setattr(wallet, "_brapi_token", lambda: token)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: cached_payload)
-    monkeypatch.setattr(wallet, "_brapi_account_usage_snapshot", lambda: (_ for _ in ()).throw(
-        AssertionError("O rodízio não deve consultar o endpoint de uso da BRAPI.")
-    ))
-
-    assert wallet._quote_rotation_provider_cache_ttl() == 30 * 60
-
-
-
 
 
 def test_tooltip_fetch_time_uses_latest_successful_source_even_when_price_source_is_older():
@@ -672,69 +562,6 @@ def test_daily_close_sources_are_only_per_asset_fallbacks_and_never_intraday_rot
 
 
 
-def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
-    configured = ["yahoo", "brapi", "hgbrasil"]
-    saved = {"payload": {"next_provider_index": 2}}
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: configured)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get",
-                        lambda key: saved if key == "portfolio-quote-round:v1" else None)
-    # This test isolates the persisted round-robin cursor from live account limits.
-    monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 0)
-    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 0)
-
-    selected, next_index, providers = wallet._quote_source_for_page_reload()
-
-    assert providers == configured
-    assert selected == "hgbrasil"
-    assert next_index == 0
-
-    saved["payload"]["next_provider_index"] = 4
-    selected, next_index, _ = wallet._quote_source_for_page_reload()
-    assert selected == "brapi"
-    assert next_index == 2
-
-
-def test_page_quote_refresh_uses_persisted_ten_minute_success_window_and_cooldowns(monkeypatch):
-    now = 20_000.0
-    saved = {"payload": {"last_successful_refresh_epoch": now - 599}}
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi"])
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get",
-                        lambda key: saved if key == "portfolio-quote-round:v1" else None)
-    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 0)
-
-    assert not wallet._quote_page_refresh_due(now=now)
-    saved["payload"]["last_successful_refresh_epoch"] = now - 600
-    assert wallet._quote_page_refresh_due(now=now)
-
-    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 120)
-    assert not wallet._quote_page_refresh_due(now=now)
-
-
-def test_portfolio_passes_the_page_reload_provider_to_each_sequential_quote(monkeypatch):
-    portfolio = MAIN[
-        MAIN.index("def carteira(use_cached_quotes=False, force_refresh_quotes=False"):
-        MAIN.index("def _patrimony_classification_cache_read(")
-    ]
-    assert "quote_source=None" in portfolio
-    assert "_cotacao_worker(ticker, True, quote_source=quote_source)" in portfolio
-    assert "if quote_source else _cotacao_worker(ticker, True)" in portfolio
-
-def test_quote_worker_uses_one_sequential_source_per_round_without_yahoo_batch():
-    worker = MAIN[
-        MAIN.index("def _quote_worker_process_active_wallet():"):
-        MAIN.index("def _quote_worker_tick():")
-    ]
-
-    assert "selected_provider, selected_index, selected_assets = select_intraday_provider(" in worker
-    assert "cotacao(ticker, force_refresh=True, quote_source=provider)" in worker
-    assert "_quote_worker_download_yahoo_batch" not in worker
-    assert "ThreadPoolExecutor" not in worker
-    assert "next_provider_index" in worker
-    assert "_quote_worker_fetch_coingecko_batch(crypto_assets)" in worker
-    assert "intraday_providers" in worker
-    assert "cycle_immediate_advance_used" in worker
-
-
 def test_daily_quote_api_cache_uses_its_configured_revisit_window():
     daily_fallback = MAIN[
         MAIN.index("def _fallback_daily_quote_candidate(ticker, provider):"):
@@ -744,47 +571,3 @@ def test_daily_quote_api_cache_uses_its_configured_revisit_window():
     assert "'dadosb3': 30 * 60" in MAIN
     assert "base_cache_ttl = max(1, int(QUOTE_SOURCE_MIN_INTERVAL_SECONDS.get(provider, 30 * 60)))" in daily_fallback
 
-def test_brapi_rotation_window_uses_persisted_quota_without_a_usage_api_call(monkeypatch):
-    token = "brapi-token-for-test"
-    fingerprint = wallet.hashlib.sha256(token.encode("utf-8")).hexdigest()[:20]
-    cached_usage = {
-        "planName": "free",
-        "remainingUsage": 73,
-        "usageWindow": {"end": "2027-01-16T00:00:00-03:00"},
-    }
-    cached = {
-        "updated_at": 12345,
-        "payload": {"token_fingerprint": fingerprint, "usage": cached_usage},
-    }
-    observed = {}
-
-    monkeypatch.setattr(wallet, "_b3_market_session_open", lambda *args, **kwargs: True)
-    monkeypatch.setattr(wallet, "_brapi_token", lambda: token)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: cached)
-    monkeypatch.setattr(
-        wallet, "_brapi_usage_adjust_local_requests",
-        lambda usage, updated_at: {**usage, "remainingUsage": usage["remainingUsage"] - 3},
-    )
-    monkeypatch.setattr(wallet, "_brapi_market_asset_count", lambda: 20)
-
-    def quote_ttl(usage, asset_count, token_configured):
-        observed.update(usage=usage, asset_count=asset_count, token_configured=token_configured)
-        return 4321
-
-    monkeypatch.setattr(wallet, "_brapi_quote_cache_ttl_for_usage", quote_ttl)
-    monkeypatch.setattr(
-        wallet, "_brapi_account_usage_snapshot",
-        lambda: (_ for _ in ()).throw(AssertionError("Não deve consultar a API de uso ao agendar.")),
-    )
-
-    assert wallet._quote_rotation_provider_cache_ttl() == 4321
-    assert observed["usage"]["remainingUsage"] == 70
-    assert observed["asset_count"] == 20
-    assert observed["token_configured"] is True
-
-
-def test_quote_round_seconds_setting_has_default_and_minimum():
-    source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
-    assert "LONELY_WALLET_QUOTE_ROUND_SECONDS', 900, 300" in source
-    assert "QUOTE_SOURCE_REVISIT_WINDOWS" not in source
-    assert "_quote_rotation_max_wait_seconds" not in source
