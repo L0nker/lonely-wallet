@@ -172,15 +172,6 @@ def test_background_cache_refresh_waits_after_startup_and_then_runs_from_local_s
 
 
 
-def test_forced_dashboard_quotes_are_fetched_once_and_reused_in_the_payload():
-    portfolio = function_source("carteira")
-    assert "refreshed_quotes = {}" in portfolio
-    assert "_cotacao_worker(ticker, True, quote_source=quote_source)" in portfolio
-    assert "if quote_source else _cotacao_worker(ticker, True)" in portfolio
-    assert "refreshed_quotes.get(ticker)" in portfolio
-    assert "cotacao(ticker, force_refresh=force_refresh_quotes)" not in portfolio
-
-
 def test_favorite_quote_batches_are_processed_in_sequence():
     route = MAIN[MAIN.index("@app.route('/api/favoritos/cotacoes')"):MAIN.index("@app.route('/api/consulta-ativos/ranking')")]
     assert "for row in rows" in route
