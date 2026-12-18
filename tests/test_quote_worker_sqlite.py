@@ -142,15 +142,17 @@ def test_yfinance_batch_handles_multiple_tickers_and_per_asset_currency():
     assert candidates["AAPL"].price == 212.50
     assert candidates["AAPL"].currency == "USD"
 
-def test_browser_dashboard_refresh_rebuilds_snapshot_without_live_quote_requests():
-    template = (
-        Path(__file__).resolve().parents[1] / "app" / "templates" / "index.html"
-    ).read_text(encoding="utf-8")
+def test_browser_dashboard_refresh_does_not_launch_a_background_quote_request():
+    root = Path(__file__).resolve().parents[1]
+    template = (root / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+    main = (root / "app" / "main.py").read_text(encoding="utf-8")
     refresh = template[
-        template.index("async function refreshDashboardInBackground(showWait=true){"):
+        template.index("async function refresh(){"):
         template.index("function categoryKeyFromName")
     ]
 
-    assert "api('/api/dashboard?full=1&refresh_quotes=0'" in refresh
-    assert "api('/api/dashboard?full=1'," not in refresh
+    assert "api('/api/dashboard'" in refresh
+    assert "refreshDashboardInBackground(" not in refresh
+    assert "QUOTE_PAGE_CACHE_TTL_SECONDS = 10 * 60" in main
+    assert "full_refresh = not cached_snapshot or _quote_page_refresh_due()" in main
 
