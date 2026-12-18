@@ -103,12 +103,31 @@ def test_worker_skips_brapi_when_safe_monthly_quota_is_unavailable(monkeypatch):
 
 
 
-def test_worker_does_not_query_on_b3_holidays_or_outside_the_exchange_session(monkeypatch):
-    calls = []
-    monkeypatch.setattr(wallet, "b3_session_window", lambda now=None: {"is_session": False, "is_open": False})
-    monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: calls.append(args))
-    assert wallet._quote_worker_process_active_wallet(datetime(2026, 12, 18, 10, 15, tzinfo=TZ)) is False
-    assert calls == []
+def test_worker_runs_after_b3_close_without_consulting_market_session_gate(monkeypatch):
+    state, calls, market_checks = {}, [], []
+    candidate = {
+        "regularMarketPrice": 12.5,
+        "quoteFetchedAt": "2026-12-18T23:45:02-03:00",
+        "quoteFetchedProvider": "BRAPI",
+    }
+    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {"payload": dict(state)} if state else None)
+    monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
+    monkeypatch.setattr(wallet, "b3_session_window", lambda now=None: (
+        market_checks.append(now) or {"is_session": False, "is_open": False}
+    ))
+    monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}])
+    monkeypatch.setattr(wallet, "_quote_worker_fetch_brapi_candidate", lambda ticker: (
+        calls.append(ticker) or (dict(candidate), "ok")
+    ))
+    monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda *args: dict(candidate))
+    monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
+    monkeypatch.setattr(wallet, "dashboard", lambda: {})
+    assert wallet._quote_worker_process_active_wallet(datetime(2026, 12, 18, 23, 45, tzinfo=TZ)) is True
+    assert calls == ["AAA3"]
+    assert market_checks == []
+    assert state["provider"] == "brapi"
+    assert state["updated"] == 1
+    assert state["status"] == "completed"
 
 
 def test_brapi_uses_conservative_free_plan_fallback_when_usage_endpoint_is_unavailable(monkeypatch):
