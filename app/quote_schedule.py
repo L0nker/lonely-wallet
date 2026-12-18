@@ -4,7 +4,7 @@ from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 QUOTE_TIMEZONE = ZoneInfo("America/Sao_Paulo")
-QUOTE_PROVIDER_SEQUENCE = ("yahoo", "brapi", "hgbrasil")
+QUOTE_PROVIDER_SEQUENCE = ("yahoo", "brapi")
 QUOTE_START = time(10, 0)
 QUOTE_END = time(18, 0)
 QUOTE_INTERVAL_SECONDS = 15 * 60
