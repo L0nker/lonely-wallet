@@ -4561,7 +4561,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
   <strong id="dashboardDataWaitTitle">Carregando os dados da carteira…</strong>
   <span id="dashboardDataWaitMessage">Estamos carregando posições, lançamentos e indicadores. A página será exibida quando os dados estiverem prontos.</span>
-  <button id="dashboardDataWaitRetry" type="button" onclick="refreshDashboardInBackground()" style="display:none">Tentar novamente</button>
+  <button id="dashboardDataWaitRetry" type="button" onclick="refresh()" style="display:none">Tentar novamente</button>
  </div>
 </div>
 <main>
@@ -4990,7 +4990,7 @@ function scheduleDashboardFullRetry(showWait=true){
  const delay=dashboardRetryDelay(dashboardFullRetryAttempt);
  dashboardFullRetryTimer=setTimeout(()=>{
   dashboardFullRetryTimer=null;
-  refreshDashboardInBackground(showWait);
+  refresh();
  },delay);
 }
 function startPerformanceHistoryPolling(signature){
