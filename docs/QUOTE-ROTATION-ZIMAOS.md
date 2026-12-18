@@ -8,12 +8,12 @@ Na pasta do repositório:
 
 ```bash
 git fetch origin
-git checkout feat/quote-rotation-15m
-git pull --ff-only origin feat/quote-rotation-15m
+git checkout fix/intraday-quote-rotation-fallback
+git pull --ff-only origin fix/intraday-quote-rotation-fallback
 docker compose config
 ```
 
-Confirme no Compose `LONELY_WALLET_QUOTE_ROUND_SECONDS: "900"` e o volume persistente `/DATA/AppData/lonely-wallet/data:/data`.
+Confirme no Compose `LONELY_WALLET_QUOTE_ROUND_SECONDS: "900"` e o volume persistente `:/data`. O rodízio intradiário deve mostrar apenas Yahoo, BRAPI e HG Brasil; Bolsai/Dados B3 aparecem como fallback diário, sem entrar no ciclo aberto.
 
 ## 2. Validar sem substituir o container em execução
 
@@ -52,7 +52,7 @@ Durante o pregão da B3:
 docker logs --since=2h lonely-wallet 2>&1 | grep -Ei "rodada sequencial|fonte .*pulada|cota mensal|cooldown|janela mínima|tempo total da rodada"
 ```
 
-A cada rodada, uma fonte consulta todos os ativos elegíveis para ela. A cadência padrão é 900 segundos, e a revisita estimada de cada fonte é o intervalo multiplicado pela quantidade de fontes ativas, respeitando sempre cooldown e janela mínima. Com menos de duas fontes, a fonte única espera ao menos 30 minutos ou a janela mínima do provedor, se maior.
+Durante o pregão, a lista de fontes é Yahoo, BRAPI e HG Brasil (somente BRAPI/HG com credencial ativa). Cada rodada ocorre no intervalo configurado, 900 segundos por padrão. Quando uma fonte devolve zero preços válidos, o worker tenta imediatamente a próxima fonte intradiária uma única vez por ciclo. Bolsai e Dados B3 nunca são chamados com a B3 aberta; ficam apenas no fallback individual com a B3 fechada. O log de cada rodada deve mostrar fonte(s), preços novos, ativos preservados e indicação de avanço imediato.
 
 Confirme as tabelas `quotes`, `quote_cycle_metrics` e `quote_provider_metrics`. O endpoint `/api/cotacoes/poll` deve continuar lendo somente SQLite com polling de 20 segundos.
 
@@ -70,6 +70,22 @@ docker logs --tail=200 lonely-wallet
 ```
 
 Se a pasta de implantação não for um checkout Git, volte para a cópia do código/ZIP da versão anterior, restaure seu Compose e recrie o container. Em rollback normal de código, mantenha o volume atual.
+
+## 6. Comando direto de rebuild no ZimaOS
+
+Depois de atualizar o checkout (ou extrair o ZIP completo sobre a pasta do projeto, preservando o `docker-compose.yml` local quando houver ajustes próprios), faça backup do volume e recrie somente o serviço Lonely Wallet:
+
+```bash
+sudo tar -czf /DATA/AppData/lonely-wallet-backup-before-quote-rotation.tar.gz -C /DATA/AppData/lonely-wallet data
+cd /DATA/AppData/lonely-wallet
+
+docker compose config
+docker compose up -d --build --force-recreate lonely-wallet
+docker compose ps
+docker logs --tail=200 lonely-wallet
+```
+
+O Compose mantém o volume `/DATA/AppData/lonely-wallet/data:/data`; não apague nem recrie os bancos SQLite. Não use `docker compose down -v`.
 
 Só restaure o backup de dados se os bancos persistidos tiverem sido danificados. Se precisar restaurá-lo, preserve primeiro o diretório atual:
 
