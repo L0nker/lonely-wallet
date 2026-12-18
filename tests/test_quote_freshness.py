@@ -549,3 +549,28 @@ def test_daily_quote_api_cache_uses_its_configured_revisit_window():
     assert "'dadosb3': 30 * 60" in MAIN
     assert "base_cache_ttl = max(1, int(QUOTE_SOURCE_MIN_INTERVAL_SECONDS.get(provider, 30 * 60)))" in daily_fallback
 
+
+
+
+def test_failed_provider_refresh_preserves_last_valid_tooltip_timestamp_and_source(monkeypatch):
+    ticker = "OLDQUOTE3"
+    previous = {
+        "regularMarketPrice": 9.75,
+        "quoteProvider": "Yahoo Finance",
+        "quoteFetchedAt": "2026-12-17T15:42:10-03:00",
+        "quoteFetchedProvider": "Yahoo Finance",
+        "quoteLastUpdated": "2026-12-17T15:41:00-03:00",
+    }
+    monkeypatch.setattr(wallet, "_fallback_market_quote", lambda *args, **kwargs: {})
+    monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda *args: {})
+    monkeypatch.setattr(wallet, "_load_last_valid_quote", lambda symbol: dict(previous))
+    monkeypatch.setattr(wallet, "_enrich_quote_fundamentals", lambda _ticker, quote: quote)
+    monkeypatch.setattr(wallet, "_save_last_valid_quote", lambda *_args: None)
+    monkeypatch.setattr(wallet, "_b3_market_session_open", lambda _now=None: False)
+    monkeypatch.setitem(wallet.CACHE, ticker, (0, {}))
+    try:
+        quote = wallet.cotacao(ticker, force_refresh=True, quote_source="yahoo")
+    finally:
+        wallet.CACHE.pop(ticker, None)
+    assert quote["quoteFetchedAt"] == previous["quoteFetchedAt"]
+    assert quote["quoteFetchedProvider"] == previous["quoteFetchedProvider"]
