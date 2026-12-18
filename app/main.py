@@ -19488,9 +19488,19 @@ def _quote_worker_process_active_wallet(now=None):
         _wallet_snapshot_store(state_key, payload, source='Progresso persistente do worker')
     try:
         with app.test_request_context('/api/dashboard?full=1&cache_only=1&current_only=1'):
-            dashboard()
+            dashboard_response = dashboard()
+        response_status = int(getattr(dashboard_response, 'status_code', 200) or 200)
+        response_payload = (
+            dashboard_response.get_json(silent=True)
+            if hasattr(dashboard_response, 'get_json') else None
+        )
+        if response_status >= 400 or (
+            isinstance(response_payload, dict)
+            and (response_payload.get('cache_info') or {}).get('cached')
+        ):
+            raise RuntimeError('O Resumo ainda está sendo reconstruído por outra requisição.')
     except Exception:
-        app.logger.exception('Falha ao reconstruir o snapshot do Resumo após a rodada de cotações.')
+        app.logger.info('Snapshot do Resumo ainda não foi reconstruído; o worker tentará novamente sem repetir os ativos já processados.')
         payload['status'] = 'dashboard_refresh_pending'
         _wallet_snapshot_store(state_key, payload, source='Snapshot do Resumo pendente')
         return False
