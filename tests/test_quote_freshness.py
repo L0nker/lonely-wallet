@@ -655,6 +655,22 @@ def test_page_reload_advances_one_quote_provider_per_reload(monkeypatch):
     assert next_index == 2
 
 
+def test_page_quote_refresh_uses_persisted_ten_minute_success_window_and_cooldowns(monkeypatch):
+    now = 20_000.0
+    saved = {"payload": {"last_successful_refresh_epoch": now - 599}}
+    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["yahoo", "brapi"])
+    monkeypatch.setattr(wallet, "_wallet_snapshot_get",
+                        lambda key: saved if key == "portfolio-quote-round:v1" else None)
+    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 0)
+
+    assert not wallet._quote_page_refresh_due(now=now)
+    saved["payload"]["last_successful_refresh_epoch"] = now - 600
+    assert wallet._quote_page_refresh_due(now=now)
+
+    monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider, now=None: 120)
+    assert not wallet._quote_page_refresh_due(now=now)
+
+
 def test_portfolio_passes_the_page_reload_provider_to_each_sequential_quote(monkeypatch):
     portfolio = MAIN[
         MAIN.index("def carteira(use_cached_quotes=False, force_refresh_quotes=False"):
