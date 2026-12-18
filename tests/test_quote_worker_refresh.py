@@ -221,6 +221,7 @@ def test_brapi_is_skipped_for_the_entire_round_when_safe_quota_is_below_wallet_s
     monkeypatch.setattr(wallet, "b3_session_window", lambda: {"is_open": True, "is_session": True})
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["brapi", "yahoo"])
     monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
+    monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 1800)
     monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: 0)
     monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (2, "verified"))
     monkeypatch.setattr(wallet, "cotacao", lambda ticker, force_refresh=False, quote_source=None: (
@@ -418,6 +419,7 @@ def test_quote_rotation_status_shows_last_skipped_provider_reason(monkeypatch):
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "PETR4", "tipo": "acao", "currency": "BRL"}])
     monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["brapi", "yahoo"])
     monkeypatch.setattr(wallet, "_quote_rotation_interval_seconds", lambda **kwargs: 900)
+    monkeypatch.setattr(wallet, "_quote_rotation_source_min_interval_seconds", lambda provider: 1800)
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {
         "payload": {
             "source_provider": "yahoo",
