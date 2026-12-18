@@ -57,6 +57,7 @@ def test_worker_runs_one_fixed_provider_sequentially_and_persists_slot_progress(
         candidates[ticker] = {"regularMarketPrice": 12.5, "quoteFetchedAt": "2026-12-18T10:15:02-03:00", "quoteFetchedProvider": "BRAPI"}
         return candidates[ticker]
     monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (10, "verified"))
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured-token")
     monkeypatch.setattr(wallet, "cotacao", fake_quote)
     monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda ticker, provider: candidates.get(ticker, {}))
     monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
@@ -92,6 +93,7 @@ def test_worker_skips_brapi_when_safe_monthly_quota_is_unavailable(monkeypatch):
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}])
     monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (0, "usage_unverified"))
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured-token")
     monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: calls.append(args) or {})
     monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda *args: {})
     monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
