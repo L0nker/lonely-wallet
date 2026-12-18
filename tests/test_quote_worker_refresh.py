@@ -64,7 +64,7 @@ def test_worker_runs_one_fixed_provider_sequentially_and_persists_slot_progress(
     now = datetime(2026, 12, 18, 10, 15, tzinfo=TZ)
     assert wallet._quote_worker_process_active_wallet(now) is True
     assert calls == [("AAA3", "brapi"), ("BBB4", "brapi")]
-    assert state["completed_slot_id"] == "2026-12-18:01"
+    assert state["completed_slot_id"] == "2026-12-18:41"
     assert state["provider"] == "brapi" and state["status"] == "completed"
     assert state["updated"] == 2
     assert wallet._quote_worker_process_active_wallet(now) is False
