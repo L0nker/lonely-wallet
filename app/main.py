@@ -19473,6 +19473,8 @@ def _quote_worker_process_active_wallet(now=None):
                 elif brapi_state != 'ok':
                     outcome = 'failed'
                     app.logger.warning('BRAPI não atualizou %s: estado=%s.', ticker, brapi_state)
+                else:
+                    outcome = 'pending'
             else:
                 app.logger.info('Iniciando cotação Yahoo Finance para %s.', ticker)
                 cotacao(ticker, force_refresh=True, quote_source=provider)
