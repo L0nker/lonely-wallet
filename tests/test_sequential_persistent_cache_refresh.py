@@ -100,9 +100,13 @@ def test_benchmark_series_are_refreshed_and_persisted_individually():
 def test_background_cache_queue_excludes_portfolio_quote_refreshes():
     tasks = function_source("_background_cache_refresh_tasks")
     runner = function_source("_run_background_cache_refresh_task")
+    quote_worker = function_source("_quote_worker_process_active_wallet")
     assert "('portfolio-quote'," not in tasks
     assert "('dashboard', None)" not in tasks
-    assert "QUOTE_PAGE_CACHE_TTL_SECONDS" in MAIN
+    assert "scheduled_quote_slot" in MAIN
+    assert "cotacao(ticker, force_refresh=True, quote_source=provider)" in quote_worker
+    assert "_wallet_snapshot_store(state_key, payload" in quote_worker
+    assert "cotacao(ticker, force_refresh=True" not in runner
     for kind in ("indices", "moedas", "commodities"):
         assert "('market-overview', '" + kind + "')" in tasks
     assert "('asset-rankings', 'acao')" in tasks
@@ -110,7 +114,6 @@ def test_background_cache_queue_excludes_portfolio_quote_refreshes():
         assert "('benchmark', '" + code + "')" in tasks
     assert "('patrimony-classifications', None)" in tasks
     assert "('favorite', dict(row))" in tasks
-    assert "cotacao(ticker, force_refresh=True, quote_source=quote_source)" in runner
     assert "_market_overview_snapshot" in runner
     assert "_investidor10_asset_rankings_snapshot" in runner
     assert "_favorite_asset_quote_worker" in runner
