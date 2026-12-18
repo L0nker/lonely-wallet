@@ -8411,13 +8411,15 @@ def _quote_page_refresh_due(now=None):
     rotation = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
     payload = rotation.get('payload') if isinstance(rotation, dict) else {}
     payload = payload if isinstance(payload, dict) else {}
-    last_success = payload.get('last_successful_refresh_epoch')
-    try:
-        last_success = float(last_success) if last_success not in (None, '') else 0.0
-    except (TypeError, ValueError, OverflowError):
-        last_success = 0.0
-    if not last_success:
+    if 'last_successful_refresh_epoch' in payload:
+        try:
+            last_success = float(payload.get('last_successful_refresh_epoch') or 0)
+        except (TypeError, ValueError, OverflowError):
+            last_success = 0.0
+    else:
+        # One-time compatibility with snapshots written by the previous worker.
         stamp = payload.get('last_successful_refresh_at') or payload.get('last_run_at')
+        last_success = 0.0
         if stamp:
             try:
                 parsed = datetime.fromisoformat(str(stamp).strip().replace('Z', '+00:00'))
@@ -8426,8 +8428,8 @@ def _quote_page_refresh_due(now=None):
                 last_success = parsed.timestamp()
             except (TypeError, ValueError, OverflowError):
                 last_success = 0.0
-    if not last_success:
-        last_success = float(rotation.get('updated_at') or 0)
+        if not last_success:
+            last_success = float(rotation.get('updated_at') or 0)
     return not last_success or current - last_success >= QUOTE_PAGE_CACHE_TTL_SECONDS
 
 
