@@ -7882,20 +7882,23 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
     # O tooltip identifica a mesma fonte que forneceu o preço exibido.
     # Uma consulta posterior em outra API não deve trocar a data/hora da cotação
     # escolhida quando essa outra fonte não venceu a comparação de timestamp.
-    data.pop('quoteFetchedAt', None)
-    data.pop('quoteFetchedProvider', None)
-    selected_fetch_info = _quote_fetch_info_for_candidate(
-        selected_candidate_provider, selected_candidate
-    )
-    if selected_fetch_info:
-        data['quoteFetchedAt'] = selected_fetch_info['fetched_at']
-        data['quoteFetchedProvider'] = selected_fetch_info['provider_name']
+    if selected_candidate:
+        selected_fetch_info = _quote_fetch_info_for_candidate(
+            selected_candidate_provider, selected_candidate
+        )
+        if selected_fetch_info:
+            data['quoteFetchedAt'] = selected_fetch_info['fetched_at']
+            data['quoteFetchedProvider'] = selected_fetch_info['provider_name']
+        else:
+            data.pop('quoteFetchedAt', None)
+            data.pop('quoteFetchedProvider', None)
+    # When no provider candidate is available, preserve the last valid quote's
+    # original fetch metadata. A failed request must never make the tooltip look new.
 
     has_valid_price = _first_positive_price(data.get('regularMarketPrice'), data.get('close'), data.get('price')) > 0
     if has_valid_price:
         data['quoteLastUpdated'] = _quote_updated_at(data)
         data['quoteTimestampUnavailable'] = not bool(data['quoteLastUpdated'])
-        data['quoteFetchedAt'] = data.get('quoteFetchedAt') or datetime.now(TZ).isoformat(timespec='seconds')
         if data.get('quoteLastUpdated'):
             try:
                 updated = datetime.fromisoformat(str(data['quoteLastUpdated']))
