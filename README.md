@@ -739,9 +739,9 @@ As dependências Python estão fixadas em `requirements.txt`.
 
 ### Worker de cotações
 
-A atualização de renda variável consulta primeiro todos os tickers elegíveis em um único lote Yahoo/yfinance. A concorrência interna é configurável por `YFINANCE_DOWNLOAD_THREADS` (padrão 5, limitado a 4–6). Somente tickers B3 sem preço válido seguem para BRAPI, HG Brasil, Bolsai e Dados B3, nessa ordem. O fallback usa tarefas por ticker com locks próprios por provedor.
+A atualização de renda variável usa rodízio sequencial: uma única fonte consulta todos os ativos elegíveis em cada rodada, a cada 15 minutos por padrão (`LONELY_WALLET_QUOTE_ROUND_SECONDS`, mínimo 300 segundos). A ordem é circular entre BRAPI, HG Brasil, Yahoo Finance, Bolsai e Dados B3; CoinGecko participa quando há cripto e a credencial está ativa. O Yahoo é consultado ticker a ticker, sem lote inicial ou paralelismo.
 
-A cota mensal BRAPI é verificada antes de cada requisição de preço, com reserva de 30%; sem margem verificável, o provedor é ignorado. Cooldowns de Yahoo 429 e recusa de plano HG são persistidos no SQLite. B3, ações em USD e cripto usam janelas independentes. Os ciclos e tempos por provedor ficam nas tabelas aditivas `quote_cycle_metrics` e `quote_provider_metrics`.
+Antes de cada rodada BRAPI, a cota mensal segura (com reserva de 30%) precisa cobrir todos os ativos B3 elegíveis. Provedores com cooldown, janela mínima ainda ativa ou cota insuficiente são pulados, o cursor avança e o motivo aparece no log e na tela de APIs. Cooldowns 429 persistem em SQLite. O preço canônico usa sempre o timestamp de mercado mais recente entre as fontes; falhas preservam o último preço válido. Com 5 fontes ativas, cada fonte volta a ser consultada em aproximadamente 75 minutos. O ciclo registra duração e métricas por fonte em `quote_cycle_metrics` e `quote_provider_metrics`.
 
 ### Preparar dependências offline
 
