@@ -6912,16 +6912,6 @@ BACKGROUND_CACHE_REFRESH_LOCK = threading.Lock()
 BACKGROUND_CACHE_REFRESH_WALLET_CURSOR = 0
 BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS = 120
 BACKGROUND_CACHE_REFRESH_STARTED_AT = time.monotonic()
-# Cotações têm um agendador independente: sincronizações longas de Pluggy,
-# histórico ou proventos não podem atrasar o próximo turno do rodízio.
-PORTFOLIO_QUOTE_SCHEDULER_CHECK_SECONDS = 15
-PORTFOLIO_QUOTE_SCHEDULER_STOP = threading.Event()
-PORTFOLIO_QUOTE_SCHEDULER_THREAD = None
-PORTFOLIO_QUOTE_SCHEDULER_THREAD_LOCK = threading.Lock()
-PORTFOLIO_QUOTE_REFRESH_LOCK = threading.Lock()
-PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR = 0
-
-
 def _background_cache_refresh_tasks():
     """Queue one variable external dataset per cycle, in a stable and fair order."""
     # Portfolio quotes are deliberately excluded from background jobs.
@@ -6969,108 +6959,6 @@ def _run_background_cache_refresh_task(task):
             'stale': bool(quote.get('quoteIsStale')),
             'provider': str(quote.get('quoteProvider') or ''),
         }
-
-    if task_type == 'portfolio-quotes-round':
-        round_config = value if isinstance(value, dict) else {'tickers': value}
-        tickers = sorted({
-            str(symbol or '').strip().upper()
-            for symbol in (round_config.get('tickers') or []) if str(symbol or '').strip()
-        })
-        providers = _quote_rotation_providers()
-        quote_source = str(round_config.get('quote_source') or _quote_rotation_provider_for_ticker()).strip().lower()
-        if quote_source not in providers:
-            quote_source = providers[0] if providers else 'brapi'
-        try:
-            next_provider_index = int(round_config.get('next_provider_index'))
-        except (TypeError, ValueError, OverflowError):
-            try:
-                current_index = providers.index(quote_source)
-            except ValueError:
-                current_index = 0
-            next_provider_index = (current_index + 1) % max(1, len(providers))
-
-        updated = stale = failed = 0
-        source_ok = source_failed = 0
-        source_failures = []
-        market_closed = False
-        for ticker in tickers:
-            if not _b3_market_session_open():
-                market_closed = True
-                break
-            try:
-                quote = cotacao(ticker, force_refresh=True, quote_source=quote_source)
-                price = _first_positive_price(
-                    quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
-                )
-                source_candidate = _load_market_quote_candidate(ticker, quote_source) or {}
-                if source_candidate:
-                    source_ok += 1
-                else:
-                    source_failed += 1
-                    if len(source_failures) < 8:
-                        source_failures.append(ticker)
-                    app.logger.warning(
-                        'Fonte %s não entregou candidato para %s; o preço exibido permanece vindo do cache de outra fonte.',
-                        quote_source, ticker
-                    )
-                if price > 0:
-                    updated += 1
-                    stale += int(bool(quote.get('quoteIsStale')))
-                else:
-                    failed += 1
-            except Exception as exc:
-                failed += 1
-                app.logger.warning(
-                    'Cotação adiada para %s durante a rodada sequencial da fonte %s: %s',
-                    ticker, quote_source, safe_error_text(exc, 140)
-                )
-
-        round_payload = {
-            'schema_version': 2,
-            'tickers': len(tickers),
-            'updated': updated,
-            'stale': stale,
-            'failed': failed,
-            'source_success': source_ok,
-            'source_failed': source_failed,
-            'source_failures_sample': source_failures,
-            'source_provider': quote_source,
-            # If the market closes mid-round, resume this provider next session.
-            'next_provider_index': (
-                providers.index(quote_source) if market_closed and quote_source in providers
-                else next_provider_index
-            ),
-            'round_incomplete_market_closed': bool(market_closed),
-            'rotation_interval_seconds': _quote_rotation_interval_seconds(),
-            'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
-        }
-        _wallet_snapshot_store(
-            'portfolio-quote-round:v1', round_payload,
-            source='Rodízio sequencial BRAPI, HG Brasil e Yahoo Finance'
-        )
-
-        dashboard_result = {}
-        try:
-            if not DASHBOARD_FULL_REFRESH_LOCK.locked():
-                dashboard_result = _run_background_cache_refresh_task(('dashboard', None))
-        except Exception as exc:
-            app.logger.warning(
-                'Cotações atualizadas, mas o snapshot do Resumo será reconstruído depois: %s',
-                safe_error_text(exc, 160)
-            )
-        return {
-            'task': 'portfolio-quotes-round',
-            'provider': quote_source,
-            'records': updated,
-            'stale': stale,
-            'failed': failed,
-            'source_success': source_ok,
-            'source_failed': source_failed,
-            'source_failures_sample': source_failures,
-            'market_closed': bool(market_closed),
-            'dashboard_updated': not bool(dashboard_result.get('cached', False)),
-        }
-
 
     if task_type == 'dashboard':
         # Rebuild from already persisted market quotes. External price lookups
@@ -7139,115 +7027,6 @@ def _run_background_cache_refresh_task(task):
         }
 
     raise ValueError('Tipo de atualização automática desconhecido: ' + str(task_type))
-
-
-def _background_portfolio_quotes_refresh_cycle():
-    """Refresh the full portfolio quote round independently of long-running workers.
-
-    Only one provider is used in each round and tickers are processed sequentially.
-    The shared EXTERNAL_HTTP_REQUEST_LOCK serializes each outbound request with
-    Pluggy and the other integrations, but their long-running jobs no longer
-    suppress the quote scheduler itself.
-    """
-    global PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR
-    if time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT < BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS:
-        return False
-    if not PORTFOLIO_QUOTE_REFRESH_LOCK.acquire(blocking=False):
-        return False
-
-    context_token = None
-    try:
-        wallet_contexts = _all_wallet_contexts()
-        if not wallet_contexts:
-            return False
-        wallet_index = PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR % len(wallet_contexts)
-        wallet_context = wallet_contexts[wallet_index]
-        PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR = (wallet_index + 1) % len(wallet_contexts)
-        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
-
-        with app.app_context():
-            if not _b3_market_session_open():
-                return False
-            tasks = _background_cache_refresh_tasks()
-            quote_tickers = [
-                str(item[1] or '').strip().upper()
-                for item in tasks
-                if item[0] == 'portfolio-quote' and str(item[1] or '').strip()
-            ]
-            if not quote_tickers:
-                return False
-
-            quote_round = _wallet_snapshot_get('portfolio-quote-round:v1') or {}
-            last_quote_round = float(quote_round.get('updated_at') or 0)
-            providers = _quote_rotation_providers()
-            quote_round_interval = _quote_rotation_interval_seconds(providers=providers)
-            quote_round_due = bool(quote_tickers) and _b3_market_session_open() and (
-                not last_quote_round or time.time() - last_quote_round >= quote_round_interval
-            )
-            if not quote_round_due:
-                return False
-
-            rotation_payload = quote_round.get('payload') if isinstance(quote_round, dict) else {}
-            rotation_payload = rotation_payload if isinstance(rotation_payload, dict) else {}
-            try:
-                provider_index = max(0, int(rotation_payload.get('next_provider_index') or 0))
-            except (TypeError, ValueError, OverflowError):
-                provider_index = 0
-            quote_source = _quote_rotation_source_for_index(provider_index, providers)
-            next_provider_index = (provider_index + 1) % max(1, len(providers))
-
-            task = ('portfolio-quotes-round', {
-                'tickers': quote_tickers,
-                'quote_source': quote_source,
-                'next_provider_index': next_provider_index,
-            })
-            result = _run_background_cache_refresh_task(task) or {}
-
-            # Keep generic queue progress and quote-round diagnostics in the
-            # same durable snapshot without overwriting its task cursor.
-            cached_state = _wallet_snapshot_get(BACKGROUND_CACHE_REFRESH_STATE_KEY) or {}
-            state_payload = cached_state.get('payload') if isinstance(cached_state, dict) else {}
-            state_payload = dict(state_payload) if isinstance(state_payload, dict) else {}
-            state_payload.update({
-                'last_quote_task': 'portfolio-quotes-round:' + quote_source,
-                'last_quote_status': 'success' if int(result.get('failed') or 0) == 0 else 'partial',
-                'last_quote_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
-                'last_quote_result': result,
-                'quote_rotation_interval_seconds': quote_round_interval,
-            })
-            _wallet_snapshot_store(
-                BACKGROUND_CACHE_REFRESH_STATE_KEY,
-                state_payload,
-                source='Agendador independente de cotações da carteira'
-            )
-            app.logger.info(
-                'Rodada automática de cotações concluída: fonte=%s, ativos=%s, preços disponíveis=%s, respostas da fonte=%s, falhas da fonte=%s, intervalo=%ss.',
-                quote_source,
-                len(quote_tickers),
-                int(result.get('records') or 0),
-                int(result.get('source_success') or 0),
-                int(result.get('source_failed') or 0),
-                quote_round_interval
-            )
-            return True
-    except Exception:
-        app.logger.exception('Falha no agendador independente de cotações da carteira.')
-        return False
-    finally:
-        if context_token is not None:
-            ACTIVE_WALLET_CONTEXT.reset(context_token)
-        PORTFOLIO_QUOTE_REFRESH_LOCK.release()
-
-
-def _portfolio_quote_scheduler_loop():
-    """Check the quote rotation every 15 seconds, independently of Pluggy polling."""
-    while not PORTFOLIO_QUOTE_SCHEDULER_STOP.is_set():
-        try:
-            _background_portfolio_quotes_refresh_cycle()
-        except Exception:
-            app.logger.exception('Falha no loop independente de atualização das cotações.')
-        if PORTFOLIO_QUOTE_SCHEDULER_STOP.wait(PORTFOLIO_QUOTE_SCHEDULER_CHECK_SECONDS):
-            break
 
 
 def _background_cache_refresh_cycle():
@@ -7406,7 +7185,7 @@ def api_integrations_list():
                 pluggy_credentials = json.loads(packed)
             except Exception: pluggy_credentials = {}
         providers.append({'id':key, **meta, 'connected':key in ('brapi','hgbrasil','bcb','dadosb3','bolsai','coingecko'), 'configured':configured, 'enabled':bool(row['enabled']) if row else bool(token or pluggy_credentials), 'masked':('••••••••' + token[-4:]) if token else '', 'client_id_masked':(('••••••••' + pluggy_credentials.get('client_id','')[-4:]) if pluggy_credentials.get('client_id') else ''), 'updated_at':row['updated_at'] if row else None})
-    rotation_status = _quote_rotation_status_for_api()
+    rotation_status = _quote_schedule_status_for_api()
     rotation_sources = {item['id']: item for item in rotation_status.get('sources', [])}
     for item in providers:
         state = rotation_sources.get(item['id'])
@@ -8002,7 +7781,7 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
         return CACHE[ticker][1]
 
     providers = list(QUOTE_PROVIDER_SEQUENCE)
-    selected_provider = str(quote_source or _quote_rotation_provider_for_ticker(ticker)).strip().lower()
+    selected_provider = str(quote_source or 'yahoo').strip().lower()
     if selected_provider not in providers:
         selected_provider = providers[0] if providers else 'brapi'
 
@@ -8242,54 +8021,33 @@ def _investidor10_market_quote(ticker):
         return {}
 
 
-def _quote_rotation_providers():
-    """Compatibility accessor for the fixed provider sequence."""
-    return list(QUOTE_PROVIDER_SEQUENCE)
-
-
-def _quote_close_fallback_providers():
-    """Daily-close APIs remain separate per-asset fallbacks."""
-    return [provider for provider in ('bolsai', 'dadosb3') if _get_api_token(provider)]
-
-
 QUOTE_SOURCE_MIN_INTERVAL_SECONDS = {
     'hgbrasil': 30 * 60, 'yahoo': 30 * 60, 'bolsai': 30 * 60,
     'dadosb3': 30 * 60, 'coingecko': 30 * 60,
 }
 
 
-def _quote_rotation_interval_seconds(ticker=None, providers=None):
-    """Compatibility value; the new scheduler uses fixed fifteen-minute slots."""
-    return 900
-
-
-def _quote_rotation_source_for_index(index, providers=None):
-    sequence = list(providers or QUOTE_PROVIDER_SEQUENCE)
-    try:
-        return sequence[max(0, int(index or 0)) % len(sequence)]
-    except (TypeError, ValueError, OverflowError):
-        return sequence[0]
-
-
-def _quote_rotation_provider_for_ticker(ticker=None, provider_index=None):
-    """Default source for explicit one-off asset lookups."""
-    return QUOTE_PROVIDER_SEQUENCE[0]
-
-
-def _quote_rotation_status_for_api():
-    """Expose the fixed clock-based background schedule."""
+def _quote_schedule_status_for_api():
+    """Expose the fixed clock-based background schedule to the integrations screen."""
     cached = _wallet_snapshot_get('quote-worker-schedule:v1') or {}
     payload = cached.get('payload') if isinstance(cached, dict) else {}
     payload = payload if isinstance(payload, dict) else {}
+    names = {'yahoo': 'Yahoo Finance', 'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil'}
+    last_provider = names.get(payload.get('provider'))
     return {
-        'mode': 'scheduled_background', 'interval_seconds': 900,
-        'start_time': '10:00', 'end_time': '18:00',
-        'timezone': 'America/Sao_Paulo', 'sequence': list(QUOTE_PROVIDER_SEQUENCE),
-        'last_provider': payload.get('provider'),
+        'mode': 'scheduled_background',
+        'source_order': ['Yahoo Finance', 'BRAPI', 'HG Brasil'],
+        'active_source_count': 3,
+        'interval_minutes': 15,
+        'source_revisit_minutes': 45,
+        'last_source': last_provider,
         'last_run_at': payload.get('completed_at') or payload.get('started_at'),
-        'last_status': payload.get('status') or 'waiting',
-        'next_provider': payload.get('next_provider'),
-        'next_run_at': payload.get('next_run_at'),
+        'last_skipped': {},
+        'sources': [
+            {'id': 'yahoo', 'message': 'Consulta automática às 10:00, 10:45, 11:30 e assim por diante.'},
+            {'id': 'brapi', 'message': 'Consulta automática às 10:15, 11:00, 11:45 e assim por diante.'},
+            {'id': 'hgbrasil', 'message': 'Consulta automática às 10:30, 11:15, 12:00 e assim por diante; exige credencial ativa.'},
+        ],
     }
 
 
