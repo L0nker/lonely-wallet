@@ -278,7 +278,6 @@ def test_cotacao_contacts_only_brapi_when_brapi_is_selected(monkeypatch):
         brapi_calls.append(True)
         return FakeResponse()
 
-    monkeypatch.setattr(wallet, "_quote_rotation_providers", lambda: ["brapi", "hgbrasil", "yahoo"])
     monkeypatch.setattr(wallet, "_brapi_token", lambda: "")
     monkeypatch.setattr(wallet, "_brapi_portfolio_quote_cache_ttl", lambda _ticker: 1800)
     monkeypatch.setattr(wallet, "_brapi_get", fake_brapi_get)
