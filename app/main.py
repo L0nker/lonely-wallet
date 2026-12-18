@@ -19463,22 +19463,23 @@ def _quote_worker_process_active_wallet(now=None):
         outcome = 'failed'
         try:
             if provider == 'brapi':
-                available_calls, quota_state = _quote_worker_brapi_monthly_margin()
-                if not _brapi_token():
+                # Use the dedicated worker path: it serializes BRAPI calls,
+                # checks quota under the same lock, and returns only a quote
+                # actually obtained/validated for this ticker.
+                candidate, brapi_state = _quote_worker_fetch_brapi_candidate(ticker)
+                if brapi_state in ('no_quota', 'cooldown'):
                     outcome = 'skipped'
-                    app.logger.warning('BRAPI ignorada para %s: token não configurado ou desativado.', ticker)
-                elif available_calls <= 0:
-                    outcome = 'skipped'
-                    app.logger.warning('BRAPI ignorada para %s: cota indisponível (%s).', ticker, quota_state)
-                else:
-                    app.logger.info('Iniciando cotação BRAPI para %s; margem segura estimada=%s (%s).', ticker, available_calls, quota_state)
-                    cotacao(ticker, force_refresh=True, quote_source=provider)
+                    app.logger.info('BRAPI ignorada para %s: estado=%s.', ticker, brapi_state)
+                elif brapi_state != 'ok':
+                    outcome = 'failed'
+                    app.logger.warning('BRAPI não atualizou %s: estado=%s.', ticker, brapi_state)
             else:
                 app.logger.info('Iniciando cotação Yahoo Finance para %s.', ticker)
                 cotacao(ticker, force_refresh=True, quote_source=provider)
-
-            if outcome != 'skipped':
                 candidate = _load_market_quote_candidate(ticker, provider) or {}
+
+            if outcome not in ('skipped', 'failed'):
+                candidate = candidate or {}
                 price = _first_positive_price(candidate.get('regularMarketPrice'), candidate.get('close'), candidate.get('price'))
                 if price > 0:
                     candidate['quoteFetchedAt'] = _quote_timestamp(candidate.get('quoteFetchedAt')) or datetime.now(TZ).isoformat(timespec='seconds')
@@ -19486,6 +19487,7 @@ def _quote_worker_process_active_wallet(now=None):
                     _store_market_quote_candidate(ticker, provider, candidate)
                     outcome = 'updated'
                 else:
+                    outcome = 'failed'
                     app.logger.warning('%s não retornou preço válido para %s nesta janela.', names[provider], ticker)
         except Exception as exc:
             app.logger.warning('Falha na consulta %s para %s: %s', names[provider], ticker, safe_error_text(exc, 180))
