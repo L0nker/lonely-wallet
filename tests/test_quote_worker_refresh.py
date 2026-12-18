@@ -57,6 +57,7 @@ def test_worker_runs_one_fixed_provider_sequentially_and_persists_slot_progress(
         candidates[ticker] = {"regularMarketPrice": 12.5, "quoteFetchedAt": "2026-12-18T10:15:02-03:00", "quoteFetchedProvider": "BRAPI"}
         return candidates[ticker]
     monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (10, "verified"))
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured-token")
     monkeypatch.setattr(wallet, "cotacao", fake_quote)
     monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda ticker, provider: candidates.get(ticker, {}))
     monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
@@ -71,20 +72,10 @@ def test_worker_runs_one_fixed_provider_sequentially_and_persists_slot_progress(
     assert len(calls) == 2
 
 
-def test_worker_skips_hgbrasil_without_credentials_and_records_skip(monkeypatch):
-    state = {}
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {"payload": dict(state)} if state else None)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
-    monkeypatch.setattr(wallet, "b3_session_window", lambda now=None: {"is_session": True, "is_open": True})
-    monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}])
-    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "")
-    monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("HG sem credencial não deve chamar API")))
-    monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda *args: {})
-    monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
-    monkeypatch.setattr(wallet, "dashboard", lambda: {})
-    assert wallet._quote_worker_process_active_wallet(datetime(2026, 12, 18, 10, 30, tzinfo=TZ)) is True
-    assert state["provider"] == "hgbrasil" and state["skipped"] == 1
-    assert state["status"] == "completed"
+def test_worker_never_schedules_hgbrasil_after_provider_removal():
+    from app.quote_schedule import QUOTE_PROVIDER_SEQUENCE
+    assert QUOTE_PROVIDER_SEQUENCE == ("yahoo", "brapi")
+    assert "hgbrasil" not in QUOTE_PROVIDER_SEQUENCE
 
 
 def test_tooltip_metadata_remains_bound_to_the_provider_that_supplied_the_price():
@@ -102,6 +93,7 @@ def test_worker_skips_brapi_when_safe_monthly_quota_is_unavailable(monkeypatch):
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda key, payload, source="": (state.update(payload), True)[1])
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: [{"ticker": "AAA3"}])
     monkeypatch.setattr(wallet, "_quote_worker_brapi_monthly_margin", lambda: (0, "usage_unverified"))
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured-token")
     monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: calls.append(args) or {})
     monkeypatch.setattr(wallet, "_load_market_quote_candidate", lambda *args: {})
     monkeypatch.setattr(wallet, "_store_market_quote_candidate", lambda *args, **kwargs: True)
@@ -119,3 +111,16 @@ def test_worker_does_not_query_on_b3_holidays_or_outside_the_exchange_session(mo
     monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: calls.append(args))
     assert wallet._quote_worker_process_active_wallet(datetime(2026, 12, 18, 10, 15, tzinfo=TZ)) is False
     assert calls == []
+
+
+def test_brapi_uses_conservative_free_plan_fallback_when_usage_endpoint_is_unavailable(monkeypatch):
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured-token")
+    monkeypatch.setattr(wallet, "_brapi_account_usage_snapshot", lambda: {
+        "token_configured": True,
+        "assumed": True,
+        "usage": {"planName": "free", "planLimit": 1000, "currentUsage": 0,
+                  "remainingUsage": 1000, "usageWindow": {"type": "rolling-30d"}},
+    })
+    available, state = wallet._quote_worker_brapi_monthly_margin()
+    assert state == "verified"
+    assert 0 < available <= 700
