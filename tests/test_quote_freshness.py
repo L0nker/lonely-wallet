@@ -635,18 +635,18 @@ def test_portfolio_passes_the_page_reload_provider_to_each_sequential_quote(monk
     assert "_cotacao_worker(ticker, True, quote_source=quote_source)" in portfolio
     assert "if quote_source else _cotacao_worker(ticker, True)" in portfolio
 
-def test_quote_worker_uses_yahoo_batch_then_per_ticker_fallback_without_rotation():
+def test_quote_worker_uses_one_sequential_source_per_round_without_yahoo_batch():
     worker = MAIN[
         MAIN.index("def _quote_worker_process_active_wallet():"):
         MAIN.index("def _quote_worker_tick():")
     ]
 
-    assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in worker
-    assert "ThreadPoolExecutor" in worker
-    assert "_quote_worker_refresh_one_fallback" in worker
-    assert "source_provider = _quote_rotation_source_for_index" not in worker
-    assert "next_provider_index" not in worker
-    assert "_quote_worker_fetch_coingecko_batch(crypto_assets)" in worker
+    assert "selected_provider = provider" in worker
+    assert "cotacao(ticker, force_refresh=True, quote_source=selected_provider)" in worker
+    assert "_quote_worker_download_yahoo_batch" not in worker
+    assert "ThreadPoolExecutor" not in worker
+    assert "next_provider_index" in worker
+    assert "_quote_worker_fetch_coingecko_batch(selected_assets)" in worker
 
 
 def test_daily_quote_api_cache_uses_its_configured_revisit_window():
