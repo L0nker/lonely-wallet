@@ -8481,6 +8481,21 @@ def _quote_source_for_page_reload(now=None):
         cooldown_remaining = _provider_cooldown_remaining(selected, now=current)
         if cooldown_remaining <= 0 and minimum_remaining <= 0:
             return selected, (index + 1) % len(providers), providers
+    # Se nenhuma fonte atingiu sua janela normal, ainda permita uma nova
+    # consulta pública ao Yahoo quando o cache do dashboard (10 min) vencer.
+    # Isso evita que as janelas de 30 min de todas as APIs bloqueiem a carteira.
+    if 'yahoo' in providers:
+        yahoo_index = providers.index('yahoo')
+        try:
+            yahoo_last_run = float(provider_last_run_at.get('yahoo') or 0)
+        except (TypeError, ValueError, OverflowError):
+            yahoo_last_run = 0.0
+        yahoo_cooldown = _provider_cooldown_remaining('yahoo', now=current)
+        if (
+            yahoo_cooldown <= 0
+            and (not yahoo_last_run or current - yahoo_last_run >= QUOTE_PAGE_CACHE_TTL_SECONDS)
+        ):
+            return 'yahoo', (yahoo_index + 1) % len(providers), providers
     return None, provider_index % len(providers), providers
 
 

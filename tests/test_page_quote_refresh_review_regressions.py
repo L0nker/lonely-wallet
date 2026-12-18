@@ -28,6 +28,7 @@ def _page_quote_selector(assets, rotation, cooldowns=None, intervals=None):
         "_wallet_snapshot_get": lambda key: rotation,
         "_provider_cooldown_remaining": lambda provider, now=None: (cooldowns or {}).get(provider, 0),
         "_quote_rotation_source_min_interval_seconds": lambda provider: (intervals or {}).get(provider, 1800),
+        "QUOTE_PAGE_CACHE_TTL_SECONDS": 600,
     }
     exec(compile(source, str(ROOT / "app" / "main.py"), "exec"), scope)
     return scope["_quote_source_for_page_reload"]
@@ -51,6 +52,35 @@ def test_page_quote_selector_respects_each_provider_minimum_revisit_window():
         intervals={"yahoo": 1800, "brapi": 1800, "hgbrasil": 1800},
     )
     assert select(now=now) == ("brapi", 2, ["yahoo", "brapi", "hgbrasil"])
+
+
+def test_page_refresh_falls_back_to_yahoo_after_ten_minutes_when_all_sources_wait(monkeypatch):
+    now = 1_000_000
+    rotation = {
+        "payload": {
+            "next_provider_index": 0,
+            "provider_last_run_at": {
+                "yahoo": now - 28 * 60,
+                "brapi": now - 25 * 60,
+                "hgbrasil": now - 29 * 60,
+            },
+        }
+    }
+    select = _page_quote_selector(
+        [{"market": "b3"}],
+        rotation,
+        intervals={"yahoo": 1800, "brapi": 1800, "hgbrasil": 1800},
+    )
+    assert select(now=now) == ("yahoo", 1, ["yahoo", "brapi", "hgbrasil"])
+
+    # A real provider cooldown still blocks the retry.
+    select_with_cooldown = _page_quote_selector(
+        [{"market": "b3"}],
+        rotation,
+        cooldowns={"yahoo": 120},
+        intervals={"yahoo": 1800, "brapi": 1800, "hgbrasil": 1800},
+    )
+    assert select_with_cooldown(now=now) == (None, 0, ["yahoo", "brapi", "hgbrasil"])
 
 
 def test_page_quote_selector_never_sends_usd_portfolios_to_b3_only_sources():
