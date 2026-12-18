@@ -6923,31 +6923,10 @@ PORTFOLIO_QUOTE_REFRESH_WALLET_CURSOR = 0
 
 def _background_cache_refresh_tasks():
     """Queue one variable external dataset per cycle, in a stable and fair order."""
-    # This read is deliberately SQLite/memory-only. It identifies the current
-    # positions without starting network lookups.
-    portfolio_response = carteira(use_cached_quotes=True)
-    portfolio_payload = portfolio_response.get_json(silent=True) if hasattr(portfolio_response, 'get_json') else {}
-    portfolio_items = (portfolio_payload or {}).get('itens') or []
-    fixed_types = {'renda_fixa', 'tesouro', 'tesouro_direto', 'fundos', 'fundos_de_investimento'}
-    portfolio_quote_tasks = [
-        ('portfolio-quote', str(item.get('ticker') or '').strip().upper())
-        for item in portfolio_items
-        if str(item.get('ticker') or '').strip()
-        and str(item.get('tipo') or '').strip().lower() not in fixed_types
-    ]
-
-    # Rebuild the dashboard after at most five individual ticker updates.
-    # This keeps the visible cache reasonably fresh without rebuilding it after
-    # every quote or waiting for a large portfolio to finish.
+    # Portfolio quotes are deliberately excluded from background jobs.
+    # They are refreshed synchronously only when a page load finds the
+    # persistent ten-minute quote cache expired.
     tasks = []
-    for position, task in enumerate(portfolio_quote_tasks, start=1):
-        tasks.append(task)
-        if position % 5 == 0:
-            tasks.append(('dashboard', None))
-    if portfolio_quote_tasks and len(portfolio_quote_tasks) % 5:
-        tasks.append(('dashboard', None))
-    if not portfolio_quote_tasks:
-        tasks.append(('dashboard', None))
 
     tasks.extend([
         ('market-overview', 'indices'),
@@ -15113,9 +15092,13 @@ def runtime_status():
 
 
 def _serialize_dashboard_full_refresh(view):
-    """Prevent the browser and the server scheduler from rebuilding the same dashboard concurrently."""
+    """Serialize page-triggered quote refreshes so parallel tabs cannot duplicate API calls."""
     def wrapped(*args, **kwargs):
-        if request.args.get('full') != '1':
+        should_lock = request.args.get('full') == '1'
+        if not should_lock:
+            cached_snapshot = _read_dashboard_snapshot()
+            should_lock = not cached_snapshot or _quote_page_refresh_due()
+        if not should_lock:
             return view(*args, **kwargs)
         if not DASHBOARD_FULL_REFRESH_LOCK.acquire(blocking=False):
             cached_snapshot = _read_dashboard_snapshot()
