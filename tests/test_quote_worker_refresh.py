@@ -109,3 +109,16 @@ def test_worker_does_not_query_on_b3_holidays_or_outside_the_exchange_session(mo
     monkeypatch.setattr(wallet, "cotacao", lambda *args, **kwargs: calls.append(args))
     assert wallet._quote_worker_process_active_wallet(datetime(2026, 12, 18, 10, 15, tzinfo=TZ)) is False
     assert calls == []
+
+
+def test_brapi_uses_conservative_free_plan_fallback_when_usage_endpoint_is_unavailable(monkeypatch):
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured-token")
+    monkeypatch.setattr(wallet, "_brapi_account_usage_snapshot", lambda: {
+        "token_configured": True,
+        "assumed": True,
+        "usage": {"planName": "free", "planLimit": 1000, "currentUsage": 0,
+                  "remainingUsage": 1000, "usageWindow": {"type": "rolling-30d"}},
+    })
+    available, state = wallet._quote_worker_brapi_monthly_margin()
+    assert state == "verified"
+    assert 0 < available <= 700
