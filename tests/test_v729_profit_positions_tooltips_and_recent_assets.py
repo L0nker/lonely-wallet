@@ -84,7 +84,7 @@ def test_summary_ideal_column_keeps_calculation_tooltip_with_default_style():
     assert "idealBalanceStatusMarkup" not in HTML
     assert "function idealBalanceTooltipMarkup(assetValue,share,ideal,totalPortfolio,label)" in HTML
     helper_start = HTML.index("function idealBalanceTooltipMarkup(")
-    helper_end = HTML.index("\\nfunction hideIdealBalanceTooltip", helper_start)
+    helper_end = HTML.index("\nfunction hideIdealBalanceTooltip", helper_start)
     helper = HTML[helper_start:helper_end]
     for event in (
         'onmouseenter="showIdealBalanceTooltip(event,this)"',
