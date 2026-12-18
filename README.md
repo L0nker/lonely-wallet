@@ -737,6 +737,12 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 
 As dependências Python estão fixadas em `requirements.txt`.
 
+### Worker de cotações
+
+A atualização de renda variável consulta primeiro todos os tickers elegíveis em um único lote Yahoo/yfinance. A concorrência interna é configurável por `YFINANCE_DOWNLOAD_THREADS` (padrão 5, limitado a 4–6). Somente tickers B3 sem preço válido seguem para BRAPI, HG Brasil, Bolsai e Dados B3, nessa ordem. O fallback usa tarefas por ticker com locks próprios por provedor.
+
+A cota mensal BRAPI é verificada antes de cada requisição de preço, com reserva de 30%; sem margem verificável, o provedor é ignorado. Cooldowns de Yahoo 429 e recusa de plano HG são persistidos no SQLite. B3, ações em USD e cripto usam janelas independentes. Os ciclos e tempos por provedor ficam nas tabelas aditivas `quote_cycle_metrics` e `quote_provider_metrics`.
+
 ### Preparar dependências offline
 
 Use este procedimento quando o ambiente que executará os testes não tiver acesso ao PyPI, mas um computador Windows com Docker Desktop puder baixar os pacotes. Execute os comandos no **PowerShell**, na raiz do projeto, onde estão `requirements.txt` e `Dockerfile`.

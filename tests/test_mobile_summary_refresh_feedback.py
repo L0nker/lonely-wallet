@@ -44,7 +44,7 @@ def test_page_reload_triggers_one_full_refresh_using_the_cached_snapshot_first()
     assert "api('/api/dashboard'" in refresh
     assert "refreshDashboardInBackground(false)" in refresh
     assert "refreshDashboardInBackground(true)" in refresh
-    assert "api('/api/dashboard?full=1'" in background
+    assert "api('/api/dashboard?full=1&refresh_quotes=0'" in background
 
 
 def test_summary_still_loads_cached_snapshot_then_runs_full_refresh_in_background():

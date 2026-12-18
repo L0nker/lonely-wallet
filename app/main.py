@@ -1,4 +1,5 @@
-import os, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, zipfile, contextvars, calendar
+import os, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, zipfile, contextvars, calendar, logging
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from collections import Counter
 from datetime import date, datetime, time as clock_time, timedelta, timezone
@@ -18,6 +19,13 @@ from app.stock_data import (
     normalize_fii_history, normalize_fii_list, normalize_fii_records, normalize_stock_dividends,
     normalize_yahoo_chart, normalize_crypto_payload, calculate_bazin, finite_number, normalize_stock_date,
 )
+from app.quote_engine import (
+    b3_session_window, us_market_session_window, coingecko_batch_candidates,
+    ensure_quotes_schema, ensure_quote_cycle_metrics_schema, store_quote_cycle_metrics,
+    make_quote_candidate, positive_price, iso_market_datetime, load_quote,
+    mark_quotes_stale, parse_market_datetime, upsert_quote, yfinance_batch_candidates,
+)
+from app.quote_worker import QuoteWorker
 
 app = Flask(__name__)
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '0').lower() in ('1', 'true', 'yes'), PERMANENT_SESSION_LIFETIME=timedelta(minutes=30), MAX_CONTENT_LENGTH=(16 * 1024 * 1024) + (256 * 1024), MAX_FORM_MEMORY_SIZE=500_000, MAX_FORM_PARTS=100)
@@ -839,11 +847,29 @@ try:
 except (TypeError, ValueError):
     COINGECKO_PUBLIC_REQUEST_GAP_SECONDS = 12.0
 BRAPI_REQUEST_LOCK = threading.RLock()
-# Todas as chamadas HTTP externas compartilham este lock: workers de cotações,
-# Pluggy, indicadores e páginas de mercado nunca fazem requisições simultâneas.
+# Lock global reservado a integrações não relacionadas a preços de ativos.
 EXTERNAL_HTTP_REQUEST_LOCK = threading.RLock()
 DASHBOARD_FULL_REFRESH_LOCK = threading.Lock()
 _PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'bolsai', 'yahoo', 'bcb', 'ibge', 'fred', 'coingecko')}
+_PROVIDER_REQUEST_LOCKS['brapi'] = BRAPI_REQUEST_LOCK
+QUOTE_HTTP_PROVIDERS = frozenset({'brapi', 'hgbrasil', 'dadosb3', 'bolsai', 'yahoo', 'coingecko'})
+
+
+def _bounded_int_setting(name, default, minimum, maximum):
+    try:
+        value = int(os.environ.get(name, str(default)))
+    except (TypeError, ValueError, OverflowError):
+        value = int(default)
+    return min(int(maximum), max(int(minimum), value))
+
+
+YFINANCE_DOWNLOAD_THREADS = _bounded_int_setting('YFINANCE_DOWNLOAD_THREADS', 5, 4, 6)
+QUOTE_FALLBACK_MAX_WORKERS = _bounded_int_setting('QUOTE_FALLBACK_MAX_WORKERS', 4, 4, 6)
+YAHOO_RATE_LIMIT_COOLDOWN_SECONDS = _bounded_int_setting('YAHOO_RATE_LIMIT_COOLDOWN_SECONDS', 900, 300, 86400)
+HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS = _bounded_int_setting('HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS', 21600, 3600, 604800)
+B3_QUOTE_REFRESH_INTERVAL_SECONDS = _bounded_int_setting('B3_QUOTE_REFRESH_INTERVAL_SECONDS', 600, 60, 3600)
+USD_QUOTE_REFRESH_INTERVAL_SECONDS = _bounded_int_setting('USD_QUOTE_REFRESH_INTERVAL_SECONDS', 300, 60, 3600)
+CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS = _bounded_int_setting('CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS', 300, 60, 3600)
 _API_CACHE_CLEANUP_LOCK = threading.Lock()
 _API_CACHE_LAST_CLEANUP = 0.0
 _API_CACHE_MAX_BODY = 8 * 1024 * 1024
@@ -1538,6 +1564,26 @@ def _provider_set_cooldown(provider, seconds, status_code, reason):
             connection.close()
 
 
+
+def _provider_cooldown_remaining(provider, now=None):
+    """Read the persistent provider cooldown without making a network request."""
+    connection = None
+    try:
+        connection = _api_cache_connection()
+        row = connection.execute(
+            'SELECT cooldown_until FROM api_provider_state WHERE provider=?',
+            (str(provider or '').strip().lower(),),
+        ).fetchone()
+        until = float(row[0] or 0) if row else 0.0
+        current = float(now if now is not None else time.time())
+        return max(0.0, until - current)
+    except sqlite3.Error:
+        return 0.0
+    finally:
+        if connection is not None:
+            connection.close()
+
+
 def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_ttl=0, stale_ttl=None,
                   budgeted=False):
     """GET cacheado em SQLite; `budgeted` é ignorado por compatibilidade antiga."""
@@ -1598,7 +1644,11 @@ def _provider_get(provider, url, params=None, headers=None, timeout=12, cache_tt
                 return _cached_http_response(cached['payload'], url, cached['status_code'], stale=True, fetched_at=cached.get('fetched_at'))
             return _synthetic_api_response(503, 'Não foi possível registrar o consumo da API com segurança; a chamada externa foi bloqueada.', url, retry_after=300)
         try:
-            with EXTERNAL_HTTP_REQUEST_LOCK:
+            request_lock = (
+                BRAPI_REQUEST_LOCK if provider == 'brapi'
+                else _PROVIDER_REQUEST_LOCKS.setdefault(provider, threading.RLock())
+            ) if provider in QUOTE_HTTP_PROVIDERS else EXTERNAL_HTTP_REQUEST_LOCK
+            with request_lock:
                 response = requests.get(url, params=params, headers=headers, timeout=timeout)
         except requests.RequestException:
             _api_update_request_status(request_id, 0)
@@ -2370,6 +2420,111 @@ def _drop_retired_feature_tables(con):
         )
 
 
+def _backup_quote_table_migration_if_needed(connection, database_path):
+    """Create and verify an online SQLite backup before adding the canonical quotes table."""
+    exists = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='quotes'"
+    ).fetchone()
+    if exists:
+        return None
+    existing_tables = connection.execute(
+        "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
+    ).fetchone()
+    if not existing_tables or int(existing_tables[0] or 0) == 0:
+        return None
+
+    scope = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(active_scope_key() or 'legacy-default'))[:100]
+    backup_dir = DATA_ROOT / 'backups' / 'quotes-schema-migration' / scope
+    backup_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(backup_dir, 0o700)
+    except OSError:
+        app.logger.warning('Não foi possível restringir as permissões do diretório de backup das cotações.')
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    backup_path = backup_dir / f'{Path(database_path).stem}-before-quotes-{stamp}-{os.getpid()}.db'
+    temporary_path = backup_path.with_suffix('.db.tmp')
+    destination = None
+    try:
+        destination = sqlite3.connect(str(temporary_path), timeout=30)
+        connection.backup(destination, pages=256, sleep=0.05)
+        check = destination.execute('PRAGMA integrity_check').fetchone()
+        if not check or str(check[0]).lower() != 'ok':
+            raise RuntimeError('O backup pré-migração das cotações falhou no integrity_check.')
+        destination.commit()
+        destination.close()
+        destination = None
+        os.chmod(temporary_path, 0o600)
+        os.replace(temporary_path, backup_path)
+        app.logger.info('Backup SQLite pré-migração das cotações criado e validado: %s', backup_path)
+        return str(backup_path)
+    except Exception:
+        if destination is not None:
+            destination.close()
+        temporary_path.unlink(missing_ok=True)
+        raise
+
+
+def _seed_quotes_from_legacy_snapshots(connection):
+    """Seed canonical prices from the existing wallet snapshots without deleting them."""
+    count = int(connection.execute('SELECT COUNT(*) FROM quotes').fetchone()[0] or 0)
+    if count:
+        return 0
+    try:
+        rows = connection.execute(
+            """SELECT cache_key,payload_json FROM wallet_snapshot_cache
+               WHERE cache_key LIKE 'quote:%'
+                  OR cache_key LIKE 'market-quote-candidate:%'"""
+        ).fetchall()
+    except sqlite3.Error:
+        return 0
+    inserted = 0
+    for row in rows:
+        cache_key = str(row[0] or '')
+        try:
+            payload = json.loads(row[1] or '{}')
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        provider = ''
+        if cache_key.startswith('market-quote-candidate:'):
+            parts = cache_key.split(':', 2)
+            if len(parts) != 3:
+                continue
+            provider, ticker = parts[1], parts[2]
+        elif cache_key.startswith('quote:'):
+            ticker = cache_key.split(':', 1)[1]
+        else:
+            continue
+        price = positive_price(
+            payload.get('regularMarketPrice') or payload.get('close') or payload.get('price')
+        ) or 0.0
+        quoted_at = iso_market_datetime(
+            payload.get('quoteLastUpdated') or payload.get('regularMarketTime')
+            or payload.get('updatedAt') or payload.get('updated_at') or payload.get('date')
+        )
+        if price <= 0 or not quoted_at or payload.get('quoteTimestampUnavailable'):
+            continue
+        fetched_at = iso_market_datetime(payload.get('quoteFetchedAt')) or datetime.now(TZ).isoformat(timespec='seconds')
+        status = 'closing' if payload.get('quoteDailyClose') else ('stale' if payload.get('quoteIsStale') else 'fresh')
+        candidate = {
+            'ticker': ticker,
+            'price': price,
+            'currency': payload.get('currency') or 'BRL',
+            'source': payload.get('quoteProvider') or provider or 'Última cotação salva',
+            'quoted_at': quoted_at,
+            'fetched_at': fetched_at,
+            'status': status,
+            'change_percent': payload.get('regularMarketChangePercent'),
+            'payload': payload,
+        }
+        try:
+            inserted += int(bool(upsert_quote(connection, candidate)))
+        except (sqlite3.Error, TypeError, ValueError) as exc:
+            app.logger.warning('Snapshot legado de cotação não pôde ser migrado (%s): %s', ticker, str(exc)[:140])
+    return inserted
+
+
 def init_db():
     database_path = active_db_path()
     os.makedirs(os.path.dirname(database_path) or '.', exist_ok=True)
@@ -2381,6 +2536,8 @@ def init_db():
     con.execute('PRAGMA busy_timeout=15000')
     con.execute('PRAGMA journal_mode=WAL')
     con.execute('PRAGMA synchronous=NORMAL')
+    _backup_quote_table_migration_if_needed(con, database_path)
+    ensure_quotes_schema(con)
     con.executescript('''
     CREATE TABLE IF NOT EXISTS operacoes (
       id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL,
@@ -2735,6 +2892,7 @@ def init_db():
     request_columns = {row[1] for row in con.execute('PRAGMA table_info(api_request_log)').fetchall()}
     if 'endpoint' not in request_columns:
         con.execute("ALTER TABLE api_request_log ADD COLUMN endpoint TEXT NOT NULL DEFAULT ''")
+    _seed_quotes_from_legacy_snapshots(con)
     con.commit(); con.close()
 
 
@@ -7715,8 +7873,13 @@ def _load_last_valid_quote(ticker):
 
 
 def cotacao_cacheada(ticker):
-    """Retorna cotação já disponível localmente, sem iniciar chamadas externas."""
+    """Retorna a cotação canônica SQLite; recorre ao snapshot antigo só na migração."""
     symbol = str(ticker or '').strip().upper()
+    canonical = _load_canonical_quote(symbol)
+    if canonical:
+        if _b3_market_session_open() and not _quote_is_fresh_for_market(canonical):
+            canonical['quoteIsStale'] = True
+        return canonical
     cached = CACHE.get(symbol)
     if cached:
         cached_at, payload = cached
@@ -7726,6 +7889,49 @@ def cotacao_cacheada(ticker):
                 result['quoteIsStale'] = True
             return result
     return _load_last_valid_quote(symbol)
+
+
+def _store_canonical_quote(ticker, quote):
+    """Persist the frontend-compatible quote payload in the authoritative quotes table."""
+    if not isinstance(quote, dict):
+        return False
+    symbol = str(ticker or '').strip().upper()
+    price = _first_positive_price(
+        quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+    )
+    quoted_at = iso_market_datetime(
+        quote.get('quoteLastUpdated') or _quote_updated_at(quote)
+    )
+    if not symbol or price <= 0 or not quoted_at or quote.get('quoteTimestampUnavailable'):
+        return False
+    fetched_at = iso_market_datetime(quote.get('quoteFetchedAt')) or datetime.now(TZ).isoformat(timespec='seconds')
+    status = (
+        'closing' if quote.get('quoteDailyClose')
+        else ('stale' if quote.get('quoteIsStale') else 'fresh')
+    )
+    candidate = {
+        'ticker': symbol,
+        'price': price,
+        'currency': quote.get('currency') or 'BRL',
+        'source': quote.get('quoteProvider') or quote.get('quoteFetchedProvider') or 'Provedor de cotação',
+        'quoted_at': quoted_at,
+        'fetched_at': fetched_at,
+        'status': status,
+        'change_percent': quote.get('regularMarketChangePercent'),
+        'payload': dict(quote),
+    }
+    connection = None
+    try:
+        # Dedicated short-lived connection avoids inheriting a request's open transaction.
+        connection = sqlite3.connect(active_db_path(), timeout=15)
+        connection.execute('PRAGMA busy_timeout=15000')
+        return upsert_quote(connection, candidate)
+    except (sqlite3.Error, TypeError, ValueError, OSError) as exc:
+        app.logger.warning('Não foi possível gravar a cotação canônica de %s: %s', symbol, safe_error_text(exc, 140))
+        return False
+    finally:
+        if connection is not None:
+            connection.close()
 
 
 def _save_last_valid_quote(ticker, quote):
@@ -7746,6 +7952,7 @@ def _save_last_valid_quote(ticker, quote):
         }
         symbol = str(ticker).upper()
         stored = _wallet_snapshot_store('quote:' + symbol, record, source=record['quoteProvider'])
+        _store_canonical_quote(symbol, quote)
         if stored:
             return
         # Preserve quote availability even when the SQLite cache is temporarily busy.
@@ -7773,6 +7980,11 @@ def _save_last_valid_quote(ticker, quote):
 def cotacao(ticker, force_refresh=False, quote_source=None):
     now = time.time()
     ticker = str(ticker or '').strip().upper()
+    if not ticker:
+        return {}
+    if not force_refresh:
+        # Ordinary portfolio reads never make HTTP requests; the worker updates SQLite.
+        return cotacao_cacheada(ticker)
     if not force_refresh and ticker in CACHE and now - CACHE[ticker][0] < CACHE_TTL:
         return CACHE[ticker][1]
 
@@ -7914,6 +8126,31 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
     return data
 
 
+def _load_canonical_quote(ticker):
+    """Read the current portfolio quote from SQLite; never perform HTTP here."""
+    symbol = str(ticker or '').strip().upper()
+    if not symbol:
+        return {}
+    try:
+        if has_app_context():
+            return load_quote(db(), symbol)
+        connection = sqlite3.connect(active_db_path(), timeout=15)
+        try:
+            connection.execute('PRAGMA busy_timeout=15000')
+            connection.execute('PRAGMA journal_mode=WAL')
+            return load_quote(connection, symbol)
+        finally:
+            connection.close()
+    except (sqlite3.Error, ValueError, TypeError, OSError):
+        return {}
+
+
+def _refresh_quote_from_existing_providers(ticker, force_refresh=False, quote_source=None):
+    """Compatibility alias for explicit background/on-demand provider refreshes."""
+    return cotacao(ticker, force_refresh=True, quote_source=quote_source)
+
+
+
 
 def _investidor10_market_quote(ticker):
     """Investidor10 last-resort quote; its public page has no verifiable trade timestamp."""
@@ -8007,6 +8244,7 @@ QUOTE_SOURCE_REVISIT_WINDOWS = {
     'yahoo': 30 * 60,
     'bolsai': 30 * 60,
     'dadosb3': 30 * 60,
+    'coingecko': 30 * 60,
 }
 
 
@@ -8025,22 +8263,34 @@ def _quote_rotation_max_wait_seconds(providers=None):
 
 
 def _quote_rotation_provider_cache_ttl():
-    """Read the last verified BRAPI plan without making a network request."""
+    """Estimate the effective BRAPI quote wait from persisted quota data, without HTTP."""
     if not _b3_market_session_open():
         return 12 * 60 * 60
     token = _brapi_token()
     if not token:
         return BRAPI_PLAN_MARKET_DELAYS['free']
-    cached = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or {}
-    payload = cached.get('payload') if isinstance(cached, dict) else {}
-    payload = payload if isinstance(payload, dict) else {}
-    fingerprint = hashlib.sha256(token.encode('utf-8')).hexdigest()[:20]
-    if payload.get('token_fingerprint') != fingerprint:
-        return BRAPI_PLAN_MARKET_DELAYS['free']
-    usage = payload.get('usage') if isinstance(payload.get('usage'), dict) else {}
-    plan = str(usage.get('planName') or 'free').strip().lower()
-    return BRAPI_PLAN_MARKET_DELAYS.get(plan, BRAPI_PLAN_MARKET_DELAYS['free'])
 
+    try:
+        cached = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or {}
+        payload = cached.get('payload') if isinstance(cached, dict) else {}
+        payload = payload if isinstance(payload, dict) else {}
+        fingerprint = hashlib.sha256(token.encode('utf-8')).hexdigest()[:20]
+        if payload.get('token_fingerprint') != fingerprint:
+            return BRAPI_PLAN_MARKET_DELAYS['free']
+
+        usage = payload.get('usage') if isinstance(payload.get('usage'), dict) else {}
+        usage = _brapi_usage_adjust_local_requests(
+            usage, float(cached.get('updated_at') or 0)
+        )
+        return _brapi_quote_cache_ttl_for_usage(
+            usage,
+            asset_count=_brapi_market_asset_count(),
+            token_configured=True,
+        )
+    except Exception:
+        # Scheduling must never trigger a usage API call or block quote rotation.
+        app.logger.exception('Não foi possível estimar a janela BRAPI a partir do cache SQLite; usando o intervalo do plano Free.')
+        return BRAPI_PLAN_MARKET_DELAYS['free']
 
 def _quote_rotation_interval_seconds(ticker=None, providers=None):
     """Use max(source wait) / number of enabled APIs participating in the quote."""
@@ -8152,7 +8402,8 @@ def _fallback_daily_quote_candidate(ticker, provider):
         return {}
 
     headers = {'Accept':'application/json', 'X-API-Key':token}
-    base_cache_ttl = 12 * 60 * 60
+    # Respect the configured 30-minute revisit window for daily quote APIs.
+    base_cache_ttl = max(1, int(QUOTE_SOURCE_REVISIT_WINDOWS.get(provider, 30 * 60)))
     try:
         if provider == 'bolsai':
             if asset_type == 'fii':
@@ -8266,6 +8517,22 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
             )
             response.raise_for_status()
             payload = response.json() or {}
+            error_message = ' '.join(str(payload.get(key) or '') for key in ('error', 'message', 'detail', 'reason')).lower()
+            plan_refusal = any(term in error_message for term in (
+                'upgrade', 'premium plan', 'plano gratuito', 'plano free',
+                'not included in your plan', 'subscription required', 'assinatura',
+                'endpoint not available', 'recurso não disponível no plano',
+            ))
+            if plan_refusal:
+                _provider_set_cooldown(
+                    'hgbrasil', HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS,
+                    int(getattr(response, 'status_code', 403) or 403), 'plan_restriction'
+                )
+                app.logger.warning(
+                    'HG Brasil recusou cotação individual pelo plano; novas tentativas pausadas por %ss.',
+                    HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS
+                )
+                return {}
             results = payload.get('results') or []
             item = next((
                 row for row in results if isinstance(row, dict)
@@ -8299,7 +8566,29 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
                     symbol, getattr(response, 'status_code', '?'), len(results)
                 )
         except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
-            app.logger.warning('Falha na consulta HG Brasil para %s: %s', symbol, safe_error_text(exc, 180))
+            error_response = getattr(exc, 'response', None)
+            status_code = int(getattr(error_response, 'status_code', 0) or 0)
+            error_text = safe_error_text(exc, 300).lower()
+            try:
+                if error_response is not None:
+                    error_text += ' ' + json.dumps(error_response.json(), ensure_ascii=False).lower()
+            except (ValueError, TypeError, AttributeError):
+                pass
+            plan_refusal = status_code in (402, 403) or any(term in error_text for term in (
+                'upgrade', 'premium plan', 'plano gratuito', 'plano free',
+                'not included in your plan', 'subscription required', 'assinatura',
+            ))
+            if plan_refusal:
+                _provider_set_cooldown(
+                    'hgbrasil', HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS,
+                    status_code or 403, 'plan_restriction'
+                )
+                app.logger.warning(
+                    'HG Brasil indisponível para cotação individual; pausa persistida por %ss: %s',
+                    HGBRASIL_PLAN_RESTRICTION_COOLDOWN_SECONDS, safe_error_text(exc, 140)
+                )
+            else:
+                app.logger.warning('Falha na consulta HG Brasil para %s: %s', symbol, safe_error_text(exc, 180))
 
     elif provider == 'yahoo':
         yahoo_candidates = []
@@ -11020,7 +11309,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             display_price = valuation_price
         else:
             display_price = None
-        itens.append({'ticker':ticker,'nome':default_name,'tipo':kind,'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source,'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
+        itens.append({'ticker':ticker,'nome':default_name,'tipo':kind,'currency':str(quote.get('currency') or '').upper(),'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source,'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
     allocation={}
     for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
     payload = {
@@ -18872,8 +19161,880 @@ def darf_item(darf_id):
     return jsonify(ok=True)
 
 
+@app.route('/api/cotacoes/poll')
+def poll_cotacoes():
+    """Fast polling endpoint: only reads current quotes and the persisted dashboard snapshot."""
+    rows = db().execute(
+        'SELECT ticker,price,currency,source,quoted_at,fetched_at,status,change_percent '
+        'FROM quotes ORDER BY ticker'
+    ).fetchall()
+    dashboard_row = db().execute(
+        "SELECT payload_json,updated_at FROM wallet_snapshot_cache WHERE cache_key='dashboard'"
+    ).fetchone()
+    dashboard_payload = None
+    dashboard_updated_at = 0
+    if dashboard_row:
+        try:
+            parsed = json.loads(dashboard_row[0] or '{}')
+            dashboard_payload = parsed if isinstance(parsed, dict) else None
+        except (TypeError, ValueError, json.JSONDecodeError):
+            dashboard_payload = None
+        dashboard_updated_at = float(dashboard_row[1] or 0)
+    quotes = [{
+        'ticker': row['ticker'],
+        'price': float(row['price']),
+        'currency': row['currency'],
+        'source': row['source'],
+        'quoted_at': row['quoted_at'],
+        'fetched_at': row['fetched_at'],
+        'status': row['status'],
+        'change_percent': row['change_percent'],
+    } for row in rows]
+    latest_quote = max((str(row['fetched_at'] or '') for row in rows), default='')
+    return jsonify(
+        ok=True,
+        updated_at=latest_quote,
+        dashboard_updated_at=dashboard_updated_at,
+        dashboard=dashboard_payload,
+        quotes=quotes,
+    )
+
+
 @app.route('/api/ativo/<ticker>')
-def ativo(ticker): return jsonify(cotacao(ticker.upper()))
+def ativo(ticker):
+    # This is an explicit user-initiated lookup when selecting a new asset.
+    # Dashboard and portfolio reads remain SQLite-only and are refreshed by the worker.
+    return jsonify(_refresh_quote_from_existing_providers(
+        ticker.upper(), force_refresh=True
+    ))
+
+
+
+def _quote_worker_portfolio_assets():
+    """Return current variable-income holdings from the existing portfolio calculator."""
+    with app.test_request_context('/api/carteira?cache_only=1&refresh_quotes=0', method='GET'):
+        response = carteira(use_cached_quotes=True)
+    if isinstance(response, tuple):
+        response = response[0]
+    status = int(getattr(response, 'status_code', 200) or 200)
+    payload = response.get_json(silent=True) if hasattr(response, 'get_json') else None
+    if status >= 400 or not isinstance(payload, dict):
+        raise RuntimeError('Não foi possível ler as posições atuais para o worker de cotações.')
+    assets = []
+    seen = set()
+    excluded_types = {'renda_fixa', 'tesouro', 'fundo', 'outros'}
+    for item in payload.get('itens') or []:
+        if not isinstance(item, dict):
+            continue
+        ticker = str(item.get('ticker') or '').strip().upper()
+        tipo = str(item.get('tipo') or '').strip().lower()
+        if not ticker or tipo in excluded_types or ticker.startswith(('FND', 'ISIN', 'PLG')):
+            continue
+        if (ticker, tipo) in seen:
+            continue
+        seen.add((ticker, tipo))
+        assets.append({
+            'ticker': ticker, 'tipo': tipo, 'nome': item.get('nome') or ticker,
+            'currency': str(item.get('currency') or item.get('moeda') or '').strip().upper(),
+        })
+    return assets
+
+
+class _YahooRateLimitLogCapture(logging.Handler):
+    def __init__(self):
+        super().__init__(level=logging.WARNING)
+        self.rate_limited = False
+
+    def emit(self, record):
+        try:
+            message = record.getMessage().lower()
+        except Exception:
+            message = ''
+        if any(marker in message for marker in (
+            'too many requests', 'rate limit', 'rate limited', 'yfratelimiterror', 'http 429'
+        )):
+            self.rate_limited = True
+
+
+def _is_yahoo_rate_limit_error(exc):
+    if exc is None:
+        return False
+    response = getattr(exc, 'response', None)
+    status_code = int(getattr(response, 'status_code', 0) or 0)
+    message = (exc.__class__.__name__ + ' ' + str(exc)).lower()
+    return status_code == 429 or any(marker in message for marker in (
+        'too many requests', 'rate limit', 'rate limited', 'yfratelimiterror', 'http 429'
+    ))
+
+
+def _persist_yahoo_rate_limit(exc=None):
+    response = getattr(exc, 'response', None) if exc is not None else None
+    retry_after = None
+    try:
+        retry_after = response.headers.get('Retry-After') if response is not None else None
+    except Exception:
+        retry_after = None
+    cooldown = _retry_after_seconds(
+        retry_after,
+        default=YAHOO_RATE_LIMIT_COOLDOWN_SECONDS,
+        minimum=300,
+        maximum=86400,
+    ) if retry_after else YAHOO_RATE_LIMIT_COOLDOWN_SECONDS
+    _provider_set_cooldown('yahoo', cooldown, 429, 'yfinance_rate_limit')
+    app.logger.warning(
+        'Yahoo Finance aplicou rate limit; cooldown salvo no SQLite por %ss.',
+        cooldown,
+    )
+
+
+def _quote_worker_download_yahoo_batch(assets):
+    """Fetch eligible BRL and USD assets in one yfinance call with bounded threads."""
+    symbols = {}
+    currencies = {}
+    for asset in assets:
+        ticker = str(asset.get('ticker') or '').strip().upper()
+        asset_type = str(asset.get('tipo') or '').strip().lower()
+        currency = str(asset.get('currency') or '').strip().upper()
+        if not ticker or asset_type in ('cripto', 'crypto'):
+            continue
+        is_usd = currency == 'USD' or asset_type in (
+            'stocks', 'stock', 'reit', 'exterior', 'acao_exterior',
+            'acoes_exterior', 'stock_us', 'us_stock',
+        )
+        yahoo_symbol = ticker if is_usd or ticker.endswith('.SA') else ticker + '.SA'
+        currencies[ticker] = 'USD' if is_usd else 'BRL'
+        symbols[ticker] = yahoo_symbol
+
+    if not symbols:
+        return {}
+    if _provider_cooldown_remaining('yahoo') > 0:
+        app.logger.info('Lote Yahoo ignorado: cooldown persistido ainda ativo.')
+        return {}
+
+    try:
+        import yfinance as yf
+    except ImportError as exc:
+        app.logger.error('yfinance não está instalado; lote principal indisponível: %s', exc)
+        return {}
+
+    tickers = list(dict.fromkeys(symbols.values()))
+    workers = max(1, min(len(tickers), YFINANCE_DOWNLOAD_THREADS))
+    logger = logging.getLogger('yfinance')
+    capture = _YahooRateLimitLogCapture()
+    logger.addHandler(capture)
+    yahoo_lock = _PROVIDER_REQUEST_LOCKS.setdefault('yahoo', threading.RLock())
+    try:
+        with yahoo_lock:
+            if _provider_cooldown_remaining('yahoo') > 0:
+                return {}
+            frame = yf.download(
+                tickers=tickers,
+                period='5d',
+                interval='1m',
+                group_by='column',
+                auto_adjust=False,
+                actions=False,
+                threads=workers,
+                progress=False,
+                timeout=15,
+            )
+        if capture.rate_limited:
+            _persist_yahoo_rate_limit()
+        if frame is None or getattr(frame, 'empty', True):
+            return {}
+        return yfinance_batch_candidates(
+            frame,
+            symbols,
+            currency=currencies,
+            source='Yahoo Finance (yfinance)',
+            fetched_at=datetime.now(TZ),
+            now=datetime.now(TZ),
+        )
+    except Exception as exc:
+        if _is_yahoo_rate_limit_error(exc) or capture.rate_limited:
+            _persist_yahoo_rate_limit(exc)
+        app.logger.warning(
+            'Falha no lote Yahoo Finance (%s símbolos; threads=%s): %s',
+            len(tickers), workers, safe_error_text(exc, 180),
+        )
+        return {}
+    finally:
+        logger.removeHandler(capture)
+
+def _quote_worker_fetch_coingecko_batch(assets):
+    """Use the already configured CoinGecko token for a single batch of crypto prices."""
+    token = _get_api_token('coingecko')
+    if not token:
+        return {}
+    coin_ids = {}
+    for asset in assets:
+        ticker = str(asset.get('ticker') or '').strip().upper()
+        if str(asset.get('tipo') or '').strip().lower() != 'cripto':
+            continue
+        coin_id = CRYPTO_COINGECKO_IDS.get(ticker)
+        if coin_id:
+            coin_ids[coin_id] = ticker
+    if not coin_ids:
+        return {}
+    try:
+        response = _provider_get(
+            'coingecko',
+            'https://api.coingecko.com/api/v3/simple/price',
+            params={
+                'ids': ','.join(sorted(coin_ids)),
+                'vs_currencies': 'brl',
+                'include_last_updated_at': 'true',
+            },
+            headers={'x-cg-demo-api-key': token, 'Accept': 'application/json', 'User-Agent': USER_AGENT},
+            timeout=15,
+            cache_ttl=60,
+            stale_ttl=10 * 60,
+        )
+        response.raise_for_status()
+        candidates = coingecko_batch_candidates(
+            response.json() or {},
+            coin_ids,
+            fetched_at=datetime.now(TZ),
+            now=datetime.now(TZ),
+        )
+        if response.headers.get('X-LonelyWallet-Cache') == 'stale':
+            candidates = {
+                ticker: type(candidate)(
+                    candidate.ticker, candidate.price, candidate.currency, candidate.source,
+                    candidate.quoted_at, candidate.fetched_at, 'stale', candidate.change_percent
+                )
+                for ticker, candidate in candidates.items()
+            }
+        return candidates
+    except Exception as exc:
+        app.logger.warning('Falha na consulta em lote do CoinGecko: %s', safe_error_text(exc, 180))
+        return {}
+
+
+def _quote_worker_normalize_candidate(ticker, provider, quote):
+    if hasattr(quote, 'as_dict'):
+        return quote
+    if not isinstance(quote, dict):
+        return None
+    price = _first_positive_price(
+        quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+    )
+    if price <= 0 or quote.get('quoteTimestampUnavailable'):
+        return None
+    quoted_at = quote.get('quoteLastUpdated') or _quote_updated_at(quote)
+    fetched_at = quote.get('quoteFetchedAt') or datetime.now(TZ).isoformat(timespec='seconds')
+    status = (
+        'closing' if quote.get('quoteDailyClose')
+        else ('stale' if quote.get('quoteIsStale') else 'fresh')
+    )
+    return make_quote_candidate(
+        ticker,
+        price,
+        quote.get('currency') or 'BRL',
+        quote.get('quoteProvider') or provider,
+        quoted_at,
+        fetched_at,
+        status=status,
+        change_percent=quote.get('regularMarketChangePercent'),
+        now=datetime.now(TZ),
+    )
+
+
+def _quote_worker_store_candidate(candidate, cache_provider):
+    """Persist a validated source+market timestamp without replacing a newer quote."""
+    if hasattr(candidate, 'as_dict'):
+        record = candidate.as_dict()
+    elif isinstance(candidate, dict):
+        record = dict(candidate)
+    else:
+        return False
+    ticker = str(record.get('ticker') or '').strip().upper()
+    if not ticker:
+        return False
+    if 'price' not in record:
+        candidate = _quote_worker_normalize_candidate(ticker, cache_provider, record)
+        if candidate is None:
+            return False
+        record = candidate.as_dict()
+
+    current = _load_canonical_quote(ticker)
+    current_epoch = _quote_timestamp_epoch(current) if current else None
+    candidate_time = parse_market_datetime(record.get('quoted_at'))
+    candidate_epoch = candidate_time.timestamp() if candidate_time else None
+    if candidate_epoch is None:
+        return False
+    if current_epoch is not None and candidate_epoch <= current_epoch:
+        return False
+
+    payload = dict(current or {})
+    age = (datetime.now(TZ) - candidate_time).total_seconds()
+    status = 'fresh' if age <= QUOTE_FRESHNESS_MAX_AGE_SECONDS else 'stale'
+    if record.get('status') in ('stale', 'closing'):
+        status = record.get('status')
+    payload.update({
+        'regularMarketPrice': float(record['price']),
+        'regularMarketChangePercent': record.get('change_percent'),
+        'currency': str(record.get('currency') or 'BRL').upper(),
+        'quoteProvider': str(record.get('source') or cache_provider),
+        'quoteLastUpdated': str(record.get('quoted_at') or ''),
+        'quoteTimestampUnavailable': False,
+        'quoteFetchedAt': str(record.get('fetched_at') or datetime.now(TZ).isoformat(timespec='seconds')),
+        'quoteFetchedProvider': str(record.get('source') or cache_provider),
+        'quoteIsStale': status in ('stale', 'closing'),
+        'quoteDailyClose': status == 'closing',
+    })
+    _store_market_quote_candidate(ticker, cache_provider, payload)
+    _save_last_valid_quote(ticker, payload)
+    CACHE[ticker] = (time.time(), payload)
+    return True
+
+
+def _quote_worker_asset_market(asset):
+    """Return the independent update window for B3, US-dollar assets or crypto."""
+    kind = str(asset.get('tipo') or '').strip().lower()
+    currency = str(asset.get('currency') or '').strip().upper()
+    if kind in ('cripto', 'crypto', 'cryptocurrency'):
+        return 'crypto'
+    if currency == 'USD' or kind in (
+        'stocks', 'stock', 'reit', 'exterior', 'acao_exterior',
+        'acoes_exterior', 'stock_us', 'us_stock',
+    ):
+        return 'usd'
+    return 'b3'
+
+
+def _quote_worker_window_due(market, interval_seconds, now=None):
+    cache_key = 'quote-refresh-window:v1:' + str(market)
+    previous = _wallet_snapshot_get(cache_key) or {}
+    last_attempt = float(previous.get('updated_at') or 0)
+    current = float(now if now is not None else time.time())
+    return not last_attempt or current - last_attempt >= max(1, int(interval_seconds))
+
+
+def _quote_worker_mark_window(market, interval_seconds, result=None):
+    cache_key = 'quote-refresh-window:v1:' + str(market)
+    payload = {
+        'market': market,
+        'interval_seconds': max(1, int(interval_seconds)),
+        'last_attempt_at': datetime.now(TZ).isoformat(timespec='seconds'),
+        'result': dict(result or {}),
+    }
+    _wallet_snapshot_store(
+        cache_key, payload, source='Janela de atualização de cotações · ' + str(market)
+    )
+
+
+def _quote_worker_brapi_monthly_margin():
+    """Return safe BRAPI call margin; do not spend quota when usage is unverified."""
+    token = _brapi_token()
+    if not token:
+        return 0, 'token_not_configured'
+    snapshot = _brapi_account_usage_snapshot()
+    if (
+        not isinstance(snapshot, dict)
+        or not snapshot.get('token_configured')
+        or snapshot.get('assumed')
+    ):
+        return 0, 'usage_unverified'
+    usage = snapshot.get('usage') if isinstance(snapshot.get('usage'), dict) else {}
+    if usage.get('_local_usage_unavailable'):
+        return 0, 'local_usage_unavailable'
+
+    remaining = usage.get('remainingUsage')
+    if remaining is None:
+        try:
+            plan_limit = int(usage.get('planLimit') or 0)
+            current_usage = int(usage.get('currentUsage') or 0)
+            if plan_limit <= 0:
+                return 0, 'remaining_quota_unknown'
+            remaining = max(0, plan_limit - current_usage)
+            cached = _wallet_snapshot_get(BRAPI_ACCOUNT_USAGE_CACHE_KEY) or {}
+            updated_at = float(cached.get('updated_at') or 0)
+            if not updated_at:
+                return 0, 'usage_timestamp_unknown'
+            adjusted = _brapi_usage_adjust_local_requests(
+                {'remainingUsage': remaining}, updated_at
+            )
+            if adjusted.get('_local_usage_unavailable'):
+                return 0, 'local_usage_unavailable'
+            remaining = adjusted.get('remainingUsage', 0)
+        except (TypeError, ValueError, OverflowError):
+            return 0, 'remaining_quota_invalid'
+
+    try:
+        remaining = max(0, int(remaining))
+    except (TypeError, ValueError, OverflowError):
+        return 0, 'remaining_quota_invalid'
+    safe_calls = int(math.floor(remaining * BRAPI_QUOTE_BUDGET_SHARE))
+    return max(0, safe_calls), 'verified'
+
+
+def _quote_worker_fetch_brapi_candidate(ticker):
+    """Check verified monthly margin and request one BRAPI ticker under one lock."""
+    symbol = str(ticker or '').strip().upper()
+    if not symbol:
+        return None, 'invalid_ticker'
+    with BRAPI_REQUEST_LOCK:
+        if _provider_cooldown_remaining('brapi') > 0:
+            return None, 'cooldown'
+        available_calls, quota_state = _quote_worker_brapi_monthly_margin()
+        if available_calls <= 0:
+            app.logger.info(
+                'BRAPI ignorada para %s: sem margem mensal verificável (%s).',
+                symbol, quota_state,
+            )
+            return None, 'no_quota'
+
+        snapshot = _brapi_account_usage_snapshot()
+        usage = snapshot.get('usage') if isinstance(snapshot, dict) else {}
+        cache_ttl = _brapi_quote_cache_ttl_for_usage(
+            usage if isinstance(usage, dict) else {},
+            asset_count=_brapi_market_asset_count(),
+            token_configured=True,
+        )
+        token = _brapi_token()
+        headers = {'Authorization': 'Bearer ' + token} if token else {}
+        try:
+            response = _brapi_get(
+                'https://brapi.dev/api/quote/' + requests.utils.quote(symbol, safe=''),
+                headers=headers,
+                timeout=8,
+                cache_ttl=cache_ttl,
+                stale_ttl=max(7 * 86400, cache_ttl * 4),
+            )
+            response.raise_for_status()
+            results = (response.json() or {}).get('results') or []
+            item = next((row for row in results if isinstance(row, dict)), {})
+            price = _first_positive_price(
+                item.get('regularMarketPrice'), item.get('close'), item.get('price')
+            )
+            market_time = _quote_updated_at(item)
+            if price <= 0 or not market_time:
+                return None, 'invalid_quote'
+            quote = {
+                **item,
+                'regularMarketPrice': price,
+                'quoteProvider': 'BRAPI',
+                'quoteLastUpdated': market_time,
+                'quoteTimestampUnavailable': False,
+                'quoteFetchedAt': (
+                    response.headers.get('X-LonelyWallet-Fetched-At')
+                    or datetime.now(TZ).isoformat(timespec='seconds')
+                ),
+                'quoteFetchedProvider': 'BRAPI',
+                'quoteIsStale': response.headers.get('X-LonelyWallet-Cache') == 'stale',
+                'currency': item.get('currency') or 'BRL',
+            }
+            _store_market_quote_candidate(symbol, 'brapi', quote)
+            return quote, 'ok'
+        except (requests.RequestException, ValueError, TypeError, AttributeError) as exc:
+            app.logger.warning(
+                'BRAPI não forneceu cotação válida para %s: %s',
+                symbol, safe_error_text(exc, 160),
+            )
+            return None, 'request_failed'
+
+
+def _quote_worker_add_provider_metric(metrics, provider, duration_ms=0, attempts=0,
+                                      successes=0, failures=0, skipped=0):
+    bucket = metrics.setdefault(provider, {
+        'duration_ms': 0.0,
+        'attempts': 0,
+        'success_count': 0,
+        'failed_count': 0,
+        'skipped_count': 0,
+    })
+    bucket['duration_ms'] += max(0.0, float(duration_ms or 0))
+    bucket['attempts'] += max(0, int(attempts or 0))
+    bucket['success_count'] += max(0, int(successes or 0))
+    bucket['failed_count'] += max(0, int(failures or 0))
+    bucket['skipped_count'] += max(0, int(skipped or 0))
+
+
+def _quote_worker_refresh_one_fallback(ticker):
+    """Try BRAPI, HG, Bolsai and Dados B3 sequentially for this ticker."""
+    symbol = str(ticker or '').strip().upper()
+    metrics = {}
+    for provider in ('brapi', 'hgbrasil', 'bolsai', 'dadosb3'):
+        cooldown = _provider_cooldown_remaining(provider)
+        if cooldown > 0:
+            _quote_worker_add_provider_metric(metrics, provider, skipped=1)
+            continue
+
+        started = time.perf_counter()
+        raw = None
+        state = 'request_failed'
+        if provider == 'brapi':
+            raw, state = _quote_worker_fetch_brapi_candidate(symbol)
+        else:
+            token = _get_api_token(provider)
+            if not token:
+                _quote_worker_add_provider_metric(metrics, provider, skipped=1)
+                continue
+            try:
+                raw = _fallback_market_quote(symbol, selected_provider=provider)
+                state = 'ok' if raw else 'no_quote'
+            except Exception as exc:
+                app.logger.warning(
+                    'Fallback %s falhou para %s: %s',
+                    provider, symbol, safe_error_text(exc, 160),
+                )
+                state = 'exception'
+
+        elapsed = (time.perf_counter() - started) * 1000.0
+        candidate = _quote_worker_normalize_candidate(symbol, provider, raw)
+        stored = bool(candidate and _quote_worker_store_candidate(candidate, provider))
+        is_skipped = state in ('no_quota', 'cooldown')
+        _quote_worker_add_provider_metric(
+            metrics,
+            provider,
+            duration_ms=elapsed,
+            attempts=0 if is_skipped else 1,
+            successes=1 if stored else 0,
+            failures=0 if stored or is_skipped else 1,
+            skipped=1 if is_skipped else 0,
+        )
+        if stored:
+            return {
+                'ticker': symbol,
+                'updated': True,
+                'provider': provider,
+                'provider_metrics': metrics,
+            }
+    return {
+        'ticker': symbol,
+        'updated': False,
+        'provider': None,
+        'provider_metrics': metrics,
+    }
+
+
+def _record_quote_cycle_metrics(started_at, duration_ms, asset_count,
+                                updated_count, failed_count, result, providers):
+    connection = None
+    try:
+        connection = _api_cache_connection()
+        ensure_quote_cycle_metrics_schema(connection)
+        cycle_id = uuid.uuid4().hex
+        store_quote_cycle_metrics(
+            connection,
+            {
+                'cycle_id': cycle_id,
+                'started_at': started_at,
+                'completed_at': datetime.now(TZ).isoformat(timespec='seconds'),
+                'duration_ms': duration_ms,
+                'asset_count': asset_count,
+                'updated_count': updated_count,
+                'failed_count': failed_count,
+                'result': result,
+            },
+            providers,
+        )
+    except (sqlite3.Error, TypeError, ValueError, OSError) as exc:
+        app.logger.warning(
+            'Não foi possível persistir a telemetria do ciclo: %s',
+            safe_error_text(exc, 180),
+        )
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+
+def _quote_worker_process_active_wallet():
+    """Run Yahoo-first market batches, then bounded per-ticker fallbacks."""
+    if time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT < BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS:
+        return False
+
+    assets = _quote_worker_portfolio_assets()
+    if not assets:
+        return False
+
+    by_market = {'b3': [], 'usd': [], 'crypto': []}
+    for asset in assets:
+        by_market[_quote_worker_asset_market(asset)].append(asset)
+
+    b3_session = b3_session_window()
+    usd_session = us_market_session_window()
+    b3_due = bool(by_market['b3']) and bool(b3_session.get('is_open')) and _quote_worker_window_due(
+        'b3', B3_QUOTE_REFRESH_INTERVAL_SECONDS
+    )
+    usd_due = bool(by_market['usd']) and bool(usd_session.get('is_open')) and _quote_worker_window_due(
+        'usd', USD_QUOTE_REFRESH_INTERVAL_SECONDS
+    )
+    crypto_due = bool(by_market['crypto']) and _quote_worker_window_due(
+        'crypto', CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS
+    )
+
+    yahoo_assets = (by_market['b3'] if b3_due else []) + (by_market['usd'] if usd_due else [])
+    crypto_assets = by_market['crypto'] if crypto_due else []
+    if not yahoo_assets and not crypto_assets:
+        return False
+
+    started_perf = time.perf_counter()
+    started_at = datetime.now(TZ).isoformat(timespec='seconds')
+    provider_metrics = {}
+    updated_count = 0
+    stale_count = 0
+    failed_tickers = []
+    fallback_tickers = []
+    fallback_success = 0
+    yahoo_valid_tickers = set()
+    yahoo_stored_tickers = set()
+    crypto_stored_tickers = set()
+    markets_attempted = []
+
+    try:
+        if yahoo_assets:
+            yahoo_started = time.perf_counter()
+            yahoo_candidates = _quote_worker_download_yahoo_batch(yahoo_assets) or {}
+            yahoo_duration = (time.perf_counter() - yahoo_started) * 1000.0
+            eligible_symbols = {
+                str(item.get('ticker') or '').strip().upper()
+                for item in yahoo_assets if str(item.get('ticker') or '').strip()
+            }
+
+            # A valid Yahoo response needs a positive price AND a market timestamp.
+            for ticker, candidate in yahoo_candidates.items():
+                normalized = _quote_worker_normalize_candidate(ticker, 'yahoo', candidate)
+                if normalized is None:
+                    continue
+                symbol = str(ticker).strip().upper()
+                yahoo_valid_tickers.add(symbol)
+                try:
+                    if _quote_worker_store_candidate(normalized, 'yahoo'):
+                        yahoo_stored_tickers.add(symbol)
+                        updated_count += 1
+                        stale_count += int(normalized.status in ('stale', 'closing'))
+                except Exception:
+                    app.logger.exception('Não foi possível gravar a cotação Yahoo de %s.', symbol)
+
+            _quote_worker_add_provider_metric(
+                provider_metrics,
+                'yahoo',
+                duration_ms=yahoo_duration,
+                attempts=1,
+                successes=len(yahoo_valid_tickers),
+                failures=max(0, len(eligible_symbols) - len(yahoo_valid_tickers)),
+            )
+
+            # Only failed B3 tickers use Brazilian providers. USD positions remain
+            # on the NYSE/Yahoo window and do not fall back to BRAPI/HG.
+            b3_symbols = {
+                str(item.get('ticker') or '').strip().upper()
+                for item in (by_market['b3'] if b3_due else [])
+                if str(item.get('ticker') or '').strip()
+            }
+            fallback_tickers = sorted(b3_symbols - yahoo_valid_tickers)
+
+            if fallback_tickers:
+                worker_count = min(QUOTE_FALLBACK_MAX_WORKERS, len(fallback_tickers))
+                with ThreadPoolExecutor(
+                    max_workers=worker_count,
+                    thread_name_prefix='quote-fallback',
+                ) as executor:
+                    fallback_results = list(executor.map(
+                        _quote_worker_refresh_one_fallback, fallback_tickers
+                    ))
+                for item in fallback_results:
+                    fallback_success += int(bool(item.get('updated')))
+                    updated_count += int(bool(item.get('updated')))
+                    if not item.get('updated'):
+                        failed_tickers.append(str(item.get('ticker') or ''))
+                    for provider, metric in (item.get('provider_metrics') or {}).items():
+                        _quote_worker_add_provider_metric(
+                            provider_metrics,
+                            provider,
+                            duration_ms=metric.get('duration_ms', 0),
+                            attempts=metric.get('attempts', 0),
+                            successes=metric.get('success_count', 0),
+                            failures=metric.get('failed_count', 0),
+                            skipped=metric.get('skipped_count', 0),
+                        )
+
+            for item in (by_market['usd'] if usd_due else []):
+                symbol = str(item.get('ticker') or '').strip().upper()
+                if symbol and symbol not in yahoo_valid_tickers:
+                    failed_tickers.append(symbol)
+
+        if crypto_assets:
+            crypto_started = time.perf_counter()
+            crypto_candidates = _quote_worker_fetch_coingecko_batch(crypto_assets) or {}
+            crypto_duration = (time.perf_counter() - crypto_started) * 1000.0
+            crypto_symbols = {
+                str(item.get('ticker') or '').strip().upper()
+                for item in crypto_assets if str(item.get('ticker') or '').strip()
+            }
+            for ticker, candidate in crypto_candidates.items():
+                normalized = _quote_worker_normalize_candidate(ticker, 'coingecko', candidate)
+                if normalized is None:
+                    continue
+                symbol = str(ticker).strip().upper()
+                try:
+                    if _quote_worker_store_candidate(normalized, 'coingecko'):
+                        crypto_stored_tickers.add(symbol)
+                        updated_count += 1
+                        stale_count += int(normalized.status == 'stale')
+                except Exception:
+                    app.logger.exception('Não foi possível gravar a cotação CoinGecko de %s.', symbol)
+            _quote_worker_add_provider_metric(
+                provider_metrics,
+                'coingecko',
+                duration_ms=crypto_duration,
+                attempts=1,
+                successes=len(crypto_stored_tickers),
+                failures=max(0, len(crypto_symbols) - len(crypto_stored_tickers)),
+            )
+            failed_tickers.extend(sorted(crypto_symbols - crypto_stored_tickers))
+
+        # A failed refresh never erases the last valid price; mark stale only
+        # after the stored provider timestamp is outside the freshness window.
+        for symbol in sorted(set(failed_tickers)):
+            current_quote = _load_canonical_quote(symbol)
+            if not current_quote:
+                continue
+            age = _quote_source_age_seconds(current_quote)
+            if age is None or age >= QUOTE_FRESHNESS_MAX_AGE_SECONDS:
+                mark_quotes_stale(db(), [symbol])
+
+        if b3_due:
+            _quote_worker_mark_window('b3', B3_QUOTE_REFRESH_INTERVAL_SECONDS, {
+                'tickers': len(by_market['b3']),
+                'yahoo_valid': len(b3_symbols & yahoo_valid_tickers),
+                'fallback_success': fallback_success,
+            })
+            markets_attempted.append('b3')
+        if usd_due:
+            _quote_worker_mark_window('usd', USD_QUOTE_REFRESH_INTERVAL_SECONDS, {
+                'tickers': len(by_market['usd']),
+                'yahoo_valid': len({
+                    str(item.get('ticker') or '').strip().upper()
+                    for item in by_market['usd']
+                } & yahoo_valid_tickers),
+            })
+            markets_attempted.append('usd')
+        if crypto_due:
+            _quote_worker_mark_window('crypto', CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS, {
+                'tickers': len(by_market['crypto']),
+                'success': len(crypto_stored_tickers),
+            })
+            markets_attempted.append('crypto')
+
+        dashboard_result = {}
+        try:
+            if not DASHBOARD_FULL_REFRESH_LOCK.locked():
+                dashboard_result = _run_background_cache_refresh_task(('dashboard', None))
+        except Exception as exc:
+            app.logger.warning(
+                'Cotações gravadas, mas o snapshot do Resumo será reconstruído depois: %s',
+                safe_error_text(exc, 160),
+            )
+
+        result_payload = {
+            'schema_version': 5,
+            'mode': 'yahoo_batch_then_per_ticker_fallback',
+            'b3_tickers': len(by_market['b3']),
+            'usd_tickers': len(by_market['usd']),
+            'crypto_tickers': len(by_market['crypto']),
+            'yahoo_batch_tickers': len(yahoo_assets),
+            'yahoo_valid': len(yahoo_valid_tickers),
+            'yahoo_stored': len(yahoo_stored_tickers),
+            'fallback_tickers': len(fallback_tickers),
+            'fallback_success': fallback_success,
+            'crypto_stored': len(crypto_stored_tickers),
+            'updated': updated_count,
+            'stale': stale_count,
+            'failed': len(set(failed_tickers)),
+            'markets_attempted': markets_attempted,
+            'provider_metrics': provider_metrics,
+            'yfinance_threads': YFINANCE_DOWNLOAD_THREADS,
+            'fallback_max_workers': QUOTE_FALLBACK_MAX_WORKERS,
+            'last_run_at': datetime.now(TZ).isoformat(timespec='seconds'),
+            'dashboard_updated': not bool(dashboard_result.get('cached', False)),
+        }
+        _wallet_snapshot_store(
+            'portfolio-quote-round:v1',
+            result_payload,
+            source='Yahoo em lote + fallback paralelo por ativo',
+        )
+
+        app.logger.info(
+            'Ciclo de cotações concluído: B3=%s USD=%s cripto=%s; Yahoo válidos=%s; fallback=%s/%s; atualizados=%s falhas=%s.',
+            len(by_market['b3']),
+            len(by_market['usd']),
+            len(by_market['crypto']),
+            len(yahoo_valid_tickers),
+            fallback_success,
+            len(fallback_tickers),
+            updated_count,
+            len(set(failed_tickers)),
+        )
+        return True
+    finally:
+        duration_ms = (time.perf_counter() - started_perf) * 1000.0
+        _record_quote_cycle_metrics(
+            started_at,
+            duration_ms,
+            len(yahoo_assets) + len(crypto_assets),
+            updated_count,
+            len(set(failed_tickers)),
+            {
+                'markets_attempted': markets_attempted,
+                'fallback_tickers': len(fallback_tickers),
+                'fallback_success': fallback_success,
+                'yahoo_batch_tickers': len(yahoo_assets),
+                'crypto_tickers': len(crypto_assets),
+            },
+            provider_metrics,
+        )
+        app.logger.info(
+            'Tempo total do ciclo: %.1f ms; tempos por provedor (ms): %s',
+            duration_ms,
+            json.dumps(provider_metrics, ensure_ascii=False, sort_keys=True),
+        )
+
+def _quote_worker_tick():
+    """Process each registered wallet under its own context and SQLite snapshot."""
+    for wallet_context in _all_wallet_contexts():
+        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+        try:
+            with app.app_context():
+                _quote_worker_process_active_wallet()
+        except WalletDeletionInProgress:
+            continue
+        except Exception:
+            app.logger.exception(
+                'Worker de cotações não conseguiu processar a carteira %s.',
+                (wallet_context or {}).get('wallet_id', 'legacy'),
+            )
+        finally:
+            ACTIVE_WALLET_CONTEXT.reset(context_token)
+
+
+QUOTE_WORKER = None
+
+
+def _start_quote_worker():
+    """Start the elected background worker only in the deployed container."""
+    global QUOTE_WORKER
+    enabled = str(os.environ.get('LONELY_WALLET_ENABLE_QUOTE_WORKER', '0')).strip().lower()
+    if enabled not in ('1', 'true', 'yes', 'on'):
+        return False
+    if app.debug and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
+        return False
+    if QUOTE_WORKER is None:
+        QUOTE_WORKER = QuoteWorker(
+            USER_DB_PATH,
+            _quote_worker_tick,
+            poll_interval_seconds=15,
+            retry_interval_seconds=10,
+            lease_seconds=90,
+            heartbeat_interval_seconds=20,
+            logger=app.logger,
+        )
+    return QUOTE_WORKER.start()
+
+
 
 
 # Recover durable proventos queues independently for each wallet after startup.
@@ -18891,6 +20052,7 @@ for _wallet_context in _all_wallet_contexts():
 
 # Start local polling only after all routes, helpers and startup recovery are registered.
 _start_pluggy_local_scheduler()
+_start_quote_worker()
 
 
 if __name__ == '__main__': app.run(host='0.0.0.0',port=8080)

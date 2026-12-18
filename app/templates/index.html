@@ -5038,7 +5038,7 @@ async function refreshDashboardInBackground(showWait=true){
  try{
   // Em instalação nova gera o primeiro snapshot completo. Nas próximas visitas,
   // os dados confirmados do cache são exibidos imediatamente enquanto ele é renovado.
-  const complete=await api('/api/dashboard?full=1',{timeoutMs:600000});
+  const complete=await api('/api/dashboard?full=1&refresh_quotes=0',{timeoutMs:600000});
   if(!dashboardPayloadReady(complete))throw new Error('O servidor concluiu a consulta sem retornar os campos necessários da carteira.');
   if(revisionAtStart===dashboardDataRevision){
    state=complete;
@@ -5150,6 +5150,33 @@ async function refresh(){
  }
 }
 
+
+
+
+let quotePollDashboardUpdatedAt=0;
+async function pollPortfolioQuoteSnapshots(){
+ if(document.hidden)return;
+ try{
+  const snapshot=await api('/api/cotacoes/poll',{
+   timeoutMs:8000,skipAutoRefresh:true,cache:'no-store'
+  });
+  const revision=Number(snapshot.dashboard_updated_at||0);
+  if(!snapshot.dashboard||!dashboardPayloadReady(snapshot.dashboard)||revision<=quotePollDashboardUpdatedAt)return;
+  quotePollDashboardUpdatedAt=revision;
+  state=snapshot.dashboard;
+  hydrateDashboardDistributionTargets(state);
+  render();
+  applyPositionColumnPrefs();
+ }catch(error){
+  console.debug('Polling local de cotações indisponível nesta tentativa:',error?.message||error);
+ }
+}
+setInterval(()=>{
+ if(!document.hidden)pollPortfolioQuoteSnapshots();
+},20000);
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)pollPortfolioQuoteSnapshots();
+});
 
 
 function categoryKeyFromName(name){
