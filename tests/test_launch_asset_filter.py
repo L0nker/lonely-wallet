@@ -143,7 +143,8 @@ def test_ticker_search_is_isolated_to_its_own_asset_class():
     assert "operationGroupAssetFilters[key]" in helpers
     assert "String(op.tipo||'outros').toLowerCase()===key" in helpers
     assert "String(op.ticker||'').toLocaleUpperCase('pt-BR').includes(filter)" in helpers
-    assert "operationGroupAssetFilters[key]=String(value||'').trim()" in helpers
+    assert "operationGroupAssetFilters[key]=value" in helpers
+    assert "input.dataset.operationGroupKey" in helpers
 
 
 def test_operation_group_pagination_respects_its_own_ticker_filter():
