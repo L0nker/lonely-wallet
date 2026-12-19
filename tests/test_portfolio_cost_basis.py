@@ -22,8 +22,24 @@ POSITION_PURCHASE_COST_NODE = next(
 exec(compile(ast.Module(body=[POSITION_PURCHASE_COST_NODE], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), NAMESPACE)
 position_purchase_cost = NAMESPACE["_position_purchase_cost"]
 
+POSITION_AVERAGE_PRICE_NODE = next(
+    node for node in TREE.body
+    if isinstance(node, ast.FunctionDef) and node.name == "_position_average_purchase_price"
+)
+exec(compile(ast.Module(body=[POSITION_AVERAGE_PRICE_NODE], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), NAMESPACE)
+position_average_purchase_price = NAMESPACE["_position_average_purchase_price"]
+
 
 class AveragePurchasePriceTests(unittest.TestCase):
+    def test_original_pluggy_cost_is_only_a_fallback_when_ledger_has_no_cost(self):
+        self.assertAlmostEqual(
+            position_average_purchase_price(91, 0, 1277.64), 14.04, places=2
+        )
+        self.assertAlmostEqual(
+            position_average_purchase_price(15, 300, 1277.64), 20.0, places=2
+        )
+        self.assertEqual(position_average_purchase_price(0, 0, 1277.64), 0.0)
+
     def test_manual_and_pluggy_buys_are_combined_and_sales_only_reduce_quantity(self):
         quantity, purchase_cost = position_purchase_cost(0, 0, [
             {"lado": "compra", "quantidade": 10, "preco": 10, "detalhes": '{"origem":"manual"}'},
