@@ -42,3 +42,7 @@ def test_open_pluggy_manager_refreshes_progress_and_close_stops_polling():
     assert "startPluggyStatePolling()" in HTML[open_start:close_start]
     close_end=HTML.index("async function clearPluggyImportedData(){",close_start)
     assert "stopPluggyStatePolling()" in HTML[close_start:close_end]
+
+
+def test_connection_progress_bar_uses_full_available_card_width():
+    assert ".pluggy-item-progress{width:100%;max-width:none;" in HTML

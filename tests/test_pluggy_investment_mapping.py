@@ -247,6 +247,10 @@ def test_clearing_removed_pluggy_connection_resets_deduplication_for_reimport():
     add_start = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])")
     add_end = MAIN.index("@app.route('/api/pluggy/items/<item_id>/clear'", add_start)
     add = MAIN[add_start:add_end]
-    assert "last_synced_at=CASE WHEN pluggy_items.active=0 THEN '' ELSE pluggy_items.last_synced_at END" in add
+    assert "active=0" in add
+    assert "removed_at=''" in add
+    assert "sync_started=False" in add
+    assert "_pluggy_request(" not in add
+    assert "_start_pluggy_item_sync_after_add(" not in add
     assert "if was_disconnected:" in add
     assert "DELETE FROM pluggy_sync_runs WHERE item_id=?" in add

@@ -89,11 +89,16 @@ class PluggyDuplicateItemGuardTests(unittest.TestCase):
         route = MAIN[start:end]
         self.assertLess(
             route.index("_pluggy_item_registration_error(item_id)"),
-            route.index("_pluggy_request('GET', '/items/' + item_id)")
+            route.index("con.execute('BEGIN IMMEDIATE')")
         )
         self.assertIn("con.execute('BEGIN IMMEDIATE')", route)
         self.assertIn("_pluggy_item_registration_error(item_id, con)", route)
-        self.assertIn("last_synced_at=CASE WHEN pluggy_items.active=0 THEN '' ELSE pluggy_items.last_synced_at END", route)
+        self.assertIn("VALUES(?,?,?,?,?,0,'',?,?)", route)
+        self.assertIn("active=0", route)
+        self.assertIn("sync_started=False", route)
+        self.assertNotIn("_pluggy_request(", route)
+        self.assertNotIn("_start_pluggy_item_sync_after_add(", route)
+
 
 
 if __name__ == "__main__":
