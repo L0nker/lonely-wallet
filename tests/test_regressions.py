@@ -1185,6 +1185,9 @@ class RegressionTests(unittest.TestCase):
             position = next(item for item in payload['itens'] if item['ticker'] == ticker)
             self.assertEqual(position['quantidade'], 91)
             self.assertIsNone(position['preco_atual'])
+            # O principal da instituição preserva o capital investido, mas não
+            # pode ser convertido em preço médio de aquisição.
+            self.assertEqual(position['preco_medio'], 0)
             self.assertAlmostEqual(position['investido'], 1277.64, places=2)
             self.assertAlmostEqual(position['valor_atual'], 1201.23, places=2)
             self.assertFalse(position['cotacao_disponivel'])
