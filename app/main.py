@@ -10052,6 +10052,9 @@ def _normalize_operation_asset_types(operations=None):
 
 def asset_type_for_ticker(ticker, reference_date=None):
     key = str(ticker or '').strip().upper()
+    market_type = _brapi_asset_type_for_ticker(key)
+    if market_type:
+        return market_type
     related_type = _subscription_underlying_asset_type(key)
     if related_type and related_type not in ('acao', 'outros'):
         return related_type
@@ -10476,6 +10479,11 @@ def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, excl
 def valid_operation(data):
     try:
         ticker=str(data.get('ticker','')).strip().upper(); tipo=str(data.get('tipo','acao')).lower(); lado=str(data.get('lado','compra')).lower()
+        # A seleção do formulário é apenas uma sugestão. O cadastro oficial B3
+        # prevalece quando o ticker foi digitado manualmente na classe errada.
+        market_type = _brapi_asset_type_for_ticker(ticker)
+        if market_type:
+            tipo = market_type
         qtd=float(data.get('quantidade',0)); preco=float(data.get('preco',0)); custos=float(data.get('custos',0) or 0)
         dt=str(data.get('data','')); date.fromisoformat(dt)
         if not all(math.isfinite(v) for v in (qtd, preco, custos)):
@@ -10615,8 +10623,11 @@ def _invalidate_operation_dashboard_snapshot(connection=None):
 def operacoes():
     if request.method == 'GET':
         process_due_operations()
-        rows = db().execute('SELECT * FROM operacoes ORDER BY COALESCE(data_execucao,data) DESC,id DESC').fetchall()
-        return jsonify(itens=[dict(r) for r in rows])
+        items = [dict(row) for row in db().execute(
+            'SELECT * FROM operacoes ORDER BY COALESCE(data_execucao,data) DESC,id DESC'
+        ).fetchall()]
+        _normalize_operation_asset_types(items)
+        return jsonify(itens=items)
     process_due_operations()
     payload, error = valid_operation(request.get_json(silent=True) or {})
     if error: return json_error(error)
@@ -11014,6 +11025,9 @@ def _b3_asset(product):
         return '', 'outros'
     if _b3_normalize(name).startswith(('lca ', 'lci ', 'cdb ', 'rdb ', 'tesouro ')) or ticker.startswith(('LCA', 'LCI', 'CDB', 'RDB')):
         return ticker[:80], 'renda_fixa'
+    market_type = _brapi_asset_type_for_ticker(ticker)
+    if market_type:
+        return ticker[:80], market_type
     if re.fullmatch(r'[A-Z]{4}11', ticker):
         return ticker, 'fii' if ('fii' in _b3_normalize(name) or 'imob' in _b3_normalize(name)) else 'etf'
     if re.fullmatch(r'[A-Z]{4}(3[0-9]|[4-9][0-9])', ticker):
@@ -11336,6 +11350,7 @@ def _prefetch_quotes_parallel(tickers):
 @app.route('/api/carteira')
 def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_market_quotes=False, quote_source=None):
     process_due_operations()
+    _normalize_operation_asset_types()
     base_date = snapshot_date_for()
     ticker_rows = db().execute('SELECT DISTINCT ticker FROM operacoes').fetchall()
     tickers = {str(row[0]).upper() for row in ticker_rows}
@@ -11791,6 +11806,7 @@ def _api_date(value):
 
 
 def _asset_type_map():
+    _normalize_operation_asset_types()
     types = {}
     for row in db().execute("SELECT ticker,tipo FROM operacoes WHERE status='executada' ORDER BY id").fetchall():
         types[str(row['ticker']).upper()] = str(row['tipo'] or 'outros').lower()
