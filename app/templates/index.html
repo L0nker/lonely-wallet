@@ -7892,7 +7892,10 @@ function renderOperationsByType(allOps){
    const source=metadata.origem==='Pluggy'?' · Pluggy':metadata.origem==='Importação B3'?' · B3':'';
    const total=Number(o.quantidade||0)*Number(o.preco||0)+Number(o.custos||0);
    const locked=metadata.origem==='Pluggy';
-   return `<tr><td>${escapeHTML(when)}</td><td class="ticker"><span class="asset-inline-label">${assetLogoMarkup(o.ticker,o.tipo)}<span>${escapeHTML(o.ticker)}</span></span>${source?`<div class="mini">Origem${escapeHTML(source)}</div>`:''}${details?`<div class="mini">${escapeHTML(details)}</div>`:''}</td><td class="${o.lado==='compra'?'green':'red'}">${o.lado==='compra'?'Compra':'Venda'}</td><td>${operationQuantity(o.quantidade)}</td><td>${brl(o.preco)}</td><td>${brl(total)}</td><td>${o.status==='agendada'?'<span class="tag">Agendada</span>':'<span class="tag">Executada</span>'}</td><td>${locked?'<span class="tag" title="Importado pela Pluggy e protegido contra alterações">Somente leitura</span>':`<div class="prov-edit-actions"><button class="ghost" type="button" onclick="editOperation(${Number(o.id)})">Editar lançamento</button><button class="ghost" type="button" onclick="removeOperation(${Number(o.id)})">Excluir</button></div>`}</td></tr>`;
+   const operationLabel=metadata.conversao
+    ?(o.lado==='compra'?'Conversão recebida':'Conversão enviada')
+    :(o.lado==='compra'?'Compra':'Venda');
+   return `<tr><td>${escapeHTML(when)}</td><td class="ticker"><span class="asset-inline-label">${assetLogoMarkup(o.ticker,o.tipo)}<span>${escapeHTML(o.ticker)}</span></span>${source?`<div class="mini">Origem${escapeHTML(source)}</div>`:''}${details?`<div class="mini">${escapeHTML(details)}</div>`:''}</td><td class="${o.lado==='compra'?'green':'red'}">${escapeHTML(operationLabel)}</td><td>${operationQuantity(o.quantidade)}</td><td>${brl(o.preco)}</td><td>${brl(total)}</td><td>${o.status==='agendada'?'<span class="tag">Agendada</span>':'<span class="tag">Executada</span>'}</td><td>${locked?'<span class="tag" title="Importado pela Pluggy e protegido contra alterações">Somente leitura</span>':`<div class="prov-edit-actions"><button class="ghost" type="button" onclick="editOperation(${Number(o.id)})">Editar lançamento</button><button class="ghost" type="button" onclick="removeOperation(${Number(o.id)})">Excluir</button></div>`}</td></tr>`;
   }).join('')||rowEmpty(8,filterValue?'Nenhum lançamento encontrado nesta classe.':'Nenhum lançamento cadastrado nesta classe.')}</tbody></table></div>${operationGroupPagination(key,totalPages,currentPage)}</section>`;
  }).join('');
 }
@@ -7958,11 +7961,14 @@ function renderPluggyLaunchSupplement(){
    }).join('')
   : '';
  movementsHost.innerHTML=movements.length
-  ?'<div class="sectionhead" style="margin-top:18px"><h3>Movimentações BUY/SELL ainda sem lançamento <span class="mini">('+movements.length+')</span></h3></div><div class="tablewrap"><table class="data"><thead><tr><th>Data</th><th>Ativo</th><th>Movimento</th><th>Quantidade</th><th>Preço unitário</th><th>Valor informado</th><th>Motivo</th><th>Origem</th></tr></thead><tbody>'+
+  ?'<div class="sectionhead" style="margin-top:18px"><h3>Movimentações BUY/SELL/conversões ainda sem lançamento <span class="mini">('+movements.length+')</span></h3></div><div class="tablewrap"><table class="data"><thead><tr><th>Data</th><th>Ativo</th><th>Movimento</th><th>Quantidade</th><th>Preço unitário</th><th>Valor informado</th><th>Motivo</th><th>Origem</th></tr></thead><tbody>'+
    movements.map(row=>{
     const date=row.data?dateBR(row.data):'—';
     const side=String(row.lado||'').toLowerCase();
-    const movement=side==='compra'?'Compra':side==='venda'?'Venda':String(row.movimento||'Movimento');
+    const isTransfer=String(row.movimento||'').toUpperCase()==='TRANSFER';
+    const movement=isTransfer
+     ?(side==='compra'?'Conversão recebida':'Conversão enviada')
+     :(side==='compra'?'Compra':side==='venda'?'Venda':String(row.movimento||'Movimento'));
     return '<tr><td>'+escapeHTML(date)+'</td><td class="ticker">'+assetLogoMarkup(row.ticker,row.tipo)+' '+
      escapeHTML(row.nome||row.ticker)+'<div class="mini">'+escapeHTML(row.ticker)+'</div></td><td class="'+
      (side==='compra'?'green':'red')+'">'+escapeHTML(movement)+'</td><td>'+
