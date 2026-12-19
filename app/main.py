@@ -10377,23 +10377,38 @@ def _position_average_purchase_price(quantity, purchase_cost, fallback_purchase_
 
 
 def _position_purchase_cost_for_ticker(ticker, as_of=None):
-    """Retorna quantidade e custo acumulado do ledger manual + Pluggy do ativo."""
+    """Return quantity and cost from the same executed-launch ledger used by the portfolio."""
     cutoff = as_of or datetime.now(TZ).date().isoformat()
     base_date = snapshot_date_for(cutoff)
-    balance = imported_balance(ticker, cutoff) if base_date else None
-    if base_date:
-        quantity = float(balance['quantidade']) if balance else 0.0
-        purchase_cost = quantity * float(balance['preco_medio'] or 0) if balance else 0.0
-        operations = db().execute(
-            "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data>? AND data<=? ORDER BY data,id",
-            (str(ticker).upper(), base_date, cutoff)
+    symbol = str(ticker).upper()
+    pluggy_baseline = _pluggy_position_baseline(symbol, cutoff, base_date)
+    if pluggy_baseline:
+        quantity = float(pluggy_baseline['quantity'] or 0)
+        purchase_cost = float(pluggy_baseline['amount_original'] or 0)
+        baseline_at = str(pluggy_baseline['baseline_at'] or '')
+        rows = db().execute(
+            "SELECT * FROM operacoes WHERE UPPER(ticker)=? AND status='executada' AND data<=? ORDER BY data,id",
+            (symbol, cutoff)
         ).fetchall()
+        operations = [
+            row for row in rows
+            if _operation_after_pluggy_snapshot(row, baseline_at)
+        ]
     else:
-        quantity = purchase_cost = 0.0
-        operations = db().execute(
-            "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data<=? ORDER BY data,id",
-            (str(ticker).upper(), cutoff)
-        ).fetchall()
+        balance = imported_balance(symbol, cutoff) if base_date else None
+        if base_date:
+            quantity = float(balance['quantidade']) if balance else 0.0
+            purchase_cost = quantity * float(balance['preco_medio'] or 0) if balance else 0.0
+            operations = db().execute(
+                "SELECT * FROM operacoes WHERE UPPER(ticker)=? AND status='executada' AND data>? AND data<=? ORDER BY data,id",
+                (symbol, base_date, cutoff)
+            ).fetchall()
+        else:
+            quantity = purchase_cost = 0.0
+            operations = db().execute(
+                "SELECT * FROM operacoes WHERE UPPER(ticker)=? AND status='executada' AND data<=? ORDER BY data,id",
+                (symbol, cutoff)
+            ).fetchall()
     return _position_purchase_cost(quantity, purchase_cost, operations)
 
 
@@ -10548,27 +10563,44 @@ def _timestamp_after(value, reference):
 
 
 def _operation_after_pluggy_snapshot(row, snapshot_at):
-    """Return whether a local ledger operation is newer than the durable checkpoint."""
-    try:
-        details = json.loads(row['detalhes'] or '{}')
-        if not isinstance(details, dict):
-            details = {}
-    except (TypeError, ValueError):
-        details = {}
-    if str(details.get('origem') or '').strip().lower() == 'pluggy':
-        # Provider-confirmed transactions are already represented in its latest
-        # position snapshot and must never be applied a second time.
-        return False
-    if details.get('pluggy_snapshot_reflected_at'):
-        # A later provider position change has already absorbed this local trade.
-        return False
-
+    """Only executed Lançamentos newer than the immutable Pluggy baseline change quantity."""
     registered_at = str(row['data_registro'] or '').strip()
     execution_at = str(row['data_execucao'] or '').strip()
     return (
         (bool(registered_at) and _timestamp_after(registered_at, snapshot_at))
         or (bool(execution_at) and _timestamp_after(execution_at, snapshot_at))
     )
+
+
+def _pluggy_position_baseline(ticker, cutoff, base_date=None):
+    """Return the immutable starting position while the current Pluggy snapshot is applicable."""
+    symbol = str(ticker or '').strip().upper()
+    row = db().execute(
+        """SELECT
+             MIN(CASE WHEN s.baseline_at<>'' THEN s.baseline_at ELSE s.snapshot_at END) AS baseline_at,
+             MAX(s.snapshot_at) AS latest_snapshot_at,
+             SUM(COALESCE(s.baseline_quantity,s.quantity)) AS quantity,
+             SUM(COALESCE(s.baseline_amount_original,s.amount_original)) AS amount_original,
+             SUM(COALESCE(s.baseline_balance,s.balance)) AS balance
+           FROM pluggy_position_snapshots s
+           JOIN pluggy_items i ON i.item_id=s.item_id
+           WHERE i.active=1 AND UPPER(s.ticker)=?""",
+        (symbol,)
+    ).fetchone()
+    baseline_at = str(row['baseline_at'] or '') if row else ''
+    latest_snapshot_at = str(row['latest_snapshot_at'] or '') if row else ''
+    latest_date = latest_snapshot_at[:10]
+    if not latest_date or latest_date > str(cutoff or ''):
+        return None
+    if base_date and latest_date < str(base_date):
+        return None
+    return {
+        'baseline_at': baseline_at or latest_snapshot_at,
+        'latest_snapshot_at': latest_snapshot_at,
+        'quantity': max(0.0, float(row['quantity'] or 0)),
+        'amount_original': max(0.0, float(row['amount_original'] or 0)),
+        'balance': max(0.0, float(row['balance'] or 0)),
+    }
 
 
 def _pluggy_mark_snapshot_reflected_operations(previous_snapshots, current_quantities, now_text):
@@ -10646,10 +10678,29 @@ def _pluggy_mark_snapshot_reflected_operations(previous_snapshots, current_quant
 
 
 def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
-    """Rebuild a raw quantity (without clamping) at cutoff, excluding edited/deleted rows."""
+    """Rebuild quantity from the imported opening balance and executed Lançamentos only."""
     symbol = str(ticker or '').upper()
     excluded = {int(value) for value in (exclude_ids or set())}
     base_date = snapshot_date_for(cutoff)
+    pluggy_baseline = _pluggy_position_baseline(symbol, cutoff, base_date)
+    if pluggy_baseline:
+        quantity = float(pluggy_baseline['quantity'] or 0)
+        baseline_at = str(pluggy_baseline['baseline_at'] or '')
+        clauses = ['UPPER(ticker)=?', "status='executada'", 'data<=?']
+        params = [symbol, cutoff]
+        if excluded:
+            clauses.append('id NOT IN (' + ','.join('?' for _ in excluded) + ')')
+            params.extend(sorted(excluded))
+        rows = db().execute(
+            'SELECT id,ticker,lado,quantidade,data,data_execucao,data_registro,detalhes FROM operacoes WHERE ' +
+            ' AND '.join(clauses) + ' ORDER BY data,id', params
+        ).fetchall()
+        for row in rows:
+            if not _operation_after_pluggy_snapshot(row, baseline_at):
+                continue
+            quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
+        return quantity
+
     balance = imported_balance(symbol, cutoff) if base_date else None
     quantity = float(balance['quantidade'] or 0) if balance else 0.0
     clauses = ['UPPER(ticker)=?', "status='executada'", 'data<=?']
@@ -10660,41 +10711,12 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
     if excluded:
         clauses.append('id NOT IN (' + ','.join('?' for _ in excluded) + ')')
         params.extend(sorted(excluded))
-    rows = db().execute('SELECT id,lado,quantidade,data FROM operacoes WHERE ' + ' AND '.join(clauses) + ' ORDER BY data,id', params).fetchall()
+    rows = db().execute(
+        'SELECT id,lado,quantidade,data FROM operacoes WHERE ' + ' AND '.join(clauses) + ' ORDER BY data,id',
+        params
+    ).fetchall()
     for row in rows:
         quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
-
-    # Pluggy's latest position is a checkpoint. Reapply only operations that
-    # happened after that checkpoint or manual operations recorded after it.
-    pluggy = db().execute(
-        "SELECT MIN(CASE WHEN s.baseline_at<>'' THEN s.baseline_at ELSE s.snapshot_at END) AS baseline_at, "
-        "MAX(s.snapshot_at) AS latest_snapshot_at, SUM(s.quantity) AS quantity "
-        "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
-        "WHERE i.active=1 AND UPPER(s.ticker)=?", (symbol,)
-    ).fetchone()
-    # baseline_at controls which local trades must be replayed; latest_snapshot_at
-    # controls whether the provider position is newer than the global balance base.
-    pluggy_snapshot_at = str(pluggy['baseline_at'] or '') if pluggy else ''
-    pluggy_latest_at = str(pluggy['latest_snapshot_at'] or pluggy_snapshot_at) if pluggy else ''
-    pluggy_date = pluggy_latest_at[:10]
-    if pluggy_date and pluggy_date <= cutoff and (not base_date or pluggy_date >= base_date):
-        quantity = float(pluggy['quantity'] or 0)
-        clauses = ['UPPER(ticker)=?', "status='executada'", 'data<=?']
-        params = [symbol, cutoff]
-        if base_date:
-            clauses.append('data>=?')
-            params.append(base_date)
-        if excluded:
-            clauses.append('id NOT IN (' + ','.join('?' for _ in excluded) + ')')
-            params.extend(sorted(excluded))
-        rows = db().execute(
-            'SELECT id,ticker,lado,quantidade,data,data_execucao,data_registro,detalhes FROM operacoes WHERE ' +
-            ' AND '.join(clauses) + ' ORDER BY data,id', params
-        ).fetchall()
-        for row in rows:
-            if not _operation_after_pluggy_snapshot(row, pluggy_snapshot_at):
-                continue
-            quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
     return quantity
 
 
@@ -11669,8 +11691,9 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
     for ticker in sorted(tickers):
         qty, avg = posicao(ticker)
         pluggy_position = db().execute(
-            "SELECT s.asset_type, SUM(s.quantity) AS quantity, "
-            "SUM(s.amount_original) AS amount_original, SUM(s.balance) AS balance, "
+            "SELECT s.asset_type, SUM(COALESCE(s.baseline_quantity,s.quantity)) AS quantity, "
+            "SUM(COALESCE(s.baseline_amount_original,s.amount_original)) AS amount_original, "
+            "SUM(COALESCE(s.baseline_balance,s.balance)) AS balance, "
             "MAX(s.snapshot_at) AS snapshot_at, MIN(s.snapshot_at) AS oldest_snapshot_at, "
             "MAX(v.name) AS position_name "
             "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
