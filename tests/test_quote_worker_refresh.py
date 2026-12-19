@@ -35,6 +35,7 @@ def _candidate(ticker, price=10.0, source="Yahoo Finance (yfinance)"):
 
 def _fake_quote_worker_common(monkeypatch, assets):
     monkeypatch.setattr(wallet, "BACKGROUND_CACHE_REFRESH_STARTED_AT", 0)
+    monkeypatch.setattr(wallet, "BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS", 0)
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: assets)
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: None)
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda *args, **kwargs: True)
@@ -287,10 +288,13 @@ def test_quote_cycle_and_provider_timings_are_stored_in_sqlite(tmp_path):
 def test_provider_lock_policy_keeps_global_lock_for_non_quote_services():
     source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
     provider_get = source[source.index("def _provider_get("):source.index("BRAPI_ACCOUNT_USAGE_CACHE_KEY")]
-    assert "QUOTE_HTTP_PROVIDERS" in provider_get
-    assert "else EXTERNAL_HTTP_REQUEST_LOCK" in provider_get
-    assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in source
-    assert "with yahoo_lock:" in source
+    assert "_PROVIDER_REQUEST_LOCKS.setdefault(provider" in provider_get
+    assert "with EXTERNAL_HTTP_REQUEST_LOCK:" in provider_get
+    yahoo_batch = source[
+        source.index("def _quote_worker_download_yahoo_batch("):
+        source.index("def _quote_worker_fetch_coingecko_batch(")
+    ]
+    assert "with yahoo_lock:" in yahoo_batch
 
 
 def test_us_market_window_is_independent_from_b3_session():

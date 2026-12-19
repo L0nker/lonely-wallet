@@ -108,7 +108,8 @@ def test_background_cache_queue_excludes_portfolio_quote_refreshes():
     assert "b3_session_window" not in quote_worker
     assert "us_market_session_window" not in quote_worker
     assert "_quote_worker_mark_window" in quote_worker
-    assert "_wallet_snapshot_store('portfolio-quote-round:v1'" in quote_worker
+    assert "'portfolio-quote-round:v1'" in quote_worker
+    assert "_wallet_snapshot_store(" in quote_worker
     assert "cotacao(ticker, force_refresh=True" not in runner
     for kind in ("indices", "moedas", "commodities"):
         assert "('market-overview', '" + kind + "')" in tasks
