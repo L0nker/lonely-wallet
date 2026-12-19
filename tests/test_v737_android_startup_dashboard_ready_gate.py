@@ -55,3 +55,31 @@ def test_startup_loader_gate_css_is_available_before_document_body():
     assert gate_id in head
     assert gate_id not in body
     assert body.index('<div id="loadingScreen"') < body.index('<header class="top">')
+
+
+
+def test_empty_boot_placeholder_is_not_considered_a_loaded_dashboard():
+    readiness = HTML[HTML.index("function dashboardPayloadStructureReady("):HTML.index("function finishInitialDashboardLoading(")]
+    assert "function dashboardPayloadStructureReady(payload)" in readiness
+    assert "payload.cache_info&&dashboardPayloadStructureReady(payload)" in readiness
+    assert not "function dashboardPayloadReady(payload){return Boolean(payload&&Array.isArray(payload.itens)" in readiness
+
+
+def test_startup_paints_persistent_sqlite_snapshot_before_full_dashboard_request():
+    loader = HTML[HTML.index("async function loadDashboardCacheFirstPaint()"):HTML.index("async function startWalletInitialization()")]
+    assert "api('/api/cotacoes/poll'" in loader
+    assert "timeoutMs:8000" in loader
+    assert "response.dashboard" in loader
+    assert "render();" in loader
+    assert "finishInitialDashboardLoading();" in loader
+    assert "source:'SQLite'" in loader
+
+    initializer = HTML[HTML.index("async function startWalletInitialization()"):HTML.index("startWalletInitialization();")]
+    assert "await loadDashboardCacheFirstPaint();" in initializer
+    assert "await refresh();" in initializer
+
+
+def test_loading_recovery_replaces_the_legacy_splash_with_visible_retry_feedback():
+    wait = HTML[HTML.index("function setDashboardDataWait("):HTML.index("function hideDashboardDataWait(")]
+    assert "overlay.classList.add('active');" in wait
+    assert "releaseInitialDashboardLoadingForRecovery();" in wait

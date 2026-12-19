@@ -4960,6 +4960,7 @@ function setDashboardDataWait(message,force=false){
  const retry=document.getElementById('dashboardDataWaitRetry');
  if(retry)retry.style.display='none';
  overlay.classList.add('active');
+ releaseInitialDashboardLoadingForRecovery();
 }
 function hideDashboardDataWait(){
  if(dashboardCacheWaitTimer){clearTimeout(dashboardCacheWaitTimer);dashboardCacheWaitTimer=null;}
@@ -5035,7 +5036,8 @@ function startPerformanceHistoryPolling(signature){
 }
 function showChartEmptyState(id,message){const canvas=document.getElementById(id);if(!canvas)return;if(charts[id]){try{charts[id].destroy()}catch(e){}delete charts[id];}canvas.style.display='none';const host=canvas.parentElement;if(!host)return;let empty=host.querySelector('.chart-empty-state');if(!empty){empty=document.createElement('div');empty.className='chart-empty-state';host.appendChild(empty);}empty.textContent=message||'Nenhum dado disponível para exibir.';}
 function clearChartEmptyState(id){const canvas=document.getElementById(id);if(!canvas)return;canvas.style.display='';const empty=canvas.parentElement?.querySelector('.chart-empty-state');if(empty)empty.remove();}
-function dashboardPayloadReady(payload){return Boolean(payload&&Array.isArray(payload.itens)&&Array.isArray(payload.operacoes)&&payload.resumo&&typeof payload.resumo==='object'&&payload.alocacao&&typeof payload.alocacao==='object');}
+function dashboardPayloadStructureReady(payload){return Boolean(payload&&Array.isArray(payload.itens)&&Array.isArray(payload.operacoes)&&payload.resumo&&typeof payload.resumo==='object'&&payload.alocacao&&typeof payload.alocacao==='object');}
+function dashboardPayloadReady(payload){return Boolean(payload&&payload.cache_info&&dashboardPayloadStructureReady(payload));}
 function finishInitialDashboardLoading(){
  const loader=document.getElementById('loadingScreen');
  if(!loader||loader.classList.contains('done')||!dashboardPayloadReady(state))return;
@@ -9760,10 +9762,49 @@ async function exportOperations(){
  }catch(error){toast(error.message||'Falha ao exportar lançamentos.')}
 }
 updateDocumentIdentity('resumo');syncBazinAutoYield();
+async function loadDashboardCacheFirstPaint(){
+ if(dashboardPayloadReady(state))return true;
+ if(dashboardCacheWaitTimer)clearTimeout(dashboardCacheWaitTimer);
+ dashboardCacheWaitTimer=setTimeout(()=>{
+  dashboardCacheWaitTimer=null;
+  if(!dashboardPayloadReady(state)){
+   setDashboardDataWait('Buscando o último snapshot salvo da carteira…',true);
+  }
+ },700);
+ try{
+  // This endpoint only reads SQLite cache and current quote rows. It does not
+  // contact market providers, so a persisted portfolio can paint immediately.
+  const response=await api('/api/cotacoes/poll',{timeoutMs:8000,cache:'no-store',skipAutoRefresh:true});
+  const cached=response&&response.dashboard;
+  if(!dashboardPayloadStructureReady(cached))return false;
+  const savedAt=Number(response.dashboard_updated_at||0);
+  state={
+   ...cached,
+   cache_info:{
+    cached:true,stale:true,needs_refresh:true,source:'SQLite',
+    saved_at:savedAt>0?new Date(savedAt*1000).toISOString():'',
+    age_seconds:savedAt>0?Math.max(0,Math.floor(Date.now()/1000-savedAt)):0
+   }
+  };
+  hydrateDashboardDistributionTargets(state);
+  render();
+  applyPositionColumnPrefs();
+  hideDashboardDataWait();
+  finishInitialDashboardLoading();
+  return true;
+ }catch(error){
+  console.warn('Não foi possível ler o snapshot rápido do dashboard; iniciando a consulta completa:',error);
+  return false;
+ }finally{
+  if(dashboardCacheWaitTimer){clearTimeout(dashboardCacheWaitTimer);dashboardCacheWaitTimer=null;}
+ }
+}
 async function startWalletInitialization(){
  await detectDashboardBoot();
- // Cada carregamento da página lê o snapshot disponível e inicia uma única
- // atualização completa. Não há consulta periódica nem redesenho automático.
+ // First paint comes from the persistent SQLite snapshot when available.
+ // The full endpoint then reconciles the canonical payload without hiding
+ // the already-rendered portfolio while that work is in progress.
+ await loadDashboardCacheFirstPaint();
  await refresh();
 }
 startWalletInitialization();
