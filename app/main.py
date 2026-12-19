@@ -6115,7 +6115,7 @@ def _start_pluggy_item_sync_after_add(item_id):
 
 
 def _pluggy_generated_operation_ids(item_id, connection=None):
-    """Return operations owned by one Pluggy Item, including manual rows it confirmed."""
+    """Return only operations actually created/imported by one Pluggy Item."""
     con = connection or db()
     symbol = str(item_id or '').strip()
     if not symbol:
@@ -6134,14 +6134,8 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
             continue
         if str(row['import_state'] or '').strip() == 'imported_operation':
             operation_ids.add(operation_id)
-        elif str(row['import_state'] or '').strip() == 'matched_existing':
-            linked = con.execute('SELECT detalhes FROM operacoes WHERE id=?',(operation_id,)).fetchone()
-            try:
-                details = json.loads(linked['detalhes'] or '{}') if linked else {}
-            except (TypeError, ValueError, KeyError):
-                details = {}
-            if isinstance(details,dict) and str(details.get('origem') or '').strip().casefold()=='pluggy' and str(details.get('item_id') or '').strip()==symbol:
-                operation_ids.add(operation_id)
+        # A matched_existing ID points to a row that predated this import.
+        # It is manual/B3 history, not a Pluggy-created operation.
     # Legacy rows may have lost the transaction FK; explicit item ownership remains authoritative.
     for row in con.execute('SELECT id,detalhes FROM operacoes').fetchall():
         try:
@@ -6151,10 +6145,64 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
         if not isinstance(details,dict):
             continue
         origin = str(details.get('origem') or '').strip().casefold()
-        if ((origin=='pluggy' and str(details.get('item_id') or '').strip()==symbol)
-                or str(details.get('pluggy_snapshot') or '')=='PluggySnapshot:'+symbol):
+        manual_confirmed = (
+            details.get('confirmacao_lancamento_manual') is True
+            and str(details.get('pluggy_transaction_part') or '') != 'quantidade_faltante'
+        )
+        if (
+            (origin == 'pluggy'
+             and str(details.get('item_id') or '').strip() == symbol
+             and not manual_confirmed)
+            or str(details.get('pluggy_snapshot') or '') == 'PluggySnapshot:' + symbol
+        ):
             operation_ids.add(int(row['id']))
     return sorted(operation_ids)
+
+
+def _pluggy_detach_manual_operations(item_id, connection=None):
+    """Restore manually entered operations to manual ownership before deleting Pluggy data."""
+    con = connection or db()
+    symbol = str(item_id or '').strip()
+    if not symbol:
+        return 0
+    matched_ids = {
+        int(row['imported_operation_id'])
+        for row in con.execute(
+            """SELECT imported_operation_id FROM pluggy_investment_transactions
+               WHERE item_id=? AND import_state='matched_existing'
+                 AND imported_operation_id IS NOT NULL""",
+            (symbol,)
+        ).fetchall()
+    }
+    detached = 0
+    for row in con.execute('SELECT id,detalhes FROM operacoes').fetchall():
+        try:
+            details = json.loads(row['detalhes'] or '{}')
+        except (TypeError, ValueError, KeyError):
+            details = {}
+        if not isinstance(details, dict):
+            continue
+        operation_id = int(row['id'])
+        origin = str(details.get('origem') or '').strip().casefold()
+        belongs_to_item = str(details.get('item_id') or '').strip() == symbol
+        manual_confirmed = details.get('confirmacao_lancamento_manual') is True
+        if not (
+            origin == 'pluggy' and belongs_to_item
+            and (manual_confirmed or operation_id in matched_ids)
+        ):
+            continue
+        for key in (
+            'pluggy_transaction_id', 'item_id', 'confirmacao_lancamento_manual',
+            'data_confirmacao', 'pluggy_transaction_part'
+        ):
+            details.pop(key, None)
+        details['origem'] = 'Manual'
+        con.execute(
+            'UPDATE operacoes SET detalhes=? WHERE id=?',
+            (json.dumps(details, ensure_ascii=False), operation_id)
+        )
+        detached += 1
+    return detached
 
 
 def _pluggy_item_imported_data_count(item_id, connection=None):
@@ -6314,7 +6362,7 @@ def pluggy_add_item():
 
 @app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])
 def pluggy_clear_item_data(item_id):
-    """Apaga todos os registros do Item, inclusive lançamentos manuais que ele confirmou."""
+    """Apaga somente dados criados pela Pluggy e preserva os lançamentos manuais."""
     if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
         return json_error('Aguarde a sincronização Pluggy terminar antes de excluir os dados.', 409)
     con = db()
@@ -6341,9 +6389,10 @@ def pluggy_clear_item_data(item_id):
                 if row['event_type']=='provento' and row['target_id'] is not None
                 and row['transaction_import_state']!='matched_existing'
             })
-            # Deletes imported and manually-entered operations converted/confirmed by this Item.
-            # Completely unrelated manual operations have no ownership marker and remain intact.
+            # Limpa somente operações criadas pela Pluggy. Registros manuais
+            # conciliados/confirmados são mantidos e voltam a ser de origem Manual.
             operation_ids=_pluggy_generated_operation_ids(item_id,con)
+            preserved_manual_operations=_pluggy_detach_manual_operations(item_id,con)
             deleted_operations=0
             for offset in range(0,len(operation_ids),500):
                 chunk=operation_ids[offset:offset+500]; marks=','.join('?' for _ in chunk)
@@ -6387,6 +6436,7 @@ def pluggy_clear_item_data(item_id):
                 app.logger.warning('Dados Pluggy removidos, mas o snapshot do Resumo aguarda reconstrução: %s',safe_error_text(cache_exc,140))
             return jsonify(ok=True,connection=item['label'],deleted={
                 **deleted,'operacoes':deleted_operations,'proventos':deleted_proventos,
+                'lancamentos_manuais_preservados':preserved_manual_operations,
                 'eventos':len(event_rows),'cache_dashboard':deleted_dashboard_cache
             },dashboard_refreshed=dashboard_refreshed,
             next_step='Ative novamente esta conexão para iniciar uma nova sincronização automática.')

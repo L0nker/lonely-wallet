@@ -8289,7 +8289,7 @@ async function clearPluggyImportedData(){
  const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId);
  if(!connections.length){toast('Não há conexões desativadas ou removidas com dados pendentes de limpeza.');return;}
  const label=all?'todas as conexões desativadas ou removidas':(select.options[select.selectedIndex]?.text||'conexão desativada ou removida');
- if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. Os registros removidos e as credenciais serão preservados. Lançamentos manuais independentes da conexão e operações conciliadas com a B3 não serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
+ if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. Os registros removidos e as credenciais serão preservados. Todos os lançamentos manuais serão preservados, inclusive os conciliados ou confirmados pela Pluggy. Somente registros importados pela Pluggy serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
  try{
   let operations=0,dividends=0;
   for(const connection of connections){
