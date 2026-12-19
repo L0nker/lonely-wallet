@@ -191,3 +191,12 @@ def test_pluggy_variable_manual_reconciliation_is_called_only_after_real_buy_or_
     assert "status='executada'" in helper
     assert "details.get('pluggy_transaction_id')" in helper
     assert "details['origem']" not in helper
+    assert "manual_gross_for_check" in helper
+    assert "pluggy_gross_for_check" in helper
+    assert "value_tolerance = max(" in helper
+    assert "return _PLUGGY_MANUAL_MATCH_CONFLICT" in helper
+    assert "manual_match_conflict = manual_match_id == _PLUGGY_MANUAL_MATCH_CONFLICT" in importer
+    assert "if manual_match_conflict:" in importer
+    assert "movement['_manual_reconciliation_conflict']" in importer
+    pending = SOURCE[SOURCE.index('def _pluggy_launch_page_data('):SOURCE.index("@app.route('/api/pluggy/state'", SOURCE.index('def _pluggy_launch_page_data('))]
+    assert "raw_movement.get('_manual_reconciliation_conflict')" in pending
