@@ -9832,6 +9832,228 @@ def imported_balance(ticker, reference_date=None):
     return dict(row) if row else None
 
 
+def _brapi_asset_type_from_row(row):
+    """Converte os campos oficiais type/subType da brapi para as classes do Lonely Wallet."""
+    if not isinstance(row, dict):
+        return None
+    market_type = str(row.get('type') or '').strip().lower()
+    subtype = str(row.get('subType') or row.get('subtype') or '').strip().lower().replace('_', '-')
+    if subtype == 'fii':
+        return 'fii'
+    if subtype == 'etf':
+        ticker = str(row.get('stock') or row.get('symbol') or row.get('ticker') or '').strip().upper()
+        name = row.get('longName') or row.get('companyName') or row.get('name') or row.get('shortName') or ''
+        if _is_international_b3_etf({'ticker': ticker, 'nome': str(name)}):
+            return 'internacional'
+        return 'etf'
+    if subtype == 'bdr' or market_type == 'bdr':
+        return 'bdr'
+    if subtype in ('fi-infra', 'fi-agro', 'fip', 'fidc'):
+        return 'fundo'
+    if market_type == 'stock' and subtype in ('', 'stock', 'unit'):
+        return 'acao'
+    if market_type == 'fund':
+        return 'fundo'
+    return None
+
+
+def _brapi_asset_type_catalog(force_refresh=False):
+    """Carrega um catálogo B3 completo em cache para classificar tickers sem inferir pelo sufixo."""
+    cache_key = 'brapi_asset_type_catalog_v1'
+    now = time.time()
+    cached_mapping = {}
+    cached_checked_at = 0.0
+    row = db().execute('SELECT valor FROM integracao_estado WHERE chave=?', (cache_key,)).fetchone()
+    if row and row['valor']:
+        try:
+            cached = json.loads(row['valor'])
+            if isinstance(cached, dict):
+                cached_mapping = {
+                    str(symbol).strip().upper(): str(kind).strip().lower()
+                    for symbol, kind in (cached.get('mapping') or {}).items()
+                    if symbol and kind
+                }
+                cached_checked_at = float(cached.get('checked_at') or 0)
+        except (TypeError, ValueError, OverflowError):
+            cached_mapping = {}
+            cached_checked_at = 0.0
+    if cached_mapping and not force_refresh and now - cached_checked_at < 6 * 3600:
+        return cached_mapping
+
+    try:
+        response = _brapi_get(
+            _variable_brapi_url('quote/list'),
+            params={
+                'page': 1, 'limit': 2000,
+                'sortBy': 'volume', 'sortOrder': 'desc'
+            },
+            headers=_variable_brapi_headers(),
+            timeout=15,
+            cache_ttl=6 * 3600,
+            stale_ttl=30 * 86400
+        )
+        response.raise_for_status()
+        payload = response.json()
+        rows = payload.get('stocks') if isinstance(payload, dict) else []
+        mapping = {}
+        for item in rows if isinstance(rows, list) else []:
+            if not isinstance(item, dict):
+                continue
+            symbol = str(item.get('stock') or item.get('symbol') or item.get('ticker') or '').strip().upper()
+            kind = _brapi_asset_type_from_row(item)
+            if symbol and kind:
+                mapping[symbol] = kind
+        if mapping:
+            db().execute(
+                'INSERT INTO integracao_estado(chave,valor) VALUES(?,?) '
+                'ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor',
+                (cache_key, json.dumps({'checked_at': now, 'mapping': mapping}, ensure_ascii=False))
+            )
+            db().commit()
+            return mapping
+    except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError, sqlite3.Error) as exc:
+        app.logger.info(
+            'Catálogo de classificação B3 indisponível; preservando o último catálogo válido: %s',
+            safe_error_text(exc, 120)
+        )
+    return cached_mapping
+
+
+def _brapi_asset_type_for_ticker(ticker, catalog=None):
+    """Resolve a classe de um ticker B3 pela metadata explícita da brapi."""
+    symbol = str(ticker or '').strip().upper()
+    if not re.fullmatch(r'[A-Z0-9]{4,6}\d{1,2}', symbol):
+        return None
+    mapping = catalog if isinstance(catalog, dict) else _brapi_asset_type_catalog()
+    resolved = mapping.get(symbol)
+    if resolved:
+        return resolved
+
+    # O catálogo geral pode não incluir papéis de pouco volume. A busca exata
+    # complementa esse caso sem classificar todo ticker terminado em 11 como FII.
+    cache_key = 'brapi_asset_type_lookup:' + symbol
+    now = time.time()
+    cached_row = db().execute('SELECT valor FROM integracao_estado WHERE chave=?', (cache_key,)).fetchone()
+    if cached_row and cached_row['valor']:
+        try:
+            cached = json.loads(cached_row['valor'])
+            if isinstance(cached, dict) and now - float(cached.get('checked_at') or 0) < 6 * 3600:
+                return str(cached.get('tipo') or '').strip().lower() or None
+        except (TypeError, ValueError, OverflowError):
+            pass
+
+    try:
+        response = _brapi_get(
+            _variable_brapi_url('quote/list'),
+            params={'search': symbol, 'limit': 50, 'page': 1},
+            headers=_variable_brapi_headers(),
+            timeout=12,
+            cache_ttl=6 * 3600,
+            stale_ttl=30 * 86400
+        )
+        response.raise_for_status()
+        payload = response.json()
+        rows = payload.get('stocks') if isinstance(payload, dict) else []
+        match = next((
+            item for item in (rows if isinstance(rows, list) else [])
+            if isinstance(item, dict)
+            and str(item.get('stock') or item.get('symbol') or item.get('ticker') or '').strip().upper() == symbol
+        ), None)
+        resolved = _brapi_asset_type_from_row(match) if match else None
+        db().execute(
+            'INSERT INTO integracao_estado(chave,valor) VALUES(?,?) '
+            'ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor',
+            (cache_key, json.dumps({'checked_at': now, 'tipo': resolved}, ensure_ascii=False))
+        )
+        db().commit()
+        if resolved:
+            mapping[symbol] = resolved
+            catalog_key = 'brapi_asset_type_catalog_v1'
+            db().execute(
+                'INSERT INTO integracao_estado(chave,valor) VALUES(?,?) '
+                'ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor',
+                (catalog_key, json.dumps({'checked_at': now, 'mapping': mapping}, ensure_ascii=False))
+            )
+            db().commit()
+        return resolved
+    except (requests.RequestException, ValueError, TypeError, KeyError, AttributeError, sqlite3.Error) as exc:
+        app.logger.info(
+            'Não foi possível resolver a classe B3 de %s pela brapi: %s',
+            symbol, safe_error_text(exc, 120)
+        )
+        return None
+
+
+def _normalize_operation_asset_types(operations=None):
+    """Corrige operações, saldos e snapshots cuja classe diverge do cadastro B3."""
+    con = db()
+    tickers = set()
+    for row in con.execute('SELECT DISTINCT ticker FROM operacoes').fetchall():
+        symbol = str(row['ticker'] or '').strip().upper()
+        if symbol:
+            tickers.add(symbol)
+    for row in con.execute('SELECT DISTINCT ticker FROM saldos_importados').fetchall():
+        symbol = str(row['ticker'] or '').strip().upper()
+        if symbol:
+            tickers.add(symbol)
+    for row in con.execute('SELECT DISTINCT ticker FROM pluggy_position_snapshots').fetchall():
+        symbol = str(row['ticker'] or '').strip().upper()
+        if symbol:
+            tickers.add(symbol)
+    if not tickers:
+        return 0
+
+    catalog = _brapi_asset_type_catalog()
+    changed = 0
+    resolved_by_ticker = {}
+    for symbol in sorted(tickers):
+        resolved = _brapi_asset_type_for_ticker(symbol, catalog)
+        if not resolved:
+            continue
+        current_rows = con.execute(
+            'SELECT DISTINCT lower(tipo) AS tipo FROM operacoes WHERE UPPER(ticker)=?',
+            (symbol,)
+        ).fetchall()
+        current_types = {str(row['tipo'] or '').strip().lower() for row in current_rows}
+        imported_rows = con.execute(
+            'SELECT DISTINCT lower(tipo) AS tipo FROM saldos_importados WHERE UPPER(ticker)=?',
+            (symbol,)
+        ).fetchall()
+        current_types.update(str(row['tipo'] or '').strip().lower() for row in imported_rows)
+        pluggy_rows = con.execute(
+            'SELECT DISTINCT lower(asset_type) AS tipo FROM pluggy_position_snapshots WHERE UPPER(ticker)=?',
+            (symbol,)
+        ).fetchall()
+        current_types.update(str(row['tipo'] or '').strip().lower() for row in pluggy_rows)
+        if current_types and current_types == {resolved}:
+            continue
+        con.execute('UPDATE operacoes SET tipo=? WHERE UPPER(ticker)=?', (resolved, symbol))
+        con.execute('UPDATE saldos_importados SET tipo=? WHERE UPPER(ticker)=?', (resolved, symbol))
+        con.execute('UPDATE pluggy_position_snapshots SET asset_type=? WHERE UPPER(ticker)=?', (resolved, symbol))
+        con.execute('UPDATE proventos_api SET tipo_ativo=? WHERE UPPER(ticker)=?', (resolved, symbol))
+        con.execute(
+            'INSERT INTO integracao_estado(chave,valor) VALUES(?,?) '
+            'ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor',
+            ('pluggy_asset_class:' + symbol, resolved)
+        )
+        resolved_by_ticker[symbol] = resolved
+        changed += 1
+
+    if changed:
+        con.commit()
+        for operation in operations or ():
+            if not isinstance(operation, dict):
+                continue
+            symbol = str(operation.get('ticker') or '').strip().upper()
+            if symbol in resolved_by_ticker:
+                operation['tipo'] = resolved_by_ticker[symbol]
+        try:
+            _invalidate_operation_dashboard_snapshot(con)
+        except (NameError, AttributeError):
+            CACHE.clear()
+    return changed
+
+
 def asset_type_for_ticker(ticker, reference_date=None):
     key = str(ticker or '').strip().upper()
     related_type = _subscription_underlying_asset_type(key)
@@ -10262,6 +10484,12 @@ def valid_operation(data):
         dt=str(data.get('data','')); date.fromisoformat(dt)
         if not all(math.isfinite(v) for v in (qtd, preco, custos)):
             raise ValueError('Valores financeiros precisam ser finitos.')
+        # A seleção do formulário é apenas uma sugestão para compras B3.
+        # Se o ticker foi digitado na classe errada, a metadata oficial prevalece.
+        if lado == 'compra':
+            market_type = _brapi_asset_type_for_ticker(ticker)
+            if market_type:
+                tipo = market_type
         allowed_types=('acao','fii','etf','bdr','internacional','renda_fixa','cripto','stocks','reit','tesouro','fundo','outros')
         if not ticker or len(ticker)>80 or tipo not in allowed_types: raise ValueError()
         if lado not in ('compra','venda') or qtd<=0 or preco<0 or custos<0: raise ValueError()
@@ -10397,8 +10625,11 @@ def _invalidate_operation_dashboard_snapshot(connection=None):
 def operacoes():
     if request.method == 'GET':
         process_due_operations()
-        rows = db().execute('SELECT * FROM operacoes ORDER BY COALESCE(data_execucao,data) DESC,id DESC').fetchall()
-        return jsonify(itens=[dict(r) for r in rows])
+        items = [dict(row) for row in db().execute(
+            'SELECT * FROM operacoes ORDER BY COALESCE(data_execucao,data) DESC,id DESC'
+        ).fetchall()]
+        _normalize_operation_asset_types(items)
+        return jsonify(itens=items)
     process_due_operations()
     payload, error = valid_operation(request.get_json(silent=True) or {})
     if error: return json_error(error)
@@ -10790,12 +11021,17 @@ def _b3_asset(product):
         'cripto':'cripto','criptomoeda':'cripto','renda_fixa':'renda_fixa',
         'tesouro':'tesouro','fundo':'fundo','outros':'outros'
     }
-    if suffix in explicit_types:
-        return ticker[:80], explicit_types[suffix]
     if not ticker:
         return '', 'outros'
     if _b3_normalize(name).startswith(('lca ', 'lci ', 'cdb ', 'rdb ', 'tesouro ')) or ticker.startswith(('LCA', 'LCI', 'CDB', 'RDB')):
         return ticker[:80], 'renda_fixa'
+    # A classificação da B3 prevalece até quando a planilha traz um sufixo de
+    # classe divergente; o sufixo só é fallback para ativos fora do catálogo.
+    market_type = _brapi_asset_type_for_ticker(ticker)
+    if market_type:
+        return ticker[:80], market_type
+    if suffix in explicit_types:
+        return ticker[:80], explicit_types[suffix]
     if re.fullmatch(r'[A-Z]{4}11', ticker):
         return ticker, 'fii' if ('fii' in _b3_normalize(name) or 'imob' in _b3_normalize(name)) else 'etf'
     if re.fullmatch(r'[A-Z]{4}(3[0-9]|[4-9][0-9])', ticker):
@@ -11573,6 +11809,7 @@ def _api_date(value):
 
 
 def _asset_type_map():
+    _normalize_operation_asset_types()
     types = {}
     for row in db().execute("SELECT ticker,tipo FROM operacoes WHERE status='executada' ORDER BY id").fetchall():
         types[str(row['ticker']).upper()] = str(row['tipo'] or 'outros').lower()
