@@ -56,17 +56,20 @@ def test_operation_snapshot_invalidation_removes_dashboard_and_derived_snapshots
 
 
 def test_create_edit_single_delete_and_bulk_delete_invalidate_dashboard():
-    start = MAIN.index("@app.route('/api/operacoes', methods=['GET','POST'])")
-    end = MAIN.index("def clear_seed_snapshot_when_empty():", start)
-    collection_route = MAIN[start:end]
+    collection_start = MAIN.index("@app.route('/api/operacoes', methods=['GET','POST'])")
+    collection_end = MAIN.index("def clear_seed_snapshot_when_empty():", collection_start)
+    collection_route = MAIN[collection_start:collection_end]
     assert "_invalidate_operation_dashboard_snapshot()" in collection_route
 
-    single_start = MAIN.index("def delete_operacao(op_id):")
+    bulk_start = MAIN.index("def excluir_operacoes_em_massa():")
+    single_start = MAIN.index("@app.route('/api/operacoes/<int:op_id>', methods=['DELETE','PUT'])", bulk_start)
+    bulk_route = MAIN[bulk_start:single_start]
+    assert "_invalidate_operation_dashboard_snapshot(con)" in bulk_route
+
     single_end = MAIN.index("@app.route('/api/proventos', methods=['GET'])", single_start)
     single_route = MAIN[single_start:single_end]
     assert "_invalidate_operation_dashboard_snapshot()" in single_route
     assert "already_deleted=True" in single_route
-    assert "_invalidate_operation_dashboard_snapshot(con)" in single_route
 
 
 def test_stale_delete_is_idempotent_and_refreshes_the_history_ui():
