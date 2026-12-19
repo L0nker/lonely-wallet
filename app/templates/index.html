@@ -6851,17 +6851,24 @@ function setProvDistributionMode(mode){
 }
 
 const chartPalette=['#78b7f5','#f3d978','#42d49b','#b59af3','#ed8e9c','#74d7d2','#d7a36a','#e8a56b','#a8b7cb','#d98ad0','#f28f5b','#88c1a8','#c49aeb','#d9c46a','#78a8d8','#e57da9','#9cc36b','#b6a0d8'];
-function sumAssetCapitalGain(items){
- // Só reconhece ganho/perda quando a posição possui cotação, saldo institucional
- // ou snapshot de custódia confirmado. Custo médio usado como fallback pelo
- // backend não pode ser apresentado como valorização atual.
- return (Array.isArray(items)?items:[]).reduce((sum,item)=>{
-  if(!isPositionValuationVerified(item))return sum;
+function sumAssetCapitalGainBreakdown(items){
+ // Mantém o ganho e a perda brutos de cada posição separados. Somá-los antes
+ // de montar as séries faria a valorização de um ativo esconder a queda de outro.
+ // Só considera posições com cotação, saldo institucional ou custódia confirmada.
+ return (Array.isArray(items)?items:[]).reduce((totals,item)=>{
+  if(!isPositionValuationVerified(item))return totals;
   const current=Number(item?.valor_atual);
   const invested=Number(item?.investido);
-  if(!Number.isFinite(current)||!Number.isFinite(invested))return sum;
-  return sum+(current-invested);
- },0);
+  if(!Number.isFinite(current)||!Number.isFinite(invested))return totals;
+  const variation=current-invested;
+  if(variation>0)totals.gain+=variation;
+  else if(variation<0)totals.loss+=variation;
+  return totals;
+ },{gain:0,loss:0});
+}
+function sumAssetCapitalGain(items){
+ const breakdown=sumAssetCapitalGainBreakdown(items);
+ return breakdown.gain+breakdown.loss;
 }
 function getAllTypesPortfolioHistory(){
  const monthly=new Map(),missingTickers=new Set();
@@ -6980,12 +6987,15 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
    ?Number(state.resumo?.investido||0)
    :selectedItems.reduce((sum,item)=>sum+Number(item.investido||0),0);
   const currentCapitalGain=sumAssetCapitalGain(selectedItems);
-  // A série histórica usa apenas ganho de capital. No mês atual, usa o campo
-  // explícito de ganho de capital da carteira, nunca lucro total ou proventos.
+  const currentCapitalGainBreakdown=sumAssetCapitalGainBreakdown(selectedItems);
+  // A série histórica usa apenas ganho de capital. No mês atual, separa a soma
+  // das posições positivas e negativas sem compensar uma contra a outra.
   const applied=visibleHistory.map(row=>row.mes===currentMonthKey&&currentApplied>0?currentApplied:Number(row.aplicado||0));
   const gains=visibleHistory.map(row=>row.mes===currentMonthKey?currentCapitalGain:Number(row.ganho||0));
-  const positiveGains=gains.map(value=>Math.max(0,Number(value)||0));
-  const capitalLosses=gains.map(value=>Math.min(0,Number(value)||0));
+  const positiveGains=gains.map((value,index)=>visibleHistory[index]?.mes===currentMonthKey
+   ?currentCapitalGainBreakdown.gain:Math.max(0,Number(value)||0));
+  const capitalLosses=gains.map((value,index)=>visibleHistory[index]?.mes===currentMonthKey
+   ?currentCapitalGainBreakdown.loss:Math.min(0,Number(value)||0));
   const patrimony=applied.map((value,index)=>Number((value+gains[index]).toFixed(2)));
   const note=document.querySelector(`#${canvasId}`)?.closest('.panel')?.querySelector('.chart-footnote');
   if(note){
@@ -7014,13 +7024,16 @@ function renderEvolutionChart(canvasId='aporteChart',periodId='aportePeriod',typ
  // Fallback for classes without historical market-price coverage, such as manually registered fixed income.
  if(isSummary){
   const selectedItems=(state.itens||[]).filter(item=>selectedType==='todos'||item.tipo===selectedType);
-  const gain=sumAssetCapitalGain(selectedItems);
+  const currentGainBreakdown=sumAssetCapitalGainBreakdown(selectedItems);
+  const gain=currentGainBreakdown.gain+currentGainBreakdown.loss;
   const gains=monthKeys.map((_,index)=>index===monthKeys.length-1?Number(gain.toFixed(2)):0);
-  const positiveGains=gains.map(value=>Math.max(0,Number(value)||0));
-  const capitalLosses=gains.map(value=>Math.min(0,Number(value)||0));
+  const positiveGains=monthKeys.map((_,index)=>index===monthKeys.length-1
+   ?Number(currentGainBreakdown.gain.toFixed(2)):0);
+  const capitalLosses=monthKeys.map((_,index)=>index===monthKeys.length-1
+   ?Number(currentGainBreakdown.loss.toFixed(2)):0);
   const fallbackPatrimony=cumulative.map((value,index)=>Number((value+gains[index]).toFixed(2)));
   const note=document.querySelector(`#${canvasId}`)?.closest('.panel')?.querySelector('.chart-footnote');
-  if(note)note.textContent='Sem histórico mensal disponível para os ativos selecionados. Exibindo aportes registrados e somente a valorização ou o prejuízo atual dos ativos, sem proventos.';
+  if(note)note.textContent='Sem histórico mensal disponível para os ativos selecionados. Exibindo aportes registrados, ganhos e perdas atuais separadamente, sem proventos.';
   chart(canvasId,'bar',{labels:monthKeys.map(m=>m.slice(5,7)+'/'+m.slice(0,4)),datasets:[
    {label:'Valor aplicado',data:cumulative,backgroundColor:'#28b579',borderRadius:3,stack:'patrimonio'},
    {label:'Ganho de Capital',data:positiveGains,backgroundColor:'#9be8c3',borderRadius:3,stack:'patrimonio'},
