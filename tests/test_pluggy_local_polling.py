@@ -77,7 +77,7 @@ class PluggyLocalPollingTests(unittest.TestCase):
         self.assertNotIn("/api/pluggy/webhook", SOURCE + HTML + README)
         self.assertNotIn("webhook_secret", SOURCE + HTML + README)
         self.assertNotIn("apiPluggyWebhookSecret", HTML)
-        self.assertIn("a cada 1 hora", HTML)
+        self.assertIn("a cada 1 hora", README)
         self.assertIn("container Docker no ZimaOS", README)
 
     def test_credentials_still_use_client_id_and_client_secret(self):

@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 MAIN=(ROOT/"app"/"main.py").read_text(encoding="utf-8")
 HTML=(ROOT/"app"/"templates"/"index.html").read_text(encoding="utf-8")
+README=(ROOT/"README.md").read_text(encoding="utf-8")
 
 
 def test_hourly_scheduler_sync_updates_per_item_progress():
