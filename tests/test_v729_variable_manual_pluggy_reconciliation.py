@@ -84,7 +84,7 @@ class TestVariableManualPluggyReconciliationTests:
     def test_manual_row_is_not_replaced_when_same_day_quantity_matches_but_value_is_materially_different(self):
         manual_id = self.add_manual(8, price=10.00)
         matched = self.reconcile_one('pluggy-value-conflict', 8, price=13.39, costs=0.0)
-        assert matched == '_PLUGGY_MANUAL_MATCH_CONFLICT'
+        assert matched == 'manual_reconciliation_conflict'
         rows = self.con.execute('SELECT * FROM operacoes ORDER BY id').fetchall()
         assert len(rows) == 1
         assert rows[0]['id'] == manual_id
