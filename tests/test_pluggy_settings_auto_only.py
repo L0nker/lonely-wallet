@@ -107,33 +107,46 @@ def test_removed_pluggy_connections_are_offered_for_cleanup_only_while_data_rema
     cleaner = HTML[cleaner_start:cleaner_end]
     assert "window.pluggyConnectionsPendingClear||[]" in cleaner
     assert "Não há conexões desativadas ou removidas com dados pendentes de limpeza." in cleaner
-def test_adding_pluggy_item_queues_an_immediate_background_sync():
-    helper_start = MAIN.index("def _start_pluggy_item_sync_after_add(")
-    helper_end = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])", helper_start)
-    helper = MAIN[helper_start:helper_end]
-    assert "threading.Thread(" in helper
-    assert "target=run_sync" in helper
-    assert "PLUGGY_SYNC_LOCK.acquire()" in helper
-    assert "'source': 'connection_added'" in helper
-    assert "_pluggy_sync_impl()" in helper
-    assert "PLUGGY_SYNC_LOCK.release()" in helper
-
+def test_adding_pluggy_item_only_stores_item_id_until_activation():
     route_start = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])")
     route_end = MAIN.index("@app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])", route_start)
     route = MAIN[route_start:route_end]
-    assert "_start_pluggy_item_sync_after_add(item_id)" in route
-    assert "sync_started=bool(sync_started)" in route
+    assert "VALUES(?,?,?,?,?,0,'',?,?)" in route
+    assert "active=0" in route
+    assert "sync_started=False" in route
+    assert "_pluggy_request(" not in route
+    assert "_start_pluggy_item_sync_after_add(" not in route
+
+    add_start = HTML.index("async function addPluggyItem(){")
+    add_end = HTML.index("function pluggyManagerIsOpen(", add_start)
+    add_ui = HTML[add_start:add_end]
+    assert "Nenhum dado será consultado ou importado até você clicar em Ativar." in add_ui
+    assert "Ative a conexão para iniciar a importação." in add_ui
+    assert "waitForPluggyConnectionProgress(" not in add_ui
 
 
-def test_pluggy_add_ui_reports_real_background_sync_progress():
-    start = HTML.index("async function addPluggyItem(){")
-    end = HTML.index("\nfunction pluggyManagerIsOpen(", start)
-    add_ui = HTML[start:end]
-    assert "const result=await api('/api/pluggy/items'" in add_ui
-    assert "waitForPluggyConnectionProgress(result.item.item_id)" in add_ui
-    assert 'id="pluggyConnectionProgressTrack"' in HTML
-    assert "A sincronização continua em segundo plano." in add_ui
+def test_activation_starts_import_while_scheduler_only_selects_active_items():
+    toggle_start = MAIN.index("@app.route('/api/pluggy/items/<item_id>/status', methods=['PATCH'])")
+    toggle_end = MAIN.index("PLUGGY_CONNECTION_PROGRESS = {}", toggle_start)
+    toggle = MAIN[toggle_start:toggle_end]
+    assert "'UPDATE pluggy_items SET active=1,last_synced_at=?,updated_at=? WHERE item_id=?'" in toggle
+    assert "_start_pluggy_item_sync_after_add(item_id)" in toggle
+    scheduler_start = MAIN.index("def _pluggy_local_poll_cycle(")
+    scheduler_end = MAIN.index("BACKGROUND_CACHE_REFRESH_STATE_KEY", scheduler_start)
+    assert "FROM pluggy_items WHERE active=1 ORDER BY created_at" in MAIN[scheduler_start:scheduler_end]
 
+
+def test_b3_duplicate_reconciliation_is_scoped_to_the_active_item():
+    helper_start = MAIN.index("def _reconcile_existing_pluggy_b3_duplicates(item_id=None):")
+    helper_end = MAIN.index("_PLUGGY_VARIABLE_ASSET_TYPES", helper_start)
+    helper = MAIN[helper_start:helper_end]
+    assert "if requested_item_id and operation_item_id != requested_item_id:" in helper
+    assert "WHERE item_id=?" in helper
+    sync_start = MAIN.index("def _pluggy_sync_impl():")
+    sync_end = MAIN.index("# Local-only polling:", sync_start)
+    sync = MAIN[sync_start:sync_end]
+    assert "_reconcile_existing_pluggy_b3_duplicates(item_id)" in sync
+    assert "_reconcile_existing_pluggy_b3_duplicates()" not in sync
 
 
 def test_connection_progress_is_persisted_in_process_and_exposed_by_the_server():

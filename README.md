@@ -587,7 +587,8 @@ A Pluggy é a integração Open Finance principal do Lonely Wallet. O fluxo atua
 4. Informe Client ID e Client Secret e clique em **Salvar credenciais**.
 5. Abra o [MeuPluggy](https://meu.pluggy.ai/) e conecte a instituição financeira seguindo o fluxo disponibilizado pela Pluggy.
 6. No Dashboard/área de conexões, copie o `itemId` correspondente à conexão criada.
-7. Volte ao Lonely Wallet, informe um nome para a conexão e cole o `itemId`.
+7. Volte ao Lonely Wallet, informe um nome para a conexão e cole o `itemId`. O cadastro apenas salva o identificador, sem consultar ou importar dados.
+8. Em **Gerenciar API**, clique em **Ativar** para começar a primeira importação. Enquanto a conexão estiver desativada, o servidor guarda somente o `itemId` e não consulta a Pluggy.
 8. Clique em **Adicionar conexão**. A conexão será incluída no ciclo automático de verificação do servidor.
 9. Abra **Gerenciar API** para consultar as conexões cadastradas, seu status, a quantidade de investimentos e movimentações e a data da última sincronização.
 
@@ -600,7 +601,8 @@ O Lonely Wallet executa a verificação da Pluggy dentro do próprio container D
 - O primeiro ciclo é iniciado quando o servidor sobe.
 - Cada Item ativo é consultado novamente quando sua última sincronização bem-sucedida completa uma hora.
 - A verificação continua no servidor mesmo com o navegador fechado ou o usuário desconectado.
-- As conexões Pluggy são verificadas automaticamente a cada 1 hora, mesmo com o navegador fechado.
+- Uma conexão só começa a importar depois de ser ativada em **Gerenciar API**. Conexões desativadas não recebem novas consultas e, antes da primeira ativação, mantêm apenas o `itemId`.
+- As conexões Pluggy ativas são verificadas automaticamente a cada 1 hora, mesmo com o navegador fechado.
 - O worker percorre todas as carteiras cadastradas e suas conexões Pluggy ativas, respeitando a separação de dados por usuário/carteira.
 - As chamadas externas são iniciadas pelo ZimaOS via HTTPS e respeitam o controle de intervalo, cooldown e cabeçalho `Retry-After` da Pluggy.
 

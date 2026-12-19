@@ -8174,7 +8174,7 @@ async function loadPluggyState(){
     const progressMarkup=showProgress
       ?'<div class="pluggy-connection-progress pluggy-item-progress'+(progressFailed?' is-error':'')+'" role="status" aria-live="polite"><div class="pluggy-connection-progress-meta"><span>'+escapeHTML(progressLabel)+'</span><strong>'+progressPercent+'%</strong></div><div class="pluggy-connection-progress-track" role="progressbar" aria-label="Progresso da sincronização de '+escapeHTML(item.label||item.connector_name||'Pluggy')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progressPercent+'"><span class="pluggy-connection-progress-fill" style="width:'+progressPercent+'%"></span></div>'+(progressFailed&&item.last_sync_error?'<div class="mini">'+escapeHTML(item.last_sync_error)+'</div>':'')+'</div>'
       :'';
-    const lastSynced=synced?'Última verificação concluída: '+new Date(item.last_synced_at).toLocaleString('pt-BR'):(syncState==='running'?'Primeira sincronização em andamento':'Aguardando a primeira verificação');
+    const lastSynced=synced?'Última verificação concluída: '+new Date(item.last_synced_at).toLocaleString('pt-BR'):(!isActive?'Aguardando ativação para iniciar a importação':(syncState==='running'?'Primeira sincronização em andamento':'Aguardando a primeira verificação'));
     const lastImported=item.last_imported_at?'Última importação de novos dados: '+new Date(item.last_imported_at).toLocaleString('pt-BR'):'Ainda não houve novos dados importados';
     const nameClass='pluggy-item-name '+(isActive?'is-active':'is-inactive');
     const toggleLabel=isActive?'Desativar':'Ativar';
@@ -8223,32 +8223,21 @@ async function addPluggyItem(){
  const itemId=document.getElementById('pluggyItemId')?.value.trim()||'';
  const label=document.getElementById('pluggyItemLabel')?.value.trim()||'';
  if(!itemId){toast('Cole o itemId copiado do Dashboard Pluggy.');return;}
- if(!await appConfirm('Adicionar conexão MeuPluggy','A conexão será registrada localmente para sincronização de contas e movimentações.','Adicionar conexão'))return;
+ if(!await appConfirm('Adicionar conexão MeuPluggy','O itemId será salvo localmente e ficará desativado. Nenhum dado será consultado ou importado até você clicar em Ativar.','Adicionar conexão'))return;
  const addButton=Array.from(document.querySelectorAll('#apiPluggyGrid button')).find(button=>button.getAttribute('onclick')==='addPluggyItem()');
  if(addButton)addButton.disabled=true;
- setPluggyConnectionProgress(0,'Validando itemId');
+ setPluggyConnectionProgress(0,'Salvando itemId');
  try{
-  const result=await api('/api/pluggy/items',{method:'POST',body:JSON.stringify({item_id:itemId,label}),skipAutoRefresh:true});
+  await api('/api/pluggy/items',{method:'POST',body:JSON.stringify({item_id:itemId,label}),skipAutoRefresh:true});
   document.getElementById('pluggyItemId').value='';
   document.getElementById('pluggyItemLabel').value='';
-  let progress;
-  if(result.sync_started){
-   progress=await waitForPluggyConnectionProgress(result.item.item_id);
-  }else{
-   setPluggyConnectionProgress(100,'Conexão cadastrada. A sincronização automática fará uma nova tentativa.','completed');
-   progress={status:'completed'};
-  }
+  setPluggyConnectionProgress(0,'ItemId salvo. Ative a conexão para iniciar a importação.','completed');
   await loadPluggyState();
-  if(progress.timed_out){
-   toast('Conexão adicionada. A sincronização continua em segundo plano.');
-  }else{
-   toast('Conexão adicionada e sincronizada.');
-   setTimeout(()=>{const root=document.getElementById('pluggyConnectionProgress');if(root)root.hidden=true;},2200);
-  }
+  toast('ItemId cadastrado desativado. Ative a conexão para importar os dados.');
  }catch(error){
   const current=Number(document.getElementById('pluggyConnectionProgressFill')?.dataset.progress||0);
-  setPluggyConnectionProgress(current,error.message||'Não foi possível adicionar a conexão.','failed');
-  toast(error.message||'Não foi possível adicionar a conexão.');
+  setPluggyConnectionProgress(current,error.message||'Não foi possível cadastrar o itemId.','failed');
+  toast(error.message||'Não foi possível cadastrar o itemId.');
  }finally{
   if(addButton)addButton.disabled=false;
  }

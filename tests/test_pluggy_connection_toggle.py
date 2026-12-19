@@ -76,3 +76,13 @@ def test_removed_connections_are_hidden_and_can_be_readded_after_cleanup():
     remove = HTML[start:end]
     assert "method:'DELETE'" in remove
     assert "Os dados já importados serão preservados" in remove
+
+
+def test_add_route_registers_inactive_item_id_without_importing():
+    start = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])")
+    end = MAIN.index("@app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])", start)
+    route = MAIN[start:end]
+    assert "active=0" in route
+    assert "_pluggy_request(" not in route
+    assert "_start_pluggy_item_sync_after_add(" not in route
+    assert "sync_started=False" in route

@@ -5530,13 +5530,29 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
     return fixed_count, market_count, skipped_fixed
 
 
-def _reconcile_existing_pluggy_b3_duplicates():
-    """Remove apenas operações criadas pela Pluggy que duplicam uma linha B3 inequívoca."""
+def _reconcile_existing_pluggy_b3_duplicates(item_id=None):
+    """Reconcile B3 duplicates only for an active Pluggy Item."""
+    requested_item_id = str(item_id or '').strip()
     pluggy_rows = db().execute(
         "SELECT * FROM operacoes WHERE detalhes LIKE '%Pluggy%' ORDER BY id"
     ).fetchall()
     removed = 0
     for pluggy_op in pluggy_rows:
+        try:
+            metadata = json.loads(pluggy_op['detalhes'] or '{}')
+        except (TypeError, ValueError):
+            metadata = {}
+        if not isinstance(metadata, dict):
+            continue
+        operation_item_id = str(metadata.get('item_id') or '').strip()
+        if requested_item_id and operation_item_id != requested_item_id:
+            continue
+        if not requested_item_id and operation_item_id:
+            owner = db().execute(
+                'SELECT active FROM pluggy_items WHERE item_id=?', (operation_item_id,)
+            ).fetchone()
+            if not owner or int(owner['active'] or 0) != 1:
+                continue
         details = str(pluggy_op['detalhes'] or '')
         if 'Importação B3' in details or 'Importacao B3' in details:
             continue
@@ -6036,7 +6052,7 @@ def pluggy_state():
 
 
 def _start_pluggy_item_sync_after_add(item_id):
-    """Queue an immediate, isolated background sync for a newly added Pluggy Item."""
+    """Queue an isolated background sync after a Pluggy Item is explicitly activated."""
     wallet_context = _active_wallet_context()
     queued_at = datetime.now(TZ).isoformat(timespec='seconds')
 
@@ -6307,6 +6323,7 @@ def _pluggy_item_registration_error(item_id, connection=None):
 
 @app.route('/api/pluggy/items', methods=['POST'])
 def pluggy_add_item():
+    """Register the Item ID locally as inactive; importing starts only after activation."""
     payload = request.get_json(silent=True) or {}
     item_id = str(payload.get('item_id') or '').strip()
     label = str(payload.get('label') or '').strip()[:100]
@@ -6315,72 +6332,62 @@ def pluggy_add_item():
     registration_error = _pluggy_item_registration_error(item_id)
     if registration_error:
         return json_error(registration_error, 409)
-    _pluggy_set_connection_progress(item_id,3,'Validando itemId',reset=True)
+
+    now_text = datetime.now(TZ).isoformat(timespec='seconds')
+    con = db()
+    con.execute('BEGIN IMMEDIATE')
     try:
-        item = _pluggy_request('GET', '/items/' + item_id)
-        _pluggy_set_connection_progress(item_id,8,'Conexão validada')
-        connector = item.get('connector') or {}
-        connector_name = str(connector.get('name') or item.get('connectorName') or 'MeuPluggy')
-        status = str(item.get('status') or 'UNKNOWN')
-        consent_expires = str(item.get('consentExpiresAt') or '')
-        now_text = datetime.now(TZ).isoformat(timespec='seconds')
-        con = db()
-        con.execute('BEGIN IMMEDIATE')
-        try:
-            # Re-check under a write lock: two simultaneous requests must not
-            # reactivate or register the same Item while imported data exists.
-            registration_error = _pluggy_item_registration_error(item_id, con)
-            if registration_error:
-                con.rollback()
-                return json_error(registration_error, 409)
-            existing_item = con.execute(
-                'SELECT active FROM pluggy_items WHERE item_id=?', (item_id,)
-            ).fetchone()
-            was_disconnected = bool(existing_item and int(existing_item['active'] or 0) == 0)
-            con.execute(
-                """INSERT INTO pluggy_items(item_id,label,connector_name,status,consent_expires_at,active,last_synced_at,created_at,updated_at)
-                   VALUES(?,?,?,?,?,1,'',?,?)
-                   ON CONFLICT(item_id) DO UPDATE SET label=excluded.label,
-                   connector_name=excluded.connector_name,status=excluded.status,
-                   consent_expires_at=excluded.consent_expires_at,
-                   last_synced_at=CASE WHEN pluggy_items.active=0 THEN '' ELSE pluggy_items.last_synced_at END,
-                   active=1,removed_at='',updated_at=excluded.updated_at""",
-                (item_id, label or connector_name, connector_name, status, consent_expires, now_text, now_text)
-            )
-            if was_disconnected:
-                con.execute('DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,))
-            con.commit()
-        except Exception:
+        # Re-check under a write lock. Registration stores only the Item ID and
+        # never contacts Pluggy or creates investment/operation records.
+        registration_error = _pluggy_item_registration_error(item_id, con)
+        if registration_error:
             con.rollback()
-            raise
-        _pluggy_set_connection_progress(item_id,10,'Conexão cadastrada')
-        try:
-            sync_started = _start_pluggy_item_sync_after_add(item_id)
-        except Exception:
-            sync_started = False
-            app.logger.exception('Não foi possível enfileirar a sincronização imediata da conexão Pluggy recém-adicionada.')
-        if not sync_started:
-            _pluggy_set_connection_progress(item_id,100,'Conexão cadastrada. A sincronização automática fará uma nova tentativa.',status='completed')
-        return jsonify(
-            ok=True,
-            item={'item_id':item_id,'label':label or connector_name,'connector_name':connector_name,'status':status},
-            sync_started=bool(sync_started),
-            sync_message='Sincronização iniciada em segundo plano.' if sync_started else 'A conexão foi cadastrada; a sincronização automática fará uma nova tentativa.'
+            return json_error(registration_error, 409)
+        existing_item = con.execute(
+            'SELECT active FROM pluggy_items WHERE item_id=?', (item_id,)
+        ).fetchone()
+        was_disconnected = bool(existing_item and int(existing_item['active'] or 0) == 0)
+        connector_name = 'MeuPluggy'
+        status = 'PENDING'
+        con.execute(
+            """INSERT INTO pluggy_items(
+                   item_id,label,connector_name,status,consent_expires_at,
+                   active,last_synced_at,created_at,updated_at
+               ) VALUES(?,?,?,?,?,0,'',?,?)
+               ON CONFLICT(item_id) DO UPDATE SET
+                   label=excluded.label,
+                   connector_name=excluded.connector_name,
+                   status=excluded.status,
+                   consent_expires_at='',
+                   last_synced_at='',
+                   active=0,
+                   removed_at='',
+                   updated_at=excluded.updated_at""",
+            (item_id, label or connector_name, connector_name, status, '', now_text, now_text)
         )
-    except requests.HTTPError as exc:
-        code = exc.response.status_code if exc.response is not None else 502
-        detail = ''
-        try: detail = (exc.response.json() or {}).get('message') or (exc.response.json() or {}).get('code') or ''
-        except Exception: pass
-        message='Não foi possível validar o itemId na Pluggy. HTTP %s %s' % (code,safe_error_text(detail,100))
-        current=_pluggy_get_connection_progress(item_id)
-        _pluggy_set_connection_progress(item_id,current.get('progress',3),'Falha ao validar conexão',status='failed',error=message)
-        return json_error(message,400)
-    except Exception as exc:
-        message='Falha ao validar conexão Pluggy: '+safe_error_text(exc,120)
-        current=_pluggy_get_connection_progress(item_id)
-        _pluggy_set_connection_progress(item_id,current.get('progress',3),'Falha ao validar conexão',status='failed',error=message)
-        return json_error(message,400)
+        if was_disconnected:
+            con.execute('DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,))
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+
+    _pluggy_set_connection_progress(
+        item_id, 0, 'ItemId salvo. Ative a conexão para iniciar a importação.',
+        status='disabled', reset=True
+    )
+    return jsonify(
+        ok=True,
+        item={
+            'item_id': item_id,
+            'label': label or connector_name,
+            'connector_name': connector_name,
+            'status': status,
+            'active': False,
+        },
+        sync_started=False,
+        sync_message='ItemId cadastrado sem importar dados. Ative a conexão para iniciar a importação.'
+    )
 
 
 @app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])
@@ -6673,9 +6680,10 @@ def _pluggy_sync_impl():
             )
         db().commit()
         _pluggy_api_key()
-        summary['b3_duplicates_reconciled'] = _reconcile_existing_pluggy_b3_duplicates()
         for local_item in items:
             item_id = local_item['item_id']
+            # Reconcile only this active Item. Disabled connections remain untouched.
+            summary['b3_duplicates_reconciled'] += _reconcile_existing_pluggy_b3_duplicates(item_id)
             item_has_new_data = False
             if connection_progress_item_id:
                 _pluggy_set_connection_progress(item_id,20,'Consultando a instituição')
