@@ -5363,34 +5363,6 @@ def _pluggy_expenses_total(movement):
     return round(total, 2)
 
 
-def _pluggy_average_purchase_price(ticker):
-    """Calcula preço médio ponderado com compras e vendas efetivamente importadas."""
-    rows = db().execute(
-        "SELECT movement_type,quantity,unit_value,amount,raw_json FROM pluggy_investment_transactions "
-        "WHERE UPPER(ticker)=? ORDER BY transaction_date,transaction_id", (str(ticker).upper(),)
-    ).fetchall()
-    quantity = cost = 0.0
-    found_buy = False
-    for row in rows:
-        movement = str(row['movement_type'] or '').upper()
-        qty = abs(float(row['quantity'] or 0))
-        if qty <= 0:
-            continue
-        price = abs(float(row['unit_value'] or 0))
-        if price <= 0:
-            price = abs(float(row['amount'] or 0)) / qty
-        if movement == 'BUY':
-            quantity += qty
-            cost += qty * price
-            found_buy = True
-        elif movement == 'SELL' and quantity > 0:
-            sold = min(qty, quantity)
-            average = cost / quantity
-            quantity -= sold
-            cost = max(0.0, cost - sold * average)
-    return (cost / quantity) if found_buy and quantity > 1e-8 else None
-
-
 def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_text):
     """Atualiza snapshots de renda variável e fundos negociáveis.
 
@@ -9593,44 +9565,51 @@ def asset_type_for_ticker(ticker, reference_date=None):
     return None
 
 
-def _position_average_cost(quantity, cost, operations):
-    """Aplica média móvel: compras recalculam o custo e vendas baixam o custo médio."""
+def _position_purchase_cost(quantity, purchase_cost, operations):
+    """Soma o custo de todas as compras e usa a quantidade líquida atual no divisor.
+
+    Vendas reduzem a quantidade em carteira, mas não subtraem o dinheiro recebido
+    nem apagam o desembolso histórico das compras. O ledger operacoes reúne os
+    lançamentos manuais e os importados pelo Pluggy, já reconciliados para evitar
+    contar duas vezes a mesma movimentação.
+    """
     quantity = max(0.0, float(quantity or 0))
-    cost = max(0.0, float(cost or 0))
+    purchase_cost = max(0.0, float(purchase_cost or 0))
     for operation in operations or ():
         qty = max(0.0, float(operation['quantidade'] or 0))
-        price = max(0.0, float(operation['preco'] or 0))
         if operation['lado'] == 'compra':
             quantity += qty
-            cost += qty * price
-        elif quantity > 0:
-            sold = min(qty, quantity)
-            average = cost / quantity
-            quantity -= sold
-            cost = max(0.0, cost - sold * average)
-    return quantity, cost
+            purchase_cost += qty * max(0.0, float(operation['preco'] or 0))
+        elif operation['lado'] == 'venda':
+            quantity = max(0.0, quantity - min(quantity, qty))
+    return quantity, purchase_cost
 
 
-def posicao(ticker, as_of=None):
-    """Calcula posição pelo saldo-base e o desembolso acumulado nas compras."""
+def _position_purchase_cost_for_ticker(ticker, as_of=None):
+    """Retorna quantidade e custo acumulado do ledger manual + Pluggy do ativo."""
     cutoff = as_of or datetime.now(TZ).date().isoformat()
     base_date = snapshot_date_for(cutoff)
     balance = imported_balance(ticker, cutoff) if base_date else None
     if base_date:
-        qtd = float(balance['quantidade']) if balance else 0.0
-        custo = qtd * float(balance['preco_medio'] or 0) if balance else 0.0
-        ops = db().execute(
+        quantity = float(balance['quantidade']) if balance else 0.0
+        purchase_cost = quantity * float(balance['preco_medio'] or 0) if balance else 0.0
+        operations = db().execute(
             "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data>? AND data<=? ORDER BY data,id",
             (str(ticker).upper(), base_date, cutoff)
         ).fetchall()
     else:
-        qtd = custo = 0.0
-        ops = db().execute(
+        quantity = purchase_cost = 0.0
+        operations = db().execute(
             "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data<=? ORDER BY data,id",
             (str(ticker).upper(), cutoff)
         ).fetchall()
-    qtd, custo = _position_average_cost(qtd, custo, ops)
-    return qtd, (custo / qtd if qtd > 0 else 0)
+    return _position_purchase_cost(quantity, purchase_cost, operations)
+
+
+def posicao(ticker, as_of=None):
+    """Calcula posição pelo saldo-base e o custo total das compras manuais e Pluggy."""
+    quantity, purchase_cost = _position_purchase_cost_for_ticker(ticker, as_of)
+    return quantity, (purchase_cost / quantity if quantity > 0 else 0)
 
 
 def json_error(message, status=400):
@@ -10863,13 +10842,13 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         ).fetchone()
         snapshot_quantity = max(0.0, float(pluggy_position['quantity'] or 0)) if pluggy_position else 0.0
         if pluggy_position:
-            # A fotografia da Pluggy é um ponto de partida, não deve apagar
-            # compras/vendas locais posteriores que ainda não estejam refletidas nela.
+            # A fotografia da Pluggy define a quantidade atual, mas o custo é
+            # consolidado pelo ledger único, que contém operações manuais e Pluggy.
+            # Assim nenhuma origem é privilegiada nem a mesma compra é somada duas vezes.
             portfolio_cutoff = datetime.now(TZ).date().isoformat()
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
-            original = float(pluggy_position['amount_original'] or 0)
-            history_average = _pluggy_average_purchase_price(ticker)
-            avg = history_average if history_average and history_average > 0 else (original / qty if original > 0 and qty > 0 else avg)
+            _ledger_quantity, purchase_cost = _position_purchase_cost_for_ticker(ticker, portfolio_cutoff)
+            avg = purchase_cost / qty if qty > 1e-8 else 0.0
         if qty <= 1e-8: continue
         imported = imported_balance(ticker)
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()

@@ -15,69 +15,37 @@ NAMESPACE = {"date": date}
 exec(compile(ast.Module(body=[HELPER_NODE], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), NAMESPACE)
 market_cost_basis = NAMESPACE["_market_cost_basis_at_date"]
 
-POSITION_AVERAGE_NODE = next(
+POSITION_PURCHASE_COST_NODE = next(
     node for node in TREE.body
-    if isinstance(node, ast.FunctionDef) and node.name == "_position_average_cost"
+    if isinstance(node, ast.FunctionDef) and node.name == "_position_purchase_cost"
 )
-exec(compile(ast.Module(body=[POSITION_AVERAGE_NODE], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), NAMESPACE)
-position_average_cost = NAMESPACE["_position_average_cost"]
-
-PLUGGY_AVERAGE_NODE = next(
-    node for node in TREE.body
-    if isinstance(node, ast.FunctionDef) and node.name == "_pluggy_average_purchase_price"
-)
-
-
-class _Rows:
-    def __init__(self, rows):
-        self._rows = rows
-
-    def fetchall(self):
-        return self._rows
-
-
-class _Connection:
-    def __init__(self, rows):
-        self._rows = rows
-
-    def execute(self, *_args):
-        return _Rows(self._rows)
-
-
-def pluggy_average(rows):
-    namespace = {"db": lambda: _Connection(rows)}
-    exec(compile(ast.Module(body=[PLUGGY_AVERAGE_NODE], type_ignores=[]),
-                 str(ROOT / "app" / "main.py"), "exec"), namespace)
-    return namespace["_pluggy_average_purchase_price"]("ABC3")
+exec(compile(ast.Module(body=[POSITION_PURCHASE_COST_NODE], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), NAMESPACE)
+position_purchase_cost = NAMESPACE["_position_purchase_cost"]
 
 
 class AveragePurchasePriceTests(unittest.TestCase):
-    def test_sales_reduce_position_cost_at_the_existing_average(self):
-        quantity, cost = position_average_cost(0, 0, [
-            {"lado": "compra", "quantidade": 10, "preco": 10},
-            {"lado": "compra", "quantidade": 10, "preco": 20},
-            {"lado": "venda", "quantidade": 5, "preco": 30},
+    def test_manual_and_pluggy_buys_are_combined_and_sales_only_reduce_quantity(self):
+        quantity, purchase_cost = position_purchase_cost(0, 0, [
+            {"lado": "compra", "quantidade": 10, "preco": 10, "detalhes": '{"origem":"manual"}'},
+            {"lado": "compra", "quantidade": 10, "preco": 20, "detalhes": '{"origem":"Pluggy"}'},
+            {"lado": "venda", "quantidade": 5, "preco": 30, "detalhes": '{"origem":"Pluggy"}'},
         ])
         self.assertEqual(quantity, 15)
-        self.assertEqual(cost, 225)
-        self.assertEqual(cost / quantity, 15)
+        self.assertEqual(purchase_cost, 300)
+        self.assertEqual(purchase_cost / quantity, 20)
 
-    def test_later_purchase_recalculates_average_after_partial_sale(self):
-        quantity, cost = position_average_cost(20, 300, [
+    def test_later_purchase_adds_to_total_spend_after_partial_sale(self):
+        quantity, purchase_cost = position_purchase_cost(20, 300, [
             {"lado": "venda", "quantidade": 5, "preco": 30},
             {"lado": "compra", "quantidade": 5, "preco": 12},
         ])
         self.assertEqual(quantity, 20)
-        self.assertEqual(cost, 285)
-        self.assertEqual(cost / quantity, 14.25)
+        self.assertEqual(purchase_cost, 360)
+        self.assertEqual(purchase_cost / quantity, 18)
 
-    def test_pluggy_average_uses_weighted_purchases_and_sales(self):
-        rows = [
-            {"movement_type": "BUY", "quantity": 10, "unit_value": 10, "amount": 100, "raw_json": "{}"},
-            {"movement_type": "BUY", "quantity": 10, "unit_value": 20, "amount": 200, "raw_json": "{}"},
-            {"movement_type": "SELL", "quantity": 5, "unit_value": 30, "amount": 150, "raw_json": "{}"},
-        ]
-        self.assertEqual(pluggy_average(rows), 15)
+    def test_dashboard_uses_combined_ledger_not_pluggy_only_history(self):
+        self.assertIn("_position_purchase_cost_for_ticker(ticker, portfolio_cutoff)", SOURCE)
+        self.assertNotIn("_pluggy_average_purchase_price", SOURCE)
 
 
 def operation(op_id, day, side, qty, price, costs=0.0, ticker="ABC3"):
