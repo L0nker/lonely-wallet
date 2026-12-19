@@ -10612,7 +10612,9 @@ def _pluggy_position_baseline(ticker, cutoff, base_date=None):
     latest_date = latest_snapshot_at[:10]
     if not latest_date or latest_date > str(cutoff or ''):
         return None
-    if base_date and latest_date < str(base_date):
+    # Uma data-base global pode pertencer a outro ativo. Só deve prevalecer
+    # sobre o saldo-base Pluggy quando existir saldo importado para este ticker.
+    if base_date and latest_date < str(base_date) and imported_balance(symbol, cutoff):
         return None
 
     baseline_by_investment = {}
