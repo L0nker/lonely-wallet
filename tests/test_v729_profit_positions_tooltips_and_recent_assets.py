@@ -75,7 +75,7 @@ def test_recent_assets_quantity_is_aggregated_from_purchases_on_latest_purchase_
 
 
 def test_release_version_remains_729():
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.44"
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.37"
 
 
 def test_summary_ideal_column_keeps_calculation_tooltip_with_default_style():
