@@ -9846,7 +9846,8 @@ def _fixed_income_application_date(details, operation_date=''):
     keys = (
         'data_aplicacao', 'application_date', 'applicationDate',
         'investment_date', 'investmentDate', 'start_date', 'startDate',
-        'applied_at', 'appliedAt', 'data_inicio', 'dataInicio', 'openedAt'
+        'applied_at', 'appliedAt', 'data_inicio', 'dataInicio', 'openedAt',
+        'issueDate', 'issue_date'
     )
     for source in sources:
         for key in keys:

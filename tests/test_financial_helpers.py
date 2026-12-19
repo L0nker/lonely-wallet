@@ -111,6 +111,16 @@ class FinancialHelperTests(unittest.TestCase):
         self.assertEqual(fn(720), 17.5)
         self.assertEqual(fn(721), 15.0)
 
+    def test_pluggy_fixed_income_issue_date_is_used_as_application_date(self):
+        details = {
+            'origem': 'Pluggy',
+            'investment': {'type': 'FIXED_INCOME', 'issueDate': '2026-03-11T00:00:00.000Z'}
+        }
+        self.assertEqual(
+            NAMESPACE['_fixed_income_application_date'](details, ''),
+            date(2026, 3, 10)
+        )
+
     def test_tax_profile_depends_on_title_not_bank_name(self):
         profile = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'CDB', 'emissor': 'Nubank'}, 'ATIVO1')
         self.assertEqual(profile, {'titulo': 'CDB', 'ir': True, 'iof': True})
