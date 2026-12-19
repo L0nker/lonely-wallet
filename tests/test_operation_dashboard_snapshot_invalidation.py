@@ -43,6 +43,7 @@ def test_operation_snapshot_invalidation_removes_dashboard_and_derived_snapshots
     node = _function("_invalidate_operation_dashboard_snapshot")
     namespace = {
         "db": lambda: con,
+        "_discard_legacy_dashboard_snapshot": lambda: True,
         "CACHE": cache,
         "_portfolio_history_cache": lambda: history,
         "_proventos_sync_cache": lambda: sync,
