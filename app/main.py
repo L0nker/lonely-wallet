@@ -6120,7 +6120,9 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
     symbol = str(item_id or '').strip()
     if not symbol:
         return []
+
     operation_ids = set()
+    matched_existing_ids = set()
     linked_rows = con.execute(
         """SELECT imported_operation_id,import_state
            FROM pluggy_investment_transactions
@@ -6132,35 +6134,48 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
             operation_id = int(row['imported_operation_id'])
         except (TypeError, ValueError, KeyError):
             continue
-        if str(row['import_state'] or '').strip() == 'imported_operation':
+        state = str(row['import_state'] or '').strip()
+        if state == 'imported_operation':
             operation_ids.add(operation_id)
-        # A matched_existing ID points to a row that predated this import.
-        # It is manual/B3 history, not a Pluggy-created operation.
-    # Legacy rows may have lost the transaction FK; explicit item ownership remains authoritative.
+        elif state == 'matched_existing':
+            # This row existed before Pluggy matched it. Always preserve it,
+            # even when old details JSON still says origem=Pluggy.
+            matched_existing_ids.add(operation_id)
+
+    # Legacy rows may have lost the transaction FK; use explicit item ownership,
+    # but never override a relational matched_existing result.
     for row in con.execute('SELECT id,detalhes FROM operacoes').fetchall():
+        operation_id = int(row['id'])
+        if operation_id in matched_existing_ids:
+            continue
         try:
             details = json.loads(row['detalhes'] or '{}')
         except (TypeError, ValueError, KeyError):
             details = {}
-        if not isinstance(details,dict):
+        if not isinstance(details, dict):
             continue
         origin = str(details.get('origem') or '').strip().casefold()
         manual_confirmed = (
             details.get('confirmacao_lancamento_manual') is True
             and str(details.get('pluggy_transaction_part') or '') != 'quantidade_faltante'
         )
-        if (
-            (origin == 'pluggy'
-             and str(details.get('item_id') or '').strip() == symbol
-             and not manual_confirmed)
-            or str(details.get('pluggy_snapshot') or '') == 'PluggySnapshot:' + symbol
-        ):
-            operation_ids.add(int(row['id']))
+        is_provider_operation = (
+            origin == 'pluggy'
+            and str(details.get('item_id') or '').strip() == symbol
+            and not manual_confirmed
+        )
+        is_provider_snapshot = (
+            str(details.get('pluggy_snapshot') or '') == 'PluggySnapshot:' + symbol
+        )
+        if is_provider_operation or is_provider_snapshot:
+            operation_ids.add(operation_id)
+
+    operation_ids.difference_update(matched_existing_ids)
     return sorted(operation_ids)
 
 
 def _pluggy_detach_manual_operations(item_id, connection=None):
-    """Restore manually entered operations to manual ownership before deleting Pluggy data."""
+    """Restore matched manual operations to manual ownership before deleting Pluggy data."""
     con = connection or db()
     symbol = str(item_id or '').strip()
     if not symbol:
@@ -6185,10 +6200,18 @@ def _pluggy_detach_manual_operations(item_id, connection=None):
         operation_id = int(row['id'])
         origin = str(details.get('origem') or '').strip().casefold()
         belongs_to_item = str(details.get('item_id') or '').strip() == symbol
-        manual_confirmed = details.get('confirmacao_lancamento_manual') is True
+        manual_confirmed = (
+            details.get('confirmacao_lancamento_manual') is True
+            and str(details.get('pluggy_transaction_part') or '') != 'quantidade_faltante'
+        )
+        # Preserve only manual rows that were actually matched or explicitly
+        # marked as manually entered. The Pluggy-only missing quantity remains
+        # owned by the provider and is deleted by the cleanup route.
         if not (
-            origin == 'pluggy' and belongs_to_item
+            origin == 'pluggy'
+            and belongs_to_item
             and (manual_confirmed or operation_id in matched_ids)
+            and str(details.get('pluggy_transaction_part') or '') != 'quantidade_faltante'
         ):
             continue
         for key in (
