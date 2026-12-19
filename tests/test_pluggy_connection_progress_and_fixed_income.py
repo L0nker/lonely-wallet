@@ -27,7 +27,9 @@ def test_progress_endpoint_exposes_the_background_sync_state():
 
 
 def test_fixed_income_movements_are_imported_as_executed_launches():
-    importer=MAIN[MAIN.index("def _pluggy_import_investment_transaction("):MAIN.index("\\n\\n@app.route('/api/pluggy/state'",MAIN.index("def _pluggy_import_investment_transaction("))]
+    start=MAIN.index("def _pluggy_import_investment_transaction(")
+    end=MAIN.index("def _pluggy_clear_fixed_income_imports(", start)
+    importer=MAIN[start:end]
     assert "if asset_type == 'renda_fixa':" not in importer
     assert "investment_pending = investment_status in ('PENDING', 'PENDENTE')" in importer
     assert "if not investment_pending and operation_side and ticker and trade_date and qty > 0:" in importer
@@ -40,9 +42,10 @@ def test_fixed_income_movements_are_imported_as_executed_launches():
 
 def test_investment_transaction_importer_keeps_the_external_id_guard_for_all_asset_classes():
     start = MAIN.index("def _pluggy_import_investment_transaction(")
-    end = MAIN.index("\n\n@app.route('/api/pluggy/state'", start)
+    end = MAIN.index("def _pluggy_clear_fixed_income_imports(", start)
     importer = MAIN[start:end]
     assert "external_id = str(movement.get('id') or '').strip()" in importer
     assert "if not external_id:" in importer
     assert "return 'sem_id'" in importer
-    assert "if asset_type == 'renda_fixa':" in importer
+    assert "investment_pending = investment_status in ('PENDING', 'PENDENTE')" in importer
+    assert "if not investment_pending and operation_side and ticker and trade_date and qty > 0:" in importer

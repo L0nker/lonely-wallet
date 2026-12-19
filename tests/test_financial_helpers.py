@@ -30,6 +30,7 @@ NAMESPACE = {
     '_FIXED_INCOME_IOF_PERCENT': (96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50, 46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3),
     'snapshot_date_for': lambda cutoff=None: None,
     'imported_balance': lambda ticker, cutoff=None: None,
+    '_pluggy_position_baseline': lambda ticker, cutoff, base_date=None: None,
     '_fixed_income_factor': lambda details, start, end: (1.1, None),
 }
 
