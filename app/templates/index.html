@@ -625,6 +625,9 @@ body.light-theme .tax-tabs button.active{background:#fff}
 
 
 .operation-groups{display:grid;gap:14px}
+.operation-asset-filter{max-width:360px;margin:0 0 14px}
+.operation-asset-filter label{font-size:12px;color:var(--muted)}
+.operation-asset-filter select{width:100%}
 .operation-group{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#1c2029}
 .operation-group-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 16px;background:#222731;border-bottom:1px solid var(--line)}
 .operation-group-title{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:750}
@@ -4678,7 +4681,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div><div id="launchConsolidationPagination" class="my-prov-pagination" aria-label="Paginação da consolidação mensal"></div></div>
-<div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div id="operationGroups" class="operation-groups"></div></div>
+<div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela. Os registros originais foram preservados.</span></div><div class="operation-asset-filter field"><label for="operationAssetFilter">Filtrar lançamentos por ativo</label><select id="operationAssetFilter" onchange="setOperationAssetFilter(this.value)"><option value="">Todos os ativos</option></select></div><div id="operationGroups" class="operation-groups"></div></div>
 </section>
 
 
@@ -4845,7 +4848,7 @@ if(window.visualViewport){
 }
 syncMobileModalViewport();
 const brl=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}), pct=v=>`${Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:2})}%`;
-const labels={acao:'Ações',fii:'FIIs',etf:'ETFs',bdr:'BDRs',internacional:'ETFs Internacionais',renda_fixa:'Renda Fixa',cripto:'Criptomoedas',stocks:'Stocks',reit:'REITs',tesouro:'Tesouro Direto',fundo:'Fundos de Investimentos',outros:'Outros'};let state={itens:[],resumo:{},alocacao:{},operacoes:[],proventos:[]};let charts={};let operationGroupPages={};let operationGroupsData=[];const OPERATION_GROUP_PAGE_SIZE=15;let provGroupPages={};let provGroupedRows={};let provDistributionData={ativo:[],tipo:[]};let provDistributionMode="ativo";let provDistributionStatus="Pago";let provTotalPeriod="12m";let provChartRange="todos";let editingOperationId=null;let irpfData={posicoes:[],rendimentos:[],operacoes:[],resumo:{}};let darfItems=[];let activeIRPFTab='bens';
+const labels={acao:'Ações',fii:'FIIs',etf:'ETFs',bdr:'BDRs',internacional:'ETFs Internacionais',renda_fixa:'Renda Fixa',cripto:'Criptomoedas',stocks:'Stocks',reit:'REITs',tesouro:'Tesouro Direto',fundo:'Fundos de Investimentos',outros:'Outros'};let state={itens:[],resumo:{},alocacao:{},operacoes:[],proventos:[]};let charts={};let operationGroupPages={};let operationGroupsData=[];let operationAssetFilter='';const OPERATION_GROUP_PAGE_SIZE=15;let provGroupPages={};let provGroupedRows={};let provDistributionData={ativo:[],tipo:[]};let provDistributionMode="ativo";let provDistributionStatus="Pago";let provTotalPeriod="12m";let provChartRange="todos";let editingOperationId=null;let irpfData={posicoes:[],rendimentos:[],operacoes:[],resumo:{}};let darfItems=[];let activeIRPFTab='bens';
 // Preferência de expansão das classes na página Posições, independente do Resumo.
 const POSITION_EXPANSION_STORAGE_KEY='lonelyWalletPositionExpandedAssetGroupsV1';
 let expandedAssetGroups=(()=>{
@@ -7784,9 +7787,33 @@ function operationQuantity(value){
  const n=Number(value||0);
  return n.toLocaleString('pt-BR',{maximumFractionDigits:8});
 }
+function syncOperationAssetFilter(){
+ const select=document.getElementById('operationAssetFilter');
+ if(!select)return;
+ const previous=operationAssetFilter||select.value||'';
+ const assets=new Map();
+ operationGroupsData.forEach(op=>{
+  const ticker=String(op.ticker||'').trim().toUpperCase();
+  if(!ticker)return;
+  const type=String(op.tipo||'outros').toLowerCase();
+  assets.set(ticker,labels[type]||type);
+ });
+ const options=[...assets.entries()].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
+ select.innerHTML='<option value="">Todos os ativos</option>'+options.map(([ticker,type])=>`<option value="${escapeHTML(ticker)}">${escapeHTML(ticker)} · ${escapeHTML(type)}</option>`).join('');
+ operationAssetFilter=assets.has(previous)?previous:'';
+ select.value=operationAssetFilter;
+}
+function setOperationAssetFilter(ticker){
+ operationAssetFilter=String(ticker||'').trim().toUpperCase();
+ Object.keys(operationGroupPages).forEach(key=>{operationGroupPages[key]=1;});
+ renderOperationsByType(operationGroupsData);
+}
 function setOperationGroupPage(encodedKey,page){
  const key=decodeURIComponent(encodedKey);
- const rows=operationGroupsData.filter(op=>String(op.tipo||'outros').toLowerCase()===key);
+ const rows=operationGroupsData.filter(op=>
+  String(op.tipo||'outros').toLowerCase()===key &&
+  (!operationAssetFilter||String(op.ticker||'').toUpperCase()===operationAssetFilter)
+ );
  const totalPages=Math.max(1,Math.ceil(rows.length/OPERATION_GROUP_PAGE_SIZE));
  operationGroupPages[key]=Math.min(Math.max(1,Number(page)||1),totalPages);
  renderOperationsByType(operationGroupsData);
@@ -7822,9 +7849,13 @@ function renderOperationsByType(allOps){
  const host=document.getElementById('operationGroups');
  if(!host)return;
  operationGroupsData=Array.isArray(allOps)?allOps.slice():[];
+ syncOperationAssetFilter();
+ const visibleOperations=operationAssetFilter
+  ?operationGroupsData.filter(op=>String(op.ticker||'').toUpperCase()===operationAssetFilter)
+  :operationGroupsData;
  const order=['acao','fii','etf','bdr','internacional','stocks','reit','cripto','renda_fixa','tesouro','outros'];
  const groups=new Map();
- operationGroupsData.forEach(op=>{
+ visibleOperations.forEach(op=>{
   const key=String(op.tipo||'outros').toLowerCase();
   if(!groups.has(key))groups.set(key,[]);
   groups.get(key).push(op);
@@ -7833,7 +7864,7 @@ function renderOperationsByType(allOps){
   const ai=order.indexOf(a),bi=order.indexOf(b);
   return (ai<0?999:ai)-(bi<0?999:bi) || (labels[a]||a).localeCompare(labels[b]||b,'pt-BR');
  });
- if(!keys.length){host.innerHTML='<div class="empty">Nenhum lançamento cadastrado.</div>';return;}
+ if(!keys.length){host.innerHTML=operationAssetFilter?'<div class="empty">Nenhum lançamento encontrado para o ativo selecionado.</div>':'<div class="empty">Nenhum lançamento cadastrado.</div>';return;}
  host.innerHTML=keys.map(key=>{
   const rows=groups.get(key).sort((a,b)=>String(b.data_execucao||b.data).localeCompare(String(a.data_execucao||a.data)));
   const buys=rows.filter(x=>x.lado==='compra').reduce((sum,x)=>sum+Number(x.quantidade||0)*Number(x.preco||0)+Number(x.custos||0),0);
