@@ -36,11 +36,13 @@ def test_summary_insights_exclude_fixed_income_but_keep_diagnostics_for_other_cl
     assert "diagnosticMarkup" in block
 
 
-def test_portfolio_gain_only_counts_verified_valuation():
-    start = HTML.index("function sumAssetCapitalGain(items){")
-    end = HTML.index("\nfunction getAllTypesPortfolioHistory(", start)
+def test_portfolio_gain_and_loss_breakdown_only_counts_verified_valuation():
+    start = HTML.index("function sumAssetCapitalGainBreakdown(items){")
+    end = HTML.index("\nfunction sumAssetCapitalGain(", start)
     block = HTML[start:end]
-    assert "if(!isPositionValuationVerified(item))return sum;" in block
+    assert "if(!isPositionValuationVerified(item))return totals;" in block
+    assert "totals.gain+=variation" in block
+    assert "totals.loss+=variation" in block
 
 
 def test_asset_table_header_and_rows_share_one_column_group_for_all_categories():
