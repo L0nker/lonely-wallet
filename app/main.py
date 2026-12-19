@@ -867,6 +867,8 @@ BRAPI_REQUEST_LOCK = threading.RLock()
 # Lock global reservado a integrações não relacionadas a preços de ativos.
 EXTERNAL_HTTP_REQUEST_LOCK = threading.RLock()
 DASHBOARD_FULL_REFRESH_LOCK = threading.Lock()
+# Impede que várias requisições de Lançamentos migrem os mesmos tipos em paralelo.
+ASSET_TYPE_NORMALIZATION_LOCK = threading.Lock()
 _PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'bolsai', 'yahoo', 'bcb', 'ibge', 'fred', 'coingecko')}
 _PROVIDER_REQUEST_LOCKS['brapi'] = BRAPI_REQUEST_LOCK
 QUOTE_HTTP_PROVIDERS = frozenset({'brapi', 'hgbrasil', 'dadosb3', 'bolsai', 'yahoo', 'coingecko'})
@@ -9985,74 +9987,85 @@ def _brapi_asset_type_for_ticker(ticker, catalog=None):
 
 
 def _normalize_operation_asset_types(operations=None):
-    """Corrige operações, saldos e snapshots cuja classe diverge do cadastro B3."""
-    con = db()
-    tickers = set()
-    for row in con.execute('SELECT DISTINCT ticker FROM operacoes').fetchall():
-        symbol = str(row['ticker'] or '').strip().upper()
-        if symbol:
-            tickers.add(symbol)
-    for row in con.execute('SELECT DISTINCT ticker FROM saldos_importados').fetchall():
-        symbol = str(row['ticker'] or '').strip().upper()
-        if symbol:
-            tickers.add(symbol)
-    for row in con.execute('SELECT DISTINCT ticker FROM pluggy_position_snapshots').fetchall():
-        symbol = str(row['ticker'] or '').strip().upper()
-        if symbol:
-            tickers.add(symbol)
-    if not tickers:
+    """Serializa a migração de classes; não concorre com chamadas paralelas da tela Lançamentos."""
+    if not ASSET_TYPE_NORMALIZATION_LOCK.acquire(blocking=False):
         return 0
+    try:
+        return _normalize_operation_asset_types_locked(operations)
+    finally:
+        ASSET_TYPE_NORMALIZATION_LOCK.release()
 
-    catalog = _brapi_asset_type_catalog()
-    changed = 0
-    resolved_by_ticker = {}
-    for symbol in sorted(tickers):
-        resolved = _brapi_asset_type_for_ticker(symbol, catalog)
-        if not resolved:
-            continue
-        current_rows = con.execute(
-            'SELECT DISTINCT lower(tipo) AS tipo FROM operacoes WHERE UPPER(ticker)=?',
-            (symbol,)
-        ).fetchall()
-        current_types = {str(row['tipo'] or '').strip().lower() for row in current_rows}
-        imported_rows = con.execute(
-            'SELECT DISTINCT lower(tipo) AS tipo FROM saldos_importados WHERE UPPER(ticker)=?',
-            (symbol,)
-        ).fetchall()
-        current_types.update(str(row['tipo'] or '').strip().lower() for row in imported_rows)
-        pluggy_rows = con.execute(
-            'SELECT DISTINCT lower(asset_type) AS tipo FROM pluggy_position_snapshots WHERE UPPER(ticker)=?',
-            (symbol,)
-        ).fetchall()
-        current_types.update(str(row['tipo'] or '').strip().lower() for row in pluggy_rows)
-        if current_types and current_types == {resolved}:
-            continue
-        con.execute('UPDATE operacoes SET tipo=? WHERE UPPER(ticker)=?', (resolved, symbol))
-        con.execute('UPDATE saldos_importados SET tipo=? WHERE UPPER(ticker)=?', (resolved, symbol))
-        con.execute('UPDATE pluggy_position_snapshots SET asset_type=? WHERE UPPER(ticker)=?', (resolved, symbol))
-        con.execute('UPDATE proventos_api SET tipo_ativo=? WHERE UPPER(ticker)=?', (resolved, symbol))
-        con.execute(
-            'INSERT INTO integracao_estado(chave,valor) VALUES(?,?) '
-            'ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor',
-            ('pluggy_asset_class:' + symbol, resolved)
-        )
-        resolved_by_ticker[symbol] = resolved
-        changed += 1
 
-    if changed:
-        con.commit()
-        for operation in operations or ():
-            if not isinstance(operation, dict):
+def _normalize_operation_asset_types_locked(operations=None):
+        """Corrige operações, saldos e snapshots cuja classe diverge do cadastro B3."""
+        con = db()
+        tickers = set()
+        for row in con.execute('SELECT DISTINCT ticker FROM operacoes').fetchall():
+            symbol = str(row['ticker'] or '').strip().upper()
+            if symbol:
+                tickers.add(symbol)
+        for row in con.execute('SELECT DISTINCT ticker FROM saldos_importados').fetchall():
+            symbol = str(row['ticker'] or '').strip().upper()
+            if symbol:
+                tickers.add(symbol)
+        for row in con.execute('SELECT DISTINCT ticker FROM pluggy_position_snapshots').fetchall():
+            symbol = str(row['ticker'] or '').strip().upper()
+            if symbol:
+                tickers.add(symbol)
+        if not tickers:
+            return 0
+    
+        # Migração em lote usa somente o catálogo já carregado (uma consulta geral no máximo).
+        # Não faz uma chamada de rede por ticker desconhecido durante a reconstrução do dashboard.
+        catalog = _brapi_asset_type_catalog()
+        changed = 0
+        resolved_by_ticker = {}
+        for symbol in sorted(tickers):
+            resolved = catalog.get(symbol)
+            if not resolved:
                 continue
-            symbol = str(operation.get('ticker') or '').strip().upper()
-            if symbol in resolved_by_ticker:
-                operation['tipo'] = resolved_by_ticker[symbol]
-        try:
-            _invalidate_operation_dashboard_snapshot(con)
-        except (NameError, AttributeError):
-            CACHE.clear()
-    return changed
-
+            current_rows = con.execute(
+                'SELECT DISTINCT lower(tipo) AS tipo FROM operacoes WHERE UPPER(ticker)=?',
+                (symbol,)
+            ).fetchall()
+            current_types = {str(row['tipo'] or '').strip().lower() for row in current_rows}
+            imported_rows = con.execute(
+                'SELECT DISTINCT lower(tipo) AS tipo FROM saldos_importados WHERE UPPER(ticker)=?',
+                (symbol,)
+            ).fetchall()
+            current_types.update(str(row['tipo'] or '').strip().lower() for row in imported_rows)
+            pluggy_rows = con.execute(
+                'SELECT DISTINCT lower(asset_type) AS tipo FROM pluggy_position_snapshots WHERE UPPER(ticker)=?',
+                (symbol,)
+            ).fetchall()
+            current_types.update(str(row['tipo'] or '').strip().lower() for row in pluggy_rows)
+            if current_types and current_types == {resolved}:
+                continue
+            con.execute('UPDATE operacoes SET tipo=? WHERE UPPER(ticker)=?', (resolved, symbol))
+            con.execute('UPDATE saldos_importados SET tipo=? WHERE UPPER(ticker)=?', (resolved, symbol))
+            con.execute('UPDATE pluggy_position_snapshots SET asset_type=? WHERE UPPER(ticker)=?', (resolved, symbol))
+            con.execute('UPDATE proventos_api SET tipo_ativo=? WHERE UPPER(ticker)=?', (resolved, symbol))
+            con.execute(
+                'INSERT INTO integracao_estado(chave,valor) VALUES(?,?) '
+                'ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor',
+                ('pluggy_asset_class:' + symbol, resolved)
+            )
+            resolved_by_ticker[symbol] = resolved
+            changed += 1
+    
+        if changed:
+            con.commit()
+            for operation in operations or ():
+                if not isinstance(operation, dict):
+                    continue
+                symbol = str(operation.get('ticker') or '').strip().upper()
+                if symbol in resolved_by_ticker:
+                    operation['tipo'] = resolved_by_ticker[symbol]
+            try:
+                _invalidate_operation_dashboard_snapshot(con)
+            except (NameError, AttributeError):
+                CACHE.clear()
+        return changed
 
 def asset_type_for_ticker(ticker, reference_date=None):
     key = str(ticker or '').strip().upper()
@@ -11809,7 +11822,8 @@ def _api_date(value):
 
 
 def _asset_type_map():
-    _normalize_operation_asset_types()
+    # Mapa de leitura usado por cotações e sincronizações: não pode migrar dados,
+    # abrir chamadas externas nem gravar no SQLite durante tarefas em background.
     types = {}
     for row in db().execute("SELECT ticker,tipo FROM operacoes WHERE status='executada' ORDER BY id").fetchall():
         types[str(row['ticker']).upper()] = str(row['tipo'] or 'outros').lower()
