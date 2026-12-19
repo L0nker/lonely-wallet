@@ -52,7 +52,10 @@ def _db():
 
 
 def test_brapi_metadata_distinguishes_fii_etf_stock_bdr_and_other_funds():
-    classify = _function("_brapi_asset_type_from_row", {})
+    international_etf = _function("_is_international_b3_etf", {})
+    classify = _function("_brapi_asset_type_from_row", {
+        "_is_international_b3_etf": international_etf
+    })
     assert classify({"stock": "CPTS11", "type": "fund", "subType": "fii"}) == "fii"
     assert classify({"stock": "IVVB11", "type": "fund", "subType": "etf"}) == "internacional"
     assert classify({"stock": "BOVA11", "type": "fund", "subType": "etf"}) == "etf"
@@ -90,7 +93,9 @@ def test_brapi_asset_catalog_loads_and_persists_full_market_metadata():
         "_brapi_get": brapi_get,
         "_variable_brapi_url": lambda path: "https://brapi.dev/api/" + path,
         "_variable_brapi_headers": lambda: {},
-        "_brapi_asset_type_from_row": _function("_brapi_asset_type_from_row", {}),
+        "_brapi_asset_type_from_row": _function("_brapi_asset_type_from_row", {
+            "_is_international_b3_etf": _function("_is_international_b3_etf", {})
+        }),
     }
     catalog = _function("_brapi_asset_type_catalog", namespace)()
 
@@ -137,7 +142,9 @@ def test_exact_ticker_lookup_classifies_assets_missing_from_volume_catalog():
         "_brapi_get": brapi_get,
         "_variable_brapi_url": lambda path: "https://brapi.dev/api/" + path,
         "_variable_brapi_headers": lambda: {},
-        "_brapi_asset_type_from_row": _function("_brapi_asset_type_from_row", {}),
+        "_brapi_asset_type_from_row": _function("_brapi_asset_type_from_row", {
+            "_is_international_b3_etf": _function("_is_international_b3_etf", {})
+        }),
         "_brapi_asset_type_catalog": lambda: {},
     }
     resolve = _function("_brapi_asset_type_for_ticker", namespace)
