@@ -599,7 +599,7 @@ A disponibilidade de contas, posições, movimentações e histórico depende da
 O Lonely Wallet executa a verificação da Pluggy dentro do próprio container Docker no ZimaOS. Não utiliza webhook, URL pública, domínio, Cloudflare Tunnel ou conexão de entrada.
 
 - O primeiro ciclo é iniciado quando o servidor sobe.
-- Cada Item ativo é consultado novamente a cada 1 hora, mesmo com o navegador fechado. Somente as que estiverem ativadas recebem consultas e importações; conexões desativadas não são consultadas e, antes da primeira ativação, mantêm apenas o `itemId`.
+- Cada Item ativo é consultado novamente a cada 1 hora, mesmo com o navegador fechado. somente as que estiverem ativadas recebem consultas e importações; conexões desativadas não são consultadas e, antes da primeira ativação, mantêm apenas o `itemId`.
 - A verificação continua no servidor mesmo com o navegador fechado ou o usuário desconectado.
 - Uma conexão só começa a importar depois de ser ativada em **Gerenciar API**. Conexões desativadas não recebem novas consultas e, antes da primeira ativação, mantêm apenas o `itemId`.
 - O worker percorre todas as carteiras cadastradas e suas conexões Pluggy ativas, respeitando a separação de dados por usuário/carteira.
