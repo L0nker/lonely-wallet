@@ -4,6 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+README = (ROOT / "README.md").read_text(encoding="utf-8")
 MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
 
@@ -49,7 +50,7 @@ class V716IncrementalLoadingAndLayoutTests(unittest.TestCase):
         self.assertNotIn("autoSyncPluggyOnPageLoad", HTML)
         self.assertNotIn("savePluggyWebhookSecret", HTML)
         self.assertNotIn("/api/pluggy/webhook", HTML)
-        self.assertIn("a cada 1 hora", HTML)
+        self.assertIn("a cada 1 hora", README)
         self.assertIn("PLUGGY_POLL_INTERVAL_SECONDS = 3600", MAIN)
 
     def test_runtime_endpoint_returns_process_boot_identifier(self):

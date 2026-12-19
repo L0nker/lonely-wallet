@@ -411,8 +411,9 @@ O Master e o Admin podem alterar seu próprio nome de usuário em **Configuraç�
 - A criação de usuários adicionais tem limite de cinco tentativas por endereço IP a cada hora e exige sessão do administrador mais confirmação do PIN atual.
 - O histórico técnico de tentativas é limpo após 24 horas; os bloqueios ainda dentro da janela permanecem ativos.
 - A alteração do PIN exige PIN atual, novo PIN e confirmação do novo PIN; a confirmação é validada também no servidor.
-- A sessão expira após 30 minutos sem atividade.
-- A reinicialização do processo invalida sessões anteriores.
+- O acesso exige sempre **nome de usuário + PIN**.
+- A sessão expira após **30 minutos sem atividade**.
+- Ao reiniciar o Docker/processo da aplicação, as sessões anteriores são invalidadas e será necessário entrar novamente.
 - Alterar username ou PIN incrementa a versão de autenticação e invalida outras sessões da mesma conta.
 - A chave de assinatura de sessão é persistida em `/data/.lonely-wallet-session.key`.
 
@@ -745,6 +746,10 @@ As dependências Python estão fixadas em `requirements.txt`.
 ### Worker de cotações
 
 A atualização de renda variável usa rodízio **somente intradiário** a cada 15 minutos por padrão (`LONELY_WALLET_QUOTE_ROUND_SECONDS=900`, mínimo configurado de 300 segundos). A ordem começa por Yahoo Finance, seguida por BRAPI e HG Brasil quando a credencial estiver ativa. Yahoo é público e não exige token. Bolsai e Dados B3 não entram no rodízio, mesmo quando suas chaves estão configuradas: são fontes de fechamento diário e ficam reservadas ao fallback por ativo quando a B3 está fechada. Durante o pregão, elas nunca são chamadas, mesmo que todas as fontes intradiárias falhem. CoinGecko continua separado para cripto.
+
+**Informações operacionais antes exibidas em Configurações:** o resumo de status apresentava uma janela das **10h às 18h**, ciclos a cada **15 minutos**, a sequência **Yahoo Finance → BRAPI → HG Brasil** e revisita de cada fonte a cada **45 minutos**. O campo **Última fonte executada** é dinâmico: mostra a última fonte registrada pelo estado do worker (por exemplo, BRAPI), não uma fonte fixa.
+
+**Nota de consistência da base `486615a`:** o módulo `app/quote_schedule.py` atualmente define `QUOTE_PROVIDER_SEQUENCE = ("yahoo", "brapi")` e agenda slots de 15 minutos em todos os dias úteis, sem restringir o horário a 10h–18h. Portanto, a janela e a sequência de três fontes descritas no resumo de status não estão integralmente refletidas no agendador efetivo desta base. Esta diferença precisa ser reconciliada no código antes de tratar 10h–18h e HG Brasil como comportamento garantido.
 
 Cada fonte intradiária consulta os ativos sem preço válido naquele ciclo. Se uma rodada retornar zero preços válidos, o worker tenta imediatamente a próxima fonte intradiária, no máximo uma vez por ciclo; as tentativas e os motivos ficam no log e no estado persistido. Antes de BRAPI, a cota mensal segura (reserva de 30%) precisa cobrir todos os ativos restantes elegíveis. Cooldowns 429 persistem em SQLite; uma fonte em cooldown ou dentro da janela mínima é pulada. O preço canônico sempre protege o timestamp de mercado mais recente: resposta antiga, fechamento diário durante pregão ou falha não substituem o cache válido. Cada rodada registra fonte(s), ativos atualizados e preservados nas métricas `quote_cycle_metrics` e `quote_provider_metrics`.
 
