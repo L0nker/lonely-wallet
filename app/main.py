@@ -10052,9 +10052,6 @@ def _normalize_operation_asset_types(operations=None):
 
 def asset_type_for_ticker(ticker, reference_date=None):
     key = str(ticker or '').strip().upper()
-    market_type = _brapi_asset_type_for_ticker(key)
-    if market_type:
-        return market_type
     related_type = _subscription_underlying_asset_type(key)
     if related_type and related_type not in ('acao', 'outros'):
         return related_type
@@ -10479,15 +10476,16 @@ def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, excl
 def valid_operation(data):
     try:
         ticker=str(data.get('ticker','')).strip().upper(); tipo=str(data.get('tipo','acao')).lower(); lado=str(data.get('lado','compra')).lower()
-        # A seleção do formulário é apenas uma sugestão. O cadastro oficial B3
-        # prevalece quando o ticker foi digitado manualmente na classe errada.
-        market_type = _brapi_asset_type_for_ticker(ticker)
-        if market_type:
-            tipo = market_type
         qtd=float(data.get('quantidade',0)); preco=float(data.get('preco',0)); custos=float(data.get('custos',0) or 0)
         dt=str(data.get('data','')); date.fromisoformat(dt)
         if not all(math.isfinite(v) for v in (qtd, preco, custos)):
             raise ValueError('Valores financeiros precisam ser finitos.')
+        # A seleção do formulário é apenas uma sugestão para compras B3.
+        # Se o ticker foi digitado na classe errada, a metadata oficial prevalece.
+        if lado == 'compra':
+            market_type = _brapi_asset_type_for_ticker(ticker)
+            if market_type:
+                tipo = market_type
         allowed_types=('acao','fii','etf','bdr','internacional','renda_fixa','cripto','stocks','reit','tesouro','fundo','outros')
         if not ticker or len(ticker)>80 or tipo not in allowed_types: raise ValueError()
         if lado not in ('compra','venda') or qtd<=0 or preco<0 or custos<0: raise ValueError()
@@ -11350,7 +11348,6 @@ def _prefetch_quotes_parallel(tickers):
 @app.route('/api/carteira')
 def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_market_quotes=False, quote_source=None):
     process_due_operations()
-    _normalize_operation_asset_types()
     base_date = snapshot_date_for()
     ticker_rows = db().execute('SELECT DISTINCT ticker FROM operacoes').fetchall()
     tickers = {str(row[0]).upper() for row in ticker_rows}
