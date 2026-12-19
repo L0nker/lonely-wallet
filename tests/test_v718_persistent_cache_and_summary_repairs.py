@@ -148,8 +148,14 @@ def test_dashboard_reload_uses_cache_before_showing_boot_overlay():
     assert "refreshDashboardInBackground(" not in refresh
     assert "render();" in refresh
     assert "finishInitialDashboardLoading();" in refresh
-    assert "scheduled_quote_slot" in MAIN
-    assert "quote-worker-schedule:v1" in MAIN
+    quote_worker = MAIN[
+        MAIN.index("def _quote_worker_process_active_wallet():"):
+        MAIN.index("def _quote_worker_tick()", MAIN.index("def _quote_worker_process_active_wallet():"))
+    ]
+    assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in quote_worker
+    assert "b3_session_window" not in quote_worker
+    assert "us_market_session_window" not in quote_worker
+    assert "_quote_worker_window_due" in quote_worker
     assert '<body>' in HTML and '<body class="dashboard-wait-lock">' not in HTML
 
 

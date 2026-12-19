@@ -536,13 +536,25 @@ def test_daily_quote_sources_are_available_as_quote_candidates_not_intraday_fres
 
 
 
-def test_daily_close_sources_are_separate_from_the_fixed_intraday_sequence():
-    from app.quote_schedule import QUOTE_PROVIDER_SEQUENCE
-    assert QUOTE_PROVIDER_SEQUENCE == ("yahoo", "brapi")
-    assert "QUOTE_SOURCE_MIN_INTERVAL_SECONDS" in MAIN
-    assert "'bolsai': 'Bolsai · fechamento diário'" in MAIN
-    assert "'dadosb3': 'Dados B3 · fechamento diário'" in MAIN
-    assert "def _quote_rotation_providers" not in MAIN
+def test_yahoo_is_default_and_other_sources_are_fallbacks():
+    quote_flow = MAIN[
+        MAIN.index("def cotacao(ticker, force_refresh=False, quote_source=None):"):
+        MAIN.index("def _investidor10_market_quote(ticker):")
+    ]
+    worker = MAIN[
+        MAIN.index("def _quote_worker_process_active_wallet():"):
+        MAIN.index("def _quote_worker_tick()", MAIN.index("def _quote_worker_process_active_wallet():"))
+    ]
+    fallback = MAIN[
+        MAIN.index("def _quote_worker_refresh_one_fallback(ticker):"):
+        MAIN.index("def _record_quote_cycle_metrics(")
+    ]
+    assert "selected_provider = str(quote_source or 'yahoo')" in quote_flow
+    assert "providers = ('yahoo', 'brapi', 'hgbrasil', 'bolsai', 'dadosb3')" in quote_flow
+    assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in worker
+    assert "b3_session_window" not in worker
+    assert "us_market_session_window" not in worker
+    assert "for provider in ('brapi', 'hgbrasil', 'bolsai', 'dadosb3')" in fallback
 
 
 

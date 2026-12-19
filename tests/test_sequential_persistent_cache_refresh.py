@@ -103,9 +103,12 @@ def test_background_cache_queue_excludes_portfolio_quote_refreshes():
     quote_worker = function_source("_quote_worker_process_active_wallet")
     assert "('portfolio-quote'," not in tasks
     assert "('dashboard', None)" not in tasks
-    assert "scheduled_quote_slot" in MAIN
-    assert "cotacao(ticker, force_refresh=True, quote_source=provider)" in quote_worker
-    assert "_wallet_snapshot_store(state_key, payload" in quote_worker
+    assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in quote_worker
+    assert "_quote_worker_refresh_one_fallback" in quote_worker
+    assert "b3_session_window" not in quote_worker
+    assert "us_market_session_window" not in quote_worker
+    assert "_quote_worker_mark_window" in quote_worker
+    assert "_wallet_snapshot_store('portfolio-quote-round:v1'" in quote_worker
     assert "cotacao(ticker, force_refresh=True" not in runner
     for kind in ("indices", "moedas", "commodities"):
         assert "('market-overview', '" + kind + "')" in tasks
