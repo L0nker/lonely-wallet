@@ -11,7 +11,7 @@ MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
 def _load_helpers(connection):
     tree = ast.parse(MAIN)
-    names = {"_pluggy_generated_operation_ids", "_pluggy_item_imported_data_count", "_pluggy_item_registration_error"}
+    names = {"_pluggy_orphaned_generated_operation_ids", "_pluggy_generated_operation_ids", "_pluggy_item_imported_data_count", "_pluggy_item_registration_error"}
     nodes = [
         node for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name in names
