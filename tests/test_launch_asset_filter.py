@@ -122,7 +122,7 @@ def test_existing_launch_rows_are_reclassified_by_underlying_asset():
 
 def test_each_asset_class_has_its_own_ticker_search_field():
     assert 'id="operationAssetFilter"' not in HTML
-    assert 'Todos os ativos</option>' not in HTML
+    assert 'class="operation-asset-filter field"' not in HTML
     assert "let operationGroupAssetFilters={};" in HTML
     renderer_start = HTML.index("function renderOperationsByType(allOps){")
     renderer_end = HTML.index("function renderImportedBalances(", renderer_start)
