@@ -232,6 +232,8 @@ def test_launches_page_renders_pluggy_supplement_separately_from_real_operations
     assert "state.pluggy_posicoes_sem_historico" in renderer
     assert "state.pluggy_movimentacoes_pendentes" in renderer
     assert "Pluggy · posição atual" in renderer
+    assert "somente compras e vendas executadas e registradas em Lançamentos alteram a quantidade" in HTML
+    assert "movimentações pendentes não somam nem subtraem cotas por conta própria" in HTML
     assert "Conversão recebida" in renderer
     assert "Conversão enviada" in renderer
     assert "const operationLabel=metadata.conversao" in HTML
