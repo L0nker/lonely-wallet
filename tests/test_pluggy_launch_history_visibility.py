@@ -4,11 +4,35 @@ from __future__ import annotations
 import ast
 import json
 import sqlite3
+from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+
+
+def test_pluggy_trade_date_preserves_iso_calendar_day_instead_of_shifting_to_previous_timezone_day():
+    tree = ast.parse(MAIN)
+    node = next(
+        item for item in tree.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_pluggy_date"
+    )
+    namespace = {
+        "date": date,
+        "datetime": datetime,
+        "TZ": ZoneInfo("America/Sao_Paulo"),
+    }
+    exec(
+        compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"),
+        namespace,
+    )
+    parse_date = namespace["_pluggy_date"]
+    assert parse_date("2026-12-04T00:00:00.000Z") == "2026-12-04"
+    assert parse_date("2026-12-04") == "2026-12-04"
+    assert parse_date("2026-12-04T00:00:00-03:00") == "2026-12-04"
+    assert parse_date("") == ""
 
 
 def _load_helper(connection):
