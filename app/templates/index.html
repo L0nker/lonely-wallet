@@ -4686,6 +4686,12 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div><div id="launchConsolidationPagination" class="my-prov-pagination" aria-label="Paginação da consolidação mensal"></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela e seu próprio filtro de ativos.</span></div><div id="operationGroups" class="operation-groups"></div></div>
+<div class="panel section" id="pluggyLaunchSupplement" style="display:none">
+ <div class="panelhead"><h2>Dados importados da Pluggy sem histórico completo</h2><span class="mini">Posições atuais e movimentações ainda não convertidas em compra/venda.</span></div>
+ <div class="mini" style="margin-bottom:12px">A instituição pode informar a posição atual sem disponibilizar as compras e vendas anteriores. Essas informações ficam separadas do histórico de operações para não inventar datas ou preços de aquisição.</div>
+ <div id="pluggyPositionsWithoutHistory"></div>
+ <div id="pluggyPendingMovements"></div>
+</div>
 </section>
 
 
@@ -7890,6 +7896,61 @@ function renderOperationsByType(allOps){
   }).join('')||rowEmpty(8,filterValue?'Nenhum lançamento encontrado nesta classe.':'Nenhum lançamento cadastrado nesta classe.')}</tbody></table></div>${operationGroupPagination(key,totalPages,currentPage)}</section>`;
  }).join('');
 }
+function renderPluggyLaunchSupplement(){
+ const panel=document.getElementById('pluggyLaunchSupplement');
+ const positionsHost=document.getElementById('pluggyPositionsWithoutHistory');
+ const movementsHost=document.getElementById('pluggyPendingMovements');
+ if(!panel||!positionsHost||!movementsHost)return;
+ const positions=Array.isArray(state.pluggy_posicoes_sem_historico)?state.pluggy_posicoes_sem_historico:[];
+ const movements=Array.isArray(state.pluggy_movimentacoes_pendentes)?state.pluggy_movimentacoes_pendentes:[];
+ if(!positions.length&&!movements.length){panel.style.display='none';return;}
+ panel.style.display='';
+ const order=['acao','fii','etf','bdr','internacional','stocks','reit','cripto','renda_fixa','tesouro','fundo','outros'];
+ const groups=new Map();
+ positions.forEach(item=>{
+  const key=String(item.tipo||'outros').toLowerCase();
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(item);
+ });
+ const groupKeys=[...groups.keys()].sort((a,b)=>{
+  const ai=order.indexOf(a),bi=order.indexOf(b);
+  return (ai<0?999:ai)-(bi<0?999:bi);
+ });
+ positionsHost.innerHTML=positions.length
+  ?'<div class="sectionhead"><h3>Posições atuais sem compras/vendas no histórico <span class="mini">('+positions.length+')</span></h3></div>'+
+   groupKeys.map(key=>{
+    const rows=groups.get(key).sort((a,b)=>String(a.ticker).localeCompare(String(b.ticker),'pt-BR'));
+    const total=rows.reduce((sum,row)=>sum+Number(row.saldo_atual||0),0);
+    return '<section class="imported-balance-class"><div class="imported-balance-head"><strong>'+
+     escapeHTML(labels[key]||key)+' · '+rows.length+' ativo(s)</strong><span class="imported-balance-total">Saldo informado: '+brl(total)+
+     '</span></div><div class="tablewrap"><table class="data"><thead><tr><th>Ativo</th><th>Quantidade atual</th><th>Capital original informado</th><th>Saldo atual informado</th><th>Posição atualizada em</th><th>Origem</th></tr></thead><tbody>'+
+     rows.map(row=>{
+      const updated=row.atualizado_em?new Date(String(row.atualizado_em).replace(' ','T')).toLocaleString('pt-BR'):'—';
+      return '<tr><td class="ticker">'+assetLogoMarkup(row.ticker,row.tipo)+' '+escapeHTML(row.nome||row.ticker)+
+       '<div class="mini">'+escapeHTML(row.ticker)+'</div></td><td>'+operationQuantity(row.quantidade)+'</td><td>'+
+       (Number(row.capital_original)>0?brl(row.capital_original):'—')+'</td><td>'+
+       (Number(row.saldo_atual)>0?brl(row.saldo_atual):'—')+'</td><td>'+escapeHTML(updated)+
+       '</td><td><span class="tag">Pluggy · posição atual</span></td></tr>';
+     }).join('')+'</tbody></table></div></section>';
+   }).join('')
+  : '';
+ movementsHost.innerHTML=movements.length
+  ?'<div class="sectionhead" style="margin-top:18px"><h3>Movimentações BUY/SELL ainda sem lançamento <span class="mini">('+movements.length+')</span></h3></div><div class="tablewrap"><table class="data"><thead><tr><th>Data</th><th>Ativo</th><th>Movimento</th><th>Quantidade</th><th>Preço unitário</th><th>Valor informado</th><th>Motivo</th><th>Origem</th></tr></thead><tbody>'+
+   movements.map(row=>{
+    const date=row.data?dateBR(row.data):'—';
+    const side=String(row.lado||'').toLowerCase();
+    const movement=side==='compra'?'Compra':side==='venda'?'Venda':String(row.movimento||'Movimento');
+    return '<tr><td>'+escapeHTML(date)+'</td><td class="ticker">'+assetLogoMarkup(row.ticker,row.tipo)+' '+
+     escapeHTML(row.nome||row.ticker)+'<div class="mini">'+escapeHTML(row.ticker)+'</div></td><td class="'+
+     (side==='compra'?'green':'red')+'">'+escapeHTML(movement)+'</td><td>'+
+     (Number(row.quantidade)>0?operationQuantity(row.quantidade):'—')+'</td><td>'+
+     (Number(row.preco)>0?brl(row.preco):'—')+'</td><td>'+
+     (Number(row.valor_total)>0?brl(row.valor_total):'—')+'</td><td>'+
+     escapeHTML(row.pendencia||'Aguardando reconciliação')+'</td><td><span class="tag">Somente leitura</span></td></tr>';
+   }).join('')+'</tbody></table></div>'
+  : '';
+}
+
 function renderImportedBalances(rows,baseDate){
  const host=document.getElementById('importedBalanceGroups');
  const dateLabel=document.getElementById('importedBalancesDate');
@@ -7977,6 +8038,7 @@ renderPositionGroups(rows,'summaryGroups',true);
 syncDashboardCategoryFilters();renderEvolutionChart();renderAllocationChart();syncLaunchTypeFilter();renderLaunchConsolidation();renderEvolutionChart('patrimonyEvolutionChart','patrimonyPeriod','patrimonyType');renderPatrimonyDashboard();
 renderProventosDashboard();
 const allOps=[...(state.operacoes||[]),...(state.agendadas||[])].sort((a,b)=>String(b.data_execucao||b.data).localeCompare(String(a.data_execucao||a.data)));renderOperationsByType(allOps);
+renderPluggyLaunchSupplement();
 renderRentabilidadePage();
 
 
