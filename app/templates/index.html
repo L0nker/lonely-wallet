@@ -7896,6 +7896,29 @@ function renderOperationsByType(allOps){
   }).join('')||rowEmpty(8,filterValue?'Nenhum lançamento encontrado nesta classe.':'Nenhum lançamento cadastrado nesta classe.')}</tbody></table></div>${operationGroupPagination(key,totalPages,currentPage)}</section>`;
  }).join('');
 }
+
+function renderImportedBalances(rows,baseDate){
+ const host=document.getElementById('importedBalanceGroups');
+ const dateLabel=document.getElementById('importedBalancesDate');
+ if(!host)return;
+ if(dateLabel)dateLabel.textContent=baseDate?`Data-base: ${new Date(baseDate+'T12:00:00').toLocaleDateString('pt-BR')}`:'Sem posição importada';
+ const active=(rows||[]).filter(x=>Number(x.quantidade||0)>1e-8);
+ if(!active.length){host.innerHTML='<div class="empty">Nenhuma posição-base importada.</div>';return;}
+ const order=['acao','fii','etf','bdr','internacional','stocks','reit','cripto','renda_fixa','tesouro','outros'];
+ const groups=new Map();
+ active.forEach(item=>{const key=String(item.tipo||'outros').toLowerCase();if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);});
+ const keys=[...groups.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+ host.innerHTML=keys.map(key=>{
+  const items=groups.get(key).sort((a,b)=>String(a.ticker).localeCompare(String(b.ticker),'pt-BR'));
+  const total=items.reduce((sum,x)=>sum+Number(x.quantidade||0)*Number(x.preco_base||0),0);
+  const isFixed=key==='renda_fixa';
+  return `<section class="imported-balance-class"><div class="imported-balance-head"><strong>${escapeHTML(labels[key]||key)} · ${items.length} ativo(s)</strong><span class="imported-balance-total">Valor na captura: ${brl(total)}</span></div><div class="tablewrap"><table class="data"><thead><tr><th>Ativo / aplicação</th><th>Quantidade</th><th>${isFixed?'Custo estimado':'Preço médio'}</th><th>${isFixed?'Saldo na captura':'Preço de referência'}</th><th>Valor total na captura</th></tr></thead><tbody>${items.map(x=>{
+   const qty=Number(x.quantidade||0),avg=Number(x.preco_medio||0),base=Number(x.preco_base||0);
+   return `<tr><td class="ticker">${escapeHTML(x.nome||x.ticker)}<div class="mini">${escapeHTML(x.ticker)}</div></td><td>${isFixed?'1 aplicação':operationQuantity(qty)}</td><td>${brl(avg)}</td><td>${brl(base)}</td><td>${brl(qty*base)}</td></tr>`;
+  }).join('')}</tbody></table></div></section>`;
+ }).join('');
+}
+
 function renderPluggyLaunchSupplement(){
  const panel=document.getElementById('pluggyLaunchSupplement');
  const positionsHost=document.getElementById('pluggyPositionsWithoutHistory');
@@ -7949,28 +7972,6 @@ function renderPluggyLaunchSupplement(){
      escapeHTML(row.pendencia||'Aguardando reconciliação')+'</td><td><span class="tag">Somente leitura</span></td></tr>';
    }).join('')+'</tbody></table></div>'
   : '';
-}
-
-function renderImportedBalances(rows,baseDate){
- const host=document.getElementById('importedBalanceGroups');
- const dateLabel=document.getElementById('importedBalancesDate');
- if(!host)return;
- if(dateLabel)dateLabel.textContent=baseDate?`Data-base: ${new Date(baseDate+'T12:00:00').toLocaleDateString('pt-BR')}`:'Sem posição importada';
- const active=(rows||[]).filter(x=>Number(x.quantidade||0)>1e-8);
- if(!active.length){host.innerHTML='<div class="empty">Nenhuma posição-base importada.</div>';return;}
- const order=['acao','fii','etf','bdr','internacional','stocks','reit','cripto','renda_fixa','tesouro','outros'];
- const groups=new Map();
- active.forEach(item=>{const key=String(item.tipo||'outros').toLowerCase();if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);});
- const keys=[...groups.keys()].sort((a,b)=>order.indexOf(a)-order.indexOf(b));
- host.innerHTML=keys.map(key=>{
-  const items=groups.get(key).sort((a,b)=>String(a.ticker).localeCompare(String(b.ticker),'pt-BR'));
-  const total=items.reduce((sum,x)=>sum+Number(x.quantidade||0)*Number(x.preco_base||0),0);
-  const isFixed=key==='renda_fixa';
-  return `<section class="imported-balance-class"><div class="imported-balance-head"><strong>${escapeHTML(labels[key]||key)} · ${items.length} ativo(s)</strong><span class="imported-balance-total">Valor na captura: ${brl(total)}</span></div><div class="tablewrap"><table class="data"><thead><tr><th>Ativo / aplicação</th><th>Quantidade</th><th>${isFixed?'Custo estimado':'Preço médio'}</th><th>${isFixed?'Saldo na captura':'Preço de referência'}</th><th>Valor total na captura</th></tr></thead><tbody>${items.map(x=>{
-   const qty=Number(x.quantidade||0),avg=Number(x.preco_medio||0),base=Number(x.preco_base||0);
-   return `<tr><td class="ticker">${escapeHTML(x.nome||x.ticker)}<div class="mini">${escapeHTML(x.ticker)}</div></td><td>${isFixed?'1 aplicação':operationQuantity(qty)}</td><td>${brl(avg)}</td><td>${brl(base)}</td><td>${brl(qty*base)}</td></tr>`;
-  }).join('')}</tbody></table></div></section>`;
- }).join('');
 }
 
 function getTopPaidDividendPayers(records, assetRows=[], todayKey=null){
