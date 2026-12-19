@@ -216,6 +216,20 @@ def test_existing_operations_balances_snapshots_and_dividend_rows_are_reclassifi
     ).fetchone()["valor"] == "fii"
 
 
+def test_b3_import_prefers_official_ticker_class_over_conflicting_sheet_suffix():
+    source = MAIN[MAIN.index("def _b3_asset(product):"):MAIN.index("\n\nMAX_B3_UPLOAD_BYTES", MAIN.index("def _b3_asset(product):"))]
+    namespace = {
+        "re": __import__("re"),
+        "_b3_normalize": lambda value: str(value or "").strip().lower().replace(" ", "_"),
+        "_brapi_asset_type_for_ticker": lambda ticker: {
+            "CPTS11": "fii", "IVVB11": "internacional"
+        }.get(ticker),
+    }
+    _function("_b3_asset", namespace)
+    assert namespace["_b3_asset"]("CPTS11 - acao") == ("CPTS11", "fii")
+    assert namespace["_b3_asset"]("IVVB11 - etf") == ("IVVB11", "internacional")
+
+
 def test_operations_page_and_new_manual_launch_use_canonical_classification():
     get_route = MAIN[MAIN.index("def operacoes():"):MAIN.index("\ndef clear_seed_snapshot_when_empty", MAIN.index("def operacoes():"))]
     assert "_normalize_operation_asset_types(items)" in get_route
