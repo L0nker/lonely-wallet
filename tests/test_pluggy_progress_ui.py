@@ -46,7 +46,7 @@ def test_open_pluggy_manager_refreshes_progress_and_close_stops_polling():
 
 
 def test_connection_progress_bar_uses_full_card_width_with_symmetric_margins():
-    start = HTML.index("return '<div class=\\"pluggy-item-row pluggy-connection-card\\"")
+    start = HTML.index("""return '<div class="pluggy-item-row pluggy-connection-card""")
     end = HTML.index("';", start)
     markup = HTML[start:end]
     assert "pluggy-item-main" in markup
