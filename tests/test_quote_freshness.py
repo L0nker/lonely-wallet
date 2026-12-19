@@ -125,7 +125,7 @@ def test_investidor10_has_no_verifiable_timestamp_and_is_excluded_from_live_rota
     ]
     assert "_investidor10_market_quote" not in fallback
     assert "_investidor10_market_quote" not in quote_flow
-    assert "QUOTE_PROVIDER_SEQUENCE" in MAIN
+    assert "providers = ('yahoo', 'brapi', 'hgbrasil', 'bolsai', 'dadosb3')" in MAIN
     assert "parse_favorite_asset_quote" in i10
     assert "'quoteLastUpdated': None" in i10
     assert "'quoteIsStale': True" in i10

@@ -1,39 +1,25 @@
-# Worker de cotações · servidor v7.0.44
+# Worker de cotações · servidor
 
 ## Execução e persistência
 
-A aplicação continua em Flask + SQLite, servida por Gunicorn com um worker e quatro threads HTTP. As cotações da carteira não são mais atualizadas por um agendador em segundo plano. A própria abertura da página Resumo verifica a idade do último refresh bem-sucedido, usando estado persistido no SQLite e uma trava compartilhada entre requisições do processo. O polling da interface não dispara consultas externas. O backup de migração da tabela de cotações foi preservado.
+A aplicação usa Flask + SQLite. O worker atualiza as cotações da carteira sem depender da abertura da página Resumo ou de um navegador aberto. O Yahoo é consultado em lote para renda variável e ativos do exterior; CoinGecko segue separado para criptomoedas.
 
-A telemetria é aditiva. São mantidas as tabelas `quote_cycle_metrics` e `quote_provider_metrics`; cada rodada registra início, fim, duração total, ativos elegíveis, atualizados, falhos e métricas da fonte usada. Nenhuma tabela financeira existente é apagada ou reconstruída.
+**Não há trava de horário, pregão, feriados, dias úteis ou fim de semana.** O worker respeita apenas a cadência desde a última tentativa gravada no SQLite: B3, 10 minutos por padrão; ativos em USD, 5 minutos; cripto, 5 minutos. O supervisor verifica a fila a cada 15 segundos. Os intervalos são configuráveis por B3_QUOTE_REFRESH_INTERVAL_SECONDS, USD_QUOTE_REFRESH_INTERVAL_SECONDS e CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS.
 
-## Rodízio intradiário e fallback de fechamento
+## Ordem de consulta
 
-O rodízio durante a sessão B3 usa exclusivamente fontes capazes de fornecer cotação intradiária:
+Yahoo Finance é sempre a fonte principal para ações, FIIs, ETFs, BDRs e ativos do exterior. BRAPI, HG Brasil, Bolsai e Dados B3 são apenas fallback por ativo, consultados somente quando o Yahoo não entrega preço válido. Não há rodízio entre fontes como mecanismo primário. O fallback tenta BRAPI, HG Brasil, Bolsai e Dados B3 nessa ordem, ignorando credenciais ausentes, limites de quota e cooldowns ativos.
 
-1. Yahoo Finance, primeira escolha quando não estiver em cooldown 429.
-2. BRAPI, somente quando houver token ativo e margem mensal segura para os ativos ainda sem preço válido.
-3. HG Brasil, somente quando houver credencial ativa e sem restrição de plano/cooldown.
+Antes de consultar BRAPI, a margem mensal segura precisa cobrir a chamada. Limites HTTP 429 e recusas de plano continuam protegidos por cooldown persistido no SQLite. Essas proteções não bloqueiam o Yahoo como fonte padrão, exceto durante o cooldown específico do Yahoo.
 
-Bolsai e Dados B3 ficam fora da lista de fontes intradiárias, independentemente de suas chaves estarem configuradas. Permanecem disponíveis em Configurações → Integrações e APIs, mas são fontes de fechamento diário e só podem ser usadas como fallback por ativo quando a B3 estiver fechada. Se todas as fontes intradiárias falharem durante o pregão, o worker preserva o preço anterior e registra o motivo; não chama Bolsai nem Dados B3 enquanto a B3 estiver aberta.
+## Cache, timestamps e falhas
 
-O cache de atualização acionada pela página dura 600 segundos (10 minutos), contados desde a última consulta que entregou ao menos um preço válido da fonte selecionada. Antes desse prazo, a página reutiliza o snapshot persistido e não chama APIs. Ao vencer o prazo, a próxima abertura da página consulta a próxima fonte elegível do rodízio. A janela mínima individual e os limites/cooldowns de cada provedor continuam prevalecendo.
+A tabela quotes mantém ticker, preço, moeda, fonte, timestamp de mercado, horário da consulta, status e variação. Uma cotação só substitui a anterior quando seu timestamp de mercado é mais recente. Se todas as fontes falharem, o último preço válido permanece no cache.
 
-Cada ciclo começa novamente pelo Yahoo quando não estiver em cooldown. As fontes intradiárias seguintes cobrem somente os ativos que ainda não tiveram preço válido nesse ciclo. Se uma fonte consultada numa rodada retornar **zero preços válidos**, o worker registra o motivo e tenta imediatamente a próxima fonte ainda não tentada. Esse avanço imediato ocorre no máximo uma vez por ciclo; as demais fontes seguem no ritmo normal de 15 minutos. Se houver 429 do Yahoo, o cooldown permanece salvo em SQLite e a próxima fonte elegível é tentada sem aguardar a próxima rodada quando o Yahoo não produzir nenhum preço válido.
+Dados de fechamento diário ou timestamps antigos podem ser mantidos como referência, mas são sinalizados como desatualizados. O tooltip deve continuar vinculado à origem e ao horário da cotação efetivamente exibida.
 
-Antes de BRAPI, o worker lê a cota mensal verificada, desconta chamadas locais já registradas e mantém a reserva de 30%. A BRAPI só é escolhida quando a margem segura cobre todos os ativos ainda sem preço intradiário válido. Se não cobrir, a fonte é pulada, o motivo e as quantidades são gravados no snapshot/log, e o cursor avança.
+Cada ciclo registra ativos elegíveis, preços novos, falhas e tempos por provedor em quote_cycle_metrics e quote_provider_metrics. A telemetria não altera os valores da carteira.
 
-Cada fonte mantém seus limites e cooldowns. Uma fonte em cooldown é pulada antes de qualquer requisição. Respostas HTTP 429 respeitam `Retry-After` e gravam `cooldown_until`, código e motivo em `api_provider_state`, sobrevivendo a reinícios do container. Recusas de plano HG Brasil mantêm cooldown persistido de seis horas. Se a fonte selecionada não entregar nenhum candidato válido, o timestamp de sucesso não avança; a próxima abertura pode tentar imediatamente a próxima fonte elegível.
+## Validação e implantação no ZimaOS
 
-Com a B3 fechada, Bolsai e Dados B3 podem ser consultadas sequencialmente **por ativo** para tentar obter o último fechamento disponível. O fallback não faz uma rodada global dessas fontes e nunca roda enquanto o pregão está aberto. Ativos em USD continuam no fluxo Yahoo; CoinGecko segue independente para criptomoedas.
-
-A tela Configurações → Integrações e APIs continua exibindo as conexões de todas as APIs, o intervalo do rodízio intradiário, a ordem intradiária e o estado/cooldown das fontes. Bolsai e Dados B3 permanecem identificadas como fallback diário.
-
-## Tabela quotes e polling
-
-A tabela `quotes` mantém ticker, preço, moeda, fonte, timestamp de mercado, timestamp da consulta, status e variação. A abertura da página Resumo consulta o snapshot no SQLite e só executa uma atualização externa quando o último refresh bem-sucedido tem pelo menos 600 segundos. Duas requisições simultâneas não iniciam duas rodadas: a segunda recebe o último snapshot disponível enquanto a primeira conclui. A fila genérica de tarefas em segundo plano não contém tarefas de cotação da carteira.
-
-## Métricas SQLite
-
-Cada rodada grava início, término, duração de parede, total de ativos consultados, preços novos, ativos preservados e falhas em `quote_cycle_metrics`. O detalhamento de cada fonte usada ou pulada fica em `quote_provider_metrics`. O log também informa fontes usadas, quantidade atualizada, quantidade preservada e se houve avanço imediato. A telemetria não altera preços, quotas ou a política de rotação. Se a gravação das métricas falhar, a cotação válida já gravada continua disponível.
-
-O APK Android permanece em v7.0.42. Esta entrega altera somente o servidor para v7.0.44; o APK não foi recompilado.
+Antes de recriar o container, valide o Compose, compile os fontes Python e faça backup do volume persistente. Mantenha ativos.db, tokens.db, users.db e o volume /data. Não use docker compose down -v.
