@@ -4687,8 +4687,8 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div><div id="launchConsolidationPagination" class="my-prov-pagination" aria-label="Paginação da consolidação mensal"></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela e seu próprio filtro de ativos.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 <div class="panel section" id="pluggyLaunchSupplement" style="display:none">
- <div class="panelhead"><h2>Dados importados da Pluggy sem histórico completo</h2><span class="mini">Posições atuais e movimentações ainda não convertidas em compra/venda.</span></div>
- <div class="mini" style="margin-bottom:12px">A instituição pode informar a posição atual sem disponibilizar as compras e vendas anteriores. Essas informações ficam separadas do histórico de operações para não inventar datas ou preços de aquisição.</div>
+ <div class="panelhead"><h2>Dados importados da Pluggy sem histórico completo</h2><span class="mini">Posições informativas e movimentações ainda não convertidas em lançamentos executados.</span></div>
+ <div class="mini" style="margin-bottom:12px">O primeiro snapshot da Pluggy serve como saldo de partida. Depois dele, somente compras e vendas executadas e registradas em Lançamentos alteram a quantidade da carteira. Novos snapshots e movimentações pendentes não somam nem subtraem cotas por conta própria.</div>
  <div id="pluggyPositionsWithoutHistory"></div>
  <div id="pluggyPendingMovements"></div>
 </div>
