@@ -45,4 +45,9 @@ def test_open_pluggy_manager_refreshes_progress_and_close_stops_polling():
 
 
 def test_connection_progress_bar_uses_full_available_card_width():
-    assert ".pluggy-item-progress{width:100%;max-width:none;" in HTML
+    start=HTML.index("async function loadPluggyState(){")
+    end=HTML.index("function setPluggyConnectionProgress(",start)
+    loader=HTML[start:end]
+    assert ".pluggy-item-row.pluggy-connection-card .pluggy-item-progress{display:block;width:100%;max-width:none;" in HTML
+    assert "pluggy-item-main" in loader
+    assert "+progressMarkup+'</div>'" in loader
