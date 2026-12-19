@@ -49,8 +49,8 @@ class V716IncrementalLoadingAndLayoutTests(unittest.TestCase):
         self.assertNotIn("autoSyncPluggyOnPageLoad", HTML)
         self.assertNotIn("savePluggyWebhookSecret", HTML)
         self.assertNotIn("/api/pluggy/webhook", HTML)
-        self.assertIn("a cada 5 minutos", HTML)
-        self.assertIn("PLUGGY_POLL_INTERVAL_SECONDS = 300", MAIN)
+        self.assertIn("a cada 1 hora", HTML)
+        self.assertIn("PLUGGY_POLL_INTERVAL_SECONDS = 3600", MAIN)
 
     def test_runtime_endpoint_returns_process_boot_identifier(self):
         self.assertIn("@app.route('/api/runtime')", MAIN)

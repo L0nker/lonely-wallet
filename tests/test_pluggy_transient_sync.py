@@ -74,7 +74,7 @@ class PluggyTransientSyncTests(unittest.TestCase):
         self.assertIn('_pluggy_sync_impl()', source)
         self.assertIn('PLUGGY_SYNC_LOCK.acquire(blocking=False)', source)
         self.assertIn('PLUGGY_SCHEDULER_STOP.wait', SOURCE)
-        self.assertIn('PLUGGY_POLL_INTERVAL_SECONDS = 300', SOURCE)
+        self.assertIn('PLUGGY_POLL_INTERVAL_SECONDS = 3600', SOURCE)
 
     def test_completed_checkpoints_are_not_replaced_by_generic_failure_handler(self):
         source = ast.get_source_segment(SOURCE, _node('_pluggy_finish_failed_run'))

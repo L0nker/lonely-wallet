@@ -5999,7 +5999,10 @@ def pluggy_state():
              (SELECT COUNT(*) FROM pluggy_investment_transactions vtx WHERE vtx.item_id=i.item_id) +
              (SELECT COUNT(*) FROM pluggy_position_snapshots ps WHERE ps.item_id=i.item_id) +
              (SELECT COUNT(*) FROM pluggy_transactions tx WHERE tx.item_id=i.item_id) +
-             (SELECT COUNT(*) FROM pluggy_accounts a WHERE a.item_id=i.item_id)
+             (SELECT COUNT(*) FROM pluggy_accounts a WHERE a.item_id=i.item_id) +
+             (SELECT COUNT(*) FROM operacoes op
+              WHERE op.detalhes LIKE '%' || i.item_id || '%'
+                AND op.detalhes LIKE '%Pluggy%')
            ) AS imported_data_count,
            (SELECT MAX(r.started_at) FROM pluggy_sync_runs r WHERE r.item_id=i.item_id) AS last_attempt_at,
            (SELECT p.last_imported_at FROM pluggy_import_status p WHERE p.item_id=i.item_id) AS last_imported_at,
@@ -6094,6 +6097,49 @@ def _start_pluggy_item_sync_after_add(item_id):
     return True
 
 
+def _pluggy_generated_operation_ids(item_id, connection=None):
+    """Return operations owned by one Pluggy Item, including manual rows it confirmed."""
+    con = connection or db()
+    symbol = str(item_id or '').strip()
+    if not symbol:
+        return []
+    operation_ids = set()
+    linked_rows = con.execute(
+        """SELECT imported_operation_id,import_state
+           FROM pluggy_investment_transactions
+           WHERE item_id=? AND imported_operation_id IS NOT NULL""",
+        (symbol,)
+    ).fetchall()
+    for row in linked_rows:
+        try:
+            operation_id = int(row['imported_operation_id'])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if str(row['import_state'] or '').strip() == 'imported_operation':
+            operation_ids.add(operation_id)
+        elif str(row['import_state'] or '').strip() == 'matched_existing':
+            linked = con.execute('SELECT detalhes FROM operacoes WHERE id=?',(operation_id,)).fetchone()
+            try:
+                details = json.loads(linked['detalhes'] or '{}') if linked else {}
+            except (TypeError, ValueError, KeyError):
+                details = {}
+            if isinstance(details,dict) and str(details.get('origem') or '').strip().casefold()=='pluggy' and str(details.get('item_id') or '').strip()==symbol:
+                operation_ids.add(operation_id)
+    # Legacy rows may have lost the transaction FK; explicit item ownership remains authoritative.
+    for row in con.execute('SELECT id,detalhes FROM operacoes').fetchall():
+        try:
+            details = json.loads(row['detalhes'] or '{}')
+        except (TypeError, ValueError, KeyError):
+            details = {}
+        if not isinstance(details,dict):
+            continue
+        origin = str(details.get('origem') or '').strip().casefold()
+        if ((origin=='pluggy' and str(details.get('item_id') or '').strip()==symbol)
+                or str(details.get('pluggy_snapshot') or '')=='PluggySnapshot:'+symbol):
+            operation_ids.add(int(row['id']))
+    return sorted(operation_ids)
+
+
 def _pluggy_item_imported_data_count(item_id, connection=None):
     """Count durable import records that must be cleared before an Item can be re-added."""
     con = connection or db()
@@ -6133,24 +6179,8 @@ def _pluggy_item_imported_data_count(item_id, connection=None):
             chunk
         ).fetchone()[0] or 0)
 
-    # Pluggy-generated operations and position baselines are also imported data.
-    # Keep manual/B3 operations that were merely reconciled with Pluggy untouched.
-    operation_rows = con.execute(
-        'SELECT detalhes FROM operacoes WHERE detalhes LIKE ? OR detalhes LIKE ?',
-        ('%' + symbol + '%', '%PluggySnapshot:' + symbol + '%')
-    ).fetchall()
-    for row in operation_rows:
-        try:
-            details = json.loads(row['detalhes'] or '{}')
-        except (TypeError, ValueError, KeyError):
-            details = {}
-        if not isinstance(details, dict):
-            continue
-        if (
-            (details.get('origem') == 'Pluggy' and str(details.get('item_id') or '') == symbol)
-            or details.get('pluggy_snapshot') == 'PluggySnapshot:' + symbol
-        ):
-            count += 1
+    # Include operations imported or confirmed by this specific Item.
+    count += len(_pluggy_generated_operation_ids(symbol, con))
 
     cache_keys = [
         'pluggy:item:' + symbol,
@@ -6267,131 +6297,82 @@ def pluggy_add_item():
 
 @app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])
 def pluggy_clear_item_data(item_id):
-    """Apaga dados importados somente depois que a conexão foi removida."""
+    """Apaga todos os registros do Item, inclusive lançamentos manuais que ele confirmou."""
     if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
         return json_error('Aguarde a sincronização Pluggy terminar antes de excluir os dados.', 409)
     con = db()
     try:
-        item = con.execute(
-            'SELECT item_id,label,active FROM pluggy_items WHERE item_id=?',
-            (item_id,)
-        ).fetchone()
+        item = con.execute('SELECT item_id,label,active FROM pluggy_items WHERE item_id=?',(item_id,)).fetchone()
         if not item:
             return json_error('Conexão Pluggy não encontrada.', 404)
         if int(item['active'] or 0) == 1:
-            return json_error(
-                'Desative a conexão MeuPluggy antes de excluir os dados importados.',
-                409
-            )
+            return json_error('Desative a conexão MeuPluggy antes de excluir os dados importados.',409)
         try:
-            # IDs externos e investimentos são necessários para eliminar também
-            # snapshots auxiliares persistidos em SQLite.
-            external_ids = [r[0] for r in con.execute(
-                'SELECT transaction_id FROM pluggy_investment_transactions WHERE item_id=?',
-                (item_id,)
-            ).fetchall()]
-            investment_ids = [r[0] for r in con.execute(
-                'SELECT investment_id FROM pluggy_investments WHERE item_id=?',
-                (item_id,)
-            ).fetchall()]
-            event_rows = []
-            if external_ids:
-                for offset in range(0, len(external_ids), 400):
-                    chunk = external_ids[offset:offset + 400]
-                    marks = ','.join('?' for _ in chunk)
-                    event_rows.extend(con.execute(
-                        f"SELECT external_id,event_type,target_id FROM pluggy_imported_events WHERE external_id IN ({marks})",
-                        chunk
-                    ).fetchall())
-            provento_ids = [
+            external_ids=[str(r[0]) for r in con.execute('SELECT transaction_id FROM pluggy_investment_transactions WHERE item_id=?',(item_id,)).fetchall() if r[0]]
+            investment_ids=[str(r[0]) for r in con.execute('SELECT investment_id FROM pluggy_investments WHERE item_id=?',(item_id,)).fetchall() if r[0]]
+            event_rows=[]
+            for offset in range(0,len(external_ids),400):
+                chunk=external_ids[offset:offset+400]; marks=','.join('?' for _ in chunk)
+                event_rows.extend(con.execute(
+                    f"""SELECT e.external_id,e.event_type,e.target_id,t.import_state AS transaction_import_state
+                        FROM pluggy_imported_events e
+                        LEFT JOIN pluggy_investment_transactions t
+                          ON t.transaction_id=e.external_id AND t.item_id=?
+                        WHERE e.external_id IN ({marks})""",[item_id,*chunk]).fetchall())
+            provento_ids=sorted({
                 int(row['target_id']) for row in event_rows
-                if row['event_type'] == 'provento' and row['target_id'] is not None
-            ]
-
-            # Remove only operations generated by this connection. Manual/B3
-            # operations merely reconciled with Pluggy remain untouched.
-            operation_ids = []
-            for row in con.execute('SELECT id,detalhes FROM operacoes').fetchall():
-                try:
-                    metadata = json.loads(row['detalhes'] or '{}')
-                except (TypeError, ValueError):
-                    metadata = {}
-                if (metadata.get('origem') == 'Pluggy' and metadata.get('item_id') == item_id
-                        or metadata.get('pluggy_snapshot') == 'PluggySnapshot:' + item_id):
-                    operation_ids.append(int(row['id']))
-            for offset in range(0, len(operation_ids), 500):
-                chunk = operation_ids[offset:offset + 500]
-                marks = ','.join('?' for _ in chunk)
-                con.execute(f'DELETE FROM operacoes WHERE id IN ({marks})', chunk)
-
-            deleted_proventos = 0
-            for offset in range(0, len(provento_ids), 500):
-                chunk = provento_ids[offset:offset + 500]
-                marks = ','.join('?' for _ in chunk)
-                deleted_proventos += con.execute(
-                    f'DELETE FROM proventos WHERE id IN ({marks})', chunk
-                ).rowcount
-
-            for offset in range(0, len(external_ids), 400):
-                chunk = external_ids[offset:offset + 400]
-                marks = ','.join('?' for _ in chunk)
-                con.execute(
-                    f'DELETE FROM pluggy_imported_events WHERE external_id IN ({marks})',
-                    chunk
-                )
-
-            deleted = {}
-            for table in (
-                'pluggy_position_snapshots', 'pluggy_investment_transactions',
-                'pluggy_investments', 'pluggy_transactions', 'pluggy_accounts'
-            ):
-                deleted[table] = con.execute(
-                    f'DELETE FROM {table} WHERE item_id=?', (item_id,)
-                ).rowcount
-
-            deleted['import_status'] = con.execute(
-                'DELETE FROM pluggy_import_status WHERE item_id=?', (item_id,)
-            ).rowcount
-            # Reset the retry throttle as part of an explicit data reset. Without
-            # this, MAX(started_at) in _pluggy_local_poll_cycle can block the next
-            # synchronization for five minutes even after last_synced_at is blank.
-            deleted['sync_runs'] = con.execute(
-                'DELETE FROM pluggy_sync_runs WHERE item_id=?', (item_id,)
-            ).rowcount
-
-            cache_keys = [
-                'pluggy:item:' + str(item_id),
-                'pluggy:investments:' + str(item_id),
-            ]
-            cache_keys.extend(
-                'pluggy:investment-transactions:' + str(investment_id)
-                for investment_id in investment_ids
-            )
+                if row['event_type']=='provento' and row['target_id'] is not None
+                and row['transaction_import_state']!='matched_existing'
+            })
+            # Deletes imported and manually-entered operations converted/confirmed by this Item.
+            # Completely unrelated manual operations have no ownership marker and remain intact.
+            operation_ids=_pluggy_generated_operation_ids(item_id,con)
+            deleted_operations=0
+            for offset in range(0,len(operation_ids),500):
+                chunk=operation_ids[offset:offset+500]; marks=','.join('?' for _ in chunk)
+                deleted_operations+=con.execute(f'DELETE FROM operacoes WHERE id IN ({marks})',chunk).rowcount
+            deleted_proventos=0
+            for target_id in provento_ids:
+                other_links=int(con.execute(
+                    """SELECT COUNT(*) FROM pluggy_imported_events e
+                       JOIN pluggy_investment_transactions t ON t.transaction_id=e.external_id
+                       WHERE e.event_type='provento' AND e.target_id=? AND t.item_id<>?""",
+                    (target_id,item_id)).fetchone()[0] or 0)
+                if other_links==0:
+                    deleted_proventos+=con.execute('DELETE FROM proventos WHERE id=?',(target_id,)).rowcount
+            for offset in range(0,len(external_ids),400):
+                chunk=external_ids[offset:offset+400]; marks=','.join('?' for _ in chunk)
+                con.execute(f'DELETE FROM pluggy_imported_events WHERE external_id IN ({marks})',chunk)
+            deleted={}
+            for table in ('pluggy_position_snapshots','pluggy_investment_transactions','pluggy_investments','pluggy_transactions','pluggy_accounts'):
+                deleted[table]=con.execute(f'DELETE FROM {table} WHERE item_id=?',(item_id,)).rowcount
+            deleted['import_status']=con.execute('DELETE FROM pluggy_import_status WHERE item_id=?',(item_id,)).rowcount
+            deleted['sync_runs']=con.execute('DELETE FROM pluggy_sync_runs WHERE item_id=?',(item_id,)).rowcount
+            cache_keys=['pluggy:item:'+str(item_id),'pluggy:investments:'+str(item_id)]
+            cache_keys.extend('pluggy:investment-transactions:'+investment_id for investment_id in investment_ids)
             for cache_key in cache_keys:
-                con.execute(
-                    'DELETE FROM wallet_snapshot_cache WHERE cache_key=?',
-                    (cache_key,)
-                )
-
-            con.execute(
-                'UPDATE pluggy_items SET last_synced_at=?,updated_at=? WHERE item_id=?',
-                ('', datetime.now(TZ).isoformat(timespec='seconds'), item_id)
-            )
+                con.execute('DELETE FROM wallet_snapshot_cache WHERE cache_key=?',(cache_key,))
+            dashboard_keys=('dashboard','positions','calculated-totals','proventos-dashboard','operations-history','historical-data')
+            deleted_dashboard_cache=0
+            for cache_key in dashboard_keys:
+                deleted_dashboard_cache+=con.execute('DELETE FROM wallet_snapshot_cache WHERE cache_key=?',(cache_key,)).rowcount
+            con.execute('DELETE FROM wallet_snapshot_cache WHERE cache_key LIKE ? ',('performance-history:%',))
+            con.execute('UPDATE pluggy_items SET last_synced_at=?,updated_at=? WHERE item_id=?',('',datetime.now(TZ).isoformat(timespec='seconds'),item_id))
             con.commit()
             CACHE.clear()
             _portfolio_history_cache().clear()
-            _proventos_sync_cache().update(time=0, result=None, signature=None)
-            return jsonify(
-                ok=True,
-                connection=item['label'],
-                deleted={
-                    **deleted,
-                    'operacoes': len(operation_ids),
-                    'proventos': deleted_proventos,
-                    'eventos': len(event_rows),
-                },
-                next_step='Ative novamente esta conexão para iniciar uma nova sincronização automática.'
-            )
+            _proventos_sync_cache().update(time=0,result=None,signature=None)
+            dashboard_refreshed=False
+            try:
+                _run_background_cache_refresh_task(('dashboard',None))
+                dashboard_refreshed=True
+            except Exception as cache_exc:
+                app.logger.warning('Dados Pluggy removidos, mas o snapshot do Resumo aguarda reconstrução: %s',safe_error_text(cache_exc,140))
+            return jsonify(ok=True,connection=item['label'],deleted={
+                **deleted,'operacoes':deleted_operations,'proventos':deleted_proventos,
+                'eventos':len(event_rows),'cache_dashboard':deleted_dashboard_cache
+            },dashboard_refreshed=dashboard_refreshed,
+            next_step='Ative novamente esta conexão para iniciar uma nova sincronização automática.')
         except Exception:
             con.rollback()
             raise
@@ -6866,7 +6847,7 @@ def _pluggy_sync_impl():
 
 # Local-only polling: the ZimaOS container initiates HTTPS requests to Pluggy.
 # No public callback, domain, reverse proxy, or browser session is required.
-PLUGGY_POLL_INTERVAL_SECONDS = 300
+PLUGGY_POLL_INTERVAL_SECONDS = 3600
 PLUGGY_SCHEDULER_CHECK_SECONDS = 60
 PLUGGY_SCHEDULER_STOP = threading.Event()
 PLUGGY_SCHEDULER_THREAD_LOCK = threading.Lock()
@@ -6911,7 +6892,7 @@ def _pluggy_local_poll_cycle(now=None):
                     if not _pluggy_sync_is_due(local_item['last_synced_at'], cycle_now):
                         continue
                     # Em uma falha, não repete o mesmo Item no minuto seguinte.
-                    # O intervalo de cinco minutos também vale para tentativas.
+                    # O intervalo de uma hora também vale para tentativas.
                     if not _pluggy_sync_is_due(local_item['last_attempt_at'], cycle_now):
                         continue
                     # Manual and automatic syncs share the same lock, preventing concurrent imports.

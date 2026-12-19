@@ -314,7 +314,7 @@ O servidor atualiza os caches sem depender de botão ou navegador aberto. O agen
 - Favoritos mantêm cotações e indicadores em cache SQLite por ativo.
 - Benchmarks, classificações do Patrimônio e páginas de mercado têm snapshots próprios.
 - A fila automática não inicia outra tarefa enquanto houver sincronização Pluggy, atualização de proventos ou reconstrução do histórico patrimonial em andamento. Quando um Item Pluggy precisa sincronizar, ele usa o ciclo do agendador e os caches externos aguardam.
-- A sincronização Pluggy continua automática e local, com intervalo mínimo de cinco minutos por Item; apenas um Item é processado por ciclo do agendador.
+- A sincronização Pluggy continua automática e local, com intervalo mínimo de uma hora por Item; apenas um Item é processado por ciclo do agendador.
 - O Resumo e Proventos leem o snapshot local e verificam novas versões em segundo plano. Não há botões de atualização manual nessas páginas.
 
 ### Respeito aos limites das fontes externas
@@ -322,7 +322,7 @@ O servidor atualiza os caches sem depender de botão ou navegador aberto. O agen
 As chamadas HTTP externas são serializadas para não haver consultas concorrentes do servidor. O intervalo entre chamadas é controlado e persistido por provedor:
 
 - brapi com token: `BRAPI_REQUEST_GAP_SECONDS` (padrão do Compose: 0,35 s), com somente uma chamada simultânea. Sem token, o sandbox usa `BRAPI_SANDBOX_REQUEST_GAP_SECONDS` (4 s por padrão) para respeitar o limite de 20/min por IP.
-- Pluggy: `PLUGGY_REQUEST_GAP_SECONDS` (padrão do Compose: 1,0 s), além do máximo de um Item por ciclo e cinco minutos entre tentativas do mesmo Item.
+- Pluggy: `PLUGGY_REQUEST_GAP_SECONDS` (padrão do Compose: 1,0 s), além do máximo de um Item por ciclo e uma hora entre tentativas do mesmo Item.
 - CoinGecko sem chave Demo: `COINGECKO_PUBLIC_REQUEST_GAP_SECONDS` (12 s por padrão). Com chave Demo, 1 s.
 - Investidor10 e demais provedores: `EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS` (padrão: 1,0 s).
 
@@ -598,9 +598,9 @@ A disponibilidade de contas, posições, movimentações e histórico depende da
 O Lonely Wallet executa a verificação da Pluggy dentro do próprio container Docker no ZimaOS. Não utiliza webhook, URL pública, domínio, Cloudflare Tunnel ou conexão de entrada.
 
 - O primeiro ciclo é iniciado quando o servidor sobe.
-- Cada Item ativo é consultado novamente quando sua última sincronização bem-sucedida completa 5 minutos.
+- Cada Item ativo é consultado novamente quando sua última sincronização bem-sucedida completa uma hora.
 - A verificação continua no servidor mesmo com o navegador fechado ou o usuário desconectado.
-- As conexões Pluggy são verificadas automaticamente a cada 5 minutos, mesmo com o navegador fechado.
+- As conexões Pluggy são verificadas automaticamente a cada 1 hora, mesmo com o navegador fechado.
 - O worker percorre todas as carteiras cadastradas e suas conexões Pluggy ativas, respeitando a separação de dados por usuário/carteira.
 - As chamadas externas são iniciadas pelo ZimaOS via HTTPS e respeitam o controle de intervalo, cooldown e cabeçalho `Retry-After` da Pluggy.
 

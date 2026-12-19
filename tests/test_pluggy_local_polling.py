@@ -19,20 +19,20 @@ def _function(name):
 
 def _due_helper():
     node = _function("_pluggy_sync_is_due")
-    namespace = {"datetime": datetime, "TZ": TZ, "PLUGGY_POLL_INTERVAL_SECONDS": 300}
+    namespace = {"datetime": datetime, "TZ": TZ, "PLUGGY_POLL_INTERVAL_SECONDS": 3600}
     exec(compile(ast.Module(body=[node], type_ignores=[]), "<pluggy-poll-due>", "exec"), namespace)
     return namespace[node.name]
 
 
 class PluggyLocalPollingTests(unittest.TestCase):
-    def test_sync_due_helper_uses_five_minutes_and_handles_missing_or_invalid_dates(self):
+    def test_sync_due_helper_uses_one_hour_and_handles_missing_or_invalid_dates(self):
         due = _due_helper()
         now = datetime(2026, 12, 8, 12, 0, tzinfo=TZ)
         self.assertTrue(due(""))
         self.assertTrue(due(None))
         self.assertFalse(due(now.isoformat(), now))
-        self.assertFalse(due((now - timedelta(seconds=299)).isoformat(), now))
-        self.assertTrue(due((now - timedelta(seconds=300)).isoformat(), now))
+        self.assertFalse(due((now - timedelta(seconds=3599)).isoformat(), now))
+        self.assertTrue(due((now - timedelta(seconds=3600)).isoformat(), now))
         self.assertTrue(due("not-a-timestamp", now))
 
     def test_server_scheduler_checks_all_wallets_and_active_items(self):
@@ -58,7 +58,7 @@ class PluggyLocalPollingTests(unittest.TestCase):
         self.assertIn("if not pluggy_work_started:", source)
         self.assertIn("PLUGGY_SCHEDULER_STOP.wait(PLUGGY_SCHEDULER_CHECK_SECONDS)", source)
         self.assertIn("_start_pluggy_local_scheduler()", SOURCE)
-        self.assertIn("PLUGGY_POLL_INTERVAL_SECONDS = 300", SOURCE)
+        self.assertIn("PLUGGY_POLL_INTERVAL_SECONDS = 3600", SOURCE)
         self.assertIn("EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS = 1.0", SOURCE)
 
     def test_automatic_and_manual_sync_share_a_lock(self):
@@ -77,7 +77,7 @@ class PluggyLocalPollingTests(unittest.TestCase):
         self.assertNotIn("/api/pluggy/webhook", SOURCE + HTML + README)
         self.assertNotIn("webhook_secret", SOURCE + HTML + README)
         self.assertNotIn("apiPluggyWebhookSecret", HTML)
-        self.assertIn("a cada 5 minutos", HTML)
+        self.assertIn("a cada 1 hora", HTML)
         self.assertIn("container Docker no ZimaOS", README)
 
     def test_credentials_still_use_client_id_and_client_secret(self):

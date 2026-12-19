@@ -11,7 +11,7 @@ MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
 def _load_helpers(connection):
     tree = ast.parse(MAIN)
-    names = {"_pluggy_item_imported_data_count", "_pluggy_item_registration_error"}
+    names = {"_pluggy_generated_operation_ids", "_pluggy_item_imported_data_count", "_pluggy_item_registration_error"}
     nodes = [
         node for node in tree.body
         if isinstance(node, ast.FunctionDef) and node.name in names
@@ -27,7 +27,7 @@ def _database():
     con.executescript("""
         CREATE TABLE pluggy_items(item_id TEXT PRIMARY KEY, active INTEGER NOT NULL DEFAULT 1);
         CREATE TABLE pluggy_investments(item_id TEXT, investment_id TEXT);
-        CREATE TABLE pluggy_investment_transactions(transaction_id TEXT, item_id TEXT);
+        CREATE TABLE pluggy_investment_transactions(transaction_id TEXT, item_id TEXT, import_state TEXT NOT NULL DEFAULT 'imported_only', imported_operation_id INTEGER);
         CREATE TABLE pluggy_position_snapshots(item_id TEXT);
         CREATE TABLE pluggy_transactions(item_id TEXT);
         CREATE TABLE pluggy_accounts(item_id TEXT);
@@ -55,7 +55,7 @@ class PluggyDuplicateItemGuardTests(unittest.TestCase):
         con = _database()
         con.execute("INSERT INTO pluggy_items(item_id,active) VALUES(?,0)", (item_id,))
         con.execute("INSERT INTO pluggy_investments VALUES(?,?)", (item_id, "investment-1"))
-        con.execute("INSERT INTO pluggy_investment_transactions VALUES(?,?)", ("transaction-1", item_id))
+        con.execute("INSERT INTO pluggy_investment_transactions(transaction_id,item_id) VALUES(?,?)", ("transaction-1", item_id))
         con.execute("INSERT INTO pluggy_position_snapshots VALUES(?)", (item_id,))
         con.execute("INSERT INTO pluggy_transactions VALUES(?)", (item_id,))
         con.execute("INSERT INTO pluggy_accounts VALUES(?)", (item_id,))
