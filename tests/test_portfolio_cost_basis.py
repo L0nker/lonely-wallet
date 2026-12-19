@@ -71,6 +71,14 @@ class AveragePurchasePriceTests(unittest.TestCase):
         self.assertEqual(purchase_cost, 360)
         self.assertEqual(purchase_cost / quantity, 18)
 
+    def test_missing_pluggy_buy_history_does_not_fall_back_to_original_principal(self):
+        self.assertIsNone(pluggy_average([], 6))
+        self.assertIn(
+            "avg = history_average if history_average and history_average > 0 else avg",
+            SOURCE,
+        )
+        self.assertNotIn("original / qty if original > 0 and qty > 0", SOURCE)
+
     def test_pluggy_average_uses_gross_buys_and_current_holding_quantity(self):
         rows = [
             {"movement_type": "BUY", "quantity": 10, "unit_value": 10, "amount": 100, "raw_json": "{}"},

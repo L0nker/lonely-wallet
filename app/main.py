@@ -10865,7 +10865,9 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
             original = float(pluggy_position['amount_original'] or 0)
             history_average = _pluggy_average_purchase_price(ticker, qty)
-            avg = history_average if history_average and history_average > 0 else (original / qty if original > 0 and qty > 0 else avg)
+            # Nunca usar amount_original como custo de aquisição: ele representa o principal/saldo informado
+            # pela instituição, não a soma comprovada das compras do ativo.
+            avg = history_average if history_average and history_average > 0 else avg
         if qty <= 1e-8: continue
         imported = imported_balance(ticker)
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
