@@ -5211,13 +5211,19 @@ def _pluggy_date(value):
     raw = str(value or '').strip()
     if not raw:
         return ''
+    # Pluggy's tradeDate/date fields are calendar dates. Its API commonly
+    # serializes them as midnight UTC (for example 2026-12-04T00:00:00.000Z).
+    # Converting that instant to America/Sao_Paulo moves it to 21:00 on the
+    # previous day, which misdates trades. Preserve the date prefix first.
+    if len(raw) >= 10 and raw[4:5] == '-' and raw[7:8] == '-':
+        try:
+            return date.fromisoformat(raw[:10]).isoformat()
+        except ValueError:
+            pass
     try:
         return datetime.fromisoformat(raw.replace('Z', '+00:00')).astimezone(TZ).date().isoformat()
     except Exception:
-        try:
-            return date.fromisoformat(raw[:10]).isoformat()
-        except Exception:
-            return ''
+        return ''
 
 
 def _pluggy_operation_side(movement):
