@@ -5220,6 +5220,27 @@ def _pluggy_date(value):
             return ''
 
 
+def _pluggy_operation_side(movement):
+    """Resolve the position-side of BUY/SELL and investment-to-investment TRANSFER movements."""
+    if not isinstance(movement, dict):
+        return ''
+    movement_type = str(movement.get('type') or '').strip().upper()
+    if movement_type == 'BUY':
+        return 'compra'
+    if movement_type == 'SELL':
+        return 'venda'
+    if movement_type == 'TRANSFER':
+        direction = str(movement.get('movementType') or '').strip().upper()
+        # Pluggy documents DEBIT as the default for non-BUY movements.
+        if not direction:
+            direction = 'DEBIT'
+        if direction == 'CREDIT':
+            return 'compra'
+        if direction == 'DEBIT':
+            return 'venda'
+    return ''
+
+
 def _pluggy_asset_type(investment):
     """Classifica pelo tipo oficial da Pluggy, preservando fundos de renda fixa."""
     kind = str(investment.get('type') or '').strip().upper().replace('-', '_').replace(' ', '_')
@@ -5823,8 +5844,9 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     state = 'imported_only'
     imported_operation_id = None
 
-    if movement_type in ('BUY', 'SELL') and ticker and trade_date and qty > 0:
-        side = 'compra' if movement_type == 'BUY' else 'venda'
+    operation_side = _pluggy_operation_side(movement)
+    if operation_side and ticker and trade_date and qty > 0:
+        side = operation_side
         price = unit_value if unit_value > 0 else (amount / qty if qty else 0)
         asset_type = _refine_pluggy_asset_type(investment)
         costs = _pluggy_expenses_total(movement)
@@ -5879,7 +5901,10 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
                  json.dumps({'origem':'Pluggy','pluggy_transaction_id':external_id,'item_id':item_id,
                              'descricao':description,'valor_bruto':amount,
                              'valor_liquido':float(movement.get('netAmount') or amount),
-                             'corretagem_despesas':costs,'numero_nota':movement.get('brokerageNumber')}, ensure_ascii=False))
+                             'corretagem_despesas':costs,'numero_nota':movement.get('brokerageNumber'),
+                             'pluggy_movement_type':movement_type,
+                             'pluggy_movement_direction':str(movement.get('movementType') or '').upper(),
+                             'conversao':movement_type == 'TRANSFER'}, ensure_ascii=False))
             )
             imported_operation_id = int(cursor.lastrowid)
             state = 'imported_operation'
@@ -6105,7 +6130,7 @@ def _pluggy_launch_page_data(connection=None):
            LEFT JOIN pluggy_position_snapshots ps
              ON ps.item_id=tx.item_id AND ps.investment_id=tx.investment_id
            WHERE LOWER(COALESCE(tx.import_state,'imported_only'))='imported_only'
-             AND UPPER(COALESCE(tx.movement_type,'')) IN ('BUY','SELL')
+             AND UPPER(COALESCE(tx.movement_type,'')) IN ('BUY','SELL','TRANSFER')
              AND COALESCE(tx.imported_operation_id,0)=0
            ORDER BY tx.transaction_date DESC,tx.updated_at DESC,tx.transaction_id"""
     ).fetchall()
@@ -6118,6 +6143,11 @@ def _pluggy_launch_page_data(connection=None):
         unit_value = max(0.0, float(row['unit_value'] or 0))
         if unit_value <= 0 and quantity > 0 and amount > 0:
             unit_value = amount / quantity
+        try:
+            raw_movement = json.loads(row['raw_json'] or '{}')
+        except (TypeError, ValueError):
+            raw_movement = {}
+        side = _pluggy_operation_side(raw_movement)
         missing = []
         if not ticker:
             missing.append('ticker não identificado')
@@ -6127,14 +6157,12 @@ def _pluggy_launch_page_data(connection=None):
             missing.append('quantidade ausente')
         if unit_value <= 0:
             missing.append('preço/valor ausente')
+        if str(row['movement_type'] or '').strip().upper() == 'TRANSFER' and not side:
+            missing.append('direção da conversão não identificada')
         if missing:
             reason = 'Dados incompletos: ' + ', '.join(missing) + '.'
         else:
             reason = 'Movimentação recebida, mas ainda sem vínculo com um lançamento do histórico.'
-        try:
-            raw_movement = json.loads(row['raw_json'] or '{}')
-        except (TypeError, ValueError):
-            raw_movement = {}
         if isinstance(raw_movement, dict) and raw_movement.get('_manual_reconciliation_conflict'):
             reason = str(raw_movement['_manual_reconciliation_conflict'])
         asset_type = str(row['snapshot_asset_type'] or '').strip().lower()
@@ -6150,7 +6178,7 @@ def _pluggy_launch_page_data(connection=None):
             'ticker': ticker or 'Ativo não identificado',
             'nome': str(row['investment_name'] or ticker or 'Ativo não identificado'),
             'tipo': asset_type or 'outros',
-            'lado': 'compra' if movement_type == 'BUY' else 'venda',
+            'lado': side,
             'movimento': movement_type,
             'data': trade_date,
             'quantidade': round(quantity, 8),
