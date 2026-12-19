@@ -169,9 +169,13 @@ def test_currency_tile_has_commodity_box_and_centered_long_symbols():
 
 
 def test_summary_gain_and_allocation_totals_ignore_unverified_cost_fallbacks():
-    helper = HTML[HTML.index('function sumAssetCapitalGain('):HTML.index('\n}', HTML.index('function sumAssetCapitalGain(')) + 2]
-    assert 'if(!isPositionValuationVerified(item))return sum;' in helper
-    assert 'current-invested' in helper
+    helper_start = HTML.index('function sumAssetCapitalGainBreakdown(')
+    helper_end = HTML.index('\nfunction sumAssetCapitalGain(', helper_start)
+    helper = HTML[helper_start:helper_end]
+    assert 'if(!isPositionValuationVerified(item))return totals;' in helper
+    assert 'const variation=current-invested;' in helper
+    assert 'totals.gain+=variation' in helper
+    assert 'totals.loss+=variation' in helper
     groups = HTML[HTML.index('function renderPositionGroups('):HTML.index('\n// Os controles ficam em uma coluna própria', HTML.index('function renderPositionGroups('))]
     assert 'verifiedPositionCurrentValue(item)||0' in groups
     assert "Dados incompletos" in groups
