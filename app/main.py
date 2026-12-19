@@ -5308,8 +5308,31 @@ _ASSET_CLASS_CACHE = {}
 _ASSET_CLASS_CACHE_TTL = 24 * 60 * 60
 
 
+def _subscription_underlying_ticker(ticker):
+    """Converte direitos B3 12–19 no ticker-base terminado em 11."""
+    symbol = str(ticker or '').strip().upper()
+    match = re.fullmatch(r'([A-Z]{4})1[2-9]', symbol)
+    return match.group(1) + '11' if match else None
+
+
+def _subscription_underlying_asset_type(ticker):
+    """Resolve a classe do ativo-objeto para direitos de subscrição negociados na B3."""
+    underlying = _subscription_underlying_ticker(ticker)
+    if not underlying:
+        return None
+    row = db().execute(
+        'SELECT asset_type FROM pluggy_position_snapshots WHERE UPPER(ticker)=? ORDER BY snapshot_at DESC LIMIT 1',
+        (underlying,)
+    ).fetchone()
+    if row and str(row['asset_type'] or '').lower() not in ('', 'outros', 'acao'):
+        return str(row['asset_type']).lower()
+    return _refine_pluggy_asset_type({
+        'type': 'EQUITY', 'subtype': 'STOCK', 'code': underlying, 'name': underlying
+    })
+
+
 def _refine_pluggy_asset_type(investment):
-    """Classifica pelo subtipo Pluggy e valida com o cadastro de ativos da brapi."""
+    """Classifica pelo cadastro B3 da brapi e usa o ativo-objeto para direitos 12–19."""
     kind = _pluggy_asset_type(investment)
     ticker = _pluggy_ticker(investment)
     # Fundos usam o saldo/cota institucional, não a consulta de ações da Brapi.
@@ -5317,34 +5340,49 @@ def _refine_pluggy_asset_type(investment):
         return kind
     if not ticker:
         return kind
+    underlying = _subscription_underlying_ticker(ticker)
     now = time.time()
     cache_id = (active_scope_key(), ticker)
     cached = _ASSET_CLASS_CACHE.get(cache_id)
-    if cached and now - cached[0] < _ASSET_CLASS_CACHE_TTL:
+    # Não reutiliza uma classificação antiga como ação para um direito de subscrição:
+    # a classe deve vir do ticker-base (por exemplo, MXRF12 -> MXRF11).
+    if cached and now - cached[0] < _ASSET_CLASS_CACHE_TTL and (not underlying or cached[1] != 'acao'):
         return cached[1]
     cache_key = 'pluggy_asset_class:' + ticker
     saved = db().execute('SELECT valor FROM integracao_estado WHERE chave=?', (cache_key,)).fetchone()
-    if saved and saved['valor']:
+    if saved and saved['valor'] and (not underlying or str(saved['valor']).lower() != 'acao'):
         _ASSET_CLASS_CACHE[cache_id] = (now, saved['valor'])
         return saved['valor']
     token = _brapi_token()
     headers = {'Authorization': f'Bearer {token}'} if token else {}
     resolved = kind
+    # Para direitos de subscrição, prioriza o cadastro do ativo-objeto.
+    lookup_tickers = [underlying, ticker] if underlying else [ticker]
     try:
-        response = _brapi_get('https://brapi.dev/api/quote/list',
-            params={'search': ticker, 'limit': 50}, headers=headers, timeout=10, cache_ttl=7 * 86400, stale_ttl=30 * 86400)
-        response.raise_for_status()
-        stocks = response.json().get('stocks') or []
-        match = next((row for row in stocks if str(row.get('stock') or row.get('symbol') or '').upper() == ticker), None)
-        if match:
+        for lookup_ticker in lookup_tickers:
+            response = _brapi_get('https://brapi.dev/api/quote/list',
+                params={'search': lookup_ticker, 'limit': 50}, headers=headers, timeout=10,
+                cache_ttl=7 * 86400, stale_ttl=30 * 86400)
+            response.raise_for_status()
+            stocks = response.json().get('stocks') or []
+            match = next((row for row in stocks
+                          if str(row.get('stock') or row.get('symbol') or '').upper() == lookup_ticker), None)
+            if not match:
+                continue
             subtype = str(match.get('subType') or '').strip().lower().replace('_', '-')
             market_type = str(match.get('type') or '').strip().lower()
             mapping = {'fii':'fii','etf':'etf','bdr':'bdr','stock':'acao','unit':'acao',
                        'fi-infra':'fundo','fi-agro':'fundo','fidc':'fundo','fip':'fundo'}
-            if subtype in mapping: resolved = mapping[subtype]
-            elif market_type == 'bdr': resolved = 'bdr'
-            elif market_type == 'fund': resolved = 'fundo'
-            elif market_type == 'stock': resolved = 'acao'
+            if subtype in mapping:
+                resolved = mapping[subtype]
+            elif market_type == 'bdr':
+                resolved = 'bdr'
+            elif market_type == 'fund':
+                resolved = 'fundo'
+            elif market_type == 'stock':
+                resolved = 'acao'
+            if resolved != 'outros':
+                break
     except (requests.RequestException, ValueError, TypeError, AttributeError):
         pass
     _ASSET_CLASS_CACHE[cache_id] = (now, resolved)
@@ -5352,6 +5390,30 @@ def _refine_pluggy_asset_type(investment):
                  (cache_key, resolved))
     return resolved
 
+
+def _normalize_subscription_operation_asset_types(operations):
+    """Corrige a classe de operações cujo ticker representa direito de subscrição."""
+    changed = 0
+    for operation in operations or ():
+        ticker = str(operation.get('ticker') or '').strip().upper()
+        old_type = str(operation.get('tipo') or 'outros').strip().lower()
+        if not ticker or not _subscription_underlying_ticker(ticker) or old_type not in ('acao', 'outros'):
+            continue
+        resolved = _subscription_underlying_asset_type(ticker)
+        if not resolved or resolved in ('acao', 'outros') or resolved == old_type:
+            continue
+        operation['tipo'] = resolved
+        operation_id = operation.get('id')
+        if operation_id is not None:
+            db().execute('UPDATE operacoes SET tipo=? WHERE id=? AND UPPER(ticker)=?',
+                         (resolved, int(operation_id), ticker))
+        else:
+            db().execute("UPDATE operacoes SET tipo=? WHERE UPPER(ticker)=? AND lower(tipo)=?",
+                         (resolved, ticker, old_type))
+        changed += 1
+    if changed:
+        db().commit()
+    return changed
 
 def _pluggy_expenses_total(movement):
     expenses = movement.get('expenses')
@@ -9548,6 +9610,9 @@ def imported_balance(ticker, reference_date=None):
 
 def asset_type_for_ticker(ticker, reference_date=None):
     key = str(ticker or '').strip().upper()
+    related_type = _subscription_underlying_asset_type(key)
+    if related_type and related_type not in ('acao', 'outros'):
+        return related_type
     row = db().execute('SELECT tipo FROM operacoes WHERE upper(ticker)=? ORDER BY data,id LIMIT 1', (key,)).fetchone()
     if row:
         return str(row['tipo'] or '').lower()
@@ -14709,6 +14774,9 @@ def dashboard():
         if cached_snapshot and not full_refresh:
             cached_payload = dict(cached_snapshot['payload'])
             cached_payload = _apply_summary_rebalance_cache(cached_payload)
+            _normalize_subscription_operation_asset_types(
+                (cached_payload.get('operacoes') or []) + (cached_payload.get('agendadas') or [])
+            )
             # Lucro total usa todos os recebimentos confirmados da vida da carteira,
             # inclusive de ativos já vendidos, e nunca previsões ou pagamentos futuros.
             cached_as_of = datetime.now(TZ).date()
@@ -14803,6 +14871,7 @@ def dashboard():
     portfolio = _apply_summary_rebalance_cache(portfolio)
     ops = [dict(r) for r in db().execute("SELECT * FROM operacoes WHERE status='executada' ORDER BY data,id").fetchall()]
     scheduled = [dict(r) for r in db().execute("SELECT * FROM operacoes WHERE status='agendada' ORDER BY data_execucao,id").fetchall()]
+    _normalize_subscription_operation_asset_types(ops + scheduled)
     active_tickers = {str(item.get('ticker') or '').upper() for item in portfolio.get('itens', []) if item.get('ticker')}
     today = datetime.now(TZ).date()
     # Recebimentos realizados pertencem ao histórico do investidor, inclusive
