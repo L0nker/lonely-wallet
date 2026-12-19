@@ -26,6 +26,7 @@ def _load_helper(connection):
         'TZ': None,
         'unicodedata': unicodedata,
         '_PLUGGY_VARIABLE_ASSET_TYPES': frozenset({'acao', 'fii', 'etf', 'bdr', 'stocks', 'internacional', 'reit', 'cripto'}),
+        '_PLUGGY_MANUAL_MATCH_CONFLICT': 'manual_reconciliation_conflict',
     }
     exec(compile(ast.Module(body=[node], type_ignores=[]), '<pluggy-variable-reconcile>', 'exec'), namespace)
     return namespace[node.name]
@@ -79,6 +80,28 @@ class TestVariableManualPluggyReconciliationTests:
         assert details['origem'] == 'Pluggy'
         assert details['pluggy_transaction_id'] == 'pluggy-equal'
         assert details['confirmacao_lancamento_manual'] is True
+
+    def test_manual_row_is_not_replaced_when_same_day_quantity_matches_but_value_is_materially_different(self):
+        manual_id = self.add_manual(8, price=10.00)
+        matched = self.reconcile_one('pluggy-value-conflict', 8, price=13.39, costs=0.0)
+        assert matched == 'manual_reconciliation_conflict'
+        rows = self.con.execute('SELECT * FROM operacoes ORDER BY id').fetchall()
+        assert len(rows) == 1
+        assert rows[0]['id'] == manual_id
+        assert rows[0]['quantidade'] == 8
+        assert rows[0]['preco'] == 10.00
+        assert json.loads(rows[0]['detalhes'] or '{}').get('origem') != 'Pluggy'
+
+    def test_manual_row_with_matching_quantity_and_value_within_one_percent_or_one_real_is_replaced(self):
+        manual_id = self.add_manual(8, price=13.37)
+        matched = self.reconcile_one('pluggy-rounding-match', 8, price=13.39, costs=0.0)
+        assert matched == manual_id
+        rows = self.con.execute('SELECT * FROM operacoes ORDER BY id').fetchall()
+        assert len(rows) == 1
+        assert rows[0]['preco'] == 13.39
+        details = json.loads(rows[0]['detalhes'])
+        assert details['origem'] == 'Pluggy'
+        assert details['pluggy_transaction_id'] == 'pluggy-rounding-match'
 
     def test_pluggy_greater_quantity_imports_only_missing_units(self):
         manual_id = self.add_manual(30, price=3.38, costs=0.30)
@@ -168,3 +191,12 @@ def test_pluggy_variable_manual_reconciliation_is_called_only_after_real_buy_or_
     assert "status='executada'" in helper
     assert "details.get('pluggy_transaction_id')" in helper
     assert "details['origem']" not in helper
+    assert "manual_gross_for_check" in helper
+    assert "pluggy_gross_for_check" in helper
+    assert "value_tolerance = max(" in helper
+    assert "return _PLUGGY_MANUAL_MATCH_CONFLICT" in helper
+    assert "manual_match_conflict = manual_match_id == _PLUGGY_MANUAL_MATCH_CONFLICT" in importer
+    assert "if manual_match_conflict:" in importer
+    assert "movement['_manual_reconciliation_conflict']" in importer
+    pending = SOURCE[SOURCE.index('def _pluggy_launch_page_data('):SOURCE.index("@app.route('/api/pluggy/state'", SOURCE.index('def _pluggy_launch_page_data('))]
+    assert "raw_movement.get('_manual_reconciliation_conflict')" in pending
