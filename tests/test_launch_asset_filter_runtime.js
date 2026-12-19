@@ -75,9 +75,9 @@ context.setOperationGroupAssetFilter(input);
 assert.equal(filters.acao, 'bbse3', 'handler must store the entered ticker for its class');
 assert.equal(pages.acao, 1, 'typing resets only that class pagination');
 assert.equal(rendered, 1, 'typing rerenders the filtered results');
-assert.deepEqual(filteredActions.map(row => row.ticker), ['BBSE3'],
+assert.deepEqual(Array.from(filteredActions, row => row.ticker), ['BBSE3'],
   'Ações must show only the matching ticker');
-assert.deepEqual(filteredFiis.map(row => row.ticker), ['MXRF11', 'BTLG11'],
+assert.deepEqual(Array.from(filteredFiis, row => row.ticker), ['MXRF11', 'BTLG11'],
   'filtering Ações must leave FIIs untouched');
 assert.equal(replacementInput.focused, true, 'rerender must return focus to the input');
 assert.deepEqual(replacementInput.selection, [5, 5], 'rerender must preserve cursor position');
@@ -86,7 +86,7 @@ replacementInput.value = 'bb';
 replacementInput.selectionStart = 2;
 replacementInput.selectionEnd = 2;
 context.setOperationGroupAssetFilter(replacementInput);
-assert.deepEqual(filteredActions.map(row => row.ticker), ['BBSE3', 'BBAS3'],
+assert.deepEqual(Array.from(filteredActions, row => row.ticker), ['BBSE3', 'BBAS3'],
   'partial text must match tickers within the selected class');
 
 console.log('Per-class launch filter runtime checks passed.');
