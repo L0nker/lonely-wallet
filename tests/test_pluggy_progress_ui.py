@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 MAIN=(ROOT/"app"/"main.py").read_text(encoding="utf-8")
 HTML=(ROOT/"app"/"templates"/"index.html").read_text(encoding="utf-8")
+README=(ROOT/"README.md").read_text(encoding="utf-8")
 
 
 def test_hourly_scheduler_sync_updates_per_item_progress():
@@ -44,5 +45,27 @@ def test_open_pluggy_manager_refreshes_progress_and_close_stops_polling():
     assert "stopPluggyStatePolling()" in HTML[close_start:close_end]
 
 
-def test_connection_progress_bar_uses_full_available_card_width():
-    assert ".pluggy-item-progress{width:100%;max-width:none;" in HTML
+def test_connection_progress_bar_uses_full_card_width_with_symmetric_margins():
+    start = HTML.index("return '<div class=\\"pluggy-item-row pluggy-connection-card\\"")
+    end = HTML.index("';", start)
+    markup = HTML[start:end]
+    assert "pluggy-item-main" in markup
+    assert "pluggy-item-actions" in markup
+    assert markup.index("pluggy-item-actions") < markup.index("'+progressMarkup")
+    assert "</div>'+progressMarkup+'</div>" in markup
+    assert ".pluggy-item-row.pluggy-connection-card{display:block;width:100%;box-sizing:border-box;}" in HTML
+    assert ".pluggy-item-progress{display:block;width:100%;max-width:none;" in HTML
+    assert ".pluggy-item-row.pluggy-connection-card .pluggy-item-main{display:flex;" in HTML
+
+
+def test_global_sync_and_account_notices_are_removed_from_settings():
+    for message in (
+        "As conexões Pluggy são verificadas automaticamente a cada 1 hora",
+        "Atualização automática em segundo plano: das 10h às 18h",
+        "Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN",
+    ):
+        assert message not in HTML
+    assert "a cada 1 hora" in README
+    assert "A sessão expira após 30 minutos sem atividade." in README
+    assert "A reinicialização do processo invalida sessões anteriores." in README
+    assert "Ativos cadastrados manualmente e lançamentos digitados manualmente não são apagados por essa ação" in README

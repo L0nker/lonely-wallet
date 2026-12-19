@@ -609,6 +609,10 @@ O Lonely Wallet executa a verificação da Pluggy dentro do próprio container D
 
 A cada verificação, o servidor consulta os investimentos e as movimentações de investimento disponibilizados pela Pluggy. Compras, vendas e proventos elegíveis passam pelo importador já existente. O identificador externo da transação é a chave de deduplicação; movimentações já importadas ou conciliadas não geram um segundo lançamento. Atualizações de movimentações existentes continuam sendo reconciliadas pelo mesmo fluxo.
 
+### Limpar dados importados sem apagar dados manuais
+
+O botão **Limpar dados importados** remove somente os dados efetivamente criados/importados pela conexão Pluggy selecionada. **Ativos cadastrados manualmente e lançamentos digitados manualmente não são apagados por essa ação**, inclusive quando um lançamento manual foi conciliado com a Pluggy. A limpeza preserva os registros manuais e desfaz apenas os vínculos da integração. Para excluir um lançamento manual, use exclusivamente o botão **Excluir** na página **Lançamentos**.
+
 **Limite de disponibilidade:** a consulta local não força o banco a enviar dados novos à Pluggy. O Lonely Wallet importa uma movimentação depois que a instituição financeira e a Pluggy a disponibilizam. O tempo de atualização depende da instituição, do conector e do produto Open Finance. Consulte o status e a última atualização do Item no MeuPluggy/Dashboard da Pluggy.
 
 ### 7. Proventos não aparecem ou não são marcados como recebidos

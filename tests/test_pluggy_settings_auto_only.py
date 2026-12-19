@@ -25,8 +25,9 @@ def test_automatic_local_pluggy_polling_remains_enabled():
     assert "def _pluggy_local_poll_cycle(" in MAIN
     assert "_pluggy_sync_impl()" in MAIN
     assert "_start_pluggy_local_scheduler()" in MAIN
-    assert "a cada 1 hora" in HTML
-    assert "automaticamente" in HTML
+    assert "a cada 1 hora" not in HTML
+    assert "a cada 1 hora" in README
+    assert "automaticamente" in README
 
 
 def test_readme_explains_automatic_sync_without_manual_buttons():
@@ -43,10 +44,15 @@ def test_existing_pluggy_connections_are_displayed_inside_manage_api():
     assert 'id="pluggyState"' not in HTML[HTML.index('</div>\n  </div>\n', HTML.index('<div id="pluggyManageModal"')):]
 
 
-def test_pluggy_manager_uses_short_automatic_sync_message():
-    assert "As conexões Pluggy são verificadas automaticamente a cada 1 hora, mesmo com o navegador fechado." in HTML
-    assert "Não é necessário configurar domínio, webhook, Cloudflare Tunnel ou acesso público." not in HTML
-    assert "A importação usa os IDs externos das movimentações" not in HTML
+def test_automatic_schedule_and_security_details_are_not_shown_as_large_settings_notices():
+    assert "As conexões Pluggy são verificadas automaticamente a cada 1 hora" not in HTML
+    assert "Atualização automática em segundo plano: das 10h às 18h" not in HTML
+    assert "apiQuoteRotationSummary" not in HTML
+    assert "apiQuoteSourceStatus" not in HTML
+    assert "Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN" not in HTML
+    assert "a cada 1 hora" in README
+    assert "A sessão expira após 30 minutos sem atividade." in README
+    assert "A reinicialização do processo invalida sessões anteriores." in README
 
 
 
@@ -165,3 +171,8 @@ def test_fixed_income_transactions_are_ignored_and_old_imports_are_cleaned():
     sync=MAIN[MAIN.index("def _pluggy_sync_impl():"):MAIN.index("# Local-only polling:")]
     assert "_pluggy_clear_fixed_income_imports(item_id,investments,now_text)" in sync
     assert "if asset_type == 'renda_fixa':" in sync
+
+
+def test_readme_explains_that_clear_imported_data_preserves_manual_assets_and_operations():
+    assert "Ativos cadastrados manualmente e lançamentos digitados manualmente não são apagados por essa ação" in README
+    assert "exclusivamente o botão **Excluir** na página **Lançamentos**" in README
