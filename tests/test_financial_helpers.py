@@ -20,6 +20,7 @@ WANTED = {
     '_fixed_income_tax_amounts_for_gain',
     '_fixed_income_net_balance_estimate',
     '_fixed_income_position_value',
+    '_fixed_income_enrich_contract_details',
     '_fixed_income_currency_number',
 }
 NAMESPACE = {
@@ -215,6 +216,61 @@ class FinancialHelperTests(unittest.TestCase):
         self.assertLess(html.index("['valor_atual','Saldo'"), html.index("['saldo_liquido_estimado','Saldo com descontos'"))
         self.assertIn("'saldo_liquido_estimado'", html[html.index('const fixedIncomeSummaryColumns'):html.index('const shown=')])
         self.assertIn("saldo_liquido_estimado:'saldo_com_descontos'", html.replace(' ', ''))
+
+    def test_manual_fixed_income_contract_details_are_completed_from_asset_label(self):
+        enrich = NAMESPACE['_fixed_income_enrich_contract_details']
+        cdb = enrich({}, 'CDB - NUBANK - 120% CDI')
+        self.assertEqual(cdb['titulo'], 'CDB')
+        self.assertEqual(cdb['emissor'], 'NUBANK')
+        self.assertEqual(cdb['indexador'], 'CDI')
+        self.assertEqual(cdb['taxa'], '120% CDI')
+
+        lca = enrich({}, 'LCA - BANCO ORIGINAL - 93% CDI')
+        self.assertEqual(lca['titulo'], 'LCA')
+        self.assertEqual(lca['emissor'], 'BANCO ORIGINAL')
+        self.assertEqual(lca['indexador'], 'CDI')
+        self.assertEqual(lca['taxa'], '93% CDI')
+
+        explicit = enrich(
+            {'titulo': 'CDB', 'emissor': 'Banco cadastrado',
+             'indexador': 'Selic', 'taxa': '14% a.a.'},
+            'CDB - NUBANK - 120% CDI'
+        )
+        self.assertEqual(explicit['emissor'], 'Banco cadastrado')
+        self.assertEqual(explicit['indexador'], 'Selic')
+        self.assertEqual(explicit['taxa'], '14% a.a.')
+
+    def test_manual_fixed_income_position_uses_rate_from_explicit_asset_label(self):
+        ticker = 'CDB - NUBANK - 120% CDI'
+        NAMESPACE['db'] = lambda: FakeDB([{
+            'ticker': ticker, 'tipo': 'renda_fixa', 'status': 'executada', 'lado': 'compra',
+            'quantidade': 1, 'preco': 1000, 'custos': 0, 'data': '2026-11-21',
+            'detalhes': '{}'
+        }])
+        NAMESPACE['_fixed_income_factor'] = lambda details, start, end: (
+            (1.12, None) if details.get('indexador') == 'CDI' and '120%' in details.get('taxa', '')
+            else (None, 'Indexador ou taxa não informado')
+        )
+        cost, value, ok, warning = NAMESPACE['_fixed_income_position_value'](
+            ticker, 1000, 1000, '2026-11-22'
+        )
+        self.assertTrue(ok)
+        self.assertEqual(cost, 1000.0)
+        self.assertEqual(value, 1120.0)
+
+    def test_manual_lca_label_keeps_its_tax_exemption_when_details_are_blank(self):
+        ticker = 'LCA - BANCO ORIGINAL - 93% CDI'
+        NAMESPACE['db'] = lambda: FakeDB([{
+            'ticker': ticker, 'tipo': 'renda_fixa', 'status': 'executada', 'lado': 'compra',
+            'quantidade': 1, 'preco': 1000, 'custos': 0, 'data': '2026-11-21',
+            'detalhes': '{}'
+        }])
+        result = NAMESPACE['_fixed_income_net_balance_estimate'](
+            ticker, 1030, '2026-11-22'
+        )
+        self.assertEqual(result['saldo'], 1030.0)
+        self.assertEqual(result['ir'], 0.0)
+        self.assertEqual(result['iof'], 0.0)
 
     def test_unknown_title_returns_unavailable_instead_of_guessing(self):
         NAMESPACE['db'] = lambda: FakeDB([{
