@@ -120,19 +120,45 @@ def test_existing_launch_rows_are_reclassified_by_underlying_asset():
     ).fetchone()[0] == "fii"
 
 
-def test_launch_page_has_a_ticker_filter_and_filters_rows_before_grouping():
-    assert 'id="operationAssetFilter"' in HTML
-    assert "function setOperationAssetFilter(ticker)" in HTML
+def test_each_asset_class_has_its_own_ticker_search_field():
+    assert 'id="operationAssetFilter"' not in HTML
+    assert 'Todos os ativos</option>' not in HTML
+    assert "let operationGroupAssetFilters={};" in HTML
     renderer_start = HTML.index("function renderOperationsByType(allOps){")
     renderer_end = HTML.index("function renderImportedBalances(", renderer_start)
     renderer = HTML[renderer_start:renderer_end]
-    assert "syncOperationAssetFilter();" in renderer
-    assert "operationGroupsData.filter(op=>String(op.ticker||'').toUpperCase()===operationAssetFilter)" in renderer
-    assert "visibleOperations.forEach(op=>" in renderer
+    assert "operationGroupsData.forEach(op=>" in renderer
+    assert "operationsForGroup(key)" in renderer
+    assert 'class="operation-group-filter-input" type="search"' in renderer
+    assert 'oninput="setOperationGroupAssetFilter(' in renderer
+    assert "placeholder=" in renderer
+    assert "Buscar ticker em " in renderer
+    assert "operationAssetFilter" not in renderer
 
 
-def test_operation_group_pagination_respects_the_selected_ticker():
+def test_ticker_search_is_isolated_to_its_own_asset_class():
+    filter_helpers_start = HTML.index("function operationsForGroup(key){")
+    filter_helpers_end = HTML.index("function operationGroupPagination(", filter_helpers_start)
+    helpers = HTML[filter_helpers_start:filter_helpers_end]
+    assert "operationGroupAssetFilters[key]" in helpers
+    assert "String(op.tipo||'outros').toLowerCase()===key" in helpers
+    assert "String(op.ticker||'').toLocaleUpperCase('pt-BR').includes(filter)" in helpers
+    assert "operationGroupAssetFilters[key]=String(value||'').trim()" in helpers
+
+
+def test_operation_group_pagination_respects_its_own_ticker_filter():
     handler_start = HTML.index("function setOperationGroupPage(")
     handler_end = HTML.index("function operationGroupPagination(", handler_start)
     handler = HTML[handler_start:handler_end]
-    assert "(!operationAssetFilter||String(op.ticker||'').toUpperCase()===operationAssetFilter)" in handler
+    assert "const rows=operationsForGroup(key);" in handler
+    assert "operationAssetFilter" not in handler
+
+
+def test_each_asset_filter_keeps_input_focus_while_typing():
+    handler_start = HTML.index("function setOperationGroupAssetFilter(")
+    handler_end = HTML.index("function setOperationGroupPage(", handler_start)
+    handler = HTML[handler_start:handler_end]
+    assert "renderOperationsByType(operationGroupsData)" in handler
+    assert "node.dataset.operationGroupKey===key" in handler
+    assert "input.focus()" in handler
+    assert "input.setSelectionRange(cursor,cursor)" in handler
