@@ -5541,21 +5541,34 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             continue
         asset_type = _refine_pluggy_asset_type(investment)
         symbol = _pluggy_ticker(investment)
-        if not symbol or asset_type not in supported_types:
+        raw_investment_type = str(investment.get('type') or '').strip().upper()
+        is_unclassified_exchange_asset = (
+            asset_type == 'outros' and raw_investment_type in ('EQUITY', 'ETF')
+        )
+        previous = previous_by_investment.get(investment_id) or {}
+        status = str(investment.get('status') or '').strip().upper()
+        if not symbol or (asset_type not in supported_types and not is_unclassified_exchange_asset):
             continue
 
-        balance = max(0.0, float(
-            investment.get('balance') or investment.get('amount') or investment.get('value') or 0
-        ))
-        principal = max(0.0, float(
-            investment.get('amountOriginal') or investment.get('amountInvested') or balance
-        ))
-        quantity = max(0.0, float(investment.get('quantity') or 0))
-        status = str(investment.get('status') or '').strip().upper()
-        if status in ('RETIRADA_TOTAL', 'TOTAL_WITHDRAWAL', 'CLOSED', 'INACTIVE'):
-            quantity = 0.0
+        if status in ('PENDING', 'PENDENTE'):
+            # A Pluggy investment awaiting validation is not an owned position yet.
+            # Keep any existing baseline unchanged, but do not create a new one.
+            if not previous:
+                continue
+            balance = max(0.0, float(previous.get('balance') or 0))
+            principal = max(0.0, float(previous.get('amount_original') or 0))
+            quantity = max(0.0, float(previous.get('quantity') or 0))
+        else:
+            balance = max(0.0, float(
+                investment.get('balance') or investment.get('amount') or investment.get('value') or 0
+            ))
+            principal = max(0.0, float(
+                investment.get('amountOriginal') or investment.get('amountInvested') or balance
+            ))
+            quantity = max(0.0, float(investment.get('quantity') or 0))
+            if status in ('RETIRADA_TOTAL', 'TOTAL_WITHDRAWAL', 'CLOSED', 'INACTIVE'):
+                quantity = 0.0
 
-        previous = previous_by_investment.get(investment_id) or {}
         baseline_at = str(previous.get('baseline_at') or previous.get('snapshot_at') or now_text)
         baseline_quantity = max(0.0, float(
             previous.get('baseline_quantity')
@@ -5871,11 +5884,13 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     amount = abs(float(movement.get('amount') or movement.get('netAmount') or (qty * unit_value)))
     description = str(movement.get('description') or movement_type)
     raw_trade_timestamp = str(movement.get('tradeDate') or movement.get('date') or '').strip()
+    investment_status = str(investment.get('status') or '').strip().upper()
+    investment_pending = investment_status in ('PENDING', 'PENDENTE')
     state = 'imported_only'
     imported_operation_id = None
 
     operation_side = _pluggy_operation_side(movement)
-    if operation_side and ticker and trade_date and qty > 0:
+    if not investment_pending and operation_side and ticker and trade_date and qty > 0:
         side = operation_side
         price = unit_value if unit_value > 0 else (amount / qty if qty else 0)
         asset_type = _refine_pluggy_asset_type(investment)
@@ -5937,8 +5952,9 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
             )
             state = 'matched_existing'
         else:
-            # Importa o histórico completo, inclusive anterior ao saldo-base.
-            # A posição atual permanece autoritativa no snapshot da Pluggy.
+            # Registra o movimento no mesmo ledger da aba Lançamentos.
+            # O snapshot imutável representa somente o saldo inicial; sincronizações
+            # posteriores não substituem a quantidade reconstruída pelo histórico.
             cursor = db().execute(
                 """INSERT INTO operacoes
                    (ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes)
@@ -5974,7 +5990,8 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     income_amount_candidates = _pluggy_amount_candidates(movement, fallback=amount)
     income_receipt_amount = _pluggy_income_receipt_amount(movement, fallback=amount)
     income_gross_amount = income_amount_candidates[0] if income_amount_candidates else amount
-    if (is_income_movement or is_income_description) and ticker and trade_date and income_receipt_amount > 0:
+    if (not investment_pending and (is_income_movement or is_income_description)
+            and ticker and trade_date and income_receipt_amount > 0):
         already_imported = db().execute(
             'SELECT external_id,target_id,import_state FROM pluggy_imported_events WHERE external_id=?',
             (external_id,)
@@ -6053,7 +6070,8 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
          json.dumps(movement, ensure_ascii=False), now_text)
     )
     # Only mark a forecast after the transaction row has actually been upserted.
-    if (is_income_movement or is_income_description) and ticker and trade_date and income_receipt_amount > 0:
+    if (not investment_pending and (is_income_movement or is_income_description)
+            and ticker and trade_date and income_receipt_amount > 0):
         _mark_matching_api_forecast_paid(
             external_id, ticker, trade_date, income_gross_amount, movement_type=movement_type,
             description=description, raw_movement=movement,
@@ -6156,19 +6174,25 @@ def _pluggy_launch_page_data(connection=None):
             missing.append('preço/valor ausente')
         if str(row['movement_type'] or '').strip().upper() == 'TRANSFER' and not side:
             missing.append('direção da conversão não identificada')
-        if missing:
+        if investment_status in ('PENDING', 'PENDENTE'):
+            reason = 'Investimento ainda aguardando validação da instituição; a movimentação não altera a quantidade.'
+        elif missing:
             reason = 'Dados incompletos: ' + ', '.join(missing) + '.'
         else:
             reason = 'Movimentação recebida, mas ainda sem vínculo com um lançamento do histórico.'
         if isinstance(raw_movement, dict) and raw_movement.get('_manual_reconciliation_conflict'):
             reason = str(raw_movement['_manual_reconciliation_conflict'])
         asset_type = str(row['snapshot_asset_type'] or '').strip().lower()
-        if not asset_type and row['investment_json']:
+        investment_status = ''
+        if row['investment_json']:
             try:
                 investment_data = json.loads(row['investment_json'] or '{}')
-                asset_type = _pluggy_asset_type(investment_data) if isinstance(investment_data, dict) else ''
+                if isinstance(investment_data, dict):
+                    investment_status = str(investment_data.get('status') or '').strip().upper()
+                    if not asset_type:
+                        asset_type = _pluggy_asset_type(investment_data)
             except (TypeError, ValueError):
-                asset_type = ''
+                pass
         movement_type = str(row['movement_type'] or '').strip().upper()
         pending_movements.append({
             'transaction_id': str(row['transaction_id'] or ''),
@@ -6946,6 +6970,7 @@ def _pluggy_sync_impl():
                 _pluggy_set_connection_progress(item_id,20,'Consultando a instituição')
             item = _pluggy_request('GET', '/items/' + item_id)
             investments = _pluggy_results('/investments', {'itemId':item_id})
+            investments_snapshot_at = datetime.now(TZ).isoformat(timespec='seconds')
             total_investments = len(investments) if isinstance(investments,list) else 0
             if connection_progress_item_id:
                 _pluggy_set_connection_progress(item_id,25,f'Investimentos encontrados: {total_investments}')
@@ -7089,9 +7114,8 @@ def _pluggy_sync_impl():
             if connection_progress_item_id:
                 _pluggy_set_connection_progress(item_id,86,'Consolidando posições de renda variável')
             pluggy_snapshot_date = snapshot_date_for() or datetime.now(TZ).date().isoformat()
-            pluggy_snapshot_at = datetime.now(TZ).isoformat(timespec='seconds')
             snapshot_fixed, snapshot_market, skipped_fixed = _pluggy_fixed_income_snapshot_rows(
-                item_id, investments, pluggy_snapshot_date, pluggy_snapshot_at
+                item_id, investments, pluggy_snapshot_date, investments_snapshot_at
             )
             summary['fixed_income_positions'] = summary.get('fixed_income_positions', 0) + snapshot_fixed
             summary['market_positions'] = summary.get('market_positions', 0) + snapshot_market

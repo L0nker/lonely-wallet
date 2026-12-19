@@ -113,6 +113,20 @@ class PluggyInvestmentMappingTests(unittest.TestCase):
         self.assertEqual(row["asset_type"], "renda_fixa")
         self.assertEqual(row["quantity"], 1)
 
+    def test_pending_fixed_income_investment_does_not_create_a_quantity_baseline(self):
+        con = _connection()
+        helpers = _load_pluggy_helpers(con)
+        investment = {
+            "id": "cdb-pending", "type": "FIXED_INCOME", "subtype": "CDB",
+            "name": "CDB em validação", "quantity": 1, "amountOriginal": 1000,
+            "balance": 1000, "status": "PENDING",
+        }
+        counts = helpers["_pluggy_fixed_income_snapshot_rows"](
+            "item-pending", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
+        )
+        assert counts == (0, 0, 0)
+        assert con.execute("SELECT COUNT(*) FROM pluggy_position_snapshots").fetchone()[0] == 0
+
     def test_cnpj_mutual_fund_creates_a_position_snapshot(self):
         con = _connection()
         helpers = _load_pluggy_helpers(con)
