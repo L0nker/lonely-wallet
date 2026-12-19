@@ -183,6 +183,8 @@ def test_pluggy_transfer_direction_maps_credit_to_acquisition_and_debit_to_dispo
     assert side({"type": "TRANSFER", "movementType": "CREDIT"}) == "compra"
     assert side({"type": "TRANSFER", "movementType": "DEBIT"}) == "venda"
     assert side({"type": "TRANSFER"}) == "venda"  # Pluggy default for non-BUY movements.
+    assert side({"type": "AMORTIZATION"}) == "venda"
+    assert side({"type": "REDEMPTION"}) == "venda"
     assert side({"type": "TAX", "movementType": "DEBIT"}) == ""
 
 
@@ -211,7 +213,7 @@ def test_launches_page_renders_pluggy_supplement_separately_from_real_operations
     assert "Conversão recebida" in renderer
     assert "Conversão enviada" in renderer
     assert "const operationLabel=metadata.conversao" in HTML
-    assert "movement_type,'')) IN ('BUY','SELL','TRANSFER')" in MAIN
+    assert "movement_type,'')) IN ('BUY','SELL','TRANSFER','AMORTIZATION','REDEMPTION','REDEEM')" in MAIN
     assert "Somente leitura" in renderer
     assert "Capital original informado" in renderer
     assert "renderPluggyLaunchSupplement();" in HTML

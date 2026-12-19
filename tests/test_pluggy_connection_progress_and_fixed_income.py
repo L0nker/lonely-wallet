@@ -26,13 +26,15 @@ def test_progress_endpoint_exposes_the_background_sync_state():
     assert "PLUGGY_CONNECTION_PROGRESS_LOCK" in helper
 
 
-def test_fixed_income_is_not_imported_and_old_imports_are_cleaned():
+def test_fixed_income_movements_are_imported_into_the_operations_ledger():
     importer=MAIN[MAIN.index("def _pluggy_import_investment_transaction("):MAIN.index("\n\n@app.route('/api/pluggy/state'",MAIN.index("def _pluggy_import_investment_transaction("))]
-    assert "if asset_type == 'renda_fixa':" in importer
-    assert "return 'fixed_income_ignored'" in importer
+    assert "if asset_type == 'renda_fixa':" not in importer
+    assert "if operation_side and ticker and trade_date and qty > 0:" in importer
     sync=MAIN[MAIN.index("def _pluggy_sync_impl():"):MAIN.index("# Local-only polling:")]
     assert "_pluggy_clear_fixed_income_imports(item_id,investments,now_text)" in sync
-    assert "fixed_income_transactions_ignored" in sync
+    cleanup=MAIN[MAIN.index("def _pluggy_clear_fixed_income_imports("):MAIN.index("def _pluggy_launch_page_data(")]
+    assert "return {'operations': 0, 'dividends': 0, 'transactions': 0}" in cleanup
+    assert "DELETE FROM operacoes" not in cleanup
 
 
 
@@ -43,4 +45,5 @@ def test_investment_transaction_importer_keeps_the_external_id_guard_for_all_ass
     assert "external_id = str(movement.get('id') or '').strip()" in importer
     assert "if not external_id:" in importer
     assert "return 'sem_id'" in importer
-    assert "if asset_type == 'renda_fixa':" in importer
+    assert "if operation_side and ticker and trade_date and qty > 0:" in importer
+    assert "'fixed_income_ignored'" not in importer
