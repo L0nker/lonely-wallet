@@ -13,17 +13,18 @@ HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
 
 def _load_helper(connection):
     tree = ast.parse(MAIN)
-    node = next(
+    nodes = [
         item for item in tree.body
-        if isinstance(item, ast.FunctionDef) and item.name == "_pluggy_launch_page_data"
-    )
+        if isinstance(item, ast.FunctionDef)
+        and item.name in {"_pluggy_launch_page_data", "_pluggy_operation_side"}
+    ]
     namespace = {
         "db": lambda: connection,
         "json": json,
         "_pluggy_asset_type": lambda investment: str(investment.get("type") or "outros").lower(),
     }
     exec(
-        compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"),
+        compile(ast.Module(body=nodes, type_ignores=[]), "app/main.py", "exec"),
         namespace,
     )
     return namespace["_pluggy_launch_page_data"]
@@ -102,7 +103,7 @@ def test_snapshot_only_positions_are_exposed_but_real_ledger_positions_are_not_d
     assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 1
 
 
-def test_only_unconverted_buy_sell_movements_are_exposed_as_pending_read_only_rows():
+def test_only_unconverted_buy_sell_and_transfer_movements_are_exposed_as_pending_read_only_rows():
     con = _connection()
     con.executemany(
         """INSERT INTO pluggy_investments(item_id,investment_id,name,code,raw_json)
@@ -128,6 +129,10 @@ def test_only_unconverted_buy_sell_movements_are_exposed_as_pending_read_only_ro
              1, 40, 40, "imported_only", 99, '{"type":"BUY"}', "2026-12-19"),
             ("inactive", "inactive-item", "inv-3", "KNCR11", "2026-12-10", "Compra", "BUY",
              1, 100, 100, "imported_only", None, '{"type":"BUY"}', "2026-12-19"),
+            ("transfer-in", "active-item", "inv-1", "PCIP11", "2026-12-04", "Conversão recebida", "TRANSFER",
+             12, 71.62, 859.44, "imported_only", None, '{"type":"TRANSFER","movementType":"CREDIT"}', "2026-12-19"),
+            ("transfer-out", "active-item", "inv-2", "RBRR11", "2026-12-04", "Conversão enviada", "TRANSFER",
+             13, 69.81, 907.53, "imported_only", None, '{"type":"TRANSFER","movementType":"DEBIT"}', "2026-12-19"),
         ],
     )
     con.commit()
@@ -135,7 +140,9 @@ def test_only_unconverted_buy_sell_movements_are_exposed_as_pending_read_only_ro
     payload = _load_helper(con)()
     rows = payload["pluggy_movimentacoes_pendentes"]
 
-    assert [row["transaction_id"] for row in rows] == ["pending-buy", "pending-sell"]
+    assert {row["transaction_id"] for row in rows} == {
+        "pending-buy", "pending-sell", "transfer-in", "transfer-out"
+    }
     buy = next(row for row in rows if row["transaction_id"] == "pending-buy")
     assert buy["lado"] == "compra"
     assert buy["tipo"] == "fii"
@@ -146,8 +153,49 @@ def test_only_unconverted_buy_sell_movements_are_exposed_as_pending_read_only_ro
     assert sell["lado"] == "venda"
     assert "data ausente" in sell["pendencia"]
     assert "quantidade ausente" in sell["pendencia"]
+    transfer_in = next(row for row in rows if row["transaction_id"] == "transfer-in")
+    assert transfer_in["lado"] == "compra"
+    assert transfer_in["movimento"] == "TRANSFER"
+    assert transfer_in["ticker"] == "PCIP11"
+    assert transfer_in["quantidade"] == 12
+    assert transfer_in["preco"] == 71.62
+    transfer_out = next(row for row in rows if row["transaction_id"] == "transfer-out")
+    assert transfer_out["lado"] == "venda"
+    assert transfer_out["movimento"] == "TRANSFER"
+    assert transfer_out["ticker"] == "RBRR11"
+    assert transfer_out["quantidade"] == 13
+    assert transfer_out["preco"] == 69.81
     assert all(row["somente_leitura"] is True for row in rows)
     assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
+
+
+def test_pluggy_transfer_direction_maps_credit_to_acquisition_and_debit_to_disposal():
+    tree = ast.parse(MAIN)
+    node = next(
+        item for item in tree.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_pluggy_operation_side"
+    )
+    namespace = {}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    side = namespace["_pluggy_operation_side"]
+    assert side({"type": "BUY"}) == "compra"
+    assert side({"type": "SELL"}) == "venda"
+    assert side({"type": "TRANSFER", "movementType": "CREDIT"}) == "compra"
+    assert side({"type": "TRANSFER", "movementType": "DEBIT"}) == "venda"
+    assert side({"type": "TRANSFER"}) == "venda"  # Pluggy default for non-BUY movements.
+    assert side({"type": "TAX", "movementType": "DEBIT"}) == ""
+
+
+def test_transfers_are_imported_as_operations_and_not_as_income():
+    importer_start = MAIN.index("def _pluggy_import_investment_transaction(")
+    importer_end = MAIN.index("\n\ndef ", importer_start + 1)
+    importer = MAIN[importer_start:importer_end]
+    assert "operation_side = _pluggy_operation_side(movement)" in importer
+    assert "if operation_side and ticker and trade_date and qty > 0:" in importer
+    assert "'pluggy_movement_type':movement_type" in importer
+    assert "'pluggy_movement_direction':str(movement.get('movementType') or '').upper()" in importer
+    assert "'conversao':movement_type == 'TRANSFER'" in importer
+    assert "movement_type not in ('BUY', 'SELL', 'TAX', 'TRANSFER', 'AMORTIZATION')" in importer
 
 
 def test_launches_page_renders_pluggy_supplement_separately_from_real_operations():
@@ -160,6 +208,8 @@ def test_launches_page_renders_pluggy_supplement_separately_from_real_operations
     assert "state.pluggy_posicoes_sem_historico" in renderer
     assert "state.pluggy_movimentacoes_pendentes" in renderer
     assert "Pluggy · posição atual" in renderer
+    assert "Conversão recebida" in renderer
+    assert "Conversão enviada" in renderer
     assert "Somente leitura" in renderer
     assert "Capital original informado" in renderer
     assert "renderPluggyLaunchSupplement();" in HTML
