@@ -66,6 +66,6 @@ def test_global_sync_and_account_notices_are_removed_from_settings():
     ):
         assert message not in HTML
     assert "a cada 1 hora" in README
-    assert "A sessão expira após 30 minutos sem atividade." in README
-    assert "A reinicialização do processo invalida sessões anteriores." in README
+    assert "30 minutos sem atividade" in README
+    assert "Ao reiniciar o Docker/processo da aplicação, as sessões anteriores são invalidadas e será necessário entrar novamente." in README
     assert "Ativos cadastrados manualmente e lançamentos digitados manualmente não são apagados por essa ação" in README

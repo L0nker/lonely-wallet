@@ -51,8 +51,8 @@ def test_automatic_schedule_and_security_details_are_not_shown_as_large_settings
     assert "apiQuoteSourceStatus" not in HTML
     assert "Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN" not in HTML
     assert "a cada 1 hora" in README
-    assert "A sessão expira após 30 minutos sem atividade." in README
-    assert "A reinicialização do processo invalida sessões anteriores." in README
+    assert "30 minutos sem atividade" in README
+    assert "Ao reiniciar o Docker/processo da aplicação, as sessões anteriores são invalidadas e será necessário entrar novamente." in README
 
 
 
