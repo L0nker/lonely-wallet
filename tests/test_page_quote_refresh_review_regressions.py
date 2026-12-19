@@ -17,7 +17,8 @@ def test_dashboard_uses_only_cached_quotes_and_never_selects_a_page_provider():
     assert "_quote_page_refresh_due" not in source
     assert "_quote_source_for_page_reload" not in source
     assert "force_refresh_quotes=True" not in source
-    assert "carteira(use_cached_quotes=True)" in source
+    assert "carteira(use_cached_market_quotes=True)" in source
+    assert "carteira(use_cached_quotes=True)" not in source
 
 
 def test_dashboard_lock_is_not_based_on_quote_cache_expiration():
