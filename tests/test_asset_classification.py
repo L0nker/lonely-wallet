@@ -54,7 +54,8 @@ def _db():
 def test_brapi_metadata_distinguishes_fii_etf_stock_bdr_and_other_funds():
     classify = _function("_brapi_asset_type_from_row", {})
     assert classify({"stock": "CPTS11", "type": "fund", "subType": "fii"}) == "fii"
-    assert classify({"stock": "IVVB11", "type": "fund", "subType": "etf"}) == "etf"
+    assert classify({"stock": "IVVB11", "type": "fund", "subType": "etf"}) == "internacional"
+    assert classify({"stock": "BOVA11", "type": "fund", "subType": "etf"}) == "etf"
     assert classify({"stock": "PETR4", "type": "stock", "subType": "stock"}) == "acao"
     assert classify({"stock": "SANB11", "type": "stock", "subType": "unit"}) == "acao"
     assert classify({"stock": "BBDC34", "type": "bdr", "subType": "bdr"}) == "bdr"
@@ -69,6 +70,7 @@ def test_brapi_asset_catalog_loads_and_persists_full_market_metadata():
     rows = [
         {"stock": "CPTS11", "type": "fund", "subType": "fii"},
         {"stock": "IVVB11", "type": "fund", "subType": "etf"},
+        {"stock": "BOVA11", "type": "fund", "subType": "etf"},
         {"stock": "PETR4", "type": "stock", "subType": "stock"},
         {"stock": "BBDC34", "type": "bdr", "subType": "bdr"},
     ]
@@ -94,7 +96,8 @@ def test_brapi_asset_catalog_loads_and_persists_full_market_metadata():
 
     assert catalog == {
         "CPTS11": "fii",
-        "IVVB11": "etf",
+        "IVVB11": "internacional",
+        "BOVA11": "etf",
         "PETR4": "acao",
         "BBDC34": "bdr",
     }
@@ -150,26 +153,28 @@ def test_existing_operations_balances_snapshots_and_dividend_rows_are_reclassifi
     con.executemany(
         "INSERT INTO operacoes(id,ticker,tipo) VALUES(?,?,?)",
         [(1, "CPTS11", "acao"), (2, "CPTS11", "acao"),
-         (3, "IVVB11", "fii"), (4, "PETR4", "acao")]
+         (3, "IVVB11", "fii"), (4, "BOVA11", "fii"),
+         (5, "PETR4", "acao")]
     )
     con.executemany(
         "INSERT INTO saldos_importados(ticker,tipo) VALUES(?,?)",
-        [("CPTS11", "acao"), ("IVVB11", "fii")]
+        [("CPTS11", "acao"), ("IVVB11", "fii"), ("BOVA11", "fii")]
     )
     con.executemany(
         "INSERT INTO pluggy_position_snapshots(ticker,asset_type) VALUES(?,?)",
-        [("CPTS11", "acao"), ("IVVB11", "fii")]
+        [("CPTS11", "acao"), ("IVVB11", "fii"), ("BOVA11", "fii")]
     )
     con.executemany(
         "INSERT INTO proventos_api(ticker,tipo_ativo) VALUES(?,?)",
-        [("CPTS11", "acao"), ("IVVB11", "fii")]
+        [("CPTS11", "acao"), ("IVVB11", "fii"), ("BOVA11", "fii")]
     )
     con.commit()
 
     namespace = {
         "db": lambda: con,
         "_brapi_asset_type_catalog": lambda: {
-            "CPTS11": "fii", "IVVB11": "etf", "PETR4": "acao"
+            "CPTS11": "fii", "IVVB11": "internacional",
+            "BOVA11": "etf", "PETR4": "acao"
         },
         "_brapi_asset_type_for_ticker": lambda ticker, catalog=None: (catalog or {}).get(ticker),
         "json": json,
@@ -180,12 +185,13 @@ def test_existing_operations_balances_snapshots_and_dividend_rows_are_reclassifi
     launch_rows = [
         {"id": 1, "ticker": "CPTS11", "tipo": "acao"},
         {"id": 3, "ticker": "IVVB11", "tipo": "fii"},
+        {"id": 4, "ticker": "BOVA11", "tipo": "fii"},
     ]
 
     changed = normalize(launch_rows)
 
-    assert changed == 2
-    assert [row["tipo"] for row in launch_rows] == ["fii", "etf"]
+    assert changed == 3
+    assert [row["tipo"] for row in launch_rows] == ["fii", "internacional", "etf"]
     assert con.execute(
         "SELECT tipo FROM operacoes WHERE UPPER(ticker)='CPTS11' ORDER BY id"
     ).fetchall()[0]["tipo"] == "fii"
@@ -194,7 +200,7 @@ def test_existing_operations_balances_snapshots_and_dividend_rows_are_reclassifi
     ).fetchone()["tipo"] == "fii"
     assert con.execute(
         "SELECT DISTINCT asset_type FROM pluggy_position_snapshots WHERE UPPER(ticker)='IVVB11'"
-    ).fetchone()["asset_type"] == "etf"
+    ).fetchone()["asset_type"] == "internacional"
     assert con.execute(
         "SELECT DISTINCT tipo_ativo FROM proventos_api WHERE UPPER(ticker)='CPTS11'"
     ).fetchone()["tipo_ativo"] == "fii"
