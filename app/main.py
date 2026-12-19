@@ -9585,6 +9585,17 @@ def _position_purchase_cost(quantity, purchase_cost, operations):
     return quantity, purchase_cost
 
 
+def _position_average_purchase_price(quantity, purchase_cost, fallback_purchase_cost=0.0):
+    """Calcula o preço médio pelo ledger; usa o custo original da Pluggy só sem custo no ledger."""
+    quantity = max(0.0, float(quantity or 0))
+    if quantity <= 1e-8:
+        return 0.0
+    purchase_cost = max(0.0, float(purchase_cost or 0))
+    if purchase_cost <= 1e-8:
+        purchase_cost = max(0.0, float(fallback_purchase_cost or 0))
+    return purchase_cost / quantity
+
+
 def _position_purchase_cost_for_ticker(ticker, as_of=None):
     """Retorna quantidade e custo acumulado do ledger manual + Pluggy do ativo."""
     cutoff = as_of or datetime.now(TZ).date().isoformat()
@@ -10848,7 +10859,11 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             portfolio_cutoff = datetime.now(TZ).date().isoformat()
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
             _ledger_quantity, purchase_cost = _position_purchase_cost_for_ticker(ticker, portfolio_cutoff)
-            avg = purchase_cost / qty if qty > 1e-8 else 0.0
+            # O valor original da Pluggy é um fallback legado para posições sem
+            # compras no ledger. Havendo compras registradas, o ledger prevalece.
+            avg = _position_average_purchase_price(
+                qty, purchase_cost, pluggy_position['amount_original']
+            )
         if qty <= 1e-8: continue
         imported = imported_balance(ticker)
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
