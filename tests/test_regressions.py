@@ -1265,7 +1265,7 @@ class RegressionTests(unittest.TestCase):
             con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
             con.commit()
 
-    def test_pluggy_stale_sync_keeps_manual_sale_until_snapshot_reflects_it(self):
+    def test_pluggy_snapshot_refresh_does_not_apply_the_same_launched_sale_twice(self):
         with wallet.app.app_context(), \
              patch.object(wallet, '_refine_pluggy_asset_type', return_value='acao'), \
              patch.object(wallet, 'cotacao_cacheada', return_value={}):
