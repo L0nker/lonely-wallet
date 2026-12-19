@@ -9841,6 +9841,10 @@ def _brapi_asset_type_from_row(row):
     if subtype == 'fii':
         return 'fii'
     if subtype == 'etf':
+        ticker = str(row.get('stock') or row.get('symbol') or row.get('ticker') or '').strip().upper()
+        name = row.get('longName') or row.get('companyName') or row.get('name') or row.get('shortName') or ''
+        if _is_international_b3_etf({'ticker': ticker, 'nome': str(name)}):
+            return 'internacional'
         return 'etf'
     if subtype == 'bdr' or market_type == 'bdr':
         return 'bdr'
