@@ -5363,8 +5363,8 @@ def _pluggy_expenses_total(movement):
     return round(total, 2)
 
 
-def _pluggy_average_purchase_price(ticker, current_quantity=None):
-    """Total desembolsado nas compras dividido pela quantidade atual em carteira."""
+def _pluggy_average_purchase_price(ticker):
+    """Calcula preço médio ponderado com compras e vendas efetivamente importadas."""
     rows = db().execute(
         "SELECT movement_type,quantity,unit_value,amount,raw_json FROM pluggy_investment_transactions "
         "WHERE UPPER(ticker)=? ORDER BY transaction_date,transaction_id", (str(ticker).upper(),)
@@ -5374,17 +5374,21 @@ def _pluggy_average_purchase_price(ticker, current_quantity=None):
     for row in rows:
         movement = str(row['movement_type'] or '').upper()
         qty = abs(float(row['quantity'] or 0))
-        if qty <= 0: continue
+        if qty <= 0:
+            continue
         price = abs(float(row['unit_value'] or 0))
-        if price <= 0: price = abs(float(row['amount'] or 0)) / qty
+        if price <= 0:
+            price = abs(float(row['amount'] or 0)) / qty
         if movement == 'BUY':
             quantity += qty
             cost += qty * price
             found_buy = True
-        elif movement == 'SELL':
-            quantity = max(0.0, quantity - min(qty, quantity))
-    denominator = max(0.0, float(current_quantity)) if current_quantity is not None else quantity
-    return (cost / denominator) if found_buy and denominator > 1e-8 else None
+        elif movement == 'SELL' and quantity > 0:
+            sold = min(qty, quantity)
+            average = cost / quantity
+            quantity -= sold
+            cost = max(0.0, cost - sold * average)
+    return (cost / quantity) if found_buy and quantity > 1e-8 else None
 
 
 def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_text):
@@ -9589,22 +9593,22 @@ def asset_type_for_ticker(ticker, reference_date=None):
     return None
 
 
-def _position_purchase_cost(quantity, purchase_cost, operations):
-    """Soma o desembolso bruto das compras e mantém apenas a quantidade líquida.
-
-    Vendas reduzem a quantidade em carteira, mas não apagam valores pagos
-    anteriormente. O preço médio é o total das compras dividido pelo saldo atual.
-    """
+def _position_average_cost(quantity, cost, operations):
+    """Aplica média móvel: compras recalculam o custo e vendas baixam o custo médio."""
     quantity = max(0.0, float(quantity or 0))
-    purchase_cost = max(0.0, float(purchase_cost or 0))
+    cost = max(0.0, float(cost or 0))
     for operation in operations or ():
         qty = max(0.0, float(operation['quantidade'] or 0))
+        price = max(0.0, float(operation['preco'] or 0))
         if operation['lado'] == 'compra':
             quantity += qty
-            purchase_cost += qty * max(0.0, float(operation['preco'] or 0))
-        else:
-            quantity = max(0.0, quantity - min(quantity, qty))
-    return quantity, purchase_cost
+            cost += qty * price
+        elif quantity > 0:
+            sold = min(qty, quantity)
+            average = cost / quantity
+            quantity -= sold
+            cost = max(0.0, cost - sold * average)
+    return quantity, cost
 
 
 def posicao(ticker, as_of=None):
@@ -9625,7 +9629,7 @@ def posicao(ticker, as_of=None):
             "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data<=? ORDER BY data,id",
             (str(ticker).upper(), cutoff)
         ).fetchall()
-    qtd, custo = _position_purchase_cost(qtd, custo, ops)
+    qtd, custo = _position_average_cost(qtd, custo, ops)
     return qtd, (custo / qtd if qtd > 0 else 0)
 
 
@@ -10864,7 +10868,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             portfolio_cutoff = datetime.now(TZ).date().isoformat()
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
             original = float(pluggy_position['amount_original'] or 0)
-            history_average = _pluggy_average_purchase_price(ticker, qty)
+            history_average = _pluggy_average_purchase_price(ticker)
             avg = history_average if history_average and history_average > 0 else (original / qty if original > 0 and qty > 0 else avg)
         if qty <= 1e-8: continue
         imported = imported_balance(ticker)
