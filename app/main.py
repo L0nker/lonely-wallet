@@ -11021,15 +11021,17 @@ def _b3_asset(product):
         'cripto':'cripto','criptomoeda':'cripto','renda_fixa':'renda_fixa',
         'tesouro':'tesouro','fundo':'fundo','outros':'outros'
     }
-    if suffix in explicit_types:
-        return ticker[:80], explicit_types[suffix]
     if not ticker:
         return '', 'outros'
     if _b3_normalize(name).startswith(('lca ', 'lci ', 'cdb ', 'rdb ', 'tesouro ')) or ticker.startswith(('LCA', 'LCI', 'CDB', 'RDB')):
         return ticker[:80], 'renda_fixa'
+    # A classificação da B3 prevalece até quando a planilha traz um sufixo de
+    # classe divergente; o sufixo só é fallback para ativos fora do catálogo.
     market_type = _brapi_asset_type_for_ticker(ticker)
     if market_type:
         return ticker[:80], market_type
+    if suffix in explicit_types:
+        return ticker[:80], explicit_types[suffix]
     if re.fullmatch(r'[A-Z]{4}11', ticker):
         return ticker, 'fii' if ('fii' in _b3_normalize(name) or 'imob' in _b3_normalize(name)) else 'etf'
     if re.fullmatch(r'[A-Z]{4}(3[0-9]|[4-9][0-9])', ticker):
