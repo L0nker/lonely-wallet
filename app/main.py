@@ -10865,9 +10865,14 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
             original = float(pluggy_position['amount_original'] or 0)
             history_average = _pluggy_average_purchase_price(ticker, qty)
-            # Nunca usar amount_original como custo de aquisição: ele representa o principal/saldo informado
-            # pela instituição, não a soma comprovada das compras do ativo.
+            # O preço médio exige compras comprovadas; principal institucional não é preço de aquisição.
             avg = history_average if history_average and history_average > 0 else avg
+            # Preserve o capital informado pela instituição separadamente do preço médio.
+            # Ajusta proporcionalmente quando existem vendas locais após a fotografia.
+            snapshot_original = (
+                original * qty / snapshot_quantity
+                if snapshot_quantity > 1e-8 and original > 0 else 0.0
+            )
         if qty <= 1e-8: continue
         imported = imported_balance(ticker)
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
@@ -10921,7 +10926,9 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         divs = (quote.get('dividendsData') or {}).get('cashDividends',[])[:12]
         annual_div = sum(float(x.get('rate') or 0) for x in divs)
         ceiling = annual_div / .06 if annual_div else None
-        cost = qty * avg
+        cost = qty * avg if avg > 0 else (
+            snapshot_original if pluggy_position and snapshot_original > 0 else 0.0
+        )
         fixed_calc_ok = False
         fixed_calc_warning = None
         fixed_tax_estimate = {'saldo': None, 'iof': None, 'ir': None, 'mensagem': 'Aguardando atualização do indexador.'}
