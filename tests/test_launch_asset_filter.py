@@ -130,7 +130,7 @@ def test_each_asset_class_has_its_own_ticker_search_field():
     assert "operationGroupsData.forEach(op=>" in renderer
     assert "operationsForGroup(key)" in renderer
     assert 'class="operation-group-filter-input" type="search"' in renderer
-    assert 'oninput="setOperationGroupAssetFilter(' in renderer
+    assert 'oninput="setOperationGroupAssetFilter(this)"' in renderer
     assert "placeholder=" in renderer
     assert "Buscar ticker em " in renderer
     assert "operationAssetFilter" not in renderer
@@ -154,11 +154,14 @@ def test_operation_group_pagination_respects_its_own_ticker_filter():
     assert "operationAssetFilter" not in handler
 
 
-def test_each_asset_filter_keeps_input_focus_while_typing():
+def test_each_asset_filter_uses_its_own_input_and_keeps_cursor_while_typing():
     handler_start = HTML.index("function setOperationGroupAssetFilter(")
     handler_end = HTML.index("function setOperationGroupPage(", handler_start)
     handler = HTML[handler_start:handler_end]
+    assert "function setOperationGroupAssetFilter(input)" in handler
+    assert "input.dataset.operationGroupKey" in handler
+    assert "operationGroupAssetFilters[key]=value" in handler
     assert "renderOperationsByType(operationGroupsData)" in handler
-    assert "node.dataset.operationGroupKey===key" in handler
-    assert "input.focus()" in handler
-    assert "input.setSelectionRange(cursor,cursor)" in handler
+    assert "refreshedInput.focus()" in handler
+    assert "refreshedInput.setSelectionRange(" in handler
+    assert "decodeURIComponent(encodedKey)" not in handler
