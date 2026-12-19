@@ -6031,9 +6031,18 @@ def pluggy_state():
                   amount_original,balance,unit_value,status,updated_at
            FROM pluggy_investments ORDER BY name LIMIT 250"""
     ).fetchall()
+    orphaned_legacy_operation_ids = (
+        _pluggy_orphaned_generated_operation_ids(db()) if len(items) == 1 else []
+    )
     items_payload = []
     for row in items:
         item_data = dict(row)
+        if len(items) == 1:
+            item_data['imported_data_count'] = (
+                int(item_data.get('imported_data_count') or 0)
+                + len(orphaned_legacy_operation_ids)
+            )
+            item_data['orphaned_legacy_operations_count'] = len(orphaned_legacy_operation_ids)
         progress = _pluggy_get_connection_progress(item_data['item_id'])
         # If the process restarted while an Item was running, the persisted sync-run
         # is still authoritative; show an initial live state until this worker reports
@@ -6130,6 +6139,46 @@ def _start_pluggy_item_sync_after_add(item_id):
     return True
 
 
+def _pluggy_orphaned_generated_operation_ids(connection=None):
+    """Find legacy Pluggy-created operations with no Item ID only when ownership is unambiguous."""
+    con = connection or db()
+    registered_items = con.execute(
+        'SELECT item_id FROM pluggy_items ORDER BY created_at,item_id'
+    ).fetchall()
+    if len(registered_items) != 1:
+        return []
+
+    matched_existing_ids = {
+        int(row['imported_operation_id'])
+        for row in con.execute(
+            """SELECT imported_operation_id FROM pluggy_investment_transactions
+               WHERE import_state='matched_existing' AND imported_operation_id IS NOT NULL"""
+        ).fetchall()
+    }
+    orphaned_ids = []
+    for row in con.execute('SELECT id,detalhes FROM operacoes').fetchall():
+        operation_id = int(row['id'])
+        if operation_id in matched_existing_ids:
+            continue
+        try:
+            details = json.loads(row['detalhes'] or '{}')
+        except (TypeError, ValueError, KeyError):
+            details = {}
+        if not isinstance(details, dict):
+            continue
+        if str(details.get('origem') or '').strip().casefold() != 'pluggy':
+            continue
+        if str(details.get('item_id') or details.get('itemId') or '').strip():
+            continue
+        if (
+            details.get('confirmacao_lancamento_manual') is True
+            and str(details.get('pluggy_transaction_part') or '') != 'quantidade_faltante'
+        ):
+            continue
+        orphaned_ids.append(operation_id)
+    return sorted(orphaned_ids)
+
+
 def _pluggy_generated_operation_ids(item_id, connection=None):
     """Return only operations actually created/imported by one Pluggy Item."""
     con = connection or db()
@@ -6187,6 +6236,11 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
             operation_ids.add(operation_id)
 
     operation_ids.difference_update(matched_existing_ids)
+    registered_items = con.execute(
+        'SELECT item_id FROM pluggy_items ORDER BY created_at,item_id'
+    ).fetchall()
+    if len(registered_items) == 1 and str(registered_items[0]['item_id'] or '') == symbol:
+        operation_ids.update(_pluggy_orphaned_generated_operation_ids(con))
     return sorted(operation_ids)
 
 

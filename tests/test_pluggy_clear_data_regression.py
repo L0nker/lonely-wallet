@@ -18,6 +18,7 @@ def _database():
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
     con.executescript("""
+        CREATE TABLE pluggy_items(item_id TEXT PRIMARY KEY, created_at TEXT);
         CREATE TABLE pluggy_investment_transactions(
             transaction_id TEXT, item_id TEXT, import_state TEXT,
             imported_operation_id INTEGER
@@ -28,7 +29,7 @@ def _database():
 
 
 def _helpers(con):
-    names = {"_pluggy_generated_operation_ids", "_pluggy_detach_manual_operations"}
+    names = {"_pluggy_orphaned_generated_operation_ids", "_pluggy_generated_operation_ids", "_pluggy_detach_manual_operations"}
     nodes = [_function(name) for name in names]
     namespace = {"json": json, "db": lambda: con}
     exec(compile(ast.Module(body=nodes, type_ignores=[]), "app/main.py", "exec"), namespace)
@@ -155,3 +156,53 @@ def test_cleanup_confirmation_promises_all_manual_launches_are_preserved():
     assert "Todos os lançamentos manuais serão preservados" in (
         ROOT / "app" / "templates" / "index.html"
     ).read_text(encoding="utf-8")
+
+
+
+def test_legacy_pluggy_rows_without_item_id_are_counted_for_single_connection():
+    item = "12345678-1234-1234-1234-123456789012"
+    con = _database()
+    con.execute(
+        "INSERT INTO pluggy_items(item_id,created_at) VALUES(?,?)",
+        (item, "2026-12-01")
+    )
+    con.executemany(
+        "INSERT INTO operacoes(id,detalhes) VALUES(?,?)",
+        [
+            (80, json.dumps({"origem": "Pluggy", "pluggy_transaction_id": "old-80"})),
+            (81, json.dumps({"origem": "Pluggy", "pluggy_transaction_id": "old-81"})),
+            (82, json.dumps({"origem": "Manual", "descricao": "keep"})),
+            (83, json.dumps({"origem": "Pluggy", "confirmacao_lancamento_manual": True})),
+        ],
+    )
+    helpers = _helpers(con)
+    assert helpers["_pluggy_orphaned_generated_operation_ids"](con) == [80, 81]
+    assert helpers["_pluggy_generated_operation_ids"](item, con) == [80, 81]
+
+
+def test_legacy_orphaned_pluggy_rows_are_not_assigned_when_multiple_connections_exist():
+    first = "12345678-1234-1234-1234-123456789012"
+    second = "87654321-1234-1234-1234-123456789012"
+    con = _database()
+    con.executemany(
+        "INSERT INTO pluggy_items(item_id,created_at) VALUES(?,?)",
+        [(first, "2026-12-01"), (second, "2026-12-02")],
+    )
+    con.execute(
+        "INSERT INTO operacoes(id,detalhes) VALUES(?,?)",
+        (84, json.dumps({"origem": "Pluggy", "pluggy_transaction_id": "orphan-84"})),
+    )
+    helpers = _helpers(con)
+    assert helpers["_pluggy_orphaned_generated_operation_ids"](con) == []
+    assert helpers["_pluggy_generated_operation_ids"](first, con) == []
+    assert helpers["_pluggy_generated_operation_ids"](second, con) == []
+
+
+
+def test_pluggy_state_exposes_legacy_orphaned_rows_to_cleanup_selector():
+    start = MAIN.index("@app.route('/api/pluggy/state', methods=['GET'])")
+    end = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])", start)
+    route = MAIN[start:end]
+    assert "_pluggy_orphaned_generated_operation_ids(db())" in route
+    assert "item_data['imported_data_count']" in route
+    assert "orphaned_legacy_operations_count" in route
