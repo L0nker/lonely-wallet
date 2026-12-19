@@ -210,6 +210,8 @@ def test_launches_page_renders_pluggy_supplement_separately_from_real_operations
     assert "Pluggy · posição atual" in renderer
     assert "Conversão recebida" in renderer
     assert "Conversão enviada" in renderer
+    assert "const operationLabel=metadata.conversao" in HTML
+    assert "movement_type,'')) IN ('BUY','SELL','TRANSFER')" in MAIN
     assert "Somente leitura" in renderer
     assert "Capital original informado" in renderer
     assert "renderPluggyLaunchSupplement();" in HTML
