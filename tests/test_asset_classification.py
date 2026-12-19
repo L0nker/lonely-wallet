@@ -183,11 +183,15 @@ def test_existing_operations_balances_snapshots_and_dividend_rows_are_reclassifi
             "CPTS11": "fii", "IVVB11": "internacional",
             "BOVA11": "etf", "PETR4": "acao"
         },
-        "_brapi_asset_type_for_ticker": lambda ticker, catalog=None: (catalog or {}).get(ticker),
+        "_brapi_asset_type_for_ticker": lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("A migração em lote não deve fazer uma busca externa por ticker")
+        ),
+        "ASSET_TYPE_NORMALIZATION_LOCK": __import__("threading").Lock(),
         "json": json,
         "CACHE": {},
         "_invalidate_operation_dashboard_snapshot": lambda connection=None: None,
     }
+    _function("_normalize_operation_asset_types_locked", namespace)
     normalize = _function("_normalize_operation_asset_types", namespace)
     launch_rows = [
         {"id": 1, "ticker": "CPTS11", "tipo": "acao"},
@@ -216,6 +220,52 @@ def test_existing_operations_balances_snapshots_and_dividend_rows_are_reclassifi
     ).fetchone()["valor"] == "fii"
 
 
+def test_asset_type_map_is_read_only_for_dashboard_and_background_callers():
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+        CREATE TABLE operacoes(ticker TEXT, tipo TEXT, status TEXT, id INTEGER);
+        CREATE TABLE saldos_importados(ticker TEXT, tipo TEXT, data_base TEXT);
+    """)
+    con.executemany(
+        "INSERT INTO operacoes(ticker,tipo,status,id) VALUES(?,?,?,?)",
+        [("CPTS11", "fii", "executada", 1), ("PETR4", "acao", "executada", 2)]
+    )
+    con.executemany(
+        "INSERT INTO saldos_importados(ticker,tipo,data_base) VALUES(?,?,?)",
+        [("IVVB11", "internacional", "2026-12-19")]
+    )
+    con.commit()
+    namespace = {
+        "db": lambda: con,
+        "snapshot_date_for": lambda: "2026-12-19",
+        "_normalize_operation_asset_types": lambda: (_ for _ in ()).throw(
+            AssertionError("Mapa de leitura não deve executar migração")
+        ),
+        "_brapi_asset_type_catalog": lambda: (_ for _ in ()).throw(
+            AssertionError("Mapa de leitura não deve consultar BRAPI")
+        ),
+    }
+    result = _function("_asset_type_map", namespace)()
+    assert result == {"CPTS11": "fii", "PETR4": "acao", "IVVB11": "internacional"}
+
+
+def test_bulk_normalization_uses_catalog_once_and_skips_per_ticker_network_lookup():
+    source = MAIN[
+        MAIN.index("def _normalize_operation_asset_types_locked("):
+        MAIN.index("\ndef asset_type_for_ticker(", MAIN.index("def _normalize_operation_asset_types_locked("))
+    ]
+    assert "catalog = _brapi_asset_type_catalog()" in source
+    assert "resolved = catalog.get(symbol)" in source
+    assert "_brapi_asset_type_for_ticker(" not in source
+    wrapper = MAIN[
+        MAIN.index("def _normalize_operation_asset_types("):
+        MAIN.index("\ndef _normalize_operation_asset_types_locked(", MAIN.index("def _normalize_operation_asset_types("))
+    ]
+    assert "ASSET_TYPE_NORMALIZATION_LOCK.acquire(blocking=False)" in wrapper
+    assert "ASSET_TYPE_NORMALIZATION_LOCK.release()" in wrapper
+
+
 def test_b3_import_prefers_official_ticker_class_over_conflicting_sheet_suffix():
     source = MAIN[MAIN.index("def _b3_asset(product):"):MAIN.index("\n\nMAX_B3_UPLOAD_BYTES", MAIN.index("def _b3_asset(product):"))]
     namespace = {
@@ -241,4 +291,6 @@ def test_operations_page_and_new_manual_launch_use_canonical_classification():
     portfolio = MAIN[MAIN.index("def carteira("):MAIN.index("\ndef _patrimony_classification_cache_read", MAIN.index("def carteira("))]
     assert "_normalize_operation_asset_types()" not in portfolio
     asset_map = MAIN[MAIN.index("def _asset_type_map():"):MAIN.index("\ndef _fetch_brapi_dividend_events", MAIN.index("def _asset_type_map():"))]
-    assert "_normalize_operation_asset_types()" in asset_map
+    assert "_normalize_operation_asset_types()" not in asset_map
+    assert "_brapi_asset_type_catalog" not in asset_map
+    assert "_brapi_asset_type_for_ticker" not in asset_map
