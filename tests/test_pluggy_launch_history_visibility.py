@@ -193,7 +193,7 @@ def test_transfers_are_imported_as_operations_and_not_as_income():
     importer_end = MAIN.index("\n\ndef ", importer_start + 1)
     importer = MAIN[importer_start:importer_end]
     assert "operation_side = _pluggy_operation_side(movement)" in importer
-    assert "if operation_side and ticker and trade_date and qty > 0:" in importer
+    assert "if not investment_pending and operation_side and ticker and trade_date and qty > 0:" in importer
     assert "'pluggy_movement_type':movement_type" in importer
     assert "'pluggy_movement_direction':str(movement.get('movementType') or '').upper()" in importer
     assert "'conversao':movement_type == 'TRANSFER'" in importer

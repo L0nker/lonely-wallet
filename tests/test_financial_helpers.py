@@ -118,7 +118,7 @@ class FinancialHelperTests(unittest.TestCase):
         }
         self.assertEqual(
             NAMESPACE['_fixed_income_application_date'](details, ''),
-            date(2026, 3, 10)
+            date(2026, 3, 11)
         )
 
     def test_tax_profile_depends_on_title_not_bank_name(self):

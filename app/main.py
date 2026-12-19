@@ -6174,14 +6174,6 @@ def _pluggy_launch_page_data(connection=None):
             missing.append('preço/valor ausente')
         if str(row['movement_type'] or '').strip().upper() == 'TRANSFER' and not side:
             missing.append('direção da conversão não identificada')
-        if investment_status in ('PENDING', 'PENDENTE'):
-            reason = 'Investimento ainda aguardando validação da instituição; a movimentação não altera a quantidade.'
-        elif missing:
-            reason = 'Dados incompletos: ' + ', '.join(missing) + '.'
-        else:
-            reason = 'Movimentação recebida, mas ainda sem vínculo com um lançamento do histórico.'
-        if isinstance(raw_movement, dict) and raw_movement.get('_manual_reconciliation_conflict'):
-            reason = str(raw_movement['_manual_reconciliation_conflict'])
         asset_type = str(row['snapshot_asset_type'] or '').strip().lower()
         investment_status = ''
         if row['investment_json']:
@@ -6193,6 +6185,14 @@ def _pluggy_launch_page_data(connection=None):
                         asset_type = _pluggy_asset_type(investment_data)
             except (TypeError, ValueError):
                 pass
+        if investment_status in ('PENDING', 'PENDENTE'):
+            reason = 'Investimento ainda aguardando validação da instituição; a movimentação não altera a quantidade.'
+        elif missing:
+            reason = 'Dados incompletos: ' + ', '.join(missing) + '.'
+        else:
+            reason = 'Movimentação recebida, mas ainda sem vínculo com um lançamento do histórico.'
+        if isinstance(raw_movement, dict) and raw_movement.get('_manual_reconciliation_conflict'):
+            reason = str(raw_movement['_manual_reconciliation_conflict'])
         movement_type = str(row['movement_type'] or '').strip().upper()
         pending_movements.append({
             'transaction_id': str(row['transaction_id'] or ''),
