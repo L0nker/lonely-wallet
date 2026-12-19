@@ -9299,6 +9299,56 @@ def _fixed_income_return_percentages(invested, gross_balance, net_balance):
         return None, None
 
 
+def _fixed_income_enrich_contract_details(details, ticker=''):
+    """Completa somente dados contratuais ausentes quando o nome do ativo os informa explicitamente."""
+    enriched = dict(details) if isinstance(details, dict) else {}
+    label = str(ticker or '').strip()
+    parts = [part.strip() for part in re.split(r'\s*[-–—]\s*', label) if part.strip()]
+    if not parts:
+        return enriched
+
+    def missing(key):
+        return not str(enriched.get(key) or '').strip()
+
+    if missing('titulo'):
+        title_match = re.search(
+            r'\b(CDB|RDB|LCI|LCA|LC|LF|LH|LIG|CRA|CRI|CDCA|CCB|DPGE|COE)\b',
+            parts[0], re.IGNORECASE
+        )
+        if title_match:
+            enriched['titulo'] = title_match.group(1).upper()
+
+    if missing('emissor') and len(parts) >= 2:
+        issuer = parts[1].strip()
+        if re.search(r'[A-Za-zÀ-ÿ]', issuer):
+            enriched['emissor'] = issuer
+
+    rate_match = re.search(
+        r'(?P<rate>\d{1,3}(?:[.,]\d{1,4})?)\s*%\s*'
+        r'(?:(?:do|da|de)\s*)?'
+        r'(?P<index>CDI|DI(?:\s+OVER)?|SELIC|IPCA(?:\s*-\s*15)?|'
+        r'IGP\s*-\s*M|IGP\s*-\s*DI|INPC|TR|INCC|IPC\s*-\s*FIPE|'
+        r'D[ÓO]LAR|USD|EURO|EUR)\b',
+        label, re.IGNORECASE
+    )
+    if rate_match:
+        if missing('taxa'):
+            enriched['taxa'] = rate_match.group(0).strip()
+        if missing('indexador'):
+            raw_indexer = re.sub(r'\s+', ' ', rate_match.group('index').strip()).upper()
+            compact = raw_indexer.replace(' ', '').replace('-', '')
+            aliases = {
+                'DI': 'CDI', 'DIOVER': 'CDI', 'CDIOVER': 'CDI',
+                'SELIC': 'Selic', 'IPCA15': 'IPCA-15', 'IPCA': 'IPCA',
+                'IGPM': 'IGP-M', 'IGPDI': 'IGP-DI', 'INPC': 'INPC',
+                'TR': 'TR', 'INCC': 'INCC', 'IPCFIPE': 'IPC-Fipe',
+                'DOLAR': 'Dólar', 'USD': 'Dólar', 'EURO': 'Euro', 'EUR': 'Euro',
+                'CDI': 'CDI'
+            }
+            enriched['indexador'] = aliases.get(compact, raw_indexer)
+    return enriched
+
+
 def _fixed_income_position_value(ticker, invested_cost, fallback_value, as_of=None):
     """Recalcula renda fixa por lote e não deixa snapshot de outro ticker ocultar operações."""
     cutoff = as_of or datetime.now(TZ).date().isoformat()
@@ -9323,6 +9373,7 @@ def _fixed_income_position_value(ticker, invested_cost, fallback_value, as_of=No
                         details = {}
                 except Exception:
                     details = {}
+                details = _fixed_income_enrich_contract_details(details, ticker)
                 application_date = _fixed_income_application_date(details, op['data'])
                 is_pluggy_snapshot_without_start = bool(details.get('pluggy_snapshot')) and application_date is None
                 try:
@@ -9633,6 +9684,7 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
                         details = {}
                 except (TypeError, ValueError):
                     details = {}
+                details = _fixed_income_enrich_contract_details(details, symbol)
                 destination.append({
                     'quantity': quantity,
                     'principal': quantity * unit_price + costs,
@@ -9678,6 +9730,7 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
                     'origem': imported.get('origem') or '',
                     'desconto_resgate': imported.get('desconto_resgate') or 0
                 }
+                legacy_details = _fixed_income_enrich_contract_details(legacy_details, symbol)
                 lots.append({'quantity': imported_qty, 'principal': imported_principal,
                              'details': legacy_details,
                              'extra_discount': _fixed_income_currency_number(legacy_details.get('desconto_resgate')),
@@ -15053,7 +15106,7 @@ def dashboard():
             return jsonify(cached_payload)
     if full_refresh:
         # A interface consome exclusivamente o cache persistido pelo worker.
-        portfolio_before_sync = carteira(use_cached_quotes=True).json
+        portfolio_before_sync = carteira(use_cached_market_quotes=True).json
         if current_only:
             sync_status = _proventos_sync_cache().get('result') or {
                 'ok': True,
@@ -15067,7 +15120,7 @@ def dashboard():
             )
         portfolio = portfolio_before_sync
     else:
-        portfolio = carteira(use_cached_quotes=True).json
+        portfolio = carteira(use_cached_market_quotes=True).json
         sync_status = _queue_proventos_sync(
             force=False, quote_items=portfolio.get('itens', []),
             active_items=portfolio.get('itens', [])
