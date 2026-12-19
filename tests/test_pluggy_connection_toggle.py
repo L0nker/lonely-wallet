@@ -73,20 +73,12 @@ def test_removed_connections_are_hidden_and_can_be_readded_after_cleanup():
     start = MAIN.index("@app.route('/api/pluggy/items', methods=['POST'])")
     end = MAIN.index("@app.route('/api/pluggy/items/<item_id>/clear', methods=['POST'])", start)
     add = MAIN[start:end]
+    # Re-added Items are saved inactive and only start importing after explicit activation.
     assert "active=0" in add
     assert "removed_at=''" in add
     assert "sync_started=False" in add
     assert "_pluggy_request(" not in add
     assert "_start_pluggy_item_sync_after_add(" not in add
-    start = HTML.index("async function removePluggyItem(itemId){")
-    end = HTML.index("async function savePluggyCredentials(", start)
-    remove = HTML[start:end]
-    assert "method:'DELETE'" in remove
-    assert "Os dados já importados serão preservados" in remove
-
-
-    assert "ALTER TABLE pluggy_items ADD COLUMN removed_at TEXT NOT NULL DEFAULT ''" in MAIN
-    assert "active=1,removed_at='',updated_at=excluded.updated_at" in MAIN
     start = HTML.index("async function removePluggyItem(itemId){")
     end = HTML.index("async function savePluggyCredentials(", start)
     remove = HTML[start:end]
