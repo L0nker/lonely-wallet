@@ -6011,6 +6011,118 @@ def _pluggy_clear_fixed_income_imports(item_id, investments, now_text):
     return {'operations':removed_operations,'dividends':removed_dividends,'transactions':len(rows)}
 
 
+def _pluggy_launch_page_data(connection=None):
+    """Expose Pluggy position checkpoints and unconverted BUY/SELL movements without inventing ledger trades."""
+    con = connection or db()
+    position_rows = con.execute(
+        """SELECT UPPER(ps.ticker) AS ticker,
+                  MAX(ps.ticker) AS display_ticker,
+                  LOWER(ps.asset_type) AS tipo,
+                  SUM(CASE WHEN ps.quantity>0 THEN ps.quantity ELSE 0 END) AS quantidade,
+                  SUM(CASE WHEN ps.amount_original>0 THEN ps.amount_original ELSE 0 END) AS capital_original,
+                  SUM(CASE WHEN ps.balance>0 THEN ps.balance ELSE 0 END) AS saldo_atual,
+                  MAX(ps.snapshot_at) AS atualizado_em,
+                  MAX(COALESCE(NULLIF(pi.name,''),NULLIF(pi.code,''),ps.ticker)) AS nome
+           FROM pluggy_position_snapshots ps
+           JOIN pluggy_items item ON item.item_id=ps.item_id AND item.active=1
+           LEFT JOIN pluggy_investments pi
+             ON pi.item_id=ps.item_id AND pi.investment_id=ps.investment_id
+           WHERE ps.quantity>0
+             AND NOT EXISTS (
+               SELECT 1 FROM operacoes op
+               WHERE UPPER(op.ticker)=UPPER(ps.ticker)
+                 AND LOWER(COALESCE(op.status,''))='executada'
+             )
+           GROUP BY UPPER(ps.ticker),LOWER(ps.asset_type)
+           ORDER BY LOWER(ps.asset_type),UPPER(ps.ticker)"""
+    ).fetchall()
+    positions = []
+    for row in position_rows:
+        quantity = max(0.0, float(row['quantidade'] or 0))
+        if quantity <= 1e-8:
+            continue
+        positions.append({
+            'ticker': str(row['display_ticker'] or row['ticker'] or '').strip().upper(),
+            'nome': str(row['nome'] or row['display_ticker'] or row['ticker'] or '').strip(),
+            'tipo': str(row['tipo'] or 'outros').strip().lower(),
+            'quantidade': round(quantity, 8),
+            'capital_original': round(max(0.0, float(row['capital_original'] or 0)), 2),
+            'saldo_atual': round(max(0.0, float(row['saldo_atual'] or 0)), 2),
+            'atualizado_em': str(row['atualizado_em'] or ''),
+            'origem': 'Pluggy',
+            'somente_leitura': True,
+        })
+
+    movement_rows = con.execute(
+        """SELECT tx.transaction_id,tx.item_id,tx.investment_id,tx.ticker,
+                  tx.transaction_date,tx.description,tx.movement_type,
+                  tx.quantity,tx.unit_value,tx.amount,tx.raw_json,
+                  COALESCE(NULLIF(inv.name,''),NULLIF(inv.code,''),tx.ticker) AS investment_name,
+                  inv.raw_json AS investment_json,
+                  ps.asset_type AS snapshot_asset_type
+           FROM pluggy_investment_transactions tx
+           JOIN pluggy_items item ON item.item_id=tx.item_id AND item.active=1
+           LEFT JOIN pluggy_investments inv
+             ON inv.item_id=tx.item_id AND inv.investment_id=tx.investment_id
+           LEFT JOIN pluggy_position_snapshots ps
+             ON ps.item_id=tx.item_id AND ps.investment_id=tx.investment_id
+           WHERE LOWER(COALESCE(tx.import_state,'imported_only'))='imported_only'
+             AND UPPER(COALESCE(tx.movement_type,'')) IN ('BUY','SELL')
+             AND COALESCE(tx.imported_operation_id,0)=0
+           ORDER BY tx.transaction_date DESC,tx.updated_at DESC,tx.transaction_id"""
+    ).fetchall()
+    pending_movements = []
+    for row in movement_rows:
+        ticker = str(row['ticker'] or '').strip().upper()
+        trade_date = str(row['transaction_date'] or '')[:10]
+        quantity = max(0.0, float(row['quantity'] or 0))
+        amount = max(0.0, float(row['amount'] or 0))
+        unit_value = max(0.0, float(row['unit_value'] or 0))
+        if unit_value <= 0 and quantity > 0 and amount > 0:
+            unit_value = amount / quantity
+        missing = []
+        if not ticker:
+            missing.append('ticker não identificado')
+        if not trade_date:
+            missing.append('data ausente')
+        if quantity <= 0:
+            missing.append('quantidade ausente')
+        if unit_value <= 0:
+            missing.append('preço/valor ausente')
+        if missing:
+            reason = 'Dados incompletos: ' + ', '.join(missing) + '.'
+        else:
+            reason = 'Movimentação recebida, mas ainda sem vínculo com um lançamento do histórico.'
+        asset_type = str(row['snapshot_asset_type'] or '').strip().lower()
+        if not asset_type and row['investment_json']:
+            try:
+                investment_data = json.loads(row['investment_json'] or '{}')
+                asset_type = _pluggy_asset_type(investment_data) if isinstance(investment_data, dict) else ''
+            except (TypeError, ValueError):
+                asset_type = ''
+        movement_type = str(row['movement_type'] or '').strip().upper()
+        pending_movements.append({
+            'transaction_id': str(row['transaction_id'] or ''),
+            'ticker': ticker or 'Ativo não identificado',
+            'nome': str(row['investment_name'] or ticker or 'Ativo não identificado'),
+            'tipo': asset_type or 'outros',
+            'lado': 'compra' if movement_type == 'BUY' else 'venda',
+            'movimento': movement_type,
+            'data': trade_date,
+            'quantidade': round(quantity, 8),
+            'preco': round(unit_value, 8),
+            'valor_total': round(amount or quantity * unit_value, 2),
+            'descricao': str(row['description'] or movement_type),
+            'pendencia': reason,
+            'origem': 'Pluggy',
+            'somente_leitura': True,
+        })
+    return {
+        'pluggy_posicoes_sem_historico': positions,
+        'pluggy_movimentacoes_pendentes': pending_movements,
+    }
+
+
 @app.route('/api/pluggy/state', methods=['GET'])
 def pluggy_state():
     items = db().execute(
@@ -15354,6 +15466,7 @@ def dashboard():
                 'saved_at': cached_snapshot['saved_at'],
                 'age_seconds': cached_snapshot['age_seconds']
             }
+            cached_payload.update(_pluggy_launch_page_data())
             return jsonify(cached_payload)
     if full_refresh:
         # A interface consome exclusivamente o cache persistido pelo worker.
@@ -15660,6 +15773,7 @@ def dashboard():
             response_payload['cache_info'] = {'cached': False, 'saved_at': '', 'cache_error': True}
     else:
         response_payload['cache_info'] = {'cached': False, 'saved_at': ''}
+    response_payload.update(_pluggy_launch_page_data())
     return jsonify(response_payload)
 
 
