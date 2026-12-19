@@ -6143,7 +6143,7 @@ def _pluggy_orphaned_generated_operation_ids(connection=None):
     """Find legacy Pluggy-created operations with no Item ID only when ownership is unambiguous."""
     con = connection or db()
     registered_items = con.execute(
-        'SELECT item_id FROM pluggy_items ORDER BY created_at,item_id'
+        'SELECT item_id FROM pluggy_items'
     ).fetchall()
     if len(registered_items) != 1:
         return []
@@ -6237,7 +6237,7 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
 
     operation_ids.difference_update(matched_existing_ids)
     registered_items = con.execute(
-        'SELECT item_id FROM pluggy_items ORDER BY created_at,item_id'
+        'SELECT item_id FROM pluggy_items'
     ).fetchall()
     if len(registered_items) == 1 and str(registered_items[0]['item_id'] or '') == symbol:
         operation_ids.update(_pluggy_orphaned_generated_operation_ids(con))
