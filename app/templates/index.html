@@ -7958,11 +7958,14 @@ function renderPluggyLaunchSupplement(){
    }).join('')
   : '';
  movementsHost.innerHTML=movements.length
-  ?'<div class="sectionhead" style="margin-top:18px"><h3>Movimentações BUY/SELL ainda sem lançamento <span class="mini">('+movements.length+')</span></h3></div><div class="tablewrap"><table class="data"><thead><tr><th>Data</th><th>Ativo</th><th>Movimento</th><th>Quantidade</th><th>Preço unitário</th><th>Valor informado</th><th>Motivo</th><th>Origem</th></tr></thead><tbody>'+
+  ?'<div class="sectionhead" style="margin-top:18px"><h3>Movimentações BUY/SELL/conversões ainda sem lançamento <span class="mini">('+movements.length+')</span></h3></div><div class="tablewrap"><table class="data"><thead><tr><th>Data</th><th>Ativo</th><th>Movimento</th><th>Quantidade</th><th>Preço unitário</th><th>Valor informado</th><th>Motivo</th><th>Origem</th></tr></thead><tbody>'+
    movements.map(row=>{
     const date=row.data?dateBR(row.data):'—';
     const side=String(row.lado||'').toLowerCase();
-    const movement=side==='compra'?'Compra':side==='venda'?'Venda':String(row.movimento||'Movimento');
+    const isTransfer=String(row.movimento||'').toUpperCase()==='TRANSFER';
+    const movement=isTransfer
+     ?(side==='compra'?'Conversão recebida':'Conversão enviada')
+     :(side==='compra'?'Compra':side==='venda'?'Venda':String(row.movimento||'Movimento'));
     return '<tr><td>'+escapeHTML(date)+'</td><td class="ticker">'+assetLogoMarkup(row.ticker,row.tipo)+' '+
      escapeHTML(row.nome||row.ticker)+'<div class="mini">'+escapeHTML(row.ticker)+'</div></td><td class="'+
      (side==='compra'?'green':'red')+'">'+escapeHTML(movement)+'</td><td>'+
