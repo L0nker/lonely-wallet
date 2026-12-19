@@ -1,4 +1,4 @@
-# Teste e rollback no ZimaOS · Lonely Wallet v7.0.44
+# Teste e rollback no ZimaOS · Lonely Wallet v7.0.37
 
 Os comandos abaixo pressupõem um checkout Git do projeto no ZimaOS. Se a implantação atual usa somente uma pasta exportada por ZIP, preserve essa pasta e o Compose atual antes de testar.
 
@@ -29,7 +29,7 @@ Para teste funcional em paralelo, use outro projeto Compose, porta diferente e v
 No host ZimaOS:
 
 ```bash
-sudo tar -czf /DATA/AppData/lonely-wallet-backup-before-7.0.44.tar.gz -C /DATA/AppData/lonely-wallet data
+sudo tar -czf /DATA/AppData/lonely-wallet-backup-before-7.0.37.tar.gz -C /DATA/AppData/lonely-wallet data
 ```
 
 Depois, na pasta do checkout:
@@ -93,6 +93,6 @@ Só restaure o backup de dados se os bancos persistidos tiverem sido danificados
 docker compose down
 sudo mv /DATA/AppData/lonely-wallet/data /DATA/AppData/lonely-wallet/data-after-rollback
 sudo mkdir -p /DATA/AppData/lonely-wallet/data
-sudo tar -xzf /DATA/AppData/lonely-wallet-backup-before-7.0.44.tar.gz -C /DATA/AppData/lonely-wallet
+sudo tar -xzf /DATA/AppData/lonely-wallet-backup-before-7.0.37.tar.gz -C /DATA/AppData/lonely-wallet
 docker compose up -d
 ```
