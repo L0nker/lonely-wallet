@@ -135,7 +135,7 @@ def test_only_unconverted_buy_sell_movements_are_exposed_as_pending_read_only_ro
     payload = _load_helper(con)()
     rows = payload["pluggy_movimentacoes_pendentes"]
 
-    assert [row["transaction_id"] for row in rows] == ["pending-sell", "pending-buy"]
+    assert [row["transaction_id"] for row in rows] == ["pending-buy", "pending-sell"]
     buy = next(row for row in rows if row["transaction_id"] == "pending-buy")
     assert buy["lado"] == "compra"
     assert buy["tipo"] == "fii"
