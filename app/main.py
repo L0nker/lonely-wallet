@@ -5410,6 +5410,20 @@ def _normalize_subscription_operation_asset_types(operations):
         else:
             db().execute("UPDATE operacoes SET tipo=? WHERE UPPER(ticker)=? AND lower(tipo)=?",
                          (resolved, ticker, old_type))
+        # A classe corrigida também precisa refletir na posição Pluggy e no
+        # cache persistente, para carteira e próximas sincronizações não voltarem
+        # a tratar o direito de subscrição como ação.
+        db().execute('UPDATE pluggy_position_snapshots SET asset_type=? WHERE UPPER(ticker)=?',
+                     (resolved, ticker))
+        db().execute(
+            'INSERT INTO integracao_estado(chave,valor) VALUES(?,?) '
+            'ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor',
+            ('pluggy_asset_class:' + ticker, resolved)
+        )
+        try:
+            _ASSET_CLASS_CACHE[(active_scope_key(), ticker)] = (time.time(), resolved)
+        except Exception:
+            pass
         changed += 1
     if changed:
         db().commit()
