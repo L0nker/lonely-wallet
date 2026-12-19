@@ -1263,7 +1263,7 @@ class RegressionTests(unittest.TestCase):
             con.execute("DELETE FROM pluggy_items WHERE item_id=?", (item_id,))
             con.commit()
 
-    def test_pluggy_stale_sync_keeps_manual_sale_until_snapshot_reflects_it(self):
+    def test_pluggy_resync_keeps_immutable_baseline_and_ledger_sale(self):
         with wallet.app.app_context(), \
              patch.object(wallet, '_refine_pluggy_asset_type', return_value='acao'), \
              patch.object(wallet, 'cotacao_cacheada', return_value={}):
@@ -1324,7 +1324,13 @@ class RegressionTests(unittest.TestCase):
                 (ticker, 'venda')
             ).fetchone()
             details = wallet.json.loads(operation['detalhes'] or '{}')
-            self.assertEqual(details['pluggy_snapshot_reflected_quantity_delta'], -50.0)
+            self.assertNotIn('pluggy_snapshot_reflected_at', details)
+            baseline = con.execute(
+                'SELECT baseline_quantity,quantity FROM pluggy_position_snapshots WHERE item_id=?',
+                (item_id,)
+            ).fetchone()
+            self.assertEqual(baseline['baseline_quantity'], 144)
+            self.assertEqual(baseline['quantity'], 94)
 
             updated_payload = wallet.carteira(use_cached_quotes=True).get_json()
             updated_position = next(item for item in updated_payload['itens'] if item['ticker'] == ticker)

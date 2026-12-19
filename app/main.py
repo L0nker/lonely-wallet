@@ -7089,8 +7089,9 @@ def _pluggy_sync_impl():
             if connection_progress_item_id:
                 _pluggy_set_connection_progress(item_id,86,'Consolidando posições de renda variável')
             pluggy_snapshot_date = snapshot_date_for() or datetime.now(TZ).date().isoformat()
+            pluggy_snapshot_at = datetime.now(TZ).isoformat(timespec='seconds')
             snapshot_fixed, snapshot_market, skipped_fixed = _pluggy_fixed_income_snapshot_rows(
-                item_id, investments, pluggy_snapshot_date, now_text
+                item_id, investments, pluggy_snapshot_date, pluggy_snapshot_at
             )
             summary['fixed_income_positions'] = summary.get('fixed_income_positions', 0) + snapshot_fixed
             summary['market_positions'] = summary.get('market_positions', 0) + snapshot_market
@@ -10574,13 +10575,15 @@ def _pluggy_position_baseline(ticker, cutoff, base_date=None):
            FROM pluggy_position_snapshots s
            JOIN pluggy_items i ON i.item_id=s.item_id
            WHERE i.active=1 AND UPPER(s.ticker)=?
-             AND substr(s.snapshot_at,1,10)<=?
+             AND substr(CASE WHEN COALESCE(s.baseline_at,'')<>'' THEN s.baseline_at ELSE s.snapshot_at END,1,10)<=?
            ORDER BY s.item_id,s.investment_id""",
         (symbol, str(cutoff or ''))
     ).fetchall()]
     if not rows:
         return None
-    latest_snapshot_at = max(str(row.get('snapshot_at') or '') for row in rows)
+    latest_snapshot_at = max(
+        str(row.get('baseline_at') or row.get('snapshot_at') or '') for row in rows
+    )
     latest_date = latest_snapshot_at[:10]
     if not latest_date or latest_date > str(cutoff or ''):
         return None

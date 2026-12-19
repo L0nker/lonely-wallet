@@ -158,10 +158,13 @@ def test_connection_progress_is_persisted_in_process_and_exposed_by_the_server()
     assert "connection_progress_item_id,95,'Atualizando o Resumo'" in MAIN
 
 
-def test_fixed_income_transactions_are_ignored_and_old_imports_are_cleaned():
+def test_fixed_income_transactions_are_imported_as_executed_launches():
     importer=MAIN[MAIN.index("def _pluggy_import_investment_transaction("):MAIN.index("\n\n@app.route('/api/pluggy/state'",MAIN.index("def _pluggy_import_investment_transaction("))]
-    assert "if asset_type == 'renda_fixa':" in importer
-    assert "return 'fixed_income_ignored'" in importer
+    assert "if asset_type == 'renda_fixa':" not in importer
+    assert "if operation_side and ticker and trade_date and qty > 0:" in importer
     sync=MAIN[MAIN.index("def _pluggy_sync_impl():"):MAIN.index("# Local-only polling:")]
     assert "_pluggy_clear_fixed_income_imports(item_id,investments,now_text)" in sync
-    assert "if asset_type == 'renda_fixa':" in sync
+    assert "if asset_type == 'renda_fixa':" not in sync
+    cleanup=MAIN[MAIN.index("def _pluggy_clear_fixed_income_imports("):MAIN.index("def _pluggy_launch_page_data(")]
+    assert "return {'operations': 0, 'dividends': 0, 'transactions': 0}" in cleanup
+    assert "DELETE FROM operacoes" not in cleanup
