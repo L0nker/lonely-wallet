@@ -119,6 +119,15 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertFalse(check([(date(2026, 11, 26), 0.05)], '2026-11-30', current, max_stale_sessions=0))
         self.assertTrue(check([(date(2026, 11, 27), 0.05)], '2026-11-30', current, max_stale_sessions=0))
 
+    def test_dashboard_calculates_fixed_income_while_using_cached_market_quotes(self):
+        start = MAIN.index("@app.route('/api/dashboard')")
+        end = MAIN.index("# Consulta de renda variável", start)
+        dashboard = MAIN[start:end]
+        self.assertEqual(
+            dashboard.count("carteira(use_cached_market_quotes=True).json"), 2
+        )
+        self.assertNotIn("carteira(use_cached_quotes=True).json", dashboard)
+
     def test_fixed_income_does_not_mix_calculated_and_uncalculated_lots(self):
         self.assertIn('has_uncalculated_lot = False', MAIN)
         self.assertIn('if has_uncalculated_lot or not has_calculated:', MAIN)
