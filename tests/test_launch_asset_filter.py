@@ -100,6 +100,9 @@ def test_existing_launch_rows_are_reclassified_by_underlying_asset():
     con.execute(
         "INSERT INTO operacoes VALUES(1,'MXRF12','acao','compra',10,0.15,'2026-07-01',0,'executada','','','{}')"
     )
+    con.execute(
+        "INSERT INTO pluggy_position_snapshots VALUES('item-1','inv-1','MXRF12','acao',10,1.5,1.6,'2026-07-01','')"
+    )
     con.commit()
     helpers = _load_subscription_helpers(con)
     rows = [{"id": 1, "ticker": "MXRF12", "tipo": "acao"}]
@@ -109,6 +112,12 @@ def test_existing_launch_rows_are_reclassified_by_underlying_asset():
     assert changed == 1
     assert rows[0]["tipo"] == "fii"
     assert con.execute("SELECT tipo FROM operacoes WHERE id=1").fetchone()[0] == "fii"
+    assert con.execute(
+        "SELECT asset_type FROM pluggy_position_snapshots WHERE ticker='MXRF12'"
+    ).fetchone()[0] == "fii"
+    assert con.execute(
+        "SELECT valor FROM integracao_estado WHERE chave='pluggy_asset_class:MXRF12'"
+    ).fetchone()[0] == "fii"
 
 
 def test_launch_page_has_a_ticker_filter_and_filters_rows_before_grouping():
