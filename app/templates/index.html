@@ -8112,8 +8112,28 @@ function renderAPIProviders(){
  host.innerHTML=credentialed.map(card).join('');if(pluggyHost)pluggyHost.innerHTML=pluggy.map(card).join('')||'<div class="panel empty">Pluggy indisponível.</div>'; 
 }
 
+let pluggyStateRefreshTimer=null;
+let pluggyStateLoading=false;
+function startPluggyStatePolling(){
+ if(pluggyStateRefreshTimer)return;
+ pluggyStateRefreshTimer=setInterval(()=>{
+  const panel=document.getElementById('pluggyManageModal');
+  if(!pluggyManagerIsOpen(panel)){
+   stopPluggyStatePolling();
+   return;
+  }
+  if(!document.hidden)loadPluggyState();
+ },2000);
+}
+function stopPluggyStatePolling(){
+ if(pluggyStateRefreshTimer){
+  clearInterval(pluggyStateRefreshTimer);
+  pluggyStateRefreshTimer=null;
+ }
+}
 async function loadPluggyState(){
- const host=document.getElementById('pluggyState');if(!host)return;
+ const host=document.getElementById('pluggyState');if(!host||pluggyStateLoading)return;
+ pluggyStateLoading=true;
  try{
   const data=await api('/api/pluggy/state',{skipAutoRefresh:true});
   const allConnections=Array.isArray(data.items)?data.items:[];
@@ -8145,21 +8165,30 @@ async function loadPluggyState(){
     const syncState=String(item.last_sync_status||'').trim().toLowerCase();
     const statusLabels={UPDATED:'Atualizado',UPDATING:'Atualizando',OUTDATED:'Desatualizado',WAITING_USER_ACTION:'Aguardando ação do usuário',WAITING_USER:'Aguardando autenticação',LOGIN_IN_PROGRESS:'Autenticação em andamento',LOGIN_ERROR:'Falha na autenticação',CREATED:'Criado',ERROR:'Erro',PARTIAL_SUCCESS:'Atualizado parcialmente',PENDING:'Pendente',DISCONNECTED:'Desconectado'};
     const connectionStatus=!isActive?'Desativado':syncState==='running'?'Atualizando':syncState==='failed'?'Falha na atualização':(statusLabels[statusKey]||((statusKey||'Desconhecido').replace(/_/g,' ').toLocaleLowerCase('pt-BR').replace(/^./,c=>c.toLocaleUpperCase('pt-BR'))));
-    const lastSynced=synced?'Última verificação concluída: '+new Date(item.last_synced_at).toLocaleString('pt-BR'):'Aguardando a primeira verificação';
+    const progress=item.sync_progress||{};
+    const progressRunning=isActive&&(syncState==='running'||progress.status==='running');
+    const progressFailed=isActive&&(syncState==='failed'||progress.status==='failed');
+    const showProgress=progressRunning||progressFailed;
+    const progressPercent=Math.max(0,Math.min(100,Math.round(Number(progress.progress??(progressRunning?5:0)))));
+    const progressLabel=progress.phase||(progressFailed?(item.last_sync_error||progress.error||'Falha na sincronização'):'Sincronizando investimentos e movimentações');
+    const progressMarkup=showProgress
+      ?'<div class="pluggy-connection-progress pluggy-item-progress'+(progressFailed?' is-error':'')+'" role="status" aria-live="polite"><div class="pluggy-connection-progress-meta"><span>'+escapeHTML(progressLabel)+'</span><strong>'+progressPercent+'%</strong></div><div class="pluggy-connection-progress-track" role="progressbar" aria-label="Progresso da sincronização de '+escapeHTML(item.label||item.connector_name||'Pluggy')+'" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+progressPercent+'"><span class="pluggy-connection-progress-fill" style="width:'+progressPercent+'%"></span></div>'+(progressFailed&&item.last_sync_error?'<div class="mini">'+escapeHTML(item.last_sync_error)+'</div>':'')+'</div>'
+      :'';
+    const lastSynced=synced?'Última verificação concluída: '+new Date(item.last_synced_at).toLocaleString('pt-BR'):(syncState==='running'?'Primeira sincronização em andamento':'Aguardando a primeira verificação');
     const lastImported=item.last_imported_at?'Última importação de novos dados: '+new Date(item.last_imported_at).toLocaleString('pt-BR'):'Ainda não houve novos dados importados';
     const nameClass='pluggy-item-name '+(isActive?'is-active':'is-inactive');
     const toggleLabel=isActive?'Desativar':'Ativar';
     const toggleClass='ghost pluggy-toggle-button '+(isActive?'is-active':'is-inactive');
     const toggleButton='<button class="'+toggleClass+'" type="button" onclick="togglePluggyItem(this.dataset.itemId,'+(!isActive)+')" data-item-id="'+escapeHTML(item.item_id)+'">'+toggleLabel+'</button>';
     const removeButton='<button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Remover</button>';
-    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div></div><div class="pluggy-item-actions">'+toggleButton+removeButton+'</div></div>';
+    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div>'+progressMarkup+'</div><div class="pluggy-item-actions">'+toggleButton+removeButton+'</div></div>';
    }).join('');
   }
   const invHost=document.getElementById('pluggyInvestments');
   if(invHost){
    invHost.innerHTML='';
   }
- }catch(error){host.textContent=error.message||'Não foi possível carregar as conexões Pluggy.';}
+ }catch(error){host.textContent=error.message||'Não foi possível carregar as conexões Pluggy.';}finally{pluggyStateLoading=false;}
 }
 function setPluggyConnectionProgress(percent,label,status='running'){
  const root=document.getElementById('pluggyConnectionProgress');
@@ -8244,11 +8273,12 @@ async function openPluggyManager(){
  panel.style.display='block';
  document.getElementById('pluggyManageToggle')?.setAttribute('aria-expanded','true');
  if(typeof loadPluggyState==='function'&&pluggyManagerIsOpen(panel))await loadPluggyState();
- if(pluggyManagerIsOpen(panel))panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+ if(pluggyManagerIsOpen(panel)){startPluggyStatePolling();panel.scrollIntoView({behavior:'smooth',block:'nearest'});}
 }
 function closePluggyManager(){
  const panel=document.getElementById('pluggyManageModal');
  if(panel)panel.style.display='none';
+ stopPluggyStatePolling();
  document.getElementById('pluggyManageToggle')?.setAttribute('aria-expanded','false');
 }
 async function clearPluggyImportedData(){
@@ -11733,6 +11763,7 @@ body.privacy-mode .variation-money-floating-tooltip{filter:blur(7px)!important}
 .pluggy-connection-progress-fill{display:block;width:0;height:100%;border-radius:inherit;background:var(--blue);transition:width .28s ease;}
 .pluggy-connection-progress.is-error{border-color:var(--red);}
 .pluggy-connection-progress.is-error .pluggy-connection-progress-meta strong{color:var(--red);}
+.pluggy-item-progress{margin-top:9px;max-width:680px;padding:9px 10px;}
 .pluggy-manager-inline .pluggy-manager-dialog{width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:16px!important;border-radius:12px!important;box-shadow:0 8px 24px rgba(0,0,0,.16)!important;}
 .pluggy-manager-inline .pluggy-manager-header{margin-bottom:12px;padding-bottom:10px;}
 .pluggy-manager-inline .pluggy-manager-content.pluggy-settings-stack{grid-template-columns:minmax(0,1fr)!important;}

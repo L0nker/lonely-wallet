@@ -6015,7 +6015,24 @@ def pluggy_state():
                   amount_original,balance,unit_value,status,updated_at
            FROM pluggy_investments ORDER BY name LIMIT 250"""
     ).fetchall()
-    return jsonify(items=[dict(row) for row in items], investments=[dict(row) for row in investments])
+    items_payload = []
+    for row in items:
+        item_data = dict(row)
+        progress = _pluggy_get_connection_progress(item_data['item_id'])
+        # If the process restarted while an Item was running, the persisted sync-run
+        # is still authoritative; show an initial live state until this worker reports
+        # its first precise progress checkpoint.
+        if str(item_data.get('last_sync_status') or '').lower() == 'running' and progress.get('status') not in ('running', 'failed'):
+            progress = {
+                'item_id': str(item_data['item_id']),
+                'progress': 5,
+                'phase': 'Iniciando sincronização',
+                'status': 'running',
+                'error': ''
+            }
+        item_data['sync_progress'] = progress
+        items_payload.append(item_data)
+    return jsonify(items=items_payload, investments=[dict(row) for row in investments])
 
 
 def _start_pluggy_item_sync_after_add(item_id):
@@ -6551,9 +6568,11 @@ def _pluggy_finish_failed_run(sync_run_id, error):
 def _pluggy_sync_impl():
     payload = request.get_json(silent=True) or {}
     requested_item_id = str(payload.get('item_id') or '').strip()
-    connection_progress_item_id = requested_item_id if str(payload.get('source') or '') == 'connection_added' else ''
+    # Track both the initial connection import and the server-side hourly poll.
+    # The browser never needs to trigger or keep this worker alive.
+    connection_progress_item_id = requested_item_id
     if connection_progress_item_id:
-        _pluggy_set_connection_progress(connection_progress_item_id,15,'Iniciando sincronização')
+        _pluggy_set_connection_progress(connection_progress_item_id,15,'Iniciando sincronização',status='running',reset=True)
     if requested_item_id:
         all_items = db().execute(
             'SELECT * FROM pluggy_items WHERE active=1 AND item_id=? ORDER BY created_at',
@@ -6841,7 +6860,7 @@ def _pluggy_sync_impl():
     except Exception as dividend_exc:
         summary['warnings'].append('Não foi possível atualizar proventos após a sincronização: ' + safe_error_text(dividend_exc, 120))
     if connection_progress_item_id:
-        _pluggy_set_connection_progress(connection_progress_item_id,99,'Finalizando conexão')
+        _pluggy_set_connection_progress(connection_progress_item_id,100,'Sincronização concluída',status='completed')
     return jsonify(ok=True, summary=summary, synced_at=now_text)
 
 
