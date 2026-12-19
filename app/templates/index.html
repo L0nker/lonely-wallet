@@ -7798,17 +7798,24 @@ function operationsForGroup(key){
   (!filter||String(op.ticker||'').toLocaleUpperCase('pt-BR').includes(filter))
  );
 }
-function setOperationGroupAssetFilter(encodedKey,value){
- const key=decodeURIComponent(encodedKey);
- operationGroupAssetFilters[key]=String(value||'').trim();
+function setOperationGroupAssetFilter(input){
+ if(!input)return;
+ const key=String(input.dataset.operationGroupKey||'').toLowerCase();
+ if(!key)return;
+ const value=String(input.value||'').trim();
+ const selectionStart=Number.isInteger(input.selectionStart)?input.selectionStart:value.length;
+ const selectionEnd=Number.isInteger(input.selectionEnd)?input.selectionEnd:selectionStart;
+ operationGroupAssetFilters[key]=value;
  operationGroupPages[key]=1;
  renderOperationsByType(operationGroupsData);
- const input=[...document.querySelectorAll('#operationGroups .operation-group-filter-input')]
-  .find(node=>node.dataset.operationGroupKey===key);
- if(input){
-  input.focus();
-  const cursor=input.value.length;
-  input.setSelectionRange(cursor,cursor);
+ const refreshedInput=[...document.querySelectorAll('#operationGroups .operation-group-filter-input')]
+  .find(node=>String(node.dataset.operationGroupKey||'').toLowerCase()===key);
+ if(refreshedInput){
+  refreshedInput.focus();
+  refreshedInput.setSelectionRange(
+   Math.min(selectionStart,refreshedInput.value.length),
+   Math.min(selectionEnd,refreshedInput.value.length)
+  );
  }
 }
 function setOperationGroupPage(encodedKey,page){
@@ -7872,7 +7879,7 @@ function renderOperationsByType(allOps){
   const encodedKey=encodeURIComponent(key);
   const filterValue=String(operationGroupAssetFilters[key]||'');
   const groupLabel=labels[key]||key;
-  return `<section class="operation-group" data-operation-group-key="${escapeHTML(key)}"><div class="operation-group-head"><div class="operation-group-heading"><div class="operation-group-title">${escapeHTML(groupLabel)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div><label class="operation-group-filter"><span class="operation-group-filter-label">Filtrar nesta classe</span><input class="operation-group-filter-input" type="search" maxlength="40" autocomplete="off" placeholder="Buscar ticker em ${escapeHTML(groupLabel)}" aria-label="Filtrar lançamentos de ${escapeHTML(groupLabel)}" data-operation-group-key="${escapeHTML(key)}" value="${escapeHTML(filterValue)}" oninput="setOperationGroupAssetFilter(${jsArg(encodedKey)},this.value)"></label></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
+  return `<section class="operation-group" data-operation-group-key="${escapeHTML(key)}"><div class="operation-group-head"><div class="operation-group-heading"><div class="operation-group-title">${escapeHTML(groupLabel)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div><label class="operation-group-filter"><span class="operation-group-filter-label">Filtrar nesta classe</span><input class="operation-group-filter-input" type="search" maxlength="40" autocomplete="off" placeholder="Buscar ticker em ${escapeHTML(groupLabel)}" aria-label="Filtrar lançamentos de ${escapeHTML(groupLabel)}" data-operation-group-key="${escapeHTML(key)}" value="${escapeHTML(filterValue)}" oninput="setOperationGroupAssetFilter(this)"></label></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
    const when=dateBR(o.data_execucao||o.data);
    const metadata=(()=>{try{return typeof o.detalhes==='string'?JSON.parse(o.detalhes||'{}'):(o.detalhes||{})}catch{return {}}})();
    const details=metadata.descricao||metadata.observacoes||'';
