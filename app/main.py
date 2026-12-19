@@ -5610,6 +5610,7 @@ def _reconcile_existing_pluggy_b3_duplicates(item_id=None):
 
 
 _PLUGGY_VARIABLE_ASSET_TYPES = frozenset({'acao', 'fii', 'etf', 'bdr', 'stocks', 'internacional', 'reit', 'cripto', 'fundo'})
+_PLUGGY_MANUAL_MATCH_CONFLICT = 'manual_reconciliation_conflict'
 
 
 def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, asset_type,
@@ -5618,9 +5619,10 @@ def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, as
     """Replace only confirmed same-day manual variable-income quantities with Pluggy data.
 
     The manual rows remain untouched until a real BUY/SELL movement arrives from
-    Pluggy. Equal quantities are converted to the broker's confirmed operation;
-    a larger broker quantity is split into the confirmed manual portion plus
-    only the missing Pluggy quantity. Any manual excess remains manual.
+    Pluggy. Match requires the same ticker/class/side/date, overlapping quantity,
+    and a close gross value. A conflicting same-day manual row is held for review
+    instead of being duplicated. A larger broker quantity is split into the
+    confirmed manual portion plus only the missing Pluggy quantity.
     """
     kind = str(asset_type or '').strip().lower()
     symbol = str(ticker or '').strip().upper()
@@ -5670,6 +5672,32 @@ def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, as
     tolerance = max(0.000001, quantity * 0.000001)
     if manual_quantity <= tolerance:
         return None
+
+    # Compare the value of the overlapping quantity, not only ticker/date/side.
+    # This allows small broker rounding/fee differences but prevents replacing an
+    # unrelated same-day manual trade with a materially different value.
+    matched_quantity_for_check = min(manual_quantity, quantity)
+    remaining_for_check = matched_quantity_for_check
+    manual_gross_for_check = 0.0
+    for row in manual_rows:
+        row_quantity = max(0.0, float(row.get('quantidade') or 0))
+        row_price = max(0.0, float(row.get('preco') or 0))
+        consumed = min(row_quantity, remaining_for_check)
+        manual_gross_for_check += consumed * row_price
+        remaining_for_check = max(0.0, remaining_for_check - consumed)
+        if remaining_for_check <= tolerance:
+            break
+    pluggy_gross_total = abs(float(amount or (quantity * price)))
+    pluggy_gross_for_check = (
+        pluggy_gross_total * matched_quantity_for_check / quantity
+        if quantity > 0 else 0.0
+    )
+    value_tolerance = max(
+        1.00,
+        max(abs(manual_gross_for_check), abs(pluggy_gross_for_check)) * 0.01
+    )
+    if abs(manual_gross_for_check - pluggy_gross_for_check) > value_tolerance:
+        return _PLUGGY_MANUAL_MATCH_CONFLICT
 
     now_iso = str(now_text or datetime.now(TZ).isoformat(timespec='seconds'))
     execution_text = day + 'T10:00:00-03:00'
@@ -5805,6 +5833,7 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
             item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
             costs, amount_for_match, movement, description, now_text
         )
+        manual_match_conflict = manual_match_id == _PLUGGY_MANUAL_MATCH_CONFLICT
         existing = None
         if manual_match_id is None:
             # The new manual reconciliation is exact-day and variable-income
@@ -5823,7 +5852,16 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
             legacy_sql += ' ORDER BY ABS(julianday(data)-julianday(?)), id LIMIT 1'
             legacy_params.append(trade_date)
             existing = db().execute(legacy_sql, legacy_params).fetchone()
-        if manual_match_id is not None:
+        if manual_match_conflict:
+            # Keep the provider movement pending for review. Do not create a
+            # second operation beside a same-day manual row with a different value.
+            state = 'imported_only'
+            movement['_manual_reconciliation_conflict'] = (
+                'Existe lançamento manual com o mesmo ticker, classe, operação e data, '
+                'mas a quantidade/valor não conferem dentro da tolerância de 1% ou R$ 1,00. '
+                'Revise antes de registrar outra operação.'
+            )
+        elif manual_match_id is not None:
             imported_operation_id = int(manual_match_id)
             state = 'matched_existing'
         elif existing:
@@ -6093,6 +6131,12 @@ def _pluggy_launch_page_data(connection=None):
             reason = 'Dados incompletos: ' + ', '.join(missing) + '.'
         else:
             reason = 'Movimentação recebida, mas ainda sem vínculo com um lançamento do histórico.'
+        try:
+            raw_movement = json.loads(row['raw_json'] or '{}')
+        except (TypeError, ValueError):
+            raw_movement = {}
+        if isinstance(raw_movement, dict) and raw_movement.get('_manual_reconciliation_conflict'):
+            reason = str(raw_movement['_manual_reconciliation_conflict'])
         asset_type = str(row['snapshot_asset_type'] or '').strip().lower()
         if not asset_type and row['investment_json']:
             try:
