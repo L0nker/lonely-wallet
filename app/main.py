@@ -2757,6 +2757,9 @@ def init_db():
       balance REAL NOT NULL DEFAULT 0,
       snapshot_at TEXT NOT NULL,
       baseline_at TEXT NOT NULL DEFAULT '',
+      baseline_quantity REAL NOT NULL DEFAULT 0,
+      baseline_amount_original REAL NOT NULL DEFAULT 0,
+      baseline_balance REAL NOT NULL DEFAULT 0,
       PRIMARY KEY(item_id,investment_id)
     );
     CREATE INDEX IF NOT EXISTS idx_pluggy_position_snapshots_ticker ON pluggy_position_snapshots(ticker);
@@ -2826,9 +2829,29 @@ def init_db():
     # time. Manual operations entered after that checkpoint remain local overlays
     # until a later provider snapshot or transaction confirms them.
     snapshot_columns = {row[1] for row in con.execute('PRAGMA table_info(pluggy_position_snapshots)').fetchall()}
+    baseline_migration = False
     if 'baseline_at' not in snapshot_columns:
         con.execute("ALTER TABLE pluggy_position_snapshots ADD COLUMN baseline_at TEXT NOT NULL DEFAULT ''")
-    con.execute("UPDATE pluggy_position_snapshots SET baseline_at=snapshot_at WHERE baseline_at='' OR baseline_at IS NULL")
+        baseline_migration = True
+    for column in ('baseline_quantity', 'baseline_amount_original', 'baseline_balance'):
+        if column not in snapshot_columns:
+            con.execute(f'ALTER TABLE pluggy_position_snapshots ADD COLUMN {column} REAL NOT NULL DEFAULT 0')
+            baseline_migration = True
+    if baseline_migration:
+        # Establish a new immutable starting point from the latest saved provider
+        # position. From this upgrade onward, snapshot changes alone never alter
+        # portfolio quantity: only executed operations in Lançamentos do.
+        con.execute(
+            """UPDATE pluggy_position_snapshots
+               SET baseline_at=snapshot_at,
+                   baseline_quantity=quantity,
+                   baseline_amount_original=amount_original,
+                   baseline_balance=balance"""
+        )
+        con.execute("DELETE FROM wallet_snapshot_cache WHERE cache_key='dashboard'")
+        _discard_legacy_dashboard_snapshot()
+    else:
+        con.execute("UPDATE pluggy_position_snapshots SET baseline_at=snapshot_at WHERE baseline_at='' OR baseline_at IS NULL")
 
     # Preserve all Pluggy history and account cache across restarts and upgrades.
     columns = [row[1] for row in con.execute('PRAGMA table_info(operacoes)').fetchall()]
@@ -5528,14 +5551,30 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             if status in ('RETIRADA_TOTAL', 'TOTAL_WITHDRAWAL', 'CLOSED', 'INACTIVE'):
                 quantity = 0.0
             if symbol:
-                current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0) + quantity
                 previous = previous_by_investment.get(investment_id) or {}
                 baseline_at = str(previous.get('baseline_at') or previous.get('snapshot_at') or now_text)
+                baseline_quantity = max(0.0, float(
+                    previous.get('baseline_quantity')
+                    if previous.get('baseline_quantity') is not None
+                    else previous.get('quantity') if previous else quantity
+                ))
+                baseline_principal = max(0.0, float(
+                    previous.get('baseline_amount_original')
+                    if previous.get('baseline_amount_original') is not None
+                    else previous.get('amount_original') if previous else principal
+                ))
+                baseline_balance = max(0.0, float(
+                    previous.get('baseline_balance')
+                    if previous.get('baseline_balance') is not None
+                    else previous.get('balance') if previous else balance
+                ))
                 db().execute(
                     "INSERT OR REPLACE INTO pluggy_position_snapshots "
-                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
-                    "VALUES(?,?,?,?,?,?,?,?,?)",
-                    (item_id, investment_id, symbol, asset_type, quantity, principal, balance, now_text, baseline_at)
+                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at,"
+                    "baseline_quantity,baseline_amount_original,baseline_balance) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (item_id, investment_id, symbol, asset_type, quantity, principal, balance, now_text, baseline_at,
+                     baseline_quantity, baseline_principal, baseline_balance)
                 )
                 market_count += 1
             continue
@@ -5545,13 +5584,29 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             if status in ('RETIRADA_TOTAL', 'TOTAL_WITHDRAWAL', 'CLOSED', 'INACTIVE') and symbol:
                 previous = previous_by_investment.get(investment_id) or {}
                 baseline_at = str(previous.get('baseline_at') or previous.get('snapshot_at') or now_text)
+                baseline_quantity = max(0.0, float(
+                    previous.get('baseline_quantity')
+                    if previous.get('baseline_quantity') is not None
+                    else previous.get('quantity') or 0
+                ))
+                baseline_principal = max(0.0, float(
+                    previous.get('baseline_amount_original')
+                    if previous.get('baseline_amount_original') is not None
+                    else previous.get('amount_original') or 0
+                ))
+                baseline_balance = max(0.0, float(
+                    previous.get('baseline_balance')
+                    if previous.get('baseline_balance') is not None
+                    else previous.get('balance') or 0
+                ))
                 db().execute(
                     "INSERT OR REPLACE INTO pluggy_position_snapshots "
-                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
-                    "VALUES(?,?,?,?,?,?,?,?,?)",
-                    (item_id, investment_id, symbol, asset_type, 0.0, 0.0, 0.0, now_text, baseline_at)
+                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at,"
+                    "baseline_quantity,baseline_amount_original,baseline_balance) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (item_id, investment_id, symbol, asset_type, 0.0, 0.0, 0.0, now_text, baseline_at,
+                     baseline_quantity, baseline_principal, baseline_balance)
                 )
-                current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0)
                 market_count += 1
             continue
         db().execute(
@@ -5565,14 +5620,25 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
     for old in previous_snapshots:
         if old['investment_id'] not in current_investment_ids:
             baseline_at = str(old.get('baseline_at') or old.get('snapshot_at') or now_text)
+            baseline_quantity = max(0.0, float(
+                old.get('baseline_quantity') if old.get('baseline_quantity') is not None else old.get('quantity') or 0
+            ))
+            baseline_principal = max(0.0, float(
+                old.get('baseline_amount_original') if old.get('baseline_amount_original') is not None else old.get('amount_original') or 0
+            ))
+            baseline_balance = max(0.0, float(
+                old.get('baseline_balance') if old.get('baseline_balance') is not None else old.get('balance') or 0
+            ))
             db().execute(
                 "INSERT OR REPLACE INTO pluggy_position_snapshots "
-                "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
-                "VALUES(?,?,?,?,?,?,?,?,?)",
-                (item_id, old['investment_id'], old['ticker'], old['asset_type'], 0.0, 0.0, 0.0, now_text, baseline_at)
+                "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at,"
+                "baseline_quantity,baseline_amount_original,baseline_balance) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                (item_id, old['investment_id'], old['ticker'], old['asset_type'], 0.0, 0.0, 0.0, now_text, baseline_at,
+                 baseline_quantity, baseline_principal, baseline_balance)
             )
-            current_market_quantities[str(old['ticker']).upper()] = current_market_quantities.get(str(old['ticker']).upper(), 0.0)
-    _pluggy_mark_snapshot_reflected_operations(previous_snapshots, current_market_quantities, now_text)
+    # Do not reconcile local launch quantities against later snapshots. The
+    # immutable baseline plus the executed launch ledger is the only quantity source.
     return fixed_count, market_count, skipped_fixed
 
 
