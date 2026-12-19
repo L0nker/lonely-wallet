@@ -38,7 +38,10 @@ def _connection():
         CREATE TABLE pluggy_position_snapshots (
             item_id TEXT NOT NULL, investment_id TEXT NOT NULL, ticker TEXT NOT NULL,
             asset_type TEXT NOT NULL, quantity REAL NOT NULL, amount_original REAL NOT NULL,
-            balance REAL NOT NULL, snapshot_at TEXT NOT NULL, baseline_at TEXT NOT NULL DEFAULT ''
+            balance REAL NOT NULL, snapshot_at TEXT NOT NULL, baseline_at TEXT NOT NULL DEFAULT '',
+            baseline_quantity REAL NOT NULL DEFAULT 0,
+            baseline_amount_original REAL NOT NULL DEFAULT 0,
+            baseline_balance REAL NOT NULL DEFAULT 0
         );
         CREATE TABLE operacoes (
             id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, tipo TEXT NOT NULL,
@@ -63,7 +66,7 @@ class PluggyInvestmentMappingTests(unittest.TestCase):
         self.assertEqual(helpers["_pluggy_asset_type"](fund), "fundo")
         self.assertEqual(helpers["_pluggy_ticker"](fund), "FND11222333000144")
 
-    def test_official_fixed_income_rate_type_is_not_imported_into_the_portfolio(self):
+    def test_official_fixed_income_rate_type_creates_a_position_baseline(self):
         con = _connection()
         helpers = _load_pluggy_helpers(con)
         investment = {
@@ -77,11 +80,20 @@ class PluggyInvestmentMappingTests(unittest.TestCase):
         counts = helpers["_pluggy_fixed_income_snapshot_rows"](
             "item-123", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
         )
-        self.assertEqual(counts, (0, 0, 0))
+        self.assertEqual(counts, (1, 0, 0))
         self.assertEqual(con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0], 0)
-        self.assertEqual(con.execute("SELECT COUNT(*) FROM pluggy_position_snapshots").fetchone()[0], 0)
+        row = con.execute(
+            "SELECT ticker,asset_type,quantity,baseline_quantity,baseline_amount_original,balance "
+            "FROM pluggy_position_snapshots"
+        ).fetchone()
+        self.assertEqual(row["ticker"], "RFCDBNUBANK100CDI")
+        self.assertEqual(row["asset_type"], "renda_fixa")
+        self.assertEqual(row["quantity"], 1)
+        self.assertEqual(row["baseline_quantity"], 1)
+        self.assertEqual(row["baseline_amount_original"], 1000)
+        self.assertEqual(row["balance"], 1050)
 
-    def test_fixed_income_prefixed_rate_is_not_imported(self):
+    def test_fixed_income_prefixed_rate_creates_a_position_baseline(self):
         con = _connection()
         helpers = _load_pluggy_helpers(con)
         investment = {
@@ -94,8 +106,26 @@ class PluggyInvestmentMappingTests(unittest.TestCase):
         counts = helpers["_pluggy_fixed_income_snapshot_rows"](
             "item-456", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
         )
-        self.assertEqual(counts, (0, 0, 0))
+        self.assertEqual(counts, (1, 0, 0))
         self.assertEqual(con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0], 0)
+        row = con.execute("SELECT ticker,asset_type,quantity FROM pluggy_position_snapshots").fetchone()
+        self.assertEqual(row["ticker"], "RFCDBPREFIXADO")
+        self.assertEqual(row["asset_type"], "renda_fixa")
+        self.assertEqual(row["quantity"], 1)
+
+    def test_pending_fixed_income_investment_does_not_create_a_quantity_baseline(self):
+        con = _connection()
+        helpers = _load_pluggy_helpers(con)
+        investment = {
+            "id": "cdb-pending", "type": "FIXED_INCOME", "subtype": "CDB",
+            "name": "CDB em validação", "quantity": 1, "amountOriginal": 1000,
+            "balance": 1000, "status": "PENDING",
+        }
+        counts = helpers["_pluggy_fixed_income_snapshot_rows"](
+            "item-pending", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
+        )
+        assert counts == (0, 0, 0)
+        assert con.execute("SELECT COUNT(*) FROM pluggy_position_snapshots").fetchone()[0] == 0
 
     def test_cnpj_mutual_fund_creates_a_position_snapshot(self):
         con = _connection()
@@ -130,7 +160,7 @@ if __name__ == "__main__":
 
 
 
-def test_hybrid_fixed_income_is_not_imported_even_with_complete_contract_data():
+def test_hybrid_fixed_income_creates_a_position_baseline_with_complete_contract_data():
     con = _connection()
     helpers = _load_pluggy_helpers(con)
     investment = {
@@ -143,9 +173,12 @@ def test_hybrid_fixed_income_is_not_imported_even_with_complete_contract_data():
     counts = helpers["_pluggy_fixed_income_snapshot_rows"](
         "item-hybrid", [investment], "2026-12-16", "2026-12-16T12:00:00-03:00"
     )
-    assert counts == (0, 0, 0)
+    assert counts == (1, 0, 0)
     assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
-    assert con.execute("SELECT COUNT(*) FROM pluggy_position_snapshots").fetchone()[0] == 0
+    row = con.execute("SELECT ticker,asset_type,baseline_quantity FROM pluggy_position_snapshots").fetchone()
+    assert row["ticker"] == "RFCDB100CDI5"
+    assert row["asset_type"] == "renda_fixa"
+    assert row["baseline_quantity"] == 1
 
 
 def test_semiannual_rate_periodicity_is_supported():

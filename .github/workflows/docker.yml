@@ -77,4 +77,6 @@ jobs:
         with:
           context: .
           push: true
-          tags: lonker/lonely-wallet:latest
+          tags: |
+            lonker/lonely-wallet:latest
+            lonker/lonely-wallet:7.0.45

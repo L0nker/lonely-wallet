@@ -184,7 +184,7 @@ def test_pluggy_variable_manual_reconciliation_is_called_only_after_real_buy_or_
     importer_end = SOURCE.index('\n\ndef ', importer_start + 1)
     importer = SOURCE[importer_start:importer_end]
     assert "operation_side = _pluggy_operation_side(movement)" in importer
-    assert "if operation_side and ticker and trade_date and qty > 0:" in importer
+    assert "if not investment_pending and operation_side and ticker and trade_date and qty > 0:" in importer
     assert "'pluggy_movement_type':movement_type" in importer
     assert "'conversao':movement_type == 'TRANSFER'" in importer
     assert '_pluggy_reconcile_variable_manual_operation(' in importer

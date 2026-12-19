@@ -26,21 +26,26 @@ def test_progress_endpoint_exposes_the_background_sync_state():
     assert "PLUGGY_CONNECTION_PROGRESS_LOCK" in helper
 
 
-def test_fixed_income_is_not_imported_and_old_imports_are_cleaned():
-    importer=MAIN[MAIN.index("def _pluggy_import_investment_transaction("):MAIN.index("\n\n@app.route('/api/pluggy/state'",MAIN.index("def _pluggy_import_investment_transaction("))]
-    assert "if asset_type == 'renda_fixa':" in importer
-    assert "return 'fixed_income_ignored'" in importer
+def test_fixed_income_movements_are_imported_as_executed_launches():
+    start=MAIN.index("def _pluggy_import_investment_transaction(")
+    end=MAIN.index("def _pluggy_clear_fixed_income_imports(", start)
+    importer=MAIN[start:end]
+    assert "if asset_type == 'renda_fixa':" not in importer
+    assert "investment_pending = investment_status in ('PENDING', 'PENDENTE')" in importer
+    assert "if not investment_pending and operation_side and ticker and trade_date and qty > 0:" in importer
     sync=MAIN[MAIN.index("def _pluggy_sync_impl():"):MAIN.index("# Local-only polling:")]
     assert "_pluggy_clear_fixed_income_imports(item_id,investments,now_text)" in sync
-    assert "fixed_income_transactions_ignored" in sync
-
-
+    assert "if asset_type == 'renda_fixa':" not in sync
+    cleanup=MAIN[MAIN.index("def _pluggy_clear_fixed_income_imports("):MAIN.index("def _pluggy_launch_page_data(")]
+    assert "return {'operations': 0, 'dividends': 0, 'transactions': 0}" in cleanup
+    assert "DELETE FROM operacoes" not in cleanup
 
 def test_investment_transaction_importer_keeps_the_external_id_guard_for_all_asset_classes():
     start = MAIN.index("def _pluggy_import_investment_transaction(")
-    end = MAIN.index("\n\n@app.route('/api/pluggy/state'", start)
+    end = MAIN.index("def _pluggy_clear_fixed_income_imports(", start)
     importer = MAIN[start:end]
     assert "external_id = str(movement.get('id') or '').strip()" in importer
     assert "if not external_id:" in importer
     assert "return 'sem_id'" in importer
-    assert "if asset_type == 'renda_fixa':" in importer
+    assert "investment_pending = investment_status in ('PENDING', 'PENDENTE')" in importer
+    assert "if not investment_pending and operation_side and ticker and trade_date and qty > 0:" in importer

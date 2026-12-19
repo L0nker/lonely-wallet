@@ -43,7 +43,7 @@ def test_proventos_evolution_card_matches_mobile_page_gutters():
 
 
 def test_version_metadata_is_consistent_for_v7035():
-    assert VERSION == "7.0.44"
-    assert 'version: "7.0.44"' in COMPOSE
-    assert COMPOSE.count("v=7.0.44") == 2
-    assert '"application_version": "7.0.44"' in (ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8")
+    assert VERSION == "7.0.45"
+    assert 'version: "7.0.45"' in COMPOSE
+    assert COMPOSE.count("v=7.0.45") == 2
+    assert '"application_version": "7.0.45"' in (ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8")

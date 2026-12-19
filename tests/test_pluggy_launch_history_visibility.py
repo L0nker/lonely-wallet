@@ -183,6 +183,8 @@ def test_pluggy_transfer_direction_maps_credit_to_acquisition_and_debit_to_dispo
     assert side({"type": "TRANSFER", "movementType": "CREDIT"}) == "compra"
     assert side({"type": "TRANSFER", "movementType": "DEBIT"}) == "venda"
     assert side({"type": "TRANSFER"}) == "venda"  # Pluggy default for non-BUY movements.
+    assert side({"type": "AMORTIZATION"}) == "venda"
+    assert side({"type": "REDEMPTION"}) == "venda"
     assert side({"type": "TAX", "movementType": "DEBIT"}) == ""
 
 
@@ -191,7 +193,7 @@ def test_transfers_are_imported_as_operations_and_not_as_income():
     importer_end = MAIN.index("\n\ndef ", importer_start + 1)
     importer = MAIN[importer_start:importer_end]
     assert "operation_side = _pluggy_operation_side(movement)" in importer
-    assert "if operation_side and ticker and trade_date and qty > 0:" in importer
+    assert "if not investment_pending and operation_side and ticker and trade_date and qty > 0:" in importer
     assert "'pluggy_movement_type':movement_type" in importer
     assert "'pluggy_movement_direction':str(movement.get('movementType') or '').upper()" in importer
     assert "'conversao':movement_type == 'TRANSFER'" in importer
@@ -211,7 +213,7 @@ def test_launches_page_renders_pluggy_supplement_separately_from_real_operations
     assert "Conversão recebida" in renderer
     assert "Conversão enviada" in renderer
     assert "const operationLabel=metadata.conversao" in HTML
-    assert "movement_type,'')) IN ('BUY','SELL','TRANSFER')" in MAIN
+    assert "movement_type,'')) IN ('BUY','SELL','TRANSFER','AMORTIZATION','REDEMPTION','REDEEM')" in MAIN
     assert "Somente leitura" in renderer
     assert "Capital original informado" in renderer
     assert "renderPluggyLaunchSupplement();" in HTML

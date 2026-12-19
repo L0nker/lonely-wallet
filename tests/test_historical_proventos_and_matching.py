@@ -55,7 +55,7 @@ class HistoricalProventosSourceTests(unittest.TestCase):
         importer = SOURCE[importer_start:importer_end]
         self.assertIn('_is_pluggy_income_movement(', importer)
         self.assertIn('movement_type, description, movement', importer)
-        self.assertIn('if (is_income_movement or is_income_description)', importer)
+        self.assertIn('if (not investment_pending and (is_income_movement or is_income_description)', importer)
 
 
 def _load_matching_helpers(connection):
