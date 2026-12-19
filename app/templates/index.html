@@ -8181,7 +8181,7 @@ async function loadPluggyState(){
     const toggleClass='ghost pluggy-toggle-button '+(isActive?'is-active':'is-inactive');
     const toggleButton='<button class="'+toggleClass+'" type="button" onclick="togglePluggyItem(this.dataset.itemId,'+(!isActive)+')" data-item-id="'+escapeHTML(item.item_id)+'">'+toggleLabel+'</button>';
     const removeButton='<button class="ghost lw-remove-action" type="button" onclick="removePluggyItem(this.dataset.itemId)" data-item-id="'+escapeHTML(item.item_id)+'">Remover</button>';
-    return '<div class="pluggy-item-row"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div>'+progressMarkup+'</div><div class="pluggy-item-actions">'+toggleButton+removeButton+'</div></div>';
+    return '<div class="pluggy-item-row pluggy-connection-card"><div class="pluggy-item-main"><div class="pluggy-item-details"><strong class="'+nameClass+'">'+escapeHTML(item.label||item.connector_name||'MeuPluggy')+'</strong><div class="mini">Status da conexão: '+escapeHTML(connectionStatus)+'</div><div class="mini">'+investments+' investimentos · '+investmentTransactions+' movimentações de investimento</div><div class="mini">'+escapeHTML(lastSynced)+'</div><div class="mini">'+escapeHTML(lastImported)+'</div></div><div class="pluggy-item-actions">'+toggleButton+removeButton+'</div></div>'+progressMarkup+'</div>';
    }).join('');
   }
   const invHost=document.getElementById('pluggyInvestments');
@@ -11761,7 +11761,7 @@ body.privacy-mode .variation-money-floating-tooltip{filter:blur(7px)!important}
 .pluggy-connection-progress-fill{display:block;width:0;height:100%;border-radius:inherit;background:var(--blue);transition:width .28s ease;}
 .pluggy-connection-progress.is-error{border-color:var(--red);}
 .pluggy-connection-progress.is-error .pluggy-connection-progress-meta strong{color:var(--red);}
-.pluggy-item-progress{width:100%;max-width:none;margin-top:9px;padding:9px 10px;box-sizing:border-box;}
+.pluggy-item-row.pluggy-connection-card{display:block;width:100%;box-sizing:border-box;}.pluggy-item-row.pluggy-connection-card .pluggy-item-main{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;width:100%;min-width:0;}.pluggy-item-row.pluggy-connection-card .pluggy-item-details{flex:1;min-width:0;}.pluggy-item-row.pluggy-connection-card .pluggy-item-actions{align-self:flex-start;}.pluggy-item-row.pluggy-connection-card .pluggy-item-progress{display:block;width:100%;max-width:none;margin-top:10px;padding:9px 10px;box-sizing:border-box;}@media(max-width:620px){.pluggy-item-row.pluggy-connection-card .pluggy-item-main{flex-direction:column;align-items:stretch}.pluggy-item-row.pluggy-connection-card .pluggy-item-actions{width:100%;justify-content:flex-end}}
 .pluggy-manager-inline .pluggy-manager-dialog{width:100%!important;max-width:none!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:16px!important;border-radius:12px!important;box-shadow:0 8px 24px rgba(0,0,0,.16)!important;}
 .pluggy-manager-inline .pluggy-manager-header{margin-bottom:12px;padding-bottom:10px;}
 .pluggy-manager-inline .pluggy-manager-content.pluggy-settings-stack{grid-template-columns:minmax(0,1fr)!important;}
