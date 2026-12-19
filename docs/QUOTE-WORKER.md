@@ -1,4 +1,4 @@
-# Worker de cotações · servidor v7.0.37
+# Worker de cotações · servidor v7.0.44
 
 ## Execução e persistência
 
@@ -36,4 +36,4 @@ A tabela `quotes` mantém ticker, preço, moeda, fonte, timestamp de mercado, ti
 
 Cada rodada grava início, término, duração de parede, total de ativos consultados, preços novos, ativos preservados e falhas em `quote_cycle_metrics`. O detalhamento de cada fonte usada ou pulada fica em `quote_provider_metrics`. O log também informa fontes usadas, quantidade atualizada, quantidade preservada e se houve avanço imediato. A telemetria não altera preços, quotas ou a política de rotação. Se a gravação das métricas falhar, a cotação válida já gravada continua disponível.
 
-O APK Android permanece em v7.0.42. Esta entrega altera somente o servidor para v7.0.37; o APK não foi recompilado.
+O APK Android permanece em v7.0.42. Esta entrega altera somente o servidor para v7.0.44; o APK não foi recompilado.
