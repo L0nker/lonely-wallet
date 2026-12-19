@@ -5524,7 +5524,6 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
     ).fetchall()]
     current_investment_ids = {str(row.get('id') or '') for row in investments}
     previous_by_investment = {str(row.get('investment_id') or ''): row for row in previous_snapshots}
-    current_market_quantities = {}
     db().execute("DELETE FROM operacoes WHERE detalhes LIKE ?", ('%' + origin_tag + '%',))
     db().execute('DELETE FROM pluggy_position_snapshots WHERE item_id=?', (item_id,))
     for investment in investments:
@@ -5543,8 +5542,8 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             asset_type in ('acao', 'fii', 'etf', 'bdr', 'fundo', 'stocks', 'internacional', 'cripto', 'reit')
             or (asset_type == 'outros' and str(investment.get('type') or '').strip().upper() in ('EQUITY', 'ETF'))
         ):
-            # Snapshot autoritativo inclusive para subtipos de renda variável
-            # ainda não classificados pelo painel, como DERIVATIVES e OPTION.
+            # Guarda a posição atual apenas para consulta. A quantidade-base fica
+            # imutável e alterações posteriores exigem operação executada em Lançamentos.
             symbol = _pluggy_ticker(investment)
             quantity = max(0.0, float(investment.get('quantity') or 0))
             status = str(investment.get('status') or '').upper()
