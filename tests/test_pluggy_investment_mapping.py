@@ -38,7 +38,10 @@ def _connection():
         CREATE TABLE pluggy_position_snapshots (
             item_id TEXT NOT NULL, investment_id TEXT NOT NULL, ticker TEXT NOT NULL,
             asset_type TEXT NOT NULL, quantity REAL NOT NULL, amount_original REAL NOT NULL,
-            balance REAL NOT NULL, snapshot_at TEXT NOT NULL, baseline_at TEXT NOT NULL DEFAULT ''
+            balance REAL NOT NULL, snapshot_at TEXT NOT NULL, baseline_at TEXT NOT NULL DEFAULT '',
+            baseline_quantity REAL NOT NULL DEFAULT 0,
+            baseline_amount_original REAL NOT NULL DEFAULT 0,
+            baseline_balance REAL NOT NULL DEFAULT 0
         );
         CREATE TABLE operacoes (
             id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT NOT NULL, tipo TEXT NOT NULL,
