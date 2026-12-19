@@ -10602,80 +10602,6 @@ def _pluggy_position_baseline(ticker, cutoff, base_date=None):
     }
 
 
-def _pluggy_mark_snapshot_reflected_operations(previous_snapshots, current_quantities, now_text):
-    """Mark local BUY/SELL rows absorbed by a newer provider quantity checkpoint."""
-    previous_by_ticker = {}
-    for row in previous_snapshots or []:
-        ticker = str(row.get('ticker') or '').strip().upper()
-        if not ticker:
-            continue
-        entry = previous_by_ticker.setdefault(ticker, {'quantity': 0.0, 'baselines': []})
-        entry['quantity'] += max(0.0, float(row.get('quantity') or 0))
-        baseline = str(row.get('baseline_at') or row.get('snapshot_at') or '').strip()
-        if baseline:
-            entry['baselines'].append(baseline)
-
-    for ticker, previous in previous_by_ticker.items():
-        baselines = previous['baselines']
-        if not baselines:
-            continue
-        baseline_at = min(baselines)
-        previous_quantity = float(previous['quantity'] or 0)
-        current_quantity = max(0.0, float((current_quantities or {}).get(ticker, 0.0) or 0))
-        delta = current_quantity - previous_quantity
-        tolerance = max(0.0001, previous_quantity * 0.0001)
-        if abs(delta) <= tolerance:
-            continue
-
-        rows = db().execute(
-            "SELECT * FROM operacoes WHERE UPPER(ticker)=? AND status='executada' ORDER BY data,id",
-            (ticker,)
-        ).fetchall()
-        pending = {'compra': [], 'venda': []}
-        for row in rows:
-            try:
-                details = json.loads(row['detalhes'] or '{}')
-                if not isinstance(details, dict):
-                    details = {}
-            except (TypeError, ValueError):
-                details = {}
-            if str(details.get('origem') or '').strip().lower() == 'pluggy':
-                continue
-            if details.get('pluggy_snapshot_reflected_at'):
-                continue
-            registered_at = str(row['data_registro'] or '').strip()
-            execution_at = str(row['data_execucao'] or '').strip()
-            if not (
-                (registered_at and _timestamp_after(registered_at, baseline_at))
-                or (execution_at and _timestamp_after(execution_at, baseline_at))
-            ):
-                continue
-            side = str(row['lado'] or '').strip().lower()
-            if side not in pending:
-                continue
-            pending[side].append((row, details, max(0.0, float(row['quantidade'] or 0))))
-
-        buys = sum(quantity for _row, _details, quantity in pending['compra'])
-        sells = sum(quantity for _row, _details, quantity in pending['venda'])
-        reflected_sides = []
-        if buys > tolerance and sells > tolerance:
-            if abs(delta - (buys - sells)) <= max(tolerance, (buys + sells) * 0.0001):
-                reflected_sides = ['compra', 'venda']
-        elif sells > tolerance and delta < 0 and abs(delta) + tolerance >= sells:
-            reflected_sides = ['venda']
-        elif buys > tolerance and delta > 0 and delta + tolerance >= buys:
-            reflected_sides = ['compra']
-
-        for side in reflected_sides:
-            for row, details, _quantity in pending[side]:
-                details['pluggy_snapshot_reflected_at'] = str(now_text or datetime.now(TZ).isoformat(timespec='seconds'))
-                details['pluggy_snapshot_reflected_quantity_delta'] = round(delta, 6)
-                db().execute(
-                    'UPDATE operacoes SET detalhes=? WHERE id=?',
-                    (json.dumps(details, ensure_ascii=False), int(row['id']))
-                )
-
-
 def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
     """Rebuild quantity from the imported opening balance and executed Lançamentos only."""
     symbol = str(ticker or '').upper()
@@ -11702,9 +11628,9 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         ).fetchone()
         snapshot_quantity = max(0.0, float(pluggy_position['quantity'] or 0)) if pluggy_position else 0.0
         if pluggy_position:
-            # A fotografia da Pluggy define a quantidade atual, mas o custo é
-            # consolidado pelo ledger único, que contém operações manuais e Pluggy.
-            # Assim nenhuma origem é privilegiada nem a mesma compra é somada duas vezes.
+            # A quantidade parte do snapshot-base imutável e só recebe deltas de
+            # operações executadas no ledger de Lançamentos. Snapshots posteriores
+            # não substituem nem ajustam essa quantidade por conta própria.
             portfolio_cutoff = datetime.now(TZ).date().isoformat()
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
             _ledger_quantity, purchase_cost = _position_purchase_cost_for_ticker(ticker, portfolio_cutoff)
@@ -11733,8 +11659,9 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             and (not base_date or pluggy_snapshot_date >= base_date)
         )
         if pluggy_snapshot_is_base and snapshot_quantity > 1e-8:
-            # Se houve venda local depois da fotografia, ajusta o saldo institucional
-            # proporcionalmente à quantidade que ainda permanece na carteira.
+            # Usa o saldo do snapshot-base como referência e escala pela quantidade
+            # resultante do ledger. Mudanças de saldo em snapshots posteriores
+            # permanecem informativas até existir a compra/venda correspondente.
             snapshot_balance = max(0.0, snapshot_balance * qty / snapshot_quantity)
         snapshot_balance_available = (
             pluggy_snapshot_is_base and math.isfinite(snapshot_balance) and snapshot_balance > 0
