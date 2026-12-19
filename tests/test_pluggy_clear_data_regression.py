@@ -149,6 +149,7 @@ def test_clear_route_preserves_manual_operations_and_rebuilds_dashboard():
     assert "lancamentos_manuais_preservados" in route
     assert "dashboard_keys" in route
     assert "dashboard_refreshed" in route
+    assert "_discard_legacy_dashboard_snapshot()" in route
     assert "_run_background_cache_refresh_task(('dashboard',None))" in route
 
 

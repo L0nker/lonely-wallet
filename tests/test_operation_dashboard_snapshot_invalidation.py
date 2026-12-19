@@ -1,6 +1,7 @@
 """Operation mutations must invalidate the durable dashboard snapshot to prevent ghost rows."""
 import ast
 import sqlite3
+from types import SimpleNamespace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -82,3 +83,28 @@ def test_stale_delete_is_idempotent_and_refreshes_the_history_ui():
     assert "_invalidate_operation_dashboard_snapshot()" in missing_branch
     assert "const result=await api('/api/operacoes/'+id,{method:'DELETE',skipAutoRefresh:true});" in HTML
     assert "Este lançamento já havia sido excluído. Histórico atualizado." in HTML
+
+
+
+def test_operation_snapshot_invalidation_discards_legacy_json_snapshot(tmp_path):
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE wallet_snapshot_cache(cache_key TEXT PRIMARY KEY)")
+    legacy_file = tmp_path / "dashboard_cache.json"
+    legacy_file.write_text('{"payload":{"operacoes":[{"ticker":"OLD1"}]}}', encoding="utf-8")
+
+    discard = _function("_discard_legacy_dashboard_snapshot")
+    invalidator = _function("_invalidate_operation_dashboard_snapshot")
+    namespace = {
+        "Path": Path,
+        "active_dashboard_cache_path": lambda: str(legacy_file),
+        "app": SimpleNamespace(logger=SimpleNamespace(warning=lambda *args: None)),
+        "db": lambda: con,
+        "_discard_legacy_dashboard_snapshot": None,
+        "CACHE": _Clearable({"old": "value"}),
+        "_portfolio_history_cache": lambda: _Clearable({"old": "history"}),
+        "_proventos_sync_cache": lambda: _SyncState({"status": "ready"}),
+    }
+    exec(compile(ast.Module(body=[discard, invalidator], type_ignores=[]),
+                 "app/main.py", "exec"), namespace)
+    namespace["_invalidate_operation_dashboard_snapshot"](con)
+    assert not legacy_file.exists()

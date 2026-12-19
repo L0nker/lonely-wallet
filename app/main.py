@@ -398,6 +398,17 @@ def _migrate_legacy_pluggy_market_valuations(payload):
     return _reconcile_market_position_values(migrated)
 
 
+def _discard_legacy_dashboard_snapshot():
+    """Remove the legacy JSON cache so it cannot resurrect operations after invalidation."""
+    cache_path = Path(active_dashboard_cache_path())
+    try:
+        cache_path.unlink(missing_ok=True)
+        return True
+    except OSError as exc:
+        app.logger.warning('Não foi possível descartar o cache legado do dashboard %s: %s', cache_path, exc)
+        return False
+
+
 def _read_dashboard_snapshot():
     """Load the last complete wallet snapshot from SQLite, even when stale.
 
@@ -436,7 +447,10 @@ def _read_dashboard_snapshot():
         payload = _migrate_legacy_pluggy_market_valuations(payload)
         payload = _reconcile_market_position_values(payload)
         saved_epoch = float(record.get('saved_at_epoch') or time.time())
-        _wallet_snapshot_store('dashboard', payload, source='Migração do cache JSON')
+        if _wallet_snapshot_store('dashboard', payload, source='Migração do cache JSON'):
+            # Migration is one-shot: the JSON file must not become a fallback
+            # source again after a later explicit data deletion.
+            _discard_legacy_dashboard_snapshot()
         return {
             'payload': payload,
             'saved_at': str(record.get('saved_at') or ''),
@@ -6509,6 +6523,9 @@ def pluggy_clear_item_data(item_id):
             con.execute('DELETE FROM wallet_snapshot_cache WHERE cache_key LIKE ? ',('performance-history:%',))
             con.execute('UPDATE pluggy_items SET last_synced_at=?,updated_at=? WHERE item_id=?',('',datetime.now(TZ).isoformat(timespec='seconds'),item_id))
             con.commit()
+            # Do not let the old JSON dashboard snapshot restore the Pluggy
+            # rows that were just removed from the wallet database.
+            _discard_legacy_dashboard_snapshot()
             CACHE.clear()
             _portfolio_history_cache().clear()
             _proventos_sync_cache().update(time=0,result=None,signature=None)
@@ -10307,6 +10324,9 @@ def _invalidate_operation_dashboard_snapshot(connection=None):
     for key in keys:
         con.execute('DELETE FROM wallet_snapshot_cache WHERE cache_key=?', (key,))
     con.commit()
+    # The legacy JSON file is a one-time migration source. It must never be
+    # replayed after a manual mutation invalidates the canonical SQLite snapshot.
+    _discard_legacy_dashboard_snapshot()
     # Keep the next dashboard request from reusing any in-process projection
     # calculated from the pre-mutation operation set.
     CACHE.clear()
