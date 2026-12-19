@@ -411,8 +411,9 @@ O Master e o Admin podem alterar seu próprio nome de usuário em **Configuraç�
 - A criação de usuários adicionais tem limite de cinco tentativas por endereço IP a cada hora e exige sessão do administrador mais confirmação do PIN atual.
 - O histórico técnico de tentativas é limpo após 24 horas; os bloqueios ainda dentro da janela permanecem ativos.
 - A alteração do PIN exige PIN atual, novo PIN e confirmação do novo PIN; a confirmação é validada também no servidor.
+- O acesso sempre exige **nome de usuário + PIN**; não existe modo de acesso sem PIN.
 - A sessão expira após 30 minutos sem atividade.
-- A reinicialização do processo invalida sessões anteriores.
+- Reiniciar o processo/container Docker invalida as sessões anteriores; será necessário entrar novamente.
 - Alterar username ou PIN incrementa a versão de autenticação e invalida outras sessões da mesma conta.
 - A chave de assinatura de sessão é persistida em `/data/.lonely-wallet-session.key`.
 
@@ -601,13 +602,16 @@ O Lonely Wallet executa a verificação da Pluggy dentro do próprio container D
 - Cada Item ativo é consultado novamente quando sua última sincronização bem-sucedida completa uma hora.
 - A verificação continua no servidor mesmo com o navegador fechado ou o usuário desconectado.
 - Uma conexão só começa a importar depois de ser ativada em **Gerenciar API**. Conexões desativadas não recebem novas consultas e, antes da primeira ativação, mantêm apenas o `itemId`.
-- As conexões Pluggy são verificadas automaticamente a cada 1 hora, mesmo com o navegador fechado, mas somente as que estiverem ativadas recebem consultas e importações.
 - O worker percorre todas as carteiras cadastradas e suas conexões Pluggy ativas, respeitando a separação de dados por usuário/carteira.
 - As chamadas externas são iniciadas pelo ZimaOS via HTTPS e respeitam o controle de intervalo, cooldown e cabeçalho `Retry-After` da Pluggy.
 
 ### Importação e proteção contra duplicidades
 
 A cada verificação, o servidor consulta os investimentos e as movimentações de investimento disponibilizados pela Pluggy. Compras, vendas e proventos elegíveis passam pelo importador já existente. O identificador externo da transação é a chave de deduplicação; movimentações já importadas ou conciliadas não geram um segundo lançamento. Atualizações de movimentações existentes continuam sendo reconciliadas pelo mesmo fluxo.
+
+### Limpar dados importados sem apagar lançamentos manuais
+
+Em **Configurações → Integrações e APIs → Gerenciar API → Limpar dados importados**, a limpeza remove somente os dados efetivamente criados/importados pela conexão Pluggy selecionada, incluindo movimentações, proventos e snapshots vinculados à importação. **Ativos cadastrados manualmente e lançamentos digitados manualmente são preservados**, inclusive quando uma movimentação manual foi conciliada com a Pluggy. A limpeza não substitui nem aciona a exclusão manual. Para apagar um lançamento manual, use exclusivamente o botão **Excluir** na página **Lançamentos**. Se uma linha manual for conciliada, ela continua sendo manual e permanece na carteira depois da limpeza dos dados Pluggy.
 
 **Limite de disponibilidade:** a consulta local não força o banco a enviar dados novos à Pluggy. O Lonely Wallet importa uma movimentação depois que a instituição financeira e a Pluggy a disponibilizam. O tempo de atualização depende da instituição, do conector e do produto Open Finance. Consulte o status e a última atualização do Item no MeuPluggy/Dashboard da Pluggy.
 
@@ -740,7 +744,7 @@ As dependências Python estão fixadas em `requirements.txt`.
 
 ### Worker de cotações
 
-A atualização de renda variável usa rodízio **somente intradiário** a cada 15 minutos por padrão (`LONELY_WALLET_QUOTE_ROUND_SECONDS=900`, mínimo configurado de 300 segundos). A ordem começa por Yahoo Finance, seguida por BRAPI e HG Brasil quando a credencial estiver ativa. Yahoo é público e não exige token. Bolsai e Dados B3 não entram no rodízio, mesmo quando suas chaves estão configuradas: são fontes de fechamento diário e ficam reservadas ao fallback por ativo quando a B3 está fechada. Durante o pregão, elas nunca são chamadas, mesmo que todas as fontes intradiárias falhem. CoinGecko continua separado para cripto.
+A atualização de renda variável usa rodízio **somente intradiário** a cada 15 minutos por padrão (`LONELY_WALLET_QUOTE_ROUND_SECONDS=900`, mínimo configurado de 300 segundos), das **10h às 18h (America/Sao_Paulo)**. A sequência é **Yahoo Finance → BRAPI → HG Brasil** (HG Brasil participa quando a credencial está ativa). Cada fonte é revisitada a cada 45 minutos. Yahoo é público e não exige token. Bolsai e Dados B3 não entram no rodízio, mesmo quando suas chaves estão configuradas: são fontes de fechamento diário e ficam reservadas ao fallback por ativo quando a B3 está fechada. Durante o pregão, elas nunca são chamadas, mesmo que todas as fontes intradiárias falhem. CoinGecko continua separado para cripto.
 
 Cada fonte intradiária consulta os ativos sem preço válido naquele ciclo. Se uma rodada retornar zero preços válidos, o worker tenta imediatamente a próxima fonte intradiária, no máximo uma vez por ciclo; as tentativas e os motivos ficam no log e no estado persistido. Antes de BRAPI, a cota mensal segura (reserva de 30%) precisa cobrir todos os ativos restantes elegíveis. Cooldowns 429 persistem em SQLite; uma fonte em cooldown ou dentro da janela mínima é pulada. O preço canônico sempre protege o timestamp de mercado mais recente: resposta antiga, fechamento diário durante pregão ou falha não substituem o cache válido. Cada rodada registra fonte(s), ativos atualizados e preservados nas métricas `quote_cycle_metrics` e `quote_provider_metrics`.
 

@@ -25,8 +25,9 @@ def test_automatic_local_pluggy_polling_remains_enabled():
     assert "def _pluggy_local_poll_cycle(" in MAIN
     assert "_pluggy_sync_impl()" in MAIN
     assert "_start_pluggy_local_scheduler()" in MAIN
-    assert "a cada 1 hora" in HTML
-    assert "automaticamente" in HTML
+    assert "a cada 1 hora" not in HTML
+    assert "a cada 1 hora" in README
+    assert "automaticamente" in README
 
 
 def test_readme_explains_automatic_sync_without_manual_buttons():
@@ -43,8 +44,9 @@ def test_existing_pluggy_connections_are_displayed_inside_manage_api():
     assert 'id="pluggyState"' not in HTML[HTML.index('</div>\n  </div>\n', HTML.index('<div id="pluggyManageModal"')):]
 
 
-def test_pluggy_manager_uses_short_automatic_sync_message():
-    assert "As conexões Pluggy são verificadas automaticamente a cada 1 hora, mesmo com o navegador fechado." in HTML
+def test_pluggy_automatic_sync_is_documented_but_not_shown_in_settings():
+    assert "As conexões Pluggy são verificadas automaticamente a cada 1 hora" not in HTML
+    assert "somente as que estiverem ativadas recebem consultas e importações" in README
     assert "Não é necessário configurar domínio, webhook, Cloudflare Tunnel ou acesso público." not in HTML
     assert "A importação usa os IDs externos das movimentações" not in HTML
 
