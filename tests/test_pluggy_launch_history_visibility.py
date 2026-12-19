@@ -155,7 +155,7 @@ def test_launches_page_renders_pluggy_supplement_separately_from_real_operations
     assert 'id="pluggyPositionsWithoutHistory"' in HTML
     assert 'id="pluggyPendingMovements"' in HTML
     start = HTML.index("function renderPluggyLaunchSupplement(){")
-    end = HTML.index("function renderImportedBalances(", start)
+    end = HTML.index("function getTopPaidDividendPayers(", start)
     renderer = HTML[start:end]
     assert "state.pluggy_posicoes_sem_historico" in renderer
     assert "state.pluggy_movimentacoes_pendentes" in renderer
