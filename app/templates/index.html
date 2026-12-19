@@ -9551,7 +9551,16 @@ submitForm('opForm','/api/operacoes');
 
 function isPluggyOperation(op){try{const meta=typeof op?.detalhes==='string'?JSON.parse(op.detalhes||'{}'):(op?.detalhes||{});return String(meta?.origem||'').trim().toLowerCase()==='pluggy';}catch{return false;}}
 async function editOperation(id){const op=(state.operacoes||[]).find(x=>Number(x.id)===Number(id));if(!op){toast('Lançamento não encontrado.');return;}if(isPluggyOperation(op)){toast('Lançamentos importados pela Pluggy são somente leitura.');return;}editingOperationId=Number(id);document.getElementById('modalback').style.display='flex';setMainModalViewportLock(true);document.getElementById('opForm').classList.remove('hidden');document.getElementById('operationSaveError')?.setAttribute('hidden','');document.getElementById('modalTitle').textContent='Editar lançamento';syncAssetTypeOptions();const typeSelect=document.getElementById('assetType');if(![...typeSelect.options].some(option=>option.value===(op.tipo||'acao'))){const option=document.createElement('option');option.value=op.tipo||'acao';option.textContent=labels[op.tipo]||op.tipo;typeSelect.appendChild(option);}typeSelect.value=op.tipo||'acao';document.getElementById('operationSide').value=op.lado||'compra';document.querySelectorAll('.operation-side').forEach(button=>button.classList.toggle('active',button.dataset.side===(op.lado||'compra')));selectedAsset=null;closeSuggestions();document.getElementById('assetTicker').value=op.ticker||'';const stamp=op.data_execucao||op.data||new Date().toISOString().slice(0,10);document.getElementById('opDateTime').value=String(stamp).slice(0,10);document.getElementById('opDate').value=String(stamp).slice(0,10);try{const details=typeof op.detalhes==='string'?JSON.parse(op.detalhes||'{}'):(op.detalhes||{});renderSpecificFields(op.tipo||'acao');Object.entries(details).forEach(([key,value])=>{const field=document.querySelector(`#opForm [name="detail_${CSS.escape(key)}"]`);if(field)field.value=value;});}catch(e){renderSpecificFields(op.tipo||'acao')}document.getElementById('opQuantity').value=op.quantidade??1;document.getElementById('opUnitPrice').value=String(op.preco??0).replace('.',',');document.getElementById('opCosts').value=String(op.custos??0).replace('.',',');updateOperationTotal();const submit=document.querySelector('#opForm .modalactions button.primary');if(submit)submit.textContent='Salvar alterações';}
-async function removeOperation(id){const op=(state.operacoes||[]).find(x=>Number(x.id)===Number(id));if(op&&isPluggyOperation(op)){toast('Lançamentos importados pela Pluggy são somente leitura.');return;}if(!await appConfirm('Excluir lançamento','Tem certeza de que deseja excluir este lançamento? Esta ação não pode ser desfeita.','Excluir lançamento'))return;try{await api('/api/operacoes/'+id,{method:'DELETE'});await refresh();toast('Lançamento excluído.')}catch(e){toast(e.message)}}
+async function removeOperation(id){
+ const op=(state.operacoes||[]).find(x=>Number(x.id)===Number(id));
+ if(op&&isPluggyOperation(op)){toast('Lançamentos importados pela Pluggy são somente leitura.');return;}
+ if(!await appConfirm('Excluir lançamento','Tem certeza de que deseja excluir este lançamento? Esta ação não pode ser desfeita.','Excluir lançamento'))return;
+ try{
+  const result=await api('/api/operacoes/'+id,{method:'DELETE',skipAutoRefresh:true});
+  await refresh();
+  toast(result.already_deleted?'Este lançamento já havia sido excluído. Histórico atualizado.':'Lançamento excluído.');
+ }catch(e){toast(e.message)}
+}
 
 // IRPF e DARFs: registros auxiliares separados das operações da carteira.
 function localISODate(){const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
@@ -10011,7 +10020,7 @@ function renderOperationManagerRows(){
 async function removeManagedOperation(id){
  const op=managedOperations.find(x=>Number(x.id)===Number(id));if(op&&isPluggyOperation(op)){toast('Lançamentos importados pela Pluggy são somente leitura.');return;}
  if(!await appConfirm('Excluir lançamento','Confirma a exclusão deste lançamento? A operação será removida do histórico e dos cálculos da carteira.','Excluir lançamento'))return;
- try{await api('/api/operacoes/'+id,{method:'DELETE',skipAutoRefresh:true});await refresh();await loadOperationManager();toast('Lançamento excluído.');}catch(e){toast(e.message||'Falha ao excluir lançamento.');}
+ try{const result=await api('/api/operacoes/'+id,{method:'DELETE',skipAutoRefresh:true});await refresh();await loadOperationManager();toast(result.already_deleted?'Este lançamento já havia sido excluído. Histórico atualizado.':'Lançamento excluído.');}catch(e){toast(e.message||'Falha ao excluir lançamento.');}
 }
 async function confirmDeleteManaged(scope){
  const type=document.getElementById('operationManagerType').value,ticker=document.getElementById('operationManagerTicker').value;

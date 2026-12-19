@@ -1,0 +1,81 @@
+"""Operation mutations must invalidate the durable dashboard snapshot to prevent ghost rows."""
+import ast
+import sqlite3
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+TREE = ast.parse(MAIN)
+
+
+def _function(name):
+    return next(node for node in TREE.body
+                if isinstance(node, ast.FunctionDef) and node.name == name)
+
+
+class _Clearable(dict):
+    def clear(self):
+        super().clear()
+        self.was_cleared = True
+
+
+class _SyncState(dict):
+    def update(self, **kwargs):
+        self.last_update = kwargs
+        super().update(kwargs)
+
+
+def test_operation_snapshot_invalidation_removes_dashboard_and_derived_snapshots():
+    con = sqlite3.connect(":memory:")
+    con.execute("CREATE TABLE wallet_snapshot_cache(cache_key TEXT PRIMARY KEY)")
+    keys = [
+        "dashboard", "positions", "calculated-totals",
+        "proventos-dashboard", "operations-history", "historical-data",
+        "unrelated-cache",
+    ]
+    con.executemany("INSERT INTO wallet_snapshot_cache VALUES(?)", [(key,) for key in keys])
+    cache = _Clearable({"old": "value"})
+    history = _Clearable({"old": "history"})
+    sync = _SyncState({"status": "ready"})
+
+    node = _function("_invalidate_operation_dashboard_snapshot")
+    namespace = {
+        "db": lambda: con,
+        "CACHE": cache,
+        "_portfolio_history_cache": lambda: history,
+        "_proventos_sync_cache": lambda: sync,
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    assert namespace[node.name](con) == 6
+    remaining = {row[0] for row in con.execute("SELECT cache_key FROM wallet_snapshot_cache")}
+    assert remaining == {"unrelated-cache"}
+    assert cache.was_cleared is True
+    assert history.was_cleared is True
+    assert sync.last_update == {"time": 0, "result": None, "signature": None}
+
+
+def test_create_edit_single_delete_and_bulk_delete_invalidate_dashboard():
+    start = MAIN.index("@app.route('/api/operacoes', methods=['GET','POST'])")
+    end = MAIN.index("def clear_seed_snapshot_when_empty():", start)
+    collection_route = MAIN[start:end]
+    assert "_invalidate_operation_dashboard_snapshot()" in collection_route
+
+    single_start = MAIN.index("def delete_operacao(op_id):")
+    single_end = MAIN.index("@app.route('/api/proventos', methods=['GET'])", single_start)
+    single_route = MAIN[single_start:single_end]
+    assert "_invalidate_operation_dashboard_snapshot()" in single_route
+    assert "already_deleted=True" in single_route
+    assert "_invalidate_operation_dashboard_snapshot(con)" in single_route
+
+
+def test_stale_delete_is_idempotent_and_refreshes_the_history_ui():
+    start = MAIN.index("def delete_operacao(op_id):")
+    end = MAIN.index("@app.route('/api/proventos', methods=['GET'])", start)
+    route = MAIN[start:end]
+    missing_branch = route[route.index("if not current:"):route.index("if is_pluggy_operation(current):")]
+    assert "request.method == 'DELETE'" in missing_branch
+    assert "already_deleted=True" in missing_branch
+    assert "_invalidate_operation_dashboard_snapshot()" in missing_branch
+    assert "const result=await api('/api/operacoes/'+id,{method:'DELETE',skipAutoRefresh:true});" in HTML
+    assert "Este lançamento já havia sido excluído. Histórico atualizado." in HTML

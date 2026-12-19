@@ -10235,6 +10235,24 @@ def is_pluggy_operation(row):
         return False
 
 
+def _invalidate_operation_dashboard_snapshot(connection=None):
+    """Invalidate operation-derived snapshots after a manual operation mutation."""
+    con = connection or db()
+    keys = (
+        'dashboard', 'positions', 'calculated-totals',
+        'proventos-dashboard', 'operations-history', 'historical-data'
+    )
+    for key in keys:
+        con.execute('DELETE FROM wallet_snapshot_cache WHERE cache_key=?', (key,))
+    con.commit()
+    # Keep the next dashboard request from reusing any in-process projection
+    # calculated from the pre-mutation operation set.
+    CACHE.clear()
+    _portfolio_history_cache().clear()
+    _proventos_sync_cache().update(time=0, result=None, signature=None)
+    return len(keys)
+
+
 @app.route('/api/operacoes', methods=['GET','POST'])
 def operacoes():
     if request.method == 'GET':
@@ -10245,7 +10263,8 @@ def operacoes():
     payload, error = valid_operation(request.get_json(silent=True) or {})
     if error: return json_error(error)
     db().execute('INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) VALUES(?,?,?,?,?,?,?,?,?,?,?)', payload)
-    db().commit(); CACHE.pop(payload[0], None)
+    db().commit()
+    _invalidate_operation_dashboard_snapshot()
     return jsonify(ok=True,status=payload[7],data_execucao=payload[9])
 
 
@@ -10472,6 +10491,7 @@ def excluir_operacoes_em_massa():
             _proventos_sync_cache().update(time=0, result=None, signature=None)
         clear_seed_snapshot_when_empty()
         con.commit()
+        _invalidate_operation_dashboard_snapshot(con)
     except Exception:
         con.rollback()
         raise
@@ -10481,7 +10501,13 @@ def excluir_operacoes_em_massa():
 @app.route('/api/operacoes/<int:op_id>', methods=['DELETE','PUT'])
 def delete_operacao(op_id):
     current=db().execute('SELECT * FROM operacoes WHERE id=?',(op_id,)).fetchone()
-    if not current: return json_error('Lançamento não encontrado.',404)
+    if not current:
+        if request.method == 'DELETE':
+            # A stale UI may retry a row that was already deleted. Treat DELETE
+            # as idempotent and invalidate the old dashboard snapshot either way.
+            _invalidate_operation_dashboard_snapshot()
+            return jsonify(ok=True, already_deleted=True)
+        return json_error('Lançamento não encontrado.',404)
     if is_pluggy_operation(current):
         return json_error('Lançamentos importados pela Pluggy são somente leitura e não podem ser editados ou excluídos.', 403)
     if request.method == 'DELETE':
@@ -10492,7 +10518,8 @@ def delete_operacao(op_id):
         db().execute('DELETE FROM operacoes WHERE id=?', (op_id,))
         clear_seed_snapshot_when_empty()
         db().commit()
-        return jsonify(ok=True)
+        _invalidate_operation_dashboard_snapshot()
+        return jsonify(ok=True, already_deleted=False)
     j=request.get_json(silent=True) or {}
     try:
         ticker=str(j.get('ticker',current['ticker'])).strip().upper()
@@ -10536,7 +10563,10 @@ def delete_operacao(op_id):
             parsed=json.loads(details or '{}'); details=json.dumps(parsed,ensure_ascii=False)
         db().execute('UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,custos=?,data=?,status=?,data_execucao=?,detalhes=? WHERE id=?',
             (ticker,tipo,lado,qtd,preco,custos,execution.date().isoformat(),status,execution.isoformat(timespec='minutes'),details,op_id))
-        db().commit(); CACHE.pop(current['ticker'],None); CACHE.pop(ticker,None)
+        db().commit()
+        CACHE.pop(current['ticker'],None)
+        CACHE.pop(ticker,None)
+        _invalidate_operation_dashboard_snapshot()
         return jsonify(ok=True,status=status,data_execucao=execution.isoformat(timespec='minutes'))
     except Exception:
         return json_error('Confira ativo, tipo, operação, quantidade, preço, custos e data do lançamento.')
