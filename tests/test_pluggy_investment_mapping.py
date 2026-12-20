@@ -258,7 +258,7 @@ def test_clearing_removed_pluggy_connection_resets_deduplication_for_reimport():
 
 
 
-def test_market_position_without_original_amount_does_not_use_balance_as_cost():
+def test_market_position_without_original_amount_does_not_create_snapshot():
     con = _connection()
     helpers = _load_pluggy_helpers(con)
     investment = {
@@ -274,10 +274,30 @@ def test_market_position_without_original_amount_does_not_use_balance_as_cost():
     counts = helpers["_pluggy_fixed_income_snapshot_rows"](
         "item-no-cost", [investment], "2026-12-19", "2026-12-19T12:00:00-03:00"
     )
-    assert counts == (0, 1, 0)
+    assert counts == (0, 0, 0)
+    assert con.execute("SELECT COUNT(*) FROM pluggy_position_snapshots").fetchone()[0] == 0
+
+
+def test_costless_refresh_preserves_existing_costed_baseline():
+    con = _connection()
+    con.execute(
+        "INSERT INTO pluggy_position_snapshots(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
+        "VALUES(?,?,?,?,?,?,?,?,?)",
+        ("item-1", "investment-1", "PETR4", "acao", 8, 101.44, 110.0,
+         "2026-12-04T12:00:00-03:00", "2026-12-04T12:00:00-03:00")
+    )
+    helpers = _load_pluggy_helpers(con)
+    investment = {
+        "id": "investment-1", "type": "EQUITY", "subtype": "STOCK",
+        "code": "PETR4", "quantity": 9, "balance": 120.0, "status": "ACTIVE",
+    }
+    helpers["_pluggy_fixed_income_snapshot_rows"](
+        "item-1", [investment], "2026-12-19", "2026-12-19T12:00:00-03:00"
+    )
     row = con.execute(
-        "SELECT quantity,amount_original,balance FROM pluggy_position_snapshots"
+        "SELECT quantity,amount_original,baseline_at FROM pluggy_position_snapshots "
+        "WHERE item_id='item-1' AND investment_id='investment-1'"
     ).fetchone()
-    assert row["quantity"] == 100
-    assert row["amount_original"] == 0
-    assert row["balance"] == 2500
+    assert row["quantity"] == 8
+    assert row["amount_original"] == 101.44
+    assert row["baseline_at"] == "2026-12-04T12:00:00-03:00"

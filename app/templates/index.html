@@ -1905,7 +1905,7 @@ body.light-theme .my-provents-toolbar .my-prov-month-nav{background:#f3f5f8!impo
 }
 .return-investor-filters select:focus,.return-benchmark-select:focus{border-color:var(--blue)!important}
 .return-chart-note{padding:10px 16px 16px}
-.api-intro{margin-bottom:16px}.pluggy-state{margin-top:10px;display:grid;gap:8px}.pluggy-item-row,.pluggy-investment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;margin-top:7px}.pluggy-item-details{min-width:0;flex:1}.pluggy-item-name{font-weight:700}.pluggy-item-name.is-active{color:#35c98a}.pluggy-item-name.is-inactive{color:#ef6b73}.pluggy-item-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap}.pluggy-item-actions button:disabled{opacity:.65;cursor:wait}.pluggy-toggle-button{font-weight:700;border:1px solid transparent!important}.pluggy-toggle-button.is-active{color:#ef6b73!important;background:rgba(239,107,115,.12)!important;border-color:rgba(239,107,115,.32)!important}.pluggy-toggle-button.is-inactive{color:#35c98a!important;background:rgba(53,201,138,.12)!important;border-color:rgba(53,201,138,.32)!important}.pluggy-clear-row-button{color:var(--text-muted)!important}@media(max-width:620px){.pluggy-item-row{align-items:flex-start;flex-direction:column}.pluggy-item-actions{width:100%;justify-content:flex-end}}.pluggy-investment-list{max-height:260px;overflow:auto}.pluggy-investment-row small{display:block;color:var(--muted);font-size:11px}.pluggy-investments{margin-top:10px}.pluggy-investments summary{cursor:pointer;color:var(--muted);padding:8px 0}.pluggy-investment-row strong{font-size:12px}.api-section-title{font-size:15px;margin:18px 0 10px}.api-section-title.native{margin-top:26px}.api-provider-card.api-pluggy{border-color:var(--line)!important;box-shadow:none;outline:0}.api-recommended-badge{display:inline-flex;align-items:center;margin-left:8px;padding:3px 7px;border-radius:999px;background:rgba(30,190,130,.14);color:#29c98b;font-size:10px;font-weight:700;letter-spacing:.01em;vertical-align:middle;white-space:nowrap}.api-credential-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.api-credential-fields label{display:flex;flex-direction:column;gap:5px}.api-credential-fields input{width:100%;min-width:0}@media(max-width:700px){.api-credential-fields{grid-template-columns:1fr}}
+.api-intro{margin-bottom:16px}.pluggy-state{margin-top:10px;display:grid;gap:8px}.pluggy-item-row,.pluggy-investment-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;margin-top:7px}.pluggy-item-details{min-width:0;flex:1}.pluggy-item-name{font-weight:700}.pluggy-item-name.is-active{color:#35c98a}.pluggy-item-name.is-inactive{color:#ef6b73}.pluggy-item-actions{display:flex;align-items:center;gap:8px;flex-shrink:0;flex-wrap:wrap}.pluggy-item-actions button:disabled{opacity:.65;cursor:wait}.pluggy-toggle-button{font-weight:700;border:1px solid transparent!important}.pluggy-toggle-button.is-active{color:#ef6b73!important;background:rgba(239,107,115,.12)!important;border-color:rgba(239,107,115,.32)!important}.pluggy-toggle-button.is-inactive{color:#35c98a!important;background:rgba(53,201,138,.12)!important;border-color:rgba(53,201,138,.32)!important}.pluggy-clear-row-button{color:var(--text-muted)!important}@media(max-width:620px){.pluggy-item-row{align-items:flex-start;flex-direction:column}.pluggy-item-actions{width:100%;justify-content:flex-end}}.pluggy-investment-list{max-height:260px;overflow:auto}.pluggy-investment-row small{display:block;color:var(--muted);font-size:11px}.pluggy-investments{margin-top:10px}.pluggy-investments summary{cursor:pointer;color:var(--muted);padding:8px 0}.pluggy-investment-row strong{font-size:12px}.pluggy-pending-list{display:grid;gap:8px;margin-top:10px}.pluggy-pending-row{padding:10px;border:1px solid var(--border);border-radius:9px;display:grid;gap:7px}.pluggy-pending-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.pluggy-pending-heading span,.pluggy-pending-values{font-size:11px;color:var(--muted)}.pluggy-pending-values{display:flex;flex-wrap:wrap;gap:8px 14px}.pluggy-pending-reason{color:var(--red,#ef6b73)}.api-section-title{font-size:15px;margin:18px 0 10px}.api-section-title.native{margin-top:26px}.api-provider-card.api-pluggy{border-color:var(--line)!important;box-shadow:none;outline:0}.api-recommended-badge{display:inline-flex;align-items:center;margin-left:8px;padding:3px 7px;border-radius:999px;background:rgba(30,190,130,.14);color:#29c98b;font-size:10px;font-weight:700;letter-spacing:.01em;vertical-align:middle;white-space:nowrap}.api-credential-fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.api-credential-fields label{display:flex;flex-direction:column;gap:5px}.api-credential-fields input{width:100%;min-width:0}@media(max-width:700px){.api-credential-fields{grid-template-columns:1fr}}
 .api-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 #apiPluggyGrid{grid-template-columns:minmax(0,1fr)}
 #apiPluggyGrid .api-provider-card{width:100%;max-width:none}
@@ -8091,6 +8091,11 @@ function renderAPIProviders(){
       <div id="pluggyState" class="pluggy-state mini">Carregando conexões…</div>
       <div id="pluggyInvestments" class="pluggy-investments"></div>
      </section>
+     <section class="pluggy-manager-section pluggy-pending-section">
+      <h4>Movimentações pendentes</h4>
+      <div class="mini">Movimentos incompletos não entram na carteira nem em Lançamentos. Confira o motivo de cada registro.</div>
+      <div id="pluggyMovimentacoesPendentes" class="pluggy-pending-list mini" aria-live="polite">Carregando movimentações pendentes…</div>
+     </section>
      <section class="pluggy-manager-section pluggy-sync-section">
       <div class="mini">As conexões Pluggy são verificadas automaticamente a cada 1 hora, mesmo com o navegador fechado.</div>
      </section>
@@ -8187,6 +8192,22 @@ async function loadPluggyState(){
   const invHost=document.getElementById('pluggyInvestments');
   if(invHost){
    invHost.innerHTML='';
+  }
+  const pendingHost=document.getElementById('pluggyMovimentacoesPendentes');
+  if(pendingHost){
+   const pendingRows=Array.isArray(data.movimentacoes_pendentes)?data.movimentacoes_pendentes:[];
+   if(!pendingRows.length){
+    pendingHost.innerHTML='<div class="mini">Nenhuma movimentação pendente de importação.</div>';
+   }else{
+    pendingHost.innerHTML=pendingRows.map(row=>{
+     const rawDate=String(row.data||'');
+     const parsedDate=rawDate?new Date(rawDate.slice(0,10)+'T12:00:00'):null;
+     const displayDate=parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('pt-BR'):'Data ausente';
+     const qty=Number(row.quantidade||0),unit=Number(row.preco_unitario||0),total=Number(row.total||0);
+     const fmt=value=>value>0?value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'Não informado';
+     return '<article class="pluggy-pending-row"><div class="pluggy-pending-heading"><strong>'+escapeHTML(row.ticker||'Ativo não informado')+' · '+escapeHTML(row.operacao||'Operação não informada')+'</strong><span>'+escapeHTML(displayDate)+'</span></div><div class="pluggy-pending-values"><span>Quantidade: '+(qty>0?escapeHTML(qty.toLocaleString('pt-BR',{maximumFractionDigits:8})):'Não informada')+'</span><span>Preço unitário: '+escapeHTML(fmt(unit))+'</span><span>Total: '+escapeHTML(fmt(total))+'</span></div><div class="mini pluggy-pending-reason"><b>Motivo:</b> '+escapeHTML(row.motivo||'Dados incompletos')+'</div></article>';
+    }).join('');
+   }
   }
  }catch(error){host.textContent=error.message||'Não foi possível carregar as conexões Pluggy.';}finally{pluggyStateLoading=false;}
 }

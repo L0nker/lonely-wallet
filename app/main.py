@@ -1927,7 +1927,7 @@ def _brapi_market_asset_count():
         rows = db().execute(
             "SELECT ticker FROM operacoes WHERE status='executada' AND LOWER(tipo) NOT IN (?,?,?,?,?) "
             "UNION SELECT s.ticker FROM pluggy_position_snapshots s "
-            "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 "
+            "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND s.quantity>0 AND s.amount_original>0 "
             "AND LOWER(s.asset_type) NOT IN (?,?,?,?,?) "
             "UNION SELECT ticker FROM saldos_importados WHERE data_base=(SELECT MAX(data_base) FROM saldos_importados)",
             (*fixed_types, *fixed_types)
@@ -2796,6 +2796,7 @@ def init_db():
       amount REAL NOT NULL DEFAULT 0,
       import_state TEXT NOT NULL DEFAULT 'imported_only',
       imported_operation_id INTEGER,
+      import_reason TEXT NOT NULL DEFAULT '',
       raw_json TEXT NOT NULL DEFAULT '{}',
       updated_at TEXT NOT NULL
     );
@@ -2829,6 +2830,11 @@ def init_db():
     if 'baseline_at' not in snapshot_columns:
         con.execute("ALTER TABLE pluggy_position_snapshots ADD COLUMN baseline_at TEXT NOT NULL DEFAULT ''")
     con.execute("UPDATE pluggy_position_snapshots SET baseline_at=snapshot_at WHERE baseline_at='' OR baseline_at IS NULL")
+    transaction_columns = {
+        row[1] for row in con.execute('PRAGMA table_info(pluggy_investment_transactions)').fetchall()
+    }
+    if 'import_reason' not in transaction_columns:
+        con.execute("ALTER TABLE pluggy_investment_transactions ADD COLUMN import_reason TEXT NOT NULL DEFAULT ''")
 
     # Preserve all Pluggy history and account cache across restarts and upgrades.
     columns = [row[1] for row in con.execute('PRAGMA table_info(operacoes)').fetchall()]
@@ -5467,16 +5473,13 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
     if not snapshot_date:
         return 0, 0, 0
     fixed_count = market_count = skipped_fixed = 0
-    origin_tag = 'PluggySnapshot:' + item_id
-    # Recria somente os lançamentos-snapshot desta conexão, sem tocar nos manuais.
+    # Preserva snapshots anteriores; fotografias incompletas não substituem baseline com custo.
     previous_snapshots = [dict(row) for row in db().execute(
         'SELECT * FROM pluggy_position_snapshots WHERE item_id=?', (item_id,)
     ).fetchall()]
     current_investment_ids = {str(row.get('id') or '') for row in investments}
     previous_by_investment = {str(row.get('investment_id') or ''): row for row in previous_snapshots}
     current_market_quantities = {}
-    db().execute("DELETE FROM operacoes WHERE detalhes LIKE ?", ('%' + origin_tag + '%',))
-    db().execute('DELETE FROM pluggy_position_snapshots WHERE item_id=?', (item_id,))
     for investment in investments:
         asset_type = _refine_pluggy_asset_type(investment)
         investment_id = str(investment.get('id') or '').strip()
@@ -5488,7 +5491,18 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
         details = investment.get('details') if isinstance(investment.get('details'), dict) else {}
         if asset_type == 'renda_fixa':
             # Títulos individuais de renda fixa não são importados para a carteira.
-            # O snapshot anterior desta conexão já foi removido acima.
+            # Encerra eventual baseline anterior preservando principal e data-base.
+            previous = previous_by_investment.get(investment_id) or {}
+            if previous:
+                baseline_at = str(previous.get('baseline_at') or previous.get('snapshot_at') or now_text)
+                db().execute(
+                    "INSERT OR REPLACE INTO pluggy_position_snapshots "
+                    "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
+                    "VALUES(?,?,?,?,?,?,?,?,?)",
+                    (item_id, investment_id, previous.get('ticker') or _pluggy_ticker(investment),
+                     asset_type, 0.0, max(0.0, float(previous.get('amount_original') or 0)),
+                     0.0, now_text, baseline_at)
+                )
             continue
         elif (
             asset_type in ('acao', 'fii', 'etf', 'bdr', 'fundo', 'stocks', 'internacional', 'cripto', 'reit')
@@ -5502,15 +5516,26 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
             if status in ('RETIRADA_TOTAL', 'TOTAL_WITHDRAWAL', 'CLOSED', 'INACTIVE'):
                 quantity = 0.0
             if symbol:
-                current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0) + quantity
                 previous = previous_by_investment.get(investment_id) or {}
+                previous_quantity = max(0.0, float(previous.get('quantity') or 0))
+                previous_principal = max(0.0, float(previous.get('amount_original') or 0))
+                # Política (1): quantidade sem custo explícito não forma posição.
+                # Um baseline anterior com custo é preservado sem substituição.
+                if quantity > 1e-8 and principal <= 1e-8:
+                    if previous_principal > 1e-8 and previous_quantity > 1e-8:
+                        current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0) + previous_quantity
+                    continue
+                if quantity <= 1e-8 and principal <= 1e-8 and previous_principal <= 1e-8:
+                    continue
                 baseline_at = str(previous.get('baseline_at') or previous.get('snapshot_at') or now_text)
+                principal_to_store = principal if principal > 1e-8 else previous_principal
                 db().execute(
                     "INSERT OR REPLACE INTO pluggy_position_snapshots "
                     "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
                     "VALUES(?,?,?,?,?,?,?,?,?)",
-                    (item_id, investment_id, symbol, asset_type, quantity, principal, balance, now_text, baseline_at)
+                    (item_id, investment_id, symbol, asset_type, quantity, principal_to_store, balance, now_text, baseline_at)
                 )
+                current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0) + quantity
                 market_count += 1
             continue
         else:
@@ -5523,7 +5548,8 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
                     "INSERT OR REPLACE INTO pluggy_position_snapshots "
                     "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
                     "VALUES(?,?,?,?,?,?,?,?,?)",
-                    (item_id, investment_id, symbol, asset_type, 0.0, 0.0, 0.0, now_text, baseline_at)
+                    (item_id, investment_id, symbol, asset_type, 0.0,
+                     max(0.0, float(previous.get('amount_original') or 0)), 0.0, now_text, baseline_at)
                 )
                 current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0)
                 market_count += 1
@@ -5543,7 +5569,8 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
                 "INSERT OR REPLACE INTO pluggy_position_snapshots "
                 "(item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,snapshot_at,baseline_at) "
                 "VALUES(?,?,?,?,?,?,?,?,?)",
-                (item_id, old['investment_id'], old['ticker'], old['asset_type'], 0.0, 0.0, 0.0, now_text, baseline_at)
+                (item_id, old['investment_id'], old['ticker'], old['asset_type'], 0.0,
+                 max(0.0, float(old.get('amount_original') or 0)), 0.0, now_text, baseline_at)
             )
             current_market_quantities[str(old['ticker']).upper()] = current_market_quantities.get(str(old['ticker']).upper(), 0.0)
     _pluggy_mark_snapshot_reflected_operations(previous_snapshots, current_market_quantities, now_text)
@@ -5764,6 +5791,50 @@ def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, as
 
     return canonical_id
 
+def _pluggy_trade_positive_value(value):
+    """Parse a positive finite numeric Pluggy field."""
+    try:
+        number = abs(float(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        return 0.0
+    return number if math.isfinite(number) else 0.0
+
+
+def _pluggy_trade_values(movement):
+    """Resolve total and unit price only from quantity/price/amount fields."""
+    movement = movement if isinstance(movement, dict) else {}
+    quantity = _pluggy_trade_positive_value(movement.get('quantity'))
+    unit_value = _pluggy_trade_positive_value(movement.get('value'))
+    amount = _pluggy_trade_positive_value(movement.get('amount'))
+    if amount <= 0:
+        amount = _pluggy_trade_positive_value(movement.get('netAmount'))
+    if quantity > 0 and unit_value > 0 and amount <= 0:
+        amount = quantity * unit_value
+    if quantity > 0 and amount > 0 and unit_value <= 0:
+        unit_value = amount / quantity
+    return quantity, unit_value, amount
+
+
+def _pluggy_trade_import_reason(ticker, trade_date, movement_type, quantity, unit_value, amount):
+    """Return a reason for every missing/invalid required BUY/SELL field."""
+    reasons = []
+    if not str(trade_date or '').strip():
+        reasons.append('Data ausente ou inválida')
+    if not str(ticker or '').strip():
+        reasons.append('Ativo/ticker ausente')
+    if str(movement_type or '').upper() not in ('BUY', 'SELL'):
+        reasons.append('Operação ausente ou não reconhecida')
+    if _pluggy_trade_positive_value(quantity) <= 0:
+        reasons.append('Quantidade ausente ou inválida')
+    if _pluggy_trade_positive_value(unit_value) <= 0:
+        reasons.append('Preço unitário ausente e não estimável')
+    if _pluggy_trade_positive_value(amount) <= 0:
+        reasons.append('Total ausente e não estimável')
+    return '; '.join(reasons)
+
+
+
+
 def _pluggy_import_investment_transaction(item_id, investment, movement, now_text):
     external_id = str(movement.get('id') or '').strip()
     if not external_id:
@@ -5772,9 +5843,7 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     ticker = _pluggy_ticker(investment)
     trade_date = _pluggy_date(movement.get('tradeDate') or movement.get('date'))
     movement_type = str(movement.get('type') or '').upper()
-    qty = abs(float(movement.get('quantity') or 0))
-    unit_value = abs(float(movement.get('value') or 0))
-    amount = abs(float(movement.get('amount') or movement.get('netAmount') or (qty * unit_value)))
+    qty, unit_value, amount = _pluggy_trade_values(movement)
     description = str(movement.get('description') or movement_type)
     if asset_type == 'renda_fixa':
         prior=db().execute(
@@ -5795,16 +5864,18 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
 
     state = 'imported_only'
     imported_operation_id = None
+    import_reason = ''
 
-    # Só vira lançamento com Data, Ativo, Operação, Quantidade e Preço unitário
-    # (informado ou estimável pelo valor total). Sem isso o movimento fica pendente.
-    has_estimable_price = unit_value > 0 or (amount > 0 and qty > 0)
-    if movement_type in ('BUY', 'SELL') and ticker and trade_date and qty > 0 and has_estimable_price:
+    # Só importa quando Data, Ativo, Operação, Quantidade, Preço unitário
+    # e Total forem positivos/estimáveis. Balance nunca é custo de aquisição.
+    if movement_type in ('BUY', 'SELL'):
+        import_reason = _pluggy_trade_import_reason(ticker, trade_date, movement_type, qty, unit_value, amount)
+    if movement_type in ('BUY', 'SELL') and not import_reason:
         side = 'compra' if movement_type == 'BUY' else 'venda'
         price = unit_value if unit_value > 0 else (amount / qty if qty else 0)
         asset_type = _refine_pluggy_asset_type(investment)
         costs = _pluggy_expenses_total(movement)
-        amount_for_match = amount if amount > 0 else qty * price
+        amount_for_match = amount
         manual_match_id = _pluggy_reconcile_variable_manual_operation(
             item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
             costs, amount_for_match, movement, description, now_text
@@ -5928,8 +5999,8 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     db().execute(
         """INSERT INTO pluggy_investment_transactions
            (transaction_id,item_id,investment_id,ticker,transaction_date,description,movement_type,
-            quantity,unit_value,amount,import_state,imported_operation_id,raw_json,updated_at)
-           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            quantity,unit_value,amount,import_state,imported_operation_id,import_reason,raw_json,updated_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(transaction_id) DO UPDATE SET
              item_id=excluded.item_id, investment_id=excluded.investment_id, ticker=excluded.ticker,
              transaction_date=excluded.transaction_date, description=excluded.description,
@@ -5938,9 +6009,12 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
                WHEN pluggy_investment_transactions.import_state IN ('imported_operation','imported_provento','matched_existing')
                THEN pluggy_investment_transactions.import_state ELSE excluded.import_state END,
              imported_operation_id=COALESCE(pluggy_investment_transactions.imported_operation_id,excluded.imported_operation_id),
+             import_reason=CASE
+               WHEN pluggy_investment_transactions.import_state IN ('imported_operation','imported_provento','matched_existing')
+               THEN '' ELSE excluded.import_reason END,
              raw_json=excluded.raw_json, updated_at=excluded.updated_at""",
         (external_id, item_id, str(investment.get('id') or ''), ticker, trade_date, description,
-         movement_type, qty, unit_value, amount, state, imported_operation_id,
+         movement_type, qty, unit_value, amount, state, imported_operation_id, import_reason,
          json.dumps(movement, ensure_ascii=False), now_text)
     )
     # Only mark a forecast after the transaction row has actually been upserted.
@@ -6015,6 +6089,64 @@ def _pluggy_clear_fixed_income_imports(item_id, investments, now_text):
     return {'operations':removed_operations,'dividends':removed_dividends,'transactions':len(rows)}
 
 
+def pluggy_movimentacoes_pendentes(connection=None, item_id=None, limit=100):
+    """List non-imported Pluggy movements with their missing-field reasons."""
+    con = connection or db()
+    clauses = ["COALESCE(import_state,'')='imported_only'"]
+    params = []
+    if item_id:
+        clauses.append('item_id=?')
+        params.append(str(item_id))
+    try:
+        page_size = max(1, min(500, int(limit)))
+    except (TypeError, ValueError, OverflowError):
+        page_size = 100
+    params.append(page_size)
+    rows = con.execute(
+        "SELECT transaction_id,item_id,ticker,transaction_date,description,movement_type,"
+        "quantity,unit_value,amount,import_reason,raw_json "
+        "FROM pluggy_investment_transactions WHERE " + ' AND '.join(clauses) +
+        " ORDER BY COALESCE(NULLIF(transaction_date,''),'9999-12-31') DESC,transaction_id LIMIT ?",
+        params
+    ).fetchall()
+    pending = []
+    for raw in rows:
+        row = dict(raw)
+        reason = str(row.get('import_reason') or '').strip()
+        if not reason:
+            try:
+                movement = json.loads(row.get('raw_json') or '{}')
+            except (TypeError, ValueError):
+                movement = {}
+            quantity, unit_value, amount = _pluggy_trade_values(movement)
+            reason = _pluggy_trade_import_reason(
+                row.get('ticker'), row.get('transaction_date'), row.get('movement_type'),
+                quantity, unit_value, amount
+            ) or 'Movimentação ainda não importada'
+        movement_type = str(row.get('movement_type') or '').upper()
+        if movement_type == 'BUY':
+            operation = 'Compra'
+        elif movement_type == 'SELL':
+            operation = 'Venda'
+        else:
+            operation = movement_type or 'Não identificada'
+        pending.append({
+            'transaction_id': str(row.get('transaction_id') or ''),
+            'item_id': str(row.get('item_id') or ''),
+            'data': str(row.get('transaction_date') or ''),
+            'ticker': str(row.get('ticker') or ''),
+            'operacao': operation,
+            'quantidade': max(0.0, float(row.get('quantity') or 0)),
+            'preco_unitario': max(0.0, float(row.get('unit_value') or 0)),
+            'total': max(0.0, float(row.get('amount') or 0)),
+            'descricao': str(row.get('description') or ''),
+            'motivo': reason
+        })
+    return pending
+
+
+
+
 @app.route('/api/pluggy/state', methods=['GET'])
 def pluggy_state():
     items = db().execute(
@@ -6025,7 +6157,7 @@ def pluggy_state():
              SELECT COUNT(*) FROM (
                SELECT UPPER(ps.ticker) AS ticker
                FROM pluggy_position_snapshots ps
-               WHERE ps.item_id=i.item_id AND ps.quantity>0
+               WHERE ps.item_id=i.item_id AND ps.quantity>0 AND ps.amount_original>0
                UNION
                SELECT UPPER(op.ticker) AS ticker
                FROM operacoes op
@@ -6080,7 +6212,8 @@ def pluggy_state():
             }
         item_data['sync_progress'] = progress
         items_payload.append(item_data)
-    return jsonify(items=items_payload, investments=[dict(row) for row in investments])
+    return jsonify(items=items_payload, investments=[dict(row) for row in investments],
+                   movimentacoes_pendentes=pluggy_movimentacoes_pendentes(db()))
 
 
 def _start_pluggy_item_sync_after_add(item_id):
@@ -10172,9 +10305,13 @@ def _position_purchase_cost_for_ticker(ticker, as_of=None):
     cutoff = as_of or datetime.now(TZ).date().isoformat()
     base_date = snapshot_date_for(cutoff)
     balance = imported_balance(ticker, cutoff) if base_date else None
+    baseline_price = max(0.0, float(balance.get('preco_medio') or 0)) if balance else 0.0
+    if not balance or baseline_price <= 1e-8:
+        base_date = None
+        balance = None
     if base_date:
-        quantity = float(balance['quantidade']) if balance else 0.0
-        purchase_cost = quantity * float(balance['preco_medio'] or 0) if balance else 0.0
+        quantity = max(0.0, float(balance['quantidade'] or 0))
+        purchase_cost = quantity * baseline_price
         operations = db().execute(
             "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data>? AND data<=? ORDER BY data,id",
             (str(ticker).upper(), base_date, cutoff)
@@ -10185,13 +10322,14 @@ def _position_purchase_cost_for_ticker(ticker, as_of=None):
             "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data<=? ORDER BY data,id",
             (str(ticker).upper(), cutoff)
         ).fetchall()
-    total_quantity, total_cost = _position_purchase_cost(quantity, purchase_cost, operations)
+    _total_quantity, total_cost = _position_purchase_cost(quantity, purchase_cost, operations)
     priced_quantity = _position_priced_quantity(quantity, purchase_cost, operations)
-    return total_quantity, total_cost, priced_quantity
+    # Política (1): somente unidades com custo positivo integram a posição visível.
+    return priced_quantity, total_cost, priced_quantity
 
 
 def posicao(ticker, as_of=None):
-    """Calcula a posição e o preço médio sem atribuir custo ao saldo-base desconhecido."""
+    """Calcula somente quantidade e preço médio com custo de aquisição conhecido."""
     quantity, purchase_cost, priced_quantity = _position_purchase_cost_for_ticker(ticker, as_of)
     average = _position_average_purchase_price(
         quantity, purchase_cost, known_cost_quantity=priced_quantity
@@ -10372,7 +10510,8 @@ def _pluggy_mark_snapshot_reflected_operations(previous_snapshots, current_quant
     previous_by_ticker = {}
     for row in previous_snapshots or []:
         ticker = str(row.get('ticker') or '').strip().upper()
-        if not ticker:
+        if (not ticker or max(0.0, float(row.get('quantity') or 0)) <= 1e-8
+                or max(0.0, float(row.get('amount_original') or 0)) <= 1e-8):
             continue
         entry = previous_by_ticker.setdefault(ticker, {'quantity': 0.0, 'baselines': []})
         entry['quantity'] += max(0.0, float(row.get('quantity') or 0))
@@ -10447,7 +10586,11 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
     excluded = {int(value) for value in (exclude_ids or set())}
     base_date = snapshot_date_for(cutoff)
     balance = imported_balance(symbol, cutoff) if base_date else None
-    quantity = float(balance['quantidade'] or 0) if balance else 0.0
+    baseline_price = max(0.0, float(balance.get('preco_medio') or 0)) if balance else 0.0
+    if not balance or baseline_price <= 1e-8:
+        base_date = None
+        balance = None
+    quantity = max(0.0, float(balance['quantidade'] or 0)) if balance else 0.0
     clauses = ['UPPER(ticker)=?', "status='executada'", 'data<=?']
     params = [symbol, cutoff]
     if base_date:
@@ -10466,7 +10609,7 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
         "SELECT MIN(CASE WHEN s.baseline_at<>'' THEN s.baseline_at ELSE s.snapshot_at END) AS baseline_at, "
         "MAX(s.snapshot_at) AS latest_snapshot_at, SUM(s.quantity) AS quantity "
         "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
-        "WHERE i.active=1 AND UPPER(s.ticker)=?", (symbol,)
+        "WHERE i.active=1 AND UPPER(s.ticker)=? AND s.quantity>0 AND s.amount_original>0", (symbol,)
     ).fetchone()
     # baseline_at controls which local trades must be replayed; latest_snapshot_at
     # controls whether the provider position is newer than the global balance base.
@@ -11358,6 +11501,7 @@ def _pluggy_total_return(ticker, current_value, dividends=0.0):
     rows = db().execute(
         "SELECT movement_type, transaction_date, quantity, unit_value, amount, raw_json "
         "FROM pluggy_investment_transactions WHERE UPPER(ticker)=? "
+        "AND import_state IN ('imported_operation','matched_existing') "
         "ORDER BY transaction_date, transaction_id",
         (str(ticker or '').upper(),)
     ).fetchall()
@@ -11424,7 +11568,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
     tickers = {str(row[0]).upper() for row in ticker_rows}
     tickers.update(str(row[0]).upper() for row in db().execute(
         "SELECT DISTINCT s.ticker FROM pluggy_position_snapshots s "
-        "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1"
+        "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND s.quantity>0 AND s.amount_original>0"
     ).fetchall())
     if base_date:
         tickers.update(str(row[0]).upper() for row in db().execute(
@@ -11440,7 +11584,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
                 quote_types[str(row['ticker']).upper()] = str(row['tipo'] or '').strip().lower()
         for row in db().execute(
             "SELECT s.ticker,s.asset_type FROM pluggy_position_snapshots s "
-            "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1"
+            "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND s.quantity>0 AND s.amount_original>0"
         ).fetchall():
             quote_types[str(row['ticker']).upper()] = str(row['asset_type'] or '').strip().lower()
         market_tickers = [
@@ -11478,7 +11622,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             "MAX(v.name) AS position_name "
             "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
             "LEFT JOIN pluggy_investments v ON v.item_id=s.item_id AND v.investment_id=s.investment_id "
-            "WHERE i.active=1 AND UPPER(s.ticker)=? GROUP BY UPPER(s.ticker)",
+            "WHERE i.active=1 AND UPPER(s.ticker)=? AND s.quantity>0 AND s.amount_original>0 GROUP BY UPPER(s.ticker)",
             (ticker,)
         ).fetchone()
         snapshot_quantity = max(0.0, float(pluggy_position['quantity'] or 0)) if pluggy_position else 0.0
@@ -13805,10 +13949,10 @@ def received_proventos_by_ticker(active_tickers=None):
                 'SELECT ticker FROM saldos_importados WHERE data_base=?', (base_date,)
             ).fetchall())
         candidates.update(str(row['ticker']).upper() for row in db().execute(
-            "SELECT DISTINCT s.ticker FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1"
+            "SELECT DISTINCT s.ticker FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND s.quantity>0 AND s.amount_original>0"
         ).fetchall())
         active = sorted(ticker for ticker in candidates if posicao(ticker)[0] > 1e-8 or db().execute(
-            "SELECT COALESCE(SUM(s.quantity),0) FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND UPPER(s.ticker)=?",
+            "SELECT COALESCE(SUM(s.quantity),0) FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND UPPER(s.ticker)=? AND s.quantity>0 AND s.amount_original>0",
             (ticker,)
         ).fetchone()[0] > 1e-8)
     totals = {}
