@@ -10817,6 +10817,22 @@ def _corporate_event_snapshot_info(ticker):
     }
 
 
+def _portfolio_quantity_for_ticker(ticker, cutoff=None):
+    """Mirror the quantity source used by carteira() without fetching a quote."""
+    symbol = str(ticker or '').strip().upper()
+    reference_date = str(cutoff or datetime.now(TZ).date().isoformat())[:10]
+    snapshot = _corporate_event_snapshot_info(symbol)
+    snapshot_is_priced = (
+        float(snapshot.get('quantity') or 0) > 1e-8
+        and float(snapshot.get('amount_original') or 0) > 1e-8
+        and float(snapshot.get('cost_quantity') or 0) > 1e-8
+    )
+    if snapshot_is_priced:
+        return max(0.0, float(_quantity_as_of_excluding(symbol, reference_date)))
+    quantity, _cost, _priced_quantity = _position_purchase_cost_for_ticker(symbol, reference_date)
+    return max(0.0, float(quantity or 0))
+
+
 def _corporate_event_position_info(ticker, cutoff=None):
     """Read the same priced position basis used by the portfolio without changing it."""
     symbol = str(ticker or '').strip().upper()
@@ -12342,15 +12358,21 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
     process_due_operations()
     base_date = snapshot_date_for()
     ticker_rows = db().execute('SELECT DISTINCT ticker FROM operacoes').fetchall()
-    tickers = {str(row[0]).upper() for row in ticker_rows}
-    tickers.update(str(row[0]).upper() for row in db().execute(
+    all_tickers = {str(row[0]).upper() for row in ticker_rows}
+    all_tickers.update(str(row[0]).upper() for row in db().execute(
         "SELECT DISTINCT s.ticker FROM pluggy_position_snapshots s "
         "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND s.quantity>0 AND s.amount_original>0"
     ).fetchall())
     if base_date:
-        tickers.update(str(row[0]).upper() for row in db().execute(
+        all_tickers.update(str(row[0]).upper() for row in db().execute(
             'SELECT ticker FROM saldos_importados WHERE data_base=?', (base_date,)
         ).fetchall())
+    # Tickers zerados por venda/conversão permanecem no ledger histórico, mas
+    # não compõem a carteira nem provocam consultas de cotação.
+    tickers = {
+        ticker for ticker in all_tickers
+        if _portfolio_quantity_for_ticker(ticker) > 1e-8
+    }
     refreshed_quotes = {}
     if force_refresh_quotes and tickers:
         quote_types = {}
@@ -12382,7 +12404,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
                     # cotacao() preserva a última cotação válida quando uma fonte falha.
                     refreshed_quotes[ticker] = cotacao_cacheada(ticker)
     itens=[]; invested=actual=received=0.0
-    receipt_totals = received_proventos_by_ticker(tickers)
+    receipt_totals = received_proventos_by_ticker(all_tickers)
     for ticker in sorted(tickers):
         ledger_quantity, purchase_cost, ledger_cost_quantity = _position_purchase_cost_for_ticker(ticker)
         qty = max(0.0, float(ledger_quantity or 0))
