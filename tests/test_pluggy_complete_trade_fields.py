@@ -27,7 +27,7 @@ def _trade_connection():
             transaction_id TEXT PRIMARY KEY,item_id TEXT,investment_id TEXT,ticker TEXT,
             transaction_date TEXT,description TEXT,movement_type TEXT,quantity REAL,
             unit_value REAL,amount REAL,import_state TEXT,imported_operation_id INTEGER,
-            import_reason TEXT NOT NULL DEFAULT '',raw_json TEXT,updated_at TEXT
+            import_reason TEXT NOT NULL DEFAULT '',reviewed_at TEXT NOT NULL DEFAULT '',raw_json TEXT,updated_at TEXT
         );
         CREATE TABLE operacoes(
             id INTEGER PRIMARY KEY AUTOINCREMENT,ticker TEXT,tipo TEXT,lado TEXT,
