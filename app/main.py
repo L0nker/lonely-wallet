@@ -2542,6 +2542,17 @@ def _seed_quotes_from_legacy_snapshots(connection):
     return inserted
 
 
+def _ensure_pluggy_investment_transaction_columns(con):
+    """Apply additive, idempotent migrations to Pluggy investment transactions."""
+    transaction_columns = {
+        row[1] for row in con.execute('PRAGMA table_info(pluggy_investment_transactions)').fetchall()
+    }
+    if 'import_reason' not in transaction_columns:
+        con.execute("ALTER TABLE pluggy_investment_transactions ADD COLUMN import_reason TEXT NOT NULL DEFAULT ''")
+    if 'reviewed_at' not in transaction_columns:
+        con.execute("ALTER TABLE pluggy_investment_transactions ADD COLUMN reviewed_at TEXT NOT NULL DEFAULT ''")
+
+
 def init_db():
     database_path = active_db_path()
     os.makedirs(os.path.dirname(database_path) or '.', exist_ok=True)
@@ -2797,6 +2808,7 @@ def init_db():
       import_state TEXT NOT NULL DEFAULT 'imported_only',
       imported_operation_id INTEGER,
       import_reason TEXT NOT NULL DEFAULT '',
+      reviewed_at TEXT NOT NULL DEFAULT '',
       raw_json TEXT NOT NULL DEFAULT '{}',
       updated_at TEXT NOT NULL
     );
@@ -2830,11 +2842,7 @@ def init_db():
     if 'baseline_at' not in snapshot_columns:
         con.execute("ALTER TABLE pluggy_position_snapshots ADD COLUMN baseline_at TEXT NOT NULL DEFAULT ''")
     con.execute("UPDATE pluggy_position_snapshots SET baseline_at=snapshot_at WHERE baseline_at='' OR baseline_at IS NULL")
-    transaction_columns = {
-        row[1] for row in con.execute('PRAGMA table_info(pluggy_investment_transactions)').fetchall()
-    }
-    if 'import_reason' not in transaction_columns:
-        con.execute("ALTER TABLE pluggy_investment_transactions ADD COLUMN import_reason TEXT NOT NULL DEFAULT ''")
+    _ensure_pluggy_investment_transaction_columns(con)
 
     # Preserve all Pluggy history and account cache across restarts and upgrades.
     columns = [row[1] for row in con.execute('PRAGMA table_info(operacoes)').fetchall()]
@@ -6092,7 +6100,7 @@ def _pluggy_clear_fixed_income_imports(item_id, investments, now_text):
 def pluggy_movimentacoes_pendentes(connection=None, item_id=None, limit=100):
     """List non-imported Pluggy movements with their missing-field reasons."""
     con = connection or db()
-    clauses = ["COALESCE(import_state,'')='imported_only'"]
+    clauses = ["COALESCE(import_state,'')='imported_only'", "COALESCE(reviewed_at,'')=''"]
     params = []
     if item_id:
         clauses.append('item_id=?')
@@ -6214,6 +6222,36 @@ def pluggy_state():
         items_payload.append(item_data)
     return jsonify(items=items_payload, investments=[dict(row) for row in investments],
                    movimentacoes_pendentes=pluggy_movimentacoes_pendentes(db()))
+
+
+@app.route('/api/pluggy/pending/<transaction_id>/resolve', methods=['POST'])
+def pluggy_resolve_pending_movement(transaction_id):
+    """Mark an incomplete Pluggy movement as reviewed without importing it."""
+    con = db()
+    con.execute('BEGIN IMMEDIATE')
+    try:
+        row = con.execute(
+            "SELECT import_state,reviewed_at FROM pluggy_investment_transactions WHERE transaction_id=?",
+            (str(transaction_id),)
+        ).fetchone()
+        if not row:
+            con.rollback()
+            return jsonify(ok=False, error='Movimentação pendente não encontrada.'), 404
+        if str(row['import_state'] or '') != 'imported_only':
+            con.rollback()
+            return jsonify(ok=False, error='Somente movimentações incompletas podem ser marcadas como revisadas.'), 409
+        if not str(row['reviewed_at'] or '').strip():
+            reviewed_at = datetime.now(TZ).isoformat(timespec='seconds')
+            con.execute(
+                "UPDATE pluggy_investment_transactions SET reviewed_at=? "
+                "WHERE transaction_id=? AND import_state='imported_only' AND COALESCE(reviewed_at,'')=''",
+                (reviewed_at, str(transaction_id))
+            )
+        con.commit()
+        return jsonify(ok=True)
+    except Exception:
+        con.rollback()
+        raise
 
 
 def _start_pluggy_item_sync_after_add(item_id):

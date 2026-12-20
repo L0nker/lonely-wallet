@@ -4523,6 +4523,137 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 @keyframes lwMobilePullRefreshSpin{to{transform:rotate(360deg)}}
 @media(min-width:761px){.lw-mobile-pull-refresh-indicator{display:none!important}}
 </style>
+<style id="v7-0-45-operation-left-align-and-pluggy-pending-review">
+/* Lançamentos: o cabeçalho, os valores e as ações compartilham a mesma borda esquerda. */
+.operation-group .operation-records-table th,
+.operation-group .operation-records-table td,
+body.light-theme .operation-group .operation-records-table th,
+body.light-theme .operation-group .operation-records-table td,
+html.light-theme body .operation-group .operation-records-table th,
+html.light-theme body .operation-group .operation-records-table td {
+  text-align: left !important;
+  vertical-align: middle !important;
+}
+.operation-group .operation-records-table .num,
+.operation-group .operation-records-table .right,
+.operation-group .operation-records-table .center,
+body.light-theme .operation-group .operation-records-table .num,
+body.light-theme .operation-group .operation-records-table .right,
+body.light-theme .operation-group .operation-records-table .center,
+html.light-theme body .operation-group .operation-records-table .num,
+html.light-theme body .operation-group .operation-records-table .right,
+html.light-theme body .operation-group .operation-records-table .center {
+  text-align: left !important;
+  justify-content: flex-start !important;
+}
+.operation-group .operation-records-table td:nth-child(2) > .asset-inline-label {
+  width: fit-content !important;
+  margin: 0 !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+.operation-group .operation-records-table td:nth-child(2) > .mini {
+  margin-left: 0 !important;
+  text-align: left !important;
+}
+.operation-group .operation-records-table .prov-edit-actions {
+  justify-content: flex-start !important;
+  align-items: center !important;
+  text-align: left !important;
+}
+.operation-group .operation-records-table .prov-edit-actions > * {
+  text-align: left !important;
+}
+
+/* Pendências: título e explicação empilhados; cartões ocupam toda a largura disponível. */
+.pluggy-manager-section.pluggy-pending-section {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.pluggy-pending-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.pluggy-pending-copy h4 { margin: 0 !important; }
+.pluggy-pending-copy > .mini { margin: 0 !important; }
+.pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
+  display: grid !important;
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  gap: 12px !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin-top: 12px !important;
+}
+.pluggy-pending-row {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  overflow-wrap: anywhere !important;
+}
+.pluggy-pending-heading {
+  align-items: flex-start !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  min-width: 0 !important;
+}
+.pluggy-pending-heading strong,
+.pluggy-pending-heading span,
+.pluggy-pending-values span,
+.pluggy-pending-reason {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+}
+.pluggy-pending-values { min-width: 0 !important; }
+.pluggy-pending-actions {
+  display: flex !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  min-width: 0 !important;
+}
+.pluggy-pending-resolve-button { white-space: nowrap; }
+.pluggy-pending-resolve-button:disabled { opacity: .65; cursor: wait; }
+.pluggy-pending-error {
+  color: var(--red,#ef6b73) !important;
+  font-size: 11px !important;
+  overflow-wrap: anywhere !important;
+}
+body.light-theme .pluggy-pending-row,
+html.light-theme body .pluggy-pending-row {
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+body.light-theme .pluggy-pending-reason,
+html.light-theme body .pluggy-pending-reason {
+  color: var(--red,#c03948) !important;
+}
+@media (max-width: 1100px) {
+  .pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media (max-width: 760px) {
+  .operation-group .operation-records-table th,
+  .operation-group .operation-records-table td,
+  body.light-theme .operation-group .operation-records-table th,
+  body.light-theme .operation-group .operation-records-table td {
+    text-align: left !important;
+  }
+  .pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
+    grid-template-columns: minmax(0,1fr) !important;
+  }
+}
+</style>
+
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -8092,8 +8223,10 @@ function renderAPIProviders(){
       <div id="pluggyInvestments" class="pluggy-investments"></div>
      </section>
      <section class="pluggy-manager-section pluggy-pending-section">
-      <h4>Movimentações pendentes</h4>
-      <div class="mini">Movimentos incompletos não entram na carteira nem em Lançamentos. Confira o motivo de cada registro.</div>
+      <div class="pluggy-pending-copy">
+       <h4>Movimentações pendentes</h4>
+       <div class="mini">Movimentos incompletos não entram na carteira nem em Lançamentos. Confira o motivo de cada registro.</div>
+      </div>
       <div id="pluggyMovimentacoesPendentes" class="pluggy-pending-list mini" aria-live="polite">Carregando movimentações pendentes…</div>
      </section>
      <section class="pluggy-manager-section pluggy-sync-section">
@@ -8136,6 +8269,54 @@ function stopPluggyStatePolling(){
   pluggyStateRefreshTimer=null;
  }
 }
+function pluggyMovimentacoesPendentes(rows){
+ const host=document.getElementById('pluggyMovimentacoesPendentes');
+ if(!host)return;
+ const pendingRows=Array.isArray(rows)?rows:[];
+ if(!pendingRows.length){
+  host.innerHTML='<div class="mini">Nenhuma movimentação pendente de importação.</div>';
+  return;
+ }
+ host.innerHTML=pendingRows.map(row=>{
+  const rawDate=String(row.data||'');
+  const parsedDate=rawDate?new Date(rawDate.slice(0,10)+'T12:00:00'):null;
+  const displayDate=parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('pt-BR'):'Data ausente';
+  const qty=Number(row.quantidade||0),unit=Number(row.preco_unitario||0),total=Number(row.total||0);
+  const fmt=value=>Number.isFinite(value)&&value>0?value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'Não informado';
+  const transactionId=String(row.transaction_id||'');
+  const quantityLabel=qty>0?qty.toLocaleString('pt-BR',{maximumFractionDigits:8}):'Não informada';
+  return '<article class="pluggy-pending-row"><div class="pluggy-pending-heading"><strong>'+escapeHTML(row.ticker||'Ativo não informado')+' · '+escapeHTML(row.operacao||'Operação não informada')+'</strong><span>'+escapeHTML(displayDate)+'</span></div><div class="pluggy-pending-values"><span>Quantidade: '+escapeHTML(quantityLabel)+'</span><span>Preço unitário: '+escapeHTML(fmt(unit))+'</span><span>Total: '+escapeHTML(fmt(total))+'</span></div><div class="mini pluggy-pending-reason"><b>Motivo:</b> '+escapeHTML(row.motivo||'Dados incompletos')+'</div><div class="pluggy-pending-actions"><button class="ghost pluggy-pending-resolve-button" type="button" data-transaction-id="'+escapeHTML(transactionId)+'" onclick="markPluggyPendingResolved(this.dataset.transactionId,this)">Já corrigi</button></div><div class="pluggy-pending-error" role="alert" hidden></div></article>';
+ }).join('');
+}
+async function markPluggyPendingResolved(transactionId,buttonEl){
+ const card=buttonEl?.closest('.pluggy-pending-row');
+ const host=document.getElementById('pluggyMovimentacoesPendentes');
+ if(!card||!host||!transactionId||buttonEl.disabled)return false;
+ buttonEl.disabled=true;
+ const previousError=card.querySelector('.pluggy-pending-error');
+ if(previousError){previousError.hidden=true;previousError.textContent='';}
+ try{
+  await api('/api/pluggy/pending/'+encodeURIComponent(transactionId)+'/resolve',{method:'POST',skipAutoRefresh:true});
+  card.remove();
+  if(!host.querySelector('.pluggy-pending-row')){
+   host.innerHTML='<div class="mini">Nenhuma movimentação pendente de importação.</div>';
+  }
+  return true;
+ }catch(error){
+  buttonEl.disabled=false;
+  let errorNode=card.querySelector('.pluggy-pending-error');
+  if(!errorNode){
+   errorNode=document.createElement('div');
+   errorNode.className='pluggy-pending-error';
+   errorNode.setAttribute('role','alert');
+   card.appendChild(errorNode);
+  }
+  errorNode.hidden=false;
+  errorNode.innerHTML=escapeHTML(error?.message||'Não foi possível marcar a movimentação como revisada.');
+  return false;
+ }
+}
+
 async function loadPluggyState(){
  const host=document.getElementById('pluggyState');if(!host||pluggyStateLoading)return;
  pluggyStateLoading=true;
@@ -8193,22 +8374,7 @@ async function loadPluggyState(){
   if(invHost){
    invHost.innerHTML='';
   }
-  const pendingHost=document.getElementById('pluggyMovimentacoesPendentes');
-  if(pendingHost){
-   const pendingRows=Array.isArray(data.movimentacoes_pendentes)?data.movimentacoes_pendentes:[];
-   if(!pendingRows.length){
-    pendingHost.innerHTML='<div class="mini">Nenhuma movimentação pendente de importação.</div>';
-   }else{
-    pendingHost.innerHTML=pendingRows.map(row=>{
-     const rawDate=String(row.data||'');
-     const parsedDate=rawDate?new Date(rawDate.slice(0,10)+'T12:00:00'):null;
-     const displayDate=parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('pt-BR'):'Data ausente';
-     const qty=Number(row.quantidade||0),unit=Number(row.preco_unitario||0),total=Number(row.total||0);
-     const fmt=value=>value>0?value.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'Não informado';
-     return '<article class="pluggy-pending-row"><div class="pluggy-pending-heading"><strong>'+escapeHTML(row.ticker||'Ativo não informado')+' · '+escapeHTML(row.operacao||'Operação não informada')+'</strong><span>'+escapeHTML(displayDate)+'</span></div><div class="pluggy-pending-values"><span>Quantidade: '+(qty>0?escapeHTML(qty.toLocaleString('pt-BR',{maximumFractionDigits:8})):'Não informada')+'</span><span>Preço unitário: '+escapeHTML(fmt(unit))+'</span><span>Total: '+escapeHTML(fmt(total))+'</span></div><div class="mini pluggy-pending-reason"><b>Motivo:</b> '+escapeHTML(row.motivo||'Dados incompletos')+'</div></article>';
-    }).join('');
-   }
-  }
+  pluggyMovimentacoesPendentes(data.movimentacoes_pendentes);
  }catch(error){host.textContent=error.message||'Não foi possível carregar as conexões Pluggy.';}finally{pluggyStateLoading=false;}
 }
 function setPluggyConnectionProgress(percent,label,status='running'){
