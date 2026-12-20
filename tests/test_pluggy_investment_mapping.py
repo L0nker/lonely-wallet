@@ -117,7 +117,7 @@ class PluggyInvestmentMappingTests(unittest.TestCase):
         )
         self.assertEqual(counts, (0, 1, 0))
         row = con.execute(
-            "SELECT ticker,asset_type,quantity,balance FROM pluggy_position_snapshots"
+            "SELECT ticker,asset_type,quantity,amount_original,balance FROM pluggy_position_snapshots"
         ).fetchone()
         self.assertEqual(row["ticker"], "FND11222333000144")
         self.assertEqual(row["asset_type"], "fundo")
@@ -208,7 +208,7 @@ def test_pluggy_equity_derivatives_are_kept_as_portfolio_snapshots():
     )
     assert counts == (0, 1, 0)
     row = con.execute(
-        "SELECT ticker,asset_type,quantity,balance FROM pluggy_position_snapshots"
+        "SELECT ticker,asset_type,quantity,amount_original,balance FROM pluggy_position_snapshots"
     ).fetchone()
     assert row["ticker"] == "PETRJ20"
     assert row["asset_type"] == "outros"
