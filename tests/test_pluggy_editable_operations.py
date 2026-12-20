@@ -391,3 +391,41 @@ def test_launch_table_shows_edit_delete_and_origin_badge_without_readonly_copy()
     assert "Somente leitura" not in manager
     assert "selected.filter(x=>!isPluggyOperation(x))" not in HTML
     assert "editados pelo usuário" in HTML.lower()
+
+
+def test_delete_legacy_pluggy_operation_without_transaction_row_creates_tombstone():
+    con = _database()
+    details = {
+        "origem": "Pluggy",
+        "pluggy_transaction_id": "legacy-tx",
+        "pluggy_trade_date": "2026-12-04",
+        "item_id": "item-legacy",
+        "investment_id": "investment-legacy",
+    }
+    con.execute(
+        """INSERT INTO operacoes
+           (id,ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,
+            data_execucao,detalhes)
+           VALUES(9,'PETR4','acao','compra',4,20,'2026-12-04',0,'executada',
+                  '2026-12-04','2026-12-04T10:00:00-03:00',?)""",
+        (json.dumps(details),),
+    )
+    con.commit()
+    app, namespace, _calls = _route_harness(con)
+    body, status = _call(app, namespace["delete_operacao"],
+                         "/api/operacoes/9", "DELETE", None, 9)
+    assert status == 200 and body["ok"] is True
+    tombstone = con.execute(
+        "SELECT import_state,imported_operation_id,item_id,investment_id "
+        "FROM pluggy_investment_transactions WHERE transaction_id='legacy-tx'"
+    ).fetchone()
+    assert tuple(tombstone) == ("removed_by_user", None, "item-legacy", "investment-legacy")
+    assert _importer(con)(
+        "item-legacy",
+        {"id": "investment-legacy", "code": "PETR4", "type": "EQUITY"},
+        {"id": "legacy-tx", "type": "BUY", "tradeDate": "2026-12-04",
+         "quantity": 4, "value": 20, "amount": 80},
+        "2026-12-20T08:00:00-03:00",
+    ) == "removed_by_user"
+    assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
+    con.close()
