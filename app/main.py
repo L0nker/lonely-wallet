@@ -10601,17 +10601,19 @@ def _position_purchase_cost_for_ticker(ticker, as_of=None):
     if not balance or baseline_price <= 1e-8:
         base_date = None
         balance = None
+    # Mesmo dia: compras antes de vendas (a Pluggy pode gravar a venda com id menor).
+    # Sem isso a venda zera a posição antes da compra e sobra uma cota fantasma.
     if base_date:
         quantity = max(0.0, float(balance['quantidade'] or 0))
         purchase_cost = quantity * baseline_price
         operations = db().execute(
-            "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data>? AND data<=? ORDER BY data,id",
+            "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data>? AND data<=? ORDER BY data,CASE WHEN lado='compra' THEN 0 ELSE 1 END,id",
             (str(ticker).upper(), base_date, cutoff)
         ).fetchall()
     else:
         quantity = purchase_cost = 0.0
         operations = db().execute(
-            "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data<=? ORDER BY data,id",
+            "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data<=? ORDER BY data,CASE WHEN lado='compra' THEN 0 ELSE 1 END,id",
             (str(ticker).upper(), cutoff)
         ).fetchall()
     _total_quantity, total_cost = _position_purchase_cost(quantity, purchase_cost, operations)
