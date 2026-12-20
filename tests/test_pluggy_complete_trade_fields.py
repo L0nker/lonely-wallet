@@ -148,7 +148,7 @@ def _position_namespace(con):
              "_position_average_purchase_price", "_position_purchase_cost_for_ticker",
              "posicao", "_quantity_as_of_excluding")
     namespace = {
-        "db": lambda: con, "datetime": datetime, "TZ": timezone.utc,
+        "db": lambda: con, "datetime": datetime, "TZ": timezone.utc, "json": json,
         "snapshot_date_for": lambda _cutoff=None: None,
         "imported_balance": lambda *_args: None, "math": math,
         "_operation_after_pluggy_snapshot": lambda *_args: True,
