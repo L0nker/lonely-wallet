@@ -10869,7 +10869,8 @@ def _corporate_event_position_info(ticker, cutoff=None):
         # Preserve a quantity-only ledger as a reviewable exception. It remains
         # excluded from the normal portfolio until its cost basis is known.
         raw_quantity = max(0.0, float(_quantity_as_of_excluding(symbol, reference_date)))
-        # Quantity-only provider snapshots stay reviewable, but never become a cost basis.
+        # Keep every raw unit in the review quantity. If any unit lacks cost, the
+        # full position requires manual cost input before conversion can be applied.
         quantity = max(quantity, raw_quantity, snapshot_quantity)
     has_known_cost = (
         quantity > 1e-8 and cost_total > 1e-8
@@ -10970,11 +10971,16 @@ def _corporate_event_new_snapshot_baseline(event, snapshot):
         amount = float(snapshot.get('amount_original') or 0)
     except (TypeError, ValueError, OverflowError):
         return False
+    try:
+        cost_quantity = float(snapshot.get('cost_quantity') or 0)
+    except (TypeError, ValueError, OverflowError):
+        cost_quantity = 0.0
     snapshot_date = str(snapshot.get('snapshot_at') or '')[:10]
     effective_date = str(event.get('data_efetiva') or '')[:10]
     return bool(
-        quantity > 1e-8 and amount > 1e-8 and snapshot_date
-        and effective_date and snapshot_date >= effective_date
+        quantity > 1e-8 and amount > 1e-8
+        and cost_quantity + max(1e-6, quantity * 1e-6) >= quantity
+        and snapshot_date and effective_date and snapshot_date >= effective_date
     )
 
 
