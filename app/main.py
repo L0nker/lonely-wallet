@@ -2553,6 +2553,126 @@ def _ensure_pluggy_investment_transaction_columns(con):
         con.execute("ALTER TABLE pluggy_investment_transactions ADD COLUMN reviewed_at TEXT NOT NULL DEFAULT ''")
 
 
+def _ensure_corporate_event_tables(con):
+    """Create the per-wallet corporate-event registry and application audit tables."""
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS corporate_events (
+      event_key TEXT PRIMARY KEY,
+      tipo TEXT NOT NULL DEFAULT 'conversao',
+      ticker_antigo TEXT NOT NULL,
+      ticker_novo TEXT NOT NULL,
+      fator REAL NOT NULL,
+      dinheiro_por_cota REAL NOT NULL DEFAULT 0,
+      data_efetiva TEXT NOT NULL DEFAULT '',
+      confirmado INTEGER NOT NULL DEFAULT 0,
+      fonte_url TEXT NOT NULL DEFAULT '',
+      observacao TEXT NOT NULL DEFAULT '',
+      origem TEXT NOT NULL DEFAULT 'manual',
+      ativo INTEGER NOT NULL DEFAULT 1,
+      ignorado_em TEXT NOT NULL DEFAULT '',
+      preco_ref_novo REAL NOT NULL DEFAULT 0,
+      criado_em TEXT NOT NULL DEFAULT '',
+      atualizado_em TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_corporate_events_active
+      ON corporate_events(ativo, ticker_antigo, ticker_novo);
+    CREATE TABLE IF NOT EXISTS corporate_event_applications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_key TEXT NOT NULL UNIQUE,
+      aplicado_em TEXT NOT NULL,
+      qtd_antiga REAL NOT NULL,
+      custo_antigo REAL NOT NULL,
+      qtd_nova_inteira REAL NOT NULL,
+      fracao REAL NOT NULL,
+      dinheiro_total REAL NOT NULL,
+      custo_modo TEXT NOT NULL,
+      operacao_ids TEXT NOT NULL DEFAULT '[]',
+      desfeito_em TEXT NOT NULL DEFAULT '',
+      data_efetiva TEXT NOT NULL DEFAULT '',
+      custo_novo REAL NOT NULL DEFAULT 0,
+      compra_ignorada INTEGER NOT NULL DEFAULT 0,
+      motivo_compra_ignorada TEXT NOT NULL DEFAULT '',
+      operacoes_snapshot_json TEXT NOT NULL DEFAULT '[]'
+    );
+    CREATE INDEX IF NOT EXISTS idx_corporate_event_applications_event
+      ON corporate_event_applications(event_key, desfeito_em);
+    """)
+    event_columns = {
+        row[1] for row in con.execute('PRAGMA table_info(corporate_events)').fetchall()
+    }
+    event_migrations = {
+        'preco_ref_novo': "REAL NOT NULL DEFAULT 0",
+        'criado_em': "TEXT NOT NULL DEFAULT ''",
+        'atualizado_em': "TEXT NOT NULL DEFAULT ''",
+    }
+    for column, definition in event_migrations.items():
+        if column not in event_columns:
+            con.execute(f'ALTER TABLE corporate_events ADD COLUMN {column} {definition}')
+    application_columns = {
+        row[1] for row in con.execute('PRAGMA table_info(corporate_event_applications)').fetchall()
+    }
+    application_migrations = {
+        'data_efetiva': "TEXT NOT NULL DEFAULT ''",
+        'custo_novo': "REAL NOT NULL DEFAULT 0",
+        'compra_ignorada': "INTEGER NOT NULL DEFAULT 0",
+        'motivo_compra_ignorada': "TEXT NOT NULL DEFAULT ''",
+        'operacoes_snapshot_json': "TEXT NOT NULL DEFAULT '[]'",
+    }
+    for column, definition in application_migrations.items():
+        if column not in application_columns:
+            con.execute(f'ALTER TABLE corporate_event_applications ADD COLUMN {column} {definition}')
+
+
+def _seed_corporate_events(con, seed_path=None):
+    """Seed verified public events once; INSERT OR IGNORE preserves wallet edits."""
+    path = Path(seed_path) if seed_path else Path(app.root_path) / 'data' / 'corporate_events_seed.json'
+    try:
+        payload = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError, TypeError):
+        app.logger.warning('Seed de eventos corporativos indisponível: %s', path)
+        return 0
+    events = payload.get('events', []) if isinstance(payload, dict) else payload
+    if not isinstance(events, list):
+        return 0
+    now_text = datetime.now(TZ).isoformat(timespec='seconds')
+    inserted = 0
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        event_key = str(event.get('event_key') or '').strip()
+        old_ticker = str(event.get('ticker_antigo') or '').strip().upper()
+        new_ticker = str(event.get('ticker_novo') or '').strip().upper()
+        try:
+            factor = float(event.get('fator') or 0)
+            cash = float(event.get('dinheiro_por_cota') or 0)
+            ref_price = float(event.get('preco_ref_novo') or 0)
+        except (TypeError, ValueError, OverflowError):
+            continue
+        if (not event_key or not old_ticker or not new_ticker or old_ticker == new_ticker
+                or not math.isfinite(factor) or factor <= 0
+                or not math.isfinite(cash) or cash < 0
+                or not math.isfinite(ref_price) or ref_price < 0):
+            continue
+        cursor = con.execute(
+            """INSERT OR IGNORE INTO corporate_events(
+                 event_key,tipo,ticker_antigo,ticker_novo,fator,dinheiro_por_cota,
+                 data_efetiva,confirmado,fonte_url,observacao,origem,ativo,ignorado_em,
+                 preco_ref_novo,criado_em,atualizado_em
+               ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                event_key, 'conversao', old_ticker, new_ticker, factor, cash,
+                str(event.get('data_efetiva') or '').strip(),
+                1 if bool(event.get('confirmado')) else 0,
+                str(event.get('fonte_url') or '').strip(),
+                str(event.get('observacao') or '').strip(),
+                'seed', 1 if bool(event.get('ativo', True)) else 0, '',
+                ref_price, now_text, now_text
+            )
+        )
+        inserted += int(cursor.rowcount > 0)
+    return inserted
+
+
 def init_db():
     database_path = active_db_path()
     os.makedirs(os.path.dirname(database_path) or '.', exist_ok=True)
@@ -2843,6 +2963,8 @@ def init_db():
         con.execute("ALTER TABLE pluggy_position_snapshots ADD COLUMN baseline_at TEXT NOT NULL DEFAULT ''")
     con.execute("UPDATE pluggy_position_snapshots SET baseline_at=snapshot_at WHERE baseline_at='' OR baseline_at IS NULL")
     _ensure_pluggy_investment_transaction_columns(con)
+    _ensure_corporate_event_tables(con)
+    _seed_corporate_events(con)
 
     # Preserve all Pluggy history and account cache across restarts and upgrades.
     columns = [row[1] for row in con.execute('PRAGMA table_info(operacoes)').fetchall()]
@@ -10673,6 +10795,623 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
                 continue
             quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
     return quantity
+
+
+def _corporate_event_snapshot_info(ticker):
+    """Return the current active Pluggy snapshot, including unpriced units for detection."""
+    symbol = str(ticker or '').strip().upper()
+    row = db().execute(
+        """SELECT COALESCE(SUM(s.quantity),0) AS quantity,
+                  COALESCE(SUM(s.amount_original),0) AS amount_original,
+                  COALESCE(SUM(CASE WHEN s.quantity>0 AND s.amount_original>0 THEN s.quantity ELSE 0 END),0) AS cost_quantity,
+                  MAX(s.snapshot_at) AS snapshot_at,
+                  MIN(CASE WHEN s.baseline_at<>'' THEN s.baseline_at ELSE s.snapshot_at END) AS baseline_at
+           FROM pluggy_position_snapshots s
+           JOIN pluggy_items i ON i.item_id=s.item_id
+           WHERE i.active=1 AND UPPER(s.ticker)=?""",
+        (symbol,)
+    ).fetchone()
+    return dict(row) if row else {
+        'quantity': 0.0, 'amount_original': 0.0, 'cost_quantity': 0.0,
+        'snapshot_at': '', 'baseline_at': ''
+    }
+
+
+def _corporate_event_position_info(ticker, cutoff=None):
+    """Read the same priced position basis used by the portfolio without changing it."""
+    symbol = str(ticker or '').strip().upper()
+    reference_date = str(cutoff or datetime.now(TZ).date().isoformat())[:10]
+    ledger_quantity, ledger_cost, ledger_cost_quantity = _position_purchase_cost_for_ticker(
+        symbol, reference_date
+    )
+    ledger_quantity = max(0.0, float(ledger_quantity or 0))
+    ledger_cost = max(0.0, float(ledger_cost or 0))
+    ledger_cost_quantity = max(0.0, float(ledger_cost_quantity or 0))
+    snapshot = _corporate_event_snapshot_info(symbol)
+    snapshot_quantity = max(0.0, float(snapshot.get('quantity') or 0))
+    snapshot_cost = max(0.0, float(snapshot.get('amount_original') or 0))
+    snapshot_cost_quantity = max(0.0, float(snapshot.get('cost_quantity') or 0))
+    snapshot_is_priced = snapshot_quantity > 1e-8 and snapshot_cost > 1e-8 and snapshot_cost_quantity > 1e-8
+    if snapshot_is_priced:
+        quantity = max(0.0, float(_quantity_as_of_excluding(symbol, reference_date)))
+        if ledger_cost > 1e-8 and ledger_cost_quantity > 1e-8:
+            cost_total = ledger_cost
+            cost_quantity = ledger_cost_quantity
+            cost_source = 'ledger'
+        else:
+            cost_total = snapshot_cost
+            cost_quantity = snapshot_cost_quantity
+            cost_source = 'pluggy_snapshot'
+    else:
+        quantity = ledger_quantity
+        cost_total = ledger_cost
+        cost_quantity = ledger_cost_quantity
+        cost_source = 'ledger' if ledger_cost > 1e-8 else ''
+        # Preserve a quantity-only ledger as a reviewable exception. It remains
+        # excluded from the normal portfolio until its cost basis is known.
+        raw_quantity = max(0.0, float(_quantity_as_of_excluding(symbol, reference_date)))
+        if quantity <= 1e-8 and raw_quantity > 1e-8:
+            quantity = raw_quantity
+    has_known_cost = (
+        quantity > 1e-8 and cost_total > 1e-8
+        and cost_quantity + max(1e-6, quantity * 1e-6) >= quantity
+    )
+    return {
+        'ticker': symbol,
+        'quantidade': quantity,
+        'custo_total': cost_total if has_known_cost else None,
+        'custo_parcial': cost_total,
+        'quantidade_com_custo': cost_quantity,
+        'custo_conhecido': bool(has_known_cost),
+        'custo_origem': cost_source,
+        'snapshot': snapshot,
+    }
+
+
+def corporate_event_calculate_preview(event, quantity, known_cost, cost_mode='proporcional',
+                                      manual_cost=None, has_known_cost=None):
+    """Pure conversion preview; it never touches SQLite or creates operations."""
+    try:
+        qty = float(quantity or 0)
+        factor = float(event.get('fator') or 0)
+        cash_per_share = float(event.get('dinheiro_por_cota') or 0)
+    except (TypeError, ValueError, OverflowError):
+        qty = factor = cash_per_share = 0.0
+    if not all(math.isfinite(value) for value in (qty, factor, cash_per_share)):
+        qty = factor = cash_per_share = 0.0
+    qty = max(0.0, qty)
+    factor = max(0.0, factor)
+    cash_per_share = max(0.0, cash_per_share)
+    try:
+        reference_price = max(0.0, float(event.get('preco_ref_novo') or 0))
+    except (TypeError, ValueError, OverflowError):
+        reference_price = 0.0
+    mode = str(cost_mode or '').strip().lower()
+    if mode not in ('proporcional', 'integral'):
+        mode = 'proporcional' if reference_price > 0 else 'integral'
+    if mode == 'proporcional' and reference_price <= 0:
+        mode = 'integral'
+    known = bool(known_cost is not None) if has_known_cost is None else bool(has_known_cost)
+    try:
+        cost = max(0.0, float(known_cost or 0))
+    except (TypeError, ValueError, OverflowError):
+        cost = 0.0
+    cost_source = 'ledger'
+    if manual_cost not in (None, ''):
+        try:
+            candidate = float(manual_cost)
+        except (TypeError, ValueError, OverflowError):
+            candidate = 0.0
+        if math.isfinite(candidate) and candidate > 0:
+            cost = candidate
+            known = True
+            cost_source = 'manual'
+    total_new = qty * factor
+    new_quantity = int(math.floor(total_new + 1e-10)) if total_new > 0 else 0
+    fraction = max(0.0, total_new - new_quantity)
+    cash_total = qty * cash_per_share
+    cost_new = 0.0
+    share_weight = factor * reference_price
+    denominator = share_weight + cash_per_share
+    if known and cost > 0:
+        if mode == 'proporcional':
+            ratio = share_weight / denominator if denominator > 0 else 0.0
+            cost_new = cost * ratio
+        else:
+            cost_new = cost
+    sale_price = cost / qty if known and qty > 0 else 0.0
+    new_price = cost_new / new_quantity if new_quantity > 0 else 0.0
+    return {
+        'quantidade_antiga': qty,
+        'custo_antigo': cost if known and cost > 0 else None,
+        'custo_conhecido': bool(known and cost > 0),
+        'custo_origem': cost_source if known and cost > 0 else '',
+        'cotas_total': total_new,
+        'qtd_nova_inteira': new_quantity,
+        'fracao': fraction,
+        'dinheiro_total': cash_total,
+        'custo_modo': mode,
+        'custo_novo': cost_new if cost_new > 0 else None,
+        'preco_medio_novo': new_price if new_price > 0 else None,
+        'preco_venda_antigo': sale_price if sale_price > 0 else None,
+        'preco_ref_novo': reference_price,
+        'pode_aplicar': bool(
+            qty > 0 and factor > 0 and new_quantity > 0 and known and cost > 0
+            and sale_price > 0 and new_price > 0
+        ),
+    }
+
+
+def _corporate_event_new_snapshot_baseline(event, snapshot):
+    """Whether a costed Pluggy snapshot already contains the new ticker after the event."""
+    if not snapshot:
+        return False
+    try:
+        quantity = float(snapshot.get('quantity') or 0)
+        amount = float(snapshot.get('amount_original') or 0)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    snapshot_date = str(snapshot.get('snapshot_at') or '')[:10]
+    effective_date = str(event.get('data_efetiva') or '')[:10]
+    return bool(
+        quantity > 1e-8 and amount > 1e-8 and snapshot_date
+        and effective_date and snapshot_date >= effective_date
+    )
+
+
+def _corporate_event_pluggy_duplicate(event, new_quantity):
+    """Find a Pluggy-imported new-ticker BUY that already represents this conversion."""
+    ticker = str(event.get('ticker_novo') or '').strip().upper()
+    effective_date = str(event.get('data_efetiva') or '')[:10]
+    if not ticker or not effective_date or new_quantity <= 0:
+        return None
+    rows = db().execute(
+        """SELECT id,ticker,lado,quantidade,data,detalhes
+           FROM operacoes
+           WHERE UPPER(ticker)=? AND lower(lado)='compra' AND status='executada'
+             AND date(data)>=date(?) AND ABS(quantidade-?)<=1.0
+           ORDER BY date(data),id""",
+        (ticker, effective_date, float(new_quantity))
+    ).fetchall()
+    for row in rows:
+        try:
+            details = json.loads(row['detalhes'] or '{}')
+            if not isinstance(details, dict):
+                details = {}
+        except (TypeError, ValueError):
+            details = {}
+        origin = str(details.get('origem') or '').strip().casefold()
+        if origin == 'pluggy' or details.get('pluggy_transaction_id') or 'pluggy' in str(row['detalhes'] or '').casefold():
+            return {
+                'id': int(row['id']),
+                'quantidade': float(row['quantidade'] or 0),
+                'data': str(row['data'] or ''),
+            }
+    return None
+
+
+def corporate_event_suggestions(events, positions, snapshot_positions, applications,
+                                today=None):
+    """Pure event detector. Inputs are wallet snapshots, so tests need no Flask/SQLite."""
+    current_day = str(today or datetime.now(TZ).date().isoformat())[:10]
+    position_map = positions if isinstance(positions, dict) else {}
+    snapshot_map = snapshot_positions if isinstance(snapshot_positions, dict) else {}
+    applied_keys = set(applications or [])
+    suggestions = []
+    for source in events or []:
+        event = dict(source)
+        key = str(event.get('event_key') or '')
+        if (not key or not bool(event.get('ativo', 1)) or str(event.get('ignorado_em') or '').strip()
+                or key in applied_keys):
+            continue
+        old_ticker = str(event.get('ticker_antigo') or '').strip().upper()
+        new_ticker = str(event.get('ticker_novo') or '').strip().upper()
+        if not old_ticker or not new_ticker:
+            continue
+        effective_date = str(event.get('data_efetiva') or '').strip()[:10]
+        old_position = position_map.get(old_ticker) or {}
+        old_quantity = max(0.0, float(old_position.get('quantidade') or 0))
+        old_snapshot = snapshot_map.get(old_ticker) or {}
+        new_snapshot = snapshot_map.get(new_ticker) or {}
+        new_snapshot_quantity = max(0.0, float(new_snapshot.get('quantity') or 0))
+        old_snapshot_quantity = max(0.0, float(old_snapshot.get('quantity') or 0))
+        trigger_position = old_quantity > 1e-8 and (not effective_date or effective_date <= current_day)
+        trigger_snapshot = new_snapshot_quantity > 1e-8 and old_snapshot_quantity <= 1e-8
+        if not (trigger_position or trigger_snapshot):
+            continue
+        quantity = old_quantity
+        if quantity <= 1e-8:
+            quantity = max(0.0, float(old_position.get('quantidade_bruta') or 0))
+        has_cost = bool(old_position.get('custo_conhecido'))
+        known_cost = old_position.get('custo_total') if has_cost else None
+        mode = 'proporcional' if float(event.get('preco_ref_novo') or 0) > 0 else 'integral'
+        preview = corporate_event_calculate_preview(event, quantity, known_cost, mode, has_known_cost=has_cost)
+        suggestions.append({
+            **event,
+            'ticker_antigo': old_ticker,
+            'ticker_novo': new_ticker,
+            'gatilho': 'posicao_antiga' if trigger_position else 'snapshot_novo',
+            'snapshot_novo_com_custo': _corporate_event_new_snapshot_baseline(event, new_snapshot),
+            'snapshot_novo': new_snapshot,
+            'snapshot_antigo': old_snapshot,
+            'quantidade_bruta': quantity,
+            'posicao_antiga': old_position,
+            'previsao': preview,
+        })
+    return suggestions
+
+
+def _corporate_event_status(event, application=None):
+    if application and str(application.get('desfeito_em') or '').strip():
+        return 'desfeito'
+    if application:
+        return 'aplicado'
+    if str(event.get('ignorado_em') or '').strip():
+        return 'ignorado'
+    if not bool(event.get('ativo', 1)):
+        return 'inativo'
+    return 'pendente'
+
+
+def _corporate_event_parse_date(value, allow_empty=False):
+    text = str(value or '').strip()
+    if not text:
+        return '' if allow_empty else None
+    try:
+        parsed = date.fromisoformat(text)
+    except (TypeError, ValueError):
+        return None
+    return parsed.isoformat() if parsed.isoformat() == text else None
+
+
+def _corporate_event_insert_operation(con, *, ticker, asset_type, side, quantity, price,
+                                     effective_date, details, registered_at):
+    cursor = con.execute(
+        """INSERT INTO operacoes(
+             ticker,tipo,lado,quantidade,preco,data,custos,status,
+             data_registro,data_execucao,detalhes
+           ) VALUES(?,?,?,?,?,?,0,'executada',?,?,?)""",
+        (
+            str(ticker).upper(), str(asset_type or 'fii').lower(), side,
+            float(quantity), float(price), str(effective_date),
+            str(registered_at), str(registered_at), json.dumps(details, ensure_ascii=False)
+        )
+    )
+    return int(cursor.lastrowid)
+
+
+@app.route('/api/corporate-events', methods=['GET', 'POST'])
+def corporate_events_collection():
+    con = db()
+    if request.method == 'POST':
+        payload = request.get_json(silent=True) or {}
+        old_ticker = str(payload.get('ticker_antigo') or '').strip().upper()
+        new_ticker = str(payload.get('ticker_novo') or '').strip().upper()
+        event_key = str(payload.get('event_key') or '').strip()
+        if not event_key:
+            event_key = 'manual_' + uuid.uuid4().hex[:16]
+        if not re.fullmatch(r'[a-zA-Z0-9_-]{3,80}', event_key):
+            return jsonify(ok=False, error='Identificador do evento inválido.'), 400
+        ticker_pattern = r'[A-Z0-9]{3,12}'
+        if not re.fullmatch(ticker_pattern, old_ticker) or not re.fullmatch(ticker_pattern, new_ticker) or old_ticker == new_ticker:
+            return jsonify(ok=False, error='Informe dois tickers válidos e diferentes.'), 400
+        try:
+            factor = float(payload.get('fator') or 0)
+            cash = float(payload.get('dinheiro_por_cota') or 0)
+            reference_price = float(payload.get('preco_ref_novo') or 0)
+        except (TypeError, ValueError, OverflowError):
+            return jsonify(ok=False, error='Fator, dinheiro e preço de referência devem ser numéricos.'), 400
+        if (not math.isfinite(factor) or factor <= 0 or not math.isfinite(cash) or cash < 0
+                or not math.isfinite(reference_price) or reference_price < 0):
+            return jsonify(ok=False, error='Informe fator maior que zero e valores monetários não negativos.'), 400
+        effective_date = _corporate_event_parse_date(payload.get('data_efetiva'), allow_empty=True)
+        if effective_date is None:
+            return jsonify(ok=False, error='Data efetiva inválida. Use AAAA-MM-DD.'), 400
+        confirmed = bool(payload.get('confirmado')) and bool(effective_date)
+        now_text = datetime.now(TZ).isoformat(timespec='seconds')
+        try:
+            con.execute(
+                """INSERT INTO corporate_events(
+                     event_key,tipo,ticker_antigo,ticker_novo,fator,dinheiro_por_cota,
+                     data_efetiva,confirmado,fonte_url,observacao,origem,ativo,ignorado_em,
+                     preco_ref_novo,criado_em,atualizado_em
+                   ) VALUES(?,'conversao',?,?,?,?,?,?,?,?, 'manual',1,'',?,?,?)""",
+                (
+                    event_key, old_ticker, new_ticker, factor, cash, effective_date,
+                    int(confirmed), str(payload.get('fonte_url') or '').strip()[:1000],
+                    str(payload.get('observacao') or '').strip()[:2000],
+                    reference_price, now_text, now_text
+                )
+            )
+            con.commit()
+        except sqlite3.IntegrityError:
+            con.rollback()
+            return jsonify(ok=False, error='Já existe um evento com esse identificador.'), 409
+        return jsonify(ok=True, event_key=event_key), 201
+
+    events = [dict(row) for row in con.execute(
+        'SELECT * FROM corporate_events ORDER BY ticker_antigo,ticker_novo,event_key'
+    ).fetchall()]
+    application_rows = [dict(row) for row in con.execute(
+        'SELECT * FROM corporate_event_applications ORDER BY aplicado_em DESC,id DESC'
+    ).fetchall()]
+    applications = {str(row['event_key']): row for row in application_rows}
+    tickers = {
+        str(row.get(field) or '').strip().upper()
+        for row in events for field in ('ticker_antigo', 'ticker_novo')
+        if str(row.get(field) or '').strip()
+    }
+    positions = {ticker: _corporate_event_position_info(ticker) for ticker in tickers}
+    snapshots = {ticker: _corporate_event_snapshot_info(ticker) for ticker in tickers}
+    applied_keys = set(applications)
+    suggestions = corporate_event_suggestions(
+        events, positions, snapshots, applied_keys, today=datetime.now(TZ).date().isoformat()
+    )
+    for suggestion in suggestions:
+        duplicate = _corporate_event_pluggy_duplicate(
+            suggestion, int(suggestion['previsao']['qtd_nova_inteira'])
+        )
+        suggestion['pluggy_duplicate'] = duplicate
+        suggestion['previsao']['compra_ja_importada_pluggy'] = bool(duplicate)
+    event_payload = []
+    for event in events:
+        application = applications.get(str(event['event_key']))
+        output = dict(event)
+        output['status'] = _corporate_event_status(output, application)
+        output['aplicacao'] = application
+        if output['status'] == 'pendente':
+            output['posicao_antiga'] = positions.get(str(event['ticker_antigo']).upper(), {})
+        event_payload.append(output)
+    return jsonify(ok=True, events=event_payload, suggestions=suggestions)
+
+
+@app.route('/api/corporate-events/<event_key>/confirm', methods=['POST'])
+def corporate_event_confirm(event_key):
+    payload = request.get_json(silent=True) or {}
+    effective_date = _corporate_event_parse_date(payload.get('data_efetiva'))
+    if not effective_date:
+        return jsonify(ok=False, error='Informe uma data efetiva válida no formato AAAA-MM-DD.'), 400
+    con = db()
+    event = con.execute('SELECT event_key FROM corporate_events WHERE event_key=? AND ativo=1', (event_key,)).fetchone()
+    if not event:
+        return jsonify(ok=False, error='Evento corporativo não encontrado.'), 404
+    application = con.execute(
+        'SELECT id FROM corporate_event_applications WHERE event_key=?', (event_key,)
+    ).fetchone()
+    if application:
+        return jsonify(ok=False, error='Um evento já aplicado não pode ter sua data alterada.'), 409
+    now_text = datetime.now(TZ).isoformat(timespec='seconds')
+    con.execute(
+        "UPDATE corporate_events SET data_efetiva=?,confirmado=1,atualizado_em=? WHERE event_key=?",
+        (effective_date, now_text, event_key)
+    )
+    con.commit()
+    return jsonify(ok=True, event_key=event_key, data_efetiva=effective_date, confirmado=True)
+
+
+@app.route('/api/corporate-events/<event_key>/ignore', methods=['POST'])
+def corporate_event_ignore(event_key):
+    con = db()
+    event = con.execute('SELECT event_key,ignorado_em FROM corporate_events WHERE event_key=? AND ativo=1', (event_key,)).fetchone()
+    if not event:
+        return jsonify(ok=False, error='Evento corporativo não encontrado.'), 404
+    application = con.execute(
+        'SELECT id FROM corporate_event_applications WHERE event_key=?', (event_key,)
+    ).fetchone()
+    if application:
+        return jsonify(ok=False, error='Um evento aplicado não pode ser ignorado.'), 409
+    if not str(event['ignorado_em'] or '').strip():
+        now_text = datetime.now(TZ).isoformat(timespec='seconds')
+        con.execute(
+            'UPDATE corporate_events SET ignorado_em=?,atualizado_em=? WHERE event_key=?',
+            (now_text, now_text, event_key)
+        )
+        con.commit()
+    return jsonify(ok=True, event_key=event_key)
+
+
+@app.route('/api/corporate-events/<event_key>/apply', methods=['POST'])
+def corporate_event_apply(event_key):
+    payload = request.get_json(silent=True) or {}
+    con = db()
+    con.execute('BEGIN IMMEDIATE')
+    try:
+        event_row = con.execute(
+            'SELECT * FROM corporate_events WHERE event_key=? AND ativo=1', (event_key,)
+        ).fetchone()
+        if not event_row:
+            con.rollback()
+            return jsonify(ok=False, error='Evento corporativo não encontrado.'), 404
+        event = dict(event_row)
+        if str(event.get('ignorado_em') or '').strip():
+            con.rollback()
+            return jsonify(ok=False, error='Este evento foi ignorado. Reative-o antes de aplicar.'), 409
+        prior = con.execute(
+            'SELECT id,desfeito_em FROM corporate_event_applications WHERE event_key=?', (event_key,)
+        ).fetchone()
+        if prior:
+            con.rollback()
+            message = 'Este evento já foi aplicado nesta carteira.'
+            if str(prior['desfeito_em'] or '').strip():
+                message = 'Este evento já foi aplicado e desfeito; não pode ser reaplicado.'
+            return jsonify(ok=False, error=message), 409
+        effective_date = _corporate_event_parse_date(event.get('data_efetiva'))
+        if not bool(event.get('confirmado')) or not effective_date:
+            con.rollback()
+            return jsonify(ok=False, error='Confirme o evento e informe a data efetiva antes de aplicar.'), 409
+        supplied_date = payload.get('data_efetiva')
+        if supplied_date:
+            parsed_supplied = _corporate_event_parse_date(supplied_date)
+            if not parsed_supplied or parsed_supplied != effective_date:
+                con.rollback()
+                return jsonify(ok=False, error='A data enviada difere da data confirmada do evento.'), 400
+        cost_mode = str(payload.get('custo_modo') or 'proporcional').strip().lower()
+        if cost_mode not in ('proporcional', 'integral'):
+            con.rollback()
+            return jsonify(ok=False, error='Modo de custo inválido.'), 400
+        position = _corporate_event_position_info(event['ticker_antigo'])
+        quantity = max(0.0, float(position.get('quantidade') or 0))
+        if quantity <= 1e-8:
+            con.rollback()
+            return jsonify(ok=False, error=f'Não há quantidade positiva de {event["ticker_antigo"]} para converter.'), 409
+        manual_cost = payload.get('custo_manual')
+        known_cost = position.get('custo_total') if position.get('custo_conhecido') else None
+        preview = corporate_event_calculate_preview(
+            event, quantity, known_cost, cost_mode, manual_cost,
+            has_known_cost=bool(position.get('custo_conhecido'))
+        )
+        if preview['custo_antigo'] is None:
+            con.rollback()
+            return jsonify(ok=False, error='O custo de aquisição não é conhecido. Informe um custo manual positivo para a posição inteira.'), 409
+        if preview['qtd_nova_inteira'] <= 0:
+            con.rollback()
+            return jsonify(ok=False, error='A conversão não gera nenhuma cota inteira do ativo novo.'), 409
+        if (preview['preco_venda_antigo'] is None or preview['preco_venda_antigo'] <= 0
+                or preview['preco_medio_novo'] is None or preview['preco_medio_novo'] <= 0):
+            con.rollback()
+            return jsonify(ok=False, error='O cálculo resultaria em preço zero ou inválido. A conversão não foi gravada.'), 409
+        duplicate = _corporate_event_pluggy_duplicate(event, preview['qtd_nova_inteira'])
+        duplicate_confirmed = bool(payload.get('confirmar_sem_compra'))
+        if duplicate and not duplicate_confirmed:
+            con.rollback()
+            return jsonify(
+                ok=False,
+                requires_confirmation=True,
+                error=('Já existe uma compra Pluggy de ' + event['ticker_novo']
+                       + ' em ' + duplicate['data'] + ' com quantidade compatível. '
+                       + 'Confirme que deseja aplicar somente a baixa do ticker antigo.')
+            ), 409
+        new_snapshot = _corporate_event_snapshot_info(event['ticker_novo'])
+        snapshot_baseline = _corporate_event_new_snapshot_baseline(event, new_snapshot)
+        skip_new_buy = bool(duplicate or snapshot_baseline)
+        skip_reason = (
+            'Compra da Pluggy já registrada; baixa do ticker antigo confirmada pelo usuário.'
+            if duplicate else
+            'Snapshot Pluggy com custo, posterior à data efetiva, já representa as cotas novas.'
+            if snapshot_baseline else ''
+        )
+        asset_type = _asset_type_for_ticker(event['ticker_antigo']) or 'fii'
+        now_text = datetime.now(TZ).isoformat(timespec='seconds')
+        description_base = {
+            'origem': 'EventoCorporativo',
+            'event_key': event_key,
+            'conversao': True,
+        }
+        created_ids = []
+        old_details = {
+            **description_base,
+            'par': event['ticker_novo'],
+            'descricao': f"Conversão de {event['ticker_antigo']} para {event['ticker_novo']}",
+        }
+        old_id = _corporate_event_insert_operation(
+            con,
+            ticker=event['ticker_antigo'], asset_type=asset_type, side='venda',
+            quantity=quantity, price=preview['preco_venda_antigo'],
+            effective_date=effective_date, details=old_details, registered_at=now_text
+        )
+        created_ids.append(old_id)
+        if not skip_new_buy:
+            new_details = {
+                **description_base,
+                'par': event['ticker_antigo'],
+                'descricao': f"Conversão de {event['ticker_antigo']} para {event['ticker_novo']}",
+            }
+            new_id = _corporate_event_insert_operation(
+                con,
+                ticker=event['ticker_novo'], asset_type=asset_type, side='compra',
+                quantity=preview['qtd_nova_inteira'], price=preview['preco_medio_novo'],
+                effective_date=effective_date, details=new_details, registered_at=now_text
+            )
+            created_ids.append(new_id)
+        operation_rows = []
+        if created_ids:
+            marks = ','.join('?' for _ in created_ids)
+            operation_rows = [
+                dict(row) for row in con.execute(
+                    f'SELECT * FROM operacoes WHERE id IN ({marks}) ORDER BY id', created_ids
+                ).fetchall()
+            ]
+        con.execute(
+            """INSERT INTO corporate_event_applications(
+                 event_key,aplicado_em,qtd_antiga,custo_antigo,qtd_nova_inteira,
+                 fracao,dinheiro_total,custo_modo,operacao_ids,desfeito_em,
+                 data_efetiva,custo_novo,compra_ignorada,motivo_compra_ignorada,
+                 operacoes_snapshot_json
+               ) VALUES(?,?,?,?,?,?,?,?,?,'',?,?,?,?,?)""",
+            (
+                event_key, now_text, quantity, preview['custo_antigo'],
+                preview['qtd_nova_inteira'], preview['fracao'], preview['dinheiro_total'],
+                preview['custo_modo'], json.dumps(created_ids), effective_date,
+                preview['custo_novo'] or 0.0, int(skip_new_buy), skip_reason,
+                json.dumps(operation_rows, ensure_ascii=False)
+            )
+        )
+        application_id = int(con.execute(
+            'SELECT id FROM corporate_event_applications WHERE event_key=?', (event_key,)
+        ).fetchone()['id'])
+        con.commit()
+        return jsonify(
+            ok=True, application_id=application_id, operation_ids=created_ids,
+            qtd_antiga=quantity, qtd_nova_inteira=preview['qtd_nova_inteira'],
+            fracao=preview['fracao'], dinheiro_total=preview['dinheiro_total'],
+            custo_novo=preview['custo_novo'], compra_criada=not skip_new_buy,
+            motivo_compra_ignorada=skip_reason
+        )
+    except Exception:
+        con.rollback()
+        raise
+
+
+@app.route('/api/corporate-events/applications/<int:application_id>/undo', methods=['POST'])
+def corporate_event_undo(application_id):
+    con = db()
+    con.execute('BEGIN IMMEDIATE')
+    try:
+        application = con.execute(
+            'SELECT * FROM corporate_event_applications WHERE id=?', (int(application_id),)
+        ).fetchone()
+        if not application:
+            con.rollback()
+            return jsonify(ok=False, error='Aplicação do evento corporativo não encontrada.'), 404
+        if str(application['desfeito_em'] or '').strip():
+            con.rollback()
+            return jsonify(ok=False, error='Esta aplicação já foi desfeita.'), 409
+        try:
+            operation_ids = json.loads(application['operacao_ids'] or '[]')
+            expected_rows = json.loads(application['operacoes_snapshot_json'] or '[]')
+        except (TypeError, ValueError):
+            operation_ids, expected_rows = [], []
+        if not isinstance(operation_ids, list) or not operation_ids or not isinstance(expected_rows, list):
+            con.rollback()
+            return jsonify(ok=False, error='O histórico de operações desta aplicação está incompleto.'), 409
+        if len(operation_ids) != len(expected_rows):
+            con.rollback()
+            return jsonify(ok=False, error='Não foi possível validar todas as operações para desfazer.'), 409
+        current_rows = []
+        for operation_id in operation_ids:
+            row = con.execute('SELECT * FROM operacoes WHERE id=?', (int(operation_id),)).fetchone()
+            if not row:
+                con.rollback()
+                return jsonify(ok=False, error='Uma operação do evento foi removida ou editada. Desfazer foi bloqueado.'), 409
+            current_rows.append(dict(row))
+        expected_by_id = {int(row.get('id') or 0): row for row in expected_rows}
+        for row in current_rows:
+            expected = expected_by_id.get(int(row['id']))
+            if not expected or row != expected:
+                con.rollback()
+                return jsonify(ok=False, error='Uma operação do evento foi editada. Desfazer foi bloqueado para preservar suas alterações.'), 409
+        for operation_id in operation_ids:
+            con.execute('DELETE FROM operacoes WHERE id=?', (int(operation_id),))
+        now_text = datetime.now(TZ).isoformat(timespec='seconds')
+        con.execute(
+            'UPDATE corporate_event_applications SET desfeito_em=? WHERE id=? AND desfeito_em=\\'\\'',
+            (now_text, int(application_id))
+        )
+        con.commit()
+        return jsonify(ok=True, application_id=int(application_id), operation_ids=operation_ids)
+    except Exception:
+        con.rollback()
+        raise
 
 
 def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, exclude_ids=None):

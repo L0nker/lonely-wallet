@@ -1,0 +1,49 @@
+{
+  "events": [
+    {
+      "event_key": "rbrr11_pcip11_2026-12",
+      "tipo": "conversao",
+      "ticker_antigo": "RBRR11",
+      "ticker_novo": "PCIP11",
+      "fator": 0.9747038,
+      "dinheiro_por_cota": 2.203663,
+      "data_efetiva": "2026-12-02",
+      "confirmado": 1,
+      "fonte_url": "https://fnet.bmfbovespa.com.br/fnet/publico/downloadDocumento?cod=0&cod_neg=RBRR11&id=1399184&tipo_comunicado=fato_relevante",
+      "observacao": "Fato Relevante de 01/12/2026. Data-base oficial: 02/12/2026. Cotas calculadas ao fechamento do PCIP11 de R$ 68,60 em 01/12/2026. Frações leiloadas na B3.",
+      "origem": "seed",
+      "ativo": 1,
+      "preco_ref_novo": 68.6
+    },
+    {
+      "event_key": "rpri11_pcip11_2026-12",
+      "tipo": "conversao",
+      "ticker_antigo": "RPRI11",
+      "ticker_novo": "PCIP11",
+      "fator": 1.02882771,
+      "dinheiro_por_cota": 4.0990535,
+      "data_efetiva": "",
+      "confirmado": 0,
+      "fonte_url": "https://fnet.bmfbovespa.com.br/fnet/publico/exibirDocumento?cod=0&cod_neg=RPRI11&id=1399157&tipo_comunicado=fato_relevante",
+      "observacao": "Fato Relevante de 01/12/2026. Relação oficial: 1,02882771 cotas e R$ 4,09905350 por cota antiga. Data-base informada no comunicado: 02/12/2026; mantido sem confirmação na carteira até o usuário confirmar.",
+      "origem": "seed",
+      "ativo": 1,
+      "preco_ref_novo": 68.6
+    },
+    {
+      "event_key": "vcjr11_pcip11_2026-12",
+      "tipo": "conversao",
+      "ticker_antigo": "VCJR11",
+      "ticker_novo": "PCIP11",
+      "fator": 0.99855405,
+      "dinheiro_por_cota": 2.43167674,
+      "data_efetiva": "",
+      "confirmado": 0,
+      "fonte_url": "https://fnet.bmfbovespa.com.br/fnet/publico/exibirDocumento?cod=0&cod_neg=VCJR11&id=1399158&tipo_comunicado=fato_relevante",
+      "observacao": "Fato Relevante de 01/12/2026. Relação oficial: 0,99855405 cotas e R$ 2,43167674 por cota antiga. Data-base informada no comunicado: 02/12/2026; mantido sem confirmação na carteira até o usuário confirmar.",
+      "origem": "seed",
+      "ativo": 1,
+      "preco_ref_novo": 68.6
+    }
+  ]
+}
