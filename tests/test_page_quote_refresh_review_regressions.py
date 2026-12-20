@@ -34,4 +34,4 @@ def test_quote_tooltip_shows_only_date_and_minute_in_sao_paulo():
     assert "hour:'2-digit',minute:'2-digit'" in hint
     assert "second:" not in hint
     assert "apiName" not in hint
-    assert "quoteUpdatedHint(i.cotacao_ultima_consulta)" in HTML
+    assert "quoteTooltipHint(i)" in HTML

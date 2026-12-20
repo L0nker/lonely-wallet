@@ -141,32 +141,49 @@ def test_yahoo_unavailable_advances_one_ticker_through_ordered_fallback(monkeypa
     assert calls == ["hgbrasil"]
 
 
-def test_partial_yahoo_result_falls_back_only_for_tickers_without_valid_prices(monkeypatch):
+def test_rotation_slot_yahoo_does_not_call_other_apis_for_missing_tickers(monkeypatch):
     assets = [
         {"ticker": "PETR4", "tipo": "acao", "currency": "BRL"},
         {"ticker": "VALE3", "tipo": "acao", "currency": "BRL"},
-        {"ticker": "ITUB4", "tipo": "acao", "currency": "BRL"},
     ]
     fallback_calls = []
     _fake_quote_worker_common(monkeypatch, assets)
-    monkeypatch.setattr(wallet, "b3_session_window", lambda: {"is_open": True, "is_session": True})
-    monkeypatch.setattr(wallet, "us_market_session_window", lambda: {"is_open": False, "is_session": False})
+    wallet._QUOTE_ROTATION_STATE.clear()
+    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["yahoo"], 35 * 60))
     monkeypatch.setattr(wallet, "_quote_worker_window_due", lambda *args, **kwargs: True)
-    monkeypatch.setattr(
-        wallet, "_quote_worker_download_yahoo_batch",
-        lambda selected: {"PETR4": _candidate("PETR4")},
-    )
+    monkeypatch.setattr(wallet, "_quote_worker_download_yahoo_batch",
+                        lambda selected: {"PETR4": _candidate("PETR4")})
     monkeypatch.setattr(wallet, "_quote_worker_store_candidate", lambda candidate, provider: True)
-    monkeypatch.setattr(
-        wallet, "_quote_worker_refresh_one_fallback",
-        lambda ticker: fallback_calls.append(ticker) or {
-            "ticker": ticker, "updated": True, "provider_metrics": {}
-        },
-    )
+    monkeypatch.setattr(wallet, "_quote_worker_refresh_one_fallback",
+                        lambda *a, **k: fallback_calls.append(a) or {"updated": True})
     monkeypatch.setattr(wallet, "_run_background_cache_refresh_task", lambda task: {"cached": True})
-
     assert wallet._quote_worker_process_active_wallet() is True
-    assert sorted(fallback_calls) == ["ITUB4", "VALE3"]
+    assert fallback_calls == []
+    # janela de 35 min ainda não venceu: nova rodada não consulta B3
+    assert wallet._quote_rotation_next()[0] is None
+
+
+def test_b3_rotation_cycles_brapi_hg_yahoo_every_15_minutes(monkeypatch):
+    assets = [{"ticker": "PETR4", "tipo": "acao", "currency": "BRL"}]
+    calls = []
+    _fake_quote_worker_common(monkeypatch, assets)
+    wallet._QUOTE_ROTATION_STATE.clear()
+    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["brapi", "hgbrasil", "yahoo"], 900))
+    monkeypatch.setattr(wallet, "_quote_worker_window_due", lambda *args, **kwargs: True)
+    monkeypatch.setattr(wallet, "_quote_worker_download_yahoo_batch",
+                        lambda selected: calls.append("yahoo") or {})
+    monkeypatch.setattr(wallet, "_quote_worker_refresh_one_fallback",
+                        lambda ticker, providers=(): calls.append(providers[0]) or {
+                            "ticker": ticker, "updated": True, "provider_metrics": {}})
+    monkeypatch.setattr(wallet, "_run_background_cache_refresh_task", lambda task: {"cached": True})
+    clock = {"t": 10_000.0}
+    monkeypatch.setattr(wallet.time, "time", lambda: clock["t"])
+    for _ in range(4):
+        wallet._quote_worker_process_active_wallet()
+        clock["t"] += 600          # 10 min: ainda não é hora
+        assert wallet._quote_worker_process_active_wallet() is False
+        clock["t"] += 300          # completa 15 min
+    assert calls == ["brapi", "hgbrasil", "yahoo", "brapi"]
 
 
 def test_yahoo_quotes_refresh_outside_market_sessions_and_on_weekends(monkeypatch):
@@ -179,16 +196,14 @@ def test_yahoo_quotes_refresh_outside_market_sessions_and_on_weekends(monkeypatc
     crypto_batches = []
     market_checks = []
     _fake_quote_worker_common(monkeypatch, assets)
+    wallet._QUOTE_ROTATION_STATE.clear()
+    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["yahoo"], 35 * 60))
     monkeypatch.setattr(wallet, "b3_session_window", lambda *args, **kwargs: market_checks.append("b3"))
     monkeypatch.setattr(wallet, "us_market_session_window", lambda *args, **kwargs: market_checks.append("us"))
     monkeypatch.setattr(wallet, "_quote_worker_window_due", lambda *args, **kwargs: True)
     monkeypatch.setattr(
         wallet, "_quote_worker_download_yahoo_batch",
         lambda selected: yahoo_batches.append([item["ticker"] for item in selected]) or {},
-    )
-    monkeypatch.setattr(
-        wallet, "_quote_worker_refresh_one_fallback",
-        lambda ticker: {"ticker": ticker, "updated": False, "provider_metrics": {}},
     )
     monkeypatch.setattr(
         wallet, "_quote_worker_fetch_coingecko_batch",
@@ -201,6 +216,7 @@ def test_yahoo_quotes_refresh_outside_market_sessions_and_on_weekends(monkeypatc
     assert yahoo_batches == [["PETR4", "AAPL"]]
     assert crypto_batches == [["BTC"]]
     assert market_checks == []
+
 
 
 def test_brapi_without_monthly_margin_is_skipped_before_quote_request(monkeypatch):

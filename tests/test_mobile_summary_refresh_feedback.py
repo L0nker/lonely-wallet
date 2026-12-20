@@ -73,7 +73,7 @@ def test_quote_tooltip_shows_only_date_and_minute_without_provider_names():
     assert "apiName" not in hint
     assert "Dados B3" not in hint
     assert "Bolsai" not in hint
-    assert "quoteUpdatedHint(i.cotacao_ultima_consulta)" in HTML
+    assert "quoteTooltipHint(i)" in HTML
 
 
 def test_mobile_pull_down_at_page_top_reloads_only_after_release_threshold():

@@ -8646,25 +8646,27 @@ QUOTE_SOURCE_MIN_INTERVAL_SECONDS = {
 
 
 def _quote_schedule_status_for_api():
-    """Expose the fixed clock-based background schedule to the integrations screen."""
+    """Expose the provider-rotation schedule to the integrations screen."""
     cached = _wallet_snapshot_get('quote-worker-schedule:v1') or {}
     payload = cached.get('payload') if isinstance(cached, dict) else {}
     payload = payload if isinstance(payload, dict) else {}
-    names = {'yahoo': 'Yahoo Finance', 'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil'}
+    cycle, interval = _quote_rotation_cycle()
+    names = QUOTE_ROTATION_PROVIDER_NAMES
     last_provider = names.get(payload.get('provider'))
+    minutes = interval // 60
     return {
-        'mode': 'scheduled_background',
-        'source_order': ['Yahoo Finance', 'BRAPI', 'HG Brasil'],
-        'active_source_count': 3,
-        'interval_minutes': 15,
-        'source_revisit_minutes': 45,
+        'mode': 'provider_rotation',
+        'source_order': [names[p] for p in cycle],
+        'active_source_count': len(cycle),
+        'interval_minutes': minutes,
+        'source_revisit_minutes': minutes * len(cycle),
         'last_source': last_provider,
         'last_run_at': payload.get('completed_at') or payload.get('started_at'),
         'last_skipped': {},
         'sources': [
-            {'id': 'yahoo', 'message': 'Consulta automática às 10:00, 10:45, 11:30 e assim por diante.'},
-            {'id': 'brapi', 'message': 'Consulta automática às 10:15, 11:00, 11:45 e assim por diante.'},
-            {'id': 'hgbrasil', 'message': 'Consulta automática às 10:30, 11:15, 12:00 e assim por diante; exige credencial ativa.'},
+            {'id': p, 'message': ('Consulta automática a cada %d min, em rodízio.' % (minutes * len(cycle)))
+                if len(cycle) > 1 else ('Consulta automática a cada %d min (única fonte ativa).' % minutes)}
+            for p in cycle
         ],
     }
 
@@ -21243,11 +21245,11 @@ def _quote_worker_add_provider_metric(metrics, provider, duration_ms=0, attempts
     bucket['skipped_count'] += max(0, int(skipped or 0))
 
 
-def _quote_worker_refresh_one_fallback(ticker):
-    """Try BRAPI, HG, Bolsai and Dados B3 sequentially for this ticker."""
+def _quote_worker_refresh_one_fallback(ticker, providers=('brapi', 'hgbrasil', 'bolsai', 'dadosb3')):
+    """Try the given providers sequentially (default: BRAPI, HG, Bolsai, Dados B3)."""
     symbol = str(ticker or '').strip().upper()
     metrics = {}
-    for provider in ('brapi', 'hgbrasil', 'bolsai', 'dadosb3'):
+    for provider in providers:
         cooldown = _provider_cooldown_remaining(provider)
         if cooldown > 0:
             _quote_worker_add_provider_metric(metrics, provider, skipped=1)
@@ -21333,6 +21335,62 @@ def _record_quote_cycle_metrics(started_at, duration_ms, asset_count,
 
 
 
+QUOTE_ROTATION_INTERVAL_SECONDS = 15 * 60
+QUOTE_YAHOO_ONLY_INTERVAL_SECONDS = 35 * 60
+QUOTE_ROTATION_PROVIDER_NAMES = {'brapi': 'BRAPI', 'hgbrasil': 'HG Brasil', 'yahoo': 'Yahoo Finance'}
+_QUOTE_ROTATION_STATE = {}
+
+
+def _quote_rotation_cycle():
+    """Provedores do rodízio de cotações B3, na ordem BRAPI → HG Brasil → Yahoo.
+
+    O Yahoo não exige token e sempre participa. Sem BRAPI nem HG configurados,
+    o rodízio vira apenas Yahoo, a cada 35 minutos."""
+    cycle = []
+    try:
+        if _brapi_token():
+            cycle.append('brapi')
+    except Exception:
+        pass
+    try:
+        if _get_api_token('hgbrasil'):
+            cycle.append('hgbrasil')
+    except Exception:
+        pass
+    interval = QUOTE_ROTATION_INTERVAL_SECONDS if cycle else QUOTE_YAHOO_ONLY_INTERVAL_SECONDS
+    cycle.append('yahoo')
+    return cycle, interval
+
+
+def _quote_rotation_key():
+    context = ACTIVE_WALLET_CONTEXT.get() or {}
+    return str(context.get('wallet_id') or 'legacy')
+
+
+def _quote_rotation_next(now=None):
+    """Retorna (provedor, intervalo) se há uma consulta B3 devida; senão (None, intervalo).
+
+    O estado vive em memória: ao reiniciar o container o rodízio recomeça pelo primeiro provedor."""
+    cycle, interval = _quote_rotation_cycle()
+    state = _QUOTE_ROTATION_STATE.get(_quote_rotation_key()) or {}
+    current = float(now if now is not None else time.time())
+    last_at = state.get('last_at')
+    if last_at is not None and current - float(last_at) < interval:
+        return None, interval
+    index = int(state.get('index') or 0) % len(cycle)
+    return cycle[index], interval
+
+
+def _quote_rotation_advance(provider, now=None):
+    cycle, _ = _quote_rotation_cycle()
+    next_index = (cycle.index(provider) + 1) % len(cycle) if provider in cycle else 0
+    _QUOTE_ROTATION_STATE[_quote_rotation_key()] = {
+        'index': next_index,
+        'last_at': float(now if now is not None else time.time()),
+        'last_provider': provider,
+    }
+
+
 def _quote_worker_process_active_wallet():
     """Run Yahoo-first market batches, then bounded per-ticker fallbacks."""
     if time.monotonic() - BACKGROUND_CACHE_REFRESH_STARTED_AT < BACKGROUND_CACHE_REFRESH_STARTUP_GRACE_SECONDS:
@@ -21348,9 +21406,10 @@ def _quote_worker_process_active_wallet():
 
     # Yahoo é a fonte principal em qualquer horário e dia da semana.
     # O intervalo limita a frequência, mas não depende da sessão de mercado.
-    b3_due = bool(by_market['b3']) and _quote_worker_window_due(
-        'b3', B3_QUOTE_REFRESH_INTERVAL_SECONDS
-    )
+    # B3: rodízio BRAPI → HG Brasil → Yahoo (um provedor por janela de 15 min;
+    # só Yahoo a cada 35 min quando BRAPI/HG não estão configurados).
+    rotation_provider, _rotation_interval = _quote_rotation_next()
+    b3_due = bool(by_market['b3']) and rotation_provider is not None
     usd_due = bool(by_market['usd']) and _quote_worker_window_due(
         'usd', USD_QUOTE_REFRESH_INTERVAL_SECONDS
     )
@@ -21358,9 +21417,11 @@ def _quote_worker_process_active_wallet():
         'crypto', CRYPTO_QUOTE_REFRESH_INTERVAL_SECONDS
     )
 
-    yahoo_assets = (by_market['b3'] if b3_due else []) + (by_market['usd'] if usd_due else [])
+    b3_via_yahoo = b3_due and rotation_provider == 'yahoo'
+    b3_via_api = b3_due and rotation_provider in ('brapi', 'hgbrasil')
+    yahoo_assets = (by_market['b3'] if b3_via_yahoo else []) + (by_market['usd'] if usd_due else [])
     crypto_assets = by_market['crypto'] if crypto_due else []
-    if not yahoo_assets and not crypto_assets:
+    if not yahoo_assets and not crypto_assets and not b3_via_api:
         return False
 
     started_perf = time.perf_counter()
@@ -21414,10 +21475,13 @@ def _quote_worker_process_active_wallet():
             # on the NYSE/Yahoo window and do not fall back to BRAPI/HG.
             b3_symbols = {
                 str(item.get('ticker') or '').strip().upper()
-                for item in (by_market['b3'] if b3_due else [])
+                for item in (by_market['b3'] if b3_via_yahoo else [])
                 if str(item.get('ticker') or '').strip()
             }
-            fallback_tickers = sorted(b3_symbols - yahoo_valid_tickers)
+            # Rodízio estrito: se o Yahoo falhar em um ativo, ele fica sem atualização
+            # nesta janela (preço antigo preservado) em vez de chamar outra API fora de vez.
+            failed_tickers.extend(sorted(b3_symbols - yahoo_valid_tickers))
+            fallback_tickers = []
 
             if fallback_tickers:
                 worker_count = min(QUOTE_FALLBACK_MAX_WORKERS, len(fallback_tickers))
@@ -21448,6 +21512,37 @@ def _quote_worker_process_active_wallet():
                 symbol = str(item.get('ticker') or '').strip().upper()
                 if symbol and symbol not in yahoo_valid_tickers:
                     failed_tickers.append(symbol)
+
+        if b3_via_api:
+            api_tickers = sorted({
+                str(item.get('ticker') or '').strip().upper()
+                for item in by_market['b3'] if str(item.get('ticker') or '').strip()
+            })
+            api_results = []
+            if api_tickers:
+                with ThreadPoolExecutor(
+                    max_workers=min(QUOTE_FALLBACK_MAX_WORKERS, len(api_tickers)),
+                    thread_name_prefix='quote-rotation',
+                ) as executor:
+                    api_results = list(executor.map(
+                        lambda t: _quote_worker_refresh_one_fallback(t, (rotation_provider,)),
+                        api_tickers,
+                    ))
+            for item in api_results:
+                fallback_success += int(bool(item.get('updated')))
+                updated_count += int(bool(item.get('updated')))
+                if not item.get('updated'):
+                    failed_tickers.append(str(item.get('ticker') or ''))
+                for provider, metric in (item.get('provider_metrics') or {}).items():
+                    _quote_worker_add_provider_metric(
+                        provider_metrics, provider,
+                        duration_ms=metric.get('duration_ms', 0),
+                        attempts=metric.get('attempts', 0),
+                        successes=metric.get('success_count', 0),
+                        failures=metric.get('failed_count', 0),
+                        skipped=metric.get('skipped_count', 0),
+                    )
+            fallback_tickers = api_tickers
 
         if crypto_assets:
             crypto_started = time.perf_counter()
@@ -21490,11 +21585,11 @@ def _quote_worker_process_active_wallet():
                 mark_quotes_stale(db(), [symbol])
 
         if b3_due:
-            _quote_worker_mark_window('b3', B3_QUOTE_REFRESH_INTERVAL_SECONDS, {
-                'tickers': len(by_market['b3']),
-                'yahoo_valid': len(b3_symbols & yahoo_valid_tickers),
-                'fallback_success': fallback_success,
-            })
+            _quote_rotation_advance(rotation_provider)
+            _wallet_snapshot_store('quote-worker-schedule:v1', {
+                'provider': rotation_provider,
+                'completed_at': datetime.now(TZ).isoformat(timespec='seconds'),
+            }, source='Rodízio de cotações B3')
             markets_attempted.append('b3')
         if usd_due:
             _quote_worker_mark_window('usd', USD_QUOTE_REFRESH_INTERVAL_SECONDS, {
@@ -21524,7 +21619,7 @@ def _quote_worker_process_active_wallet():
 
         result_payload = {
             'schema_version': 5,
-            'mode': 'yahoo_batch_then_per_ticker_fallback',
+            'mode': 'b3_provider_rotation',
             'b3_tickers': len(by_market['b3']),
             'usd_tickers': len(by_market['usd']),
             'crypto_tickers': len(by_market['crypto']),

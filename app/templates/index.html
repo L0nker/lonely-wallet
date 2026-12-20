@@ -5697,7 +5697,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   }],
   ['quantidade','Quant.',i=>`<td data-col="quantidade">${Number(i.quantidade).toLocaleString('pt-BR',{maximumFractionDigits:4})}</td>`],
   ['preco_medio','Preço Médio',i=>`<td data-col="preco_medio">${brl(i.preco_medio)}</td>`],
-  ['preco_atual','Preço Atual',i=>{const hasReference=Boolean(i.cotacao_referencia_disponivel||i.cotacao_disponivel);const priceText=hasReference&&Number(i.preco_atual)>0?`<span class="price-update-tooltip-trigger" data-quote-ticker="${escapeHTML(i.ticker)}" data-hint="${escapeHTML(quoteUpdatedHint(i.cotacao_ultima_consulta))}" aria-label="${escapeHTML(quoteUpdatedHint(i.cotacao_ultima_consulta))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${brl(i.preco_atual)}</span>`:(i.tipo==='renda_fixa'?(i.aviso_calculo==='Indexador ou taxa não informado'?'Informe o indexador':'Cálculo indisponível'):'Sem cotação');return `<td data-col="preco_atual">${priceText}${i.tipo==='renda_fixa'&&i.cotacao_disponivel?`<div class="mini">${i.valor_atual_origem==='Indexador'?'Calculado pelo indexador':i.valor_atual_origem==='Saldo atual informado pela instituição'?'Saldo informado pela instituição':''}</div>`:''}</td>`;}],
+  ['preco_atual','Preço Atual',i=>{const hasReference=Boolean(i.cotacao_referencia_disponivel||i.cotacao_disponivel);const priceText=hasReference&&Number(i.preco_atual)>0?`<span class="price-update-tooltip-trigger" data-quote-ticker="${escapeHTML(i.ticker)}" data-hint="${escapeHTML(quoteTooltipHint(i))}" aria-label="${escapeHTML(quoteTooltipHint(i))}" onmouseenter="showVariationMoneyTooltip(event,this)" onmousemove="moveVariationMoneyTooltip(event,this)" onmouseleave="hideVariationMoneyTooltip()" onfocus="showVariationMoneyTooltip(event,this)" onblur="hideVariationMoneyTooltip()" tabindex="0">${brl(i.preco_atual)}</span>`:(i.tipo==='renda_fixa'?(i.aviso_calculo==='Indexador ou taxa não informado'?'Informe o indexador':'Cálculo indisponível'):'Sem cotação');return `<td data-col="preco_atual">${priceText}${i.tipo==='renda_fixa'&&i.cotacao_disponivel?`<div class="mini">${i.valor_atual_origem==='Indexador'?'Calculado pelo indexador':i.valor_atual_origem==='Saldo atual informado pela instituição'?'Saldo informado pela instituição':''}</div>`:''}</td>`;}],
   ['preco_alvo','Meu Preço-Alvo',i=>`<td data-col="preco_alvo">—</td>`],
   ['preco_graham','Preço Justo (Graham)',i=>`<td data-col="preco_graham">—</td>`],
   ['preco_teto_bazin','Preço-teto (Bazin)',i=>`<td data-col="preco_teto_bazin">${i.preco_teto_bazin?brl(i.preco_teto_bazin):'—'}</td>`],
@@ -5873,6 +5873,13 @@ function quoteUpdatedHint(fetchedAt){
  const dateText=parsed.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'America/Sao_Paulo'});
  const timeText=parsed.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
  return `${dateText} às ${timeText}`;
+}
+
+function quoteTooltipHint(item){
+ const raw=String(item?.cotacao_api_consultada||'').split('·')[0].trim();
+ const names={brapi:'BRAPI','hg brasil':'HG Brasil',hgbrasil:'HG Brasil','yahoo finance':'Yahoo Finance',yahoo:'Yahoo Finance'};
+ const api=names[raw.toLowerCase()]||raw||'API';
+ return `${api}\n${quoteUpdatedHint(item?.cotacao_ultima_consulta)}`;
 }
 
 function variationMoneyHint(item,change){

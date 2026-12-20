@@ -142,7 +142,7 @@ def test_portfolio_exposes_quote_fetch_time_and_tooltip_shows_date_only():
         HTML.index("function variationMoneyHint")
     ]
     assert "function quoteUpdatedHint(fetchedAt)" in hint
-    assert "quoteUpdatedHint(i.cotacao_ultima_consulta)" in HTML
+    assert "quoteTooltipHint(i)" in HTML
     assert "return `${dateText} às ${timeText}`" in hint
     assert "hour:'2-digit',minute:'2-digit'" in hint
     assert "second:" not in hint
@@ -546,7 +546,7 @@ def test_yahoo_is_default_and_other_sources_are_fallbacks():
         MAIN.index("def _quote_worker_tick()", MAIN.index("def _quote_worker_process_active_wallet():"))
     ]
     fallback = MAIN[
-        MAIN.index("def _quote_worker_refresh_one_fallback(ticker):"):
+        MAIN.index("def _quote_worker_refresh_one_fallback(ticker, providers="):
         MAIN.index("def _record_quote_cycle_metrics(")
     ]
     assert "selected_provider = str(quote_source or 'yahoo')" in quote_flow
@@ -554,7 +554,7 @@ def test_yahoo_is_default_and_other_sources_are_fallbacks():
     assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in worker
     assert "b3_session_window" not in worker
     assert "us_market_session_window" not in worker
-    assert "for provider in ('brapi', 'hgbrasil', 'bolsai', 'dadosb3')" in fallback
+    assert "for provider in providers:" in fallback
 
 
 
