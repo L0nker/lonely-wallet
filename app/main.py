@@ -12384,6 +12384,12 @@ def _b3_locate_header(wb, max_scan_rows=30):
     for ws in sheets:
         if ws is None:
             continue
+        # A B3 grava <dimension ref="A1"/> mesmo com dados em várias colunas; no modo
+        # read_only o openpyxl confiaria nisso e leria só a coluna A.
+        try:
+            ws.reset_dimensions()
+        except Exception:
+            pass
         if (ws.max_column or 0) > MAX_B3_XLSX_COLUMNS:
             raise ValueError('A planilha excede o limite de 64 colunas suportadas.')
         for number, row in enumerate(ws.iter_rows(min_row=1, max_row=max_scan_rows, values_only=True), start=1):

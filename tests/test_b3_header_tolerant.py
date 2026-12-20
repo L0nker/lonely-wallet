@@ -58,3 +58,20 @@ def test_semantic_duplicate_matches_pluggy_op_with_different_price():
         item['registro']['quantidade'] = 6
         assert not m._b3_semantic_duplicate(item)
         con.execute("DELETE FROM operacoes WHERE ticker='ZZZZ3'"); con.commit()
+
+
+def test_wrong_dimension_ref_a1_still_reads_all_columns():
+    import zipfile, re
+    src = _upload([('Movimentação', [HDR, ROW])])
+    raw = src.stream.read()
+    zin = zipfile.ZipFile(io.BytesIO(raw))
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as zout:
+        for n in zin.namelist():
+            data = zin.read(n)
+            if n.startswith('xl/worksheets/sheet'):
+                data = re.sub(rb'<dimension ref="[^"]*"/>', b'<dimension ref="A1"/>', data)
+            zout.writestr(n, data)
+    out.seek(0)
+    parsed = _parse(FileStorage(stream=out, filename='m.xlsx'))
+    assert len(parsed) == 1
