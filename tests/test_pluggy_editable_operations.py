@@ -429,3 +429,43 @@ def test_delete_legacy_pluggy_operation_without_transaction_row_creates_tombston
     ) == "removed_by_user"
     assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
     con.close()
+
+
+def test_sync_preserves_edited_matched_existing_operation_too():
+    con = _database()
+    _add_pluggy_operation(con, quantity=10, price=20, costs=0.5)
+    con.execute(
+        "UPDATE pluggy_investment_transactions SET import_state='matched_existing' "
+        "WHERE transaction_id='tx-1'"
+    )
+    details = json.loads(con.execute(
+        "SELECT detalhes FROM operacoes WHERE id=1"
+    ).fetchone()[0])
+    details["editado_pelo_usuario"] = True
+    details["editado_em"] = "2026-12-19T17:00:00-03:00"
+    con.execute(
+        "UPDATE operacoes SET quantidade=12,preco=21.75,custos=2.5,data='2026-12-08',detalhes=? "
+        "WHERE id=1", (json.dumps(details),)
+    )
+    con.commit()
+
+    result = _importer(con)(
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "tx-1", "type": "BUY", "tradeDate": "2026-12-04T14:00:00Z",
+         "quantity": 10, "value": 20, "amount": 200},
+        "2026-12-20T08:00:00-03:00",
+    )
+    assert result == "matched_existing"
+    operation = con.execute(
+        "SELECT quantidade,preco,custos,data,detalhes FROM operacoes WHERE id=1"
+    ).fetchone()
+    assert tuple(operation[:4]) == (12, 21.75, 2.5, "2026-12-08")
+    metadata = json.loads(operation["detalhes"])
+    assert metadata["editado_pelo_usuario"] is True
+    assert metadata["pluggy_trade_date"] == "2026-12-04"
+    assert con.execute(
+        "SELECT import_state,imported_operation_id FROM pluggy_investment_transactions "
+        "WHERE transaction_id='tx-1'"
+    ).fetchone()[:] == ("matched_existing", 1)
+    con.close()
