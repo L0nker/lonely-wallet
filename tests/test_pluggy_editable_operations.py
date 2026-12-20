@@ -299,9 +299,17 @@ def test_costless_snapshot_uses_original_pluggy_trade_date_after_user_changes_vi
                   '2026-12-15T08:00:00-03:00','2026-12-03T08:00:00-03:00')"""
     )
     _add_pluggy_operation(
-        con, quantity=14, price=25, costs=1.2,
-        trade_date="2026-12-04", displayed_date="2026-12-15",
+        con, quantity=10, price=20, costs=0.5,
+        trade_date="2026-12-04", displayed_date="2026-12-04",
     )
+    edit_app, edit_namespace, _calls = _route_harness(con)
+    edited_body, edited_status = _call(
+        edit_app, edit_namespace["delete_operacao"], "/api/operacoes/1", "PUT",
+        {"ticker": "PETR4", "tipo": "acao", "lado": "compra",
+         "quantidade": 14, "preco": 25, "custos": 1.2,
+         "data": "2026-12-15", "data_hora": "2026-12-15T11:00"}, 1,
+    )
+    assert edited_status == 200 and edited_body["ok"] is True
     namespace = {
         "json": json, "datetime": datetime, "TZ": TZ,
         "db": lambda: con,
@@ -339,9 +347,17 @@ def test_costed_snapshot_remains_authoritative_and_imported_transaction_is_not_d
                   '2026-12-08T18:00:00-03:00','2026-12-03T08:00:00-03:00')"""
     )
     _add_pluggy_operation(
-        con, quantity=14, price=25, costs=1.2,
-        trade_date="2026-12-04", displayed_date="2026-12-10",
+        con, quantity=10, price=20, costs=0.5,
+        trade_date="2026-12-04", displayed_date="2026-12-04",
     )
+    edit_app, edit_namespace, _calls = _route_harness(con)
+    edited_body, edited_status = _call(
+        edit_app, edit_namespace["delete_operacao"], "/api/operacoes/1", "PUT",
+        {"ticker": "PETR4", "tipo": "acao", "lado": "compra",
+         "quantidade": 14, "preco": 25, "custos": 1.2,
+         "data": "2026-12-10", "data_hora": "2026-12-10T11:00"}, 1,
+    )
+    assert edited_status == 200 and edited_body["ok"] is True
     namespace = {
         "json": json, "datetime": datetime, "TZ": TZ,
         "db": lambda: con,
