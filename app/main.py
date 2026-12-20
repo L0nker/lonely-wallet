@@ -6304,6 +6304,9 @@ def _pluggy_clear_fixed_income_imports(item_id, investments, now_text):
             if operation:
                 try: details=json.loads(operation['detalhes'] or '{}')
                 except (TypeError,ValueError): details={}
+                if isinstance(details,dict) and details.get('editado_pelo_usuario') is True:
+                    # O lançamento editado é preservado e mantém o estado de importação.
+                    continue
                 if (isinstance(details,dict) and details.get('origem')=='Pluggy'
                         and str(details.get('item_id') or '')==str(item_id)
                         and str(details.get('pluggy_transaction_id') or '')==external_id):
@@ -6594,6 +6597,8 @@ def _pluggy_orphaned_generated_operation_ids(connection=None):
             details = {}
         if not isinstance(details, dict):
             continue
+        if details.get('editado_pelo_usuario') is True:
+            continue
         if str(details.get('origem') or '').strip().casefold() != 'pluggy':
             continue
         if str(details.get('item_id') or details.get('itemId') or '').strip():
@@ -6629,6 +6634,15 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
             continue
         state = str(row['import_state'] or '').strip()
         if state == 'imported_operation':
+            linked_operation = con.execute(
+                'SELECT detalhes FROM operacoes WHERE id=?', (operation_id,)
+            ).fetchone()
+            try:
+                linked_details = json.loads(linked_operation['detalhes'] or '{}') if linked_operation else {}
+            except (TypeError, ValueError, KeyError):
+                linked_details = {}
+            if isinstance(linked_details, dict) and linked_details.get('editado_pelo_usuario') is True:
+                continue
             operation_ids.add(operation_id)
         elif state == 'matched_existing':
             # This row existed before Pluggy matched it. Always preserve it,
@@ -6698,23 +6712,27 @@ def _pluggy_detach_manual_operations(item_id, connection=None):
         operation_id = int(row['id'])
         origin = str(details.get('origem') or '').strip().casefold()
         belongs_to_item = str(details.get('item_id') or '').strip() == symbol
+        user_edited = details.get('editado_pelo_usuario') is True
         manual_confirmed = (
             details.get('confirmacao_lancamento_manual') is True
             and str(details.get('pluggy_transaction_part') or '') != 'quantidade_faltante'
         )
-        # Preserve only manual rows that were actually matched or explicitly
-        # marked as manually entered. The Pluggy-only missing quantity remains
-        # owned by the provider and is deleted by the cleanup route.
+        preserve_manual_match = (
+            (manual_confirmed or operation_id in matched_ids)
+            and str(details.get('pluggy_transaction_part') or '') != 'quantidade_faltante'
+        )
+        # Todos os editados sobrevivem à limpeza; conciliações manuais mantêm
+        # a regra anterior de preservar somente a parte já confirmada.
         if not (
             origin == 'pluggy'
             and belongs_to_item
-            and (manual_confirmed or operation_id in matched_ids)
-            and str(details.get('pluggy_transaction_part') or '') != 'quantidade_faltante'
+            and (user_edited or preserve_manual_match)
         ):
             continue
         for key in (
-            'pluggy_transaction_id', 'item_id', 'confirmacao_lancamento_manual',
-            'data_confirmacao', 'pluggy_transaction_part'
+            'pluggy_transaction_id', 'pluggy_trade_date', 'pluggy_trade_timestamp',
+            'pluggy_movement_type', 'item_id', 'investment_id',
+            'confirmacao_lancamento_manual', 'data_confirmacao', 'pluggy_transaction_part'
         ):
             details.pop(key, None)
         details['origem'] = 'Manual'
@@ -11724,13 +11742,42 @@ def exportar_operacoes_b3():
 
 
 def is_pluggy_operation(row):
-    """Return True for Pluggy-imported operations, which are read-only."""
+    """Identify the Pluggy source for labels and reconciliation, never as an edit lock."""
     try:
         details = row['detalhes'] if hasattr(row, 'keys') else row.get('detalhes')
         meta = json.loads(details or '{}') if isinstance(details, (str, bytes)) else (details or {})
         return isinstance(meta, dict) and str(meta.get('origem') or '').strip().lower() == 'pluggy'
     except Exception:
         return False
+
+
+def _pluggy_mark_transaction_removed(operation, connection=None, now_text=None):
+    """Mark a Pluggy movement as permanently removed by the user.
+
+    import_state='removed_by_user' is terminal: it is neither pending nor
+    eligible for reimport. The marker is kept until the connection is cleared.
+    """
+    con = connection or db()
+    try:
+        raw_details = operation['detalhes'] if hasattr(operation, 'keys') else operation.get('detalhes')
+        details = json.loads(raw_details or '{}') if isinstance(raw_details, (str, bytes)) else (raw_details or {})
+    except (TypeError, ValueError, AttributeError):
+        details = {}
+    if not isinstance(details, dict):
+        return False
+    transaction_id = str(details.get('pluggy_transaction_id') or '').strip()
+    if not transaction_id:
+        return False
+    stamp = str(now_text or datetime.now(TZ).isoformat(timespec='seconds'))
+    cursor = con.execute(
+        """UPDATE pluggy_investment_transactions
+           SET import_state='removed_by_user',imported_operation_id=NULL,
+               import_reason='Lançamento removido pelo usuário; reimportação bloqueada.',
+               updated_at=?
+           WHERE transaction_id=?""",
+        (stamp, transaction_id)
+    )
+    return cursor.rowcount > 0
 
 
 def _invalidate_operation_dashboard_snapshot(connection=None):
