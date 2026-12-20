@@ -10881,16 +10881,30 @@ def _quantity_as_of_excluding(ticker, cutoff, exclude_ids=None):
         base_date = None
         balance = None
     quantity = max(0.0, float(balance['quantidade'] or 0)) if balance else 0.0
-    clauses = ['UPPER(ticker)=?', "status='executada'", 'data<=?']
-    params = [symbol, cutoff]
-    if base_date:
-        clauses.append('data>?')
-        params.append(base_date)
+    clauses = ['UPPER(ticker)=?', "status='executada'"]
+    params = [symbol]
     if excluded:
         clauses.append('id NOT IN (' + ','.join('?' for _ in excluded) + ')')
         params.extend(sorted(excluded))
-    rows = db().execute('SELECT id,lado,quantidade,data FROM operacoes WHERE ' + ' AND '.join(clauses) + ' ORDER BY data,id', params).fetchall()
+    rows = db().execute(
+        'SELECT id,lado,quantidade,data,detalhes FROM operacoes WHERE '
+        + ' AND '.join(clauses) + ' ORDER BY data,id', params
+    ).fetchall()
     for row in rows:
+        # A data-base usa a negociação original da Pluggy, não a data exibida
+        # que pode ter sido alterada pelo usuário na tela de Lançamentos.
+        operation_date = str(row['data'] or '')[:10]
+        try:
+            operation_details = json.loads(row['detalhes'] or '{}')
+        except (TypeError, ValueError):
+            operation_details = {}
+        if (isinstance(operation_details, dict)
+                and str(operation_details.get('origem') or '').strip().lower() == 'pluggy'):
+            operation_date = str(operation_details.get('pluggy_trade_date') or operation_date)[:10]
+        if not operation_date or operation_date > str(cutoff)[:10]:
+            continue
+        if base_date and operation_date <= str(base_date)[:10]:
+            continue
         quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
 
     # Pluggy's latest position is a checkpoint. Reapply only operations that
@@ -11981,7 +11995,7 @@ def excluir_operacoes_em_massa():
     scope=str(payload.get('escopo') or '').lower()
     if scope=='todas':
         all_rows=con.execute('SELECT id,detalhes FROM operacoes').fetchall()
-        ids=[int(r['id']) for r in all_rows if not is_pluggy_operation(r)]
+        ids=[int(r['id']) for r in all_rows]
         ticker=''
         tipo=''
     elif scope=='ativo':
@@ -11990,7 +12004,7 @@ def excluir_operacoes_em_massa():
         if not tipo or not ticker:
             return json_error('Selecione a classe e o ativo para excluir os lançamentos.')
         asset_rows=con.execute('SELECT id,detalhes FROM operacoes WHERE lower(tipo)=? AND upper(ticker)=?',(tipo,ticker)).fetchall()
-        ids=[int(r['id']) for r in asset_rows if not is_pluggy_operation(r)]
+        ids=[int(r['id']) for r in asset_rows]
     else:
         return json_error('Escopo de exclusão inválido.')
     if payload.get('confirmar') is not True:
@@ -11998,7 +12012,7 @@ def excluir_operacoes_em_massa():
     try:
         if ids:
             selected = db().execute(
-                'SELECT id,ticker,data,lado,quantidade,status,data_execucao FROM operacoes WHERE id IN (' + ','.join('?' for _ in ids) + ')', ids
+                'SELECT id,ticker,data,lado,quantidade,status,data_execucao,detalhes FROM operacoes WHERE id IN (' + ','.join('?' for _ in ids) + ')', ids
             ).fetchall()
             for ticker in {str(row['ticker']).upper() for row in selected}:
                 ticker_rows = [row for row in selected if str(row['ticker']).upper() == ticker]
@@ -12006,6 +12020,8 @@ def excluir_operacoes_em_massa():
                 if sale_breaks_future_position(ticker, first_day, 0.0, set(ids)):
                     return json_error(f'A exclusão deixaria uma venda posterior de {ticker} sem quantidade suficiente. Ajuste os lançamentos antes de excluir.', 409)
         backup_path = create_predelete_backup()
+        for row in selected if ids else []:
+            _pluggy_mark_transaction_removed(row, con)
         pluggy_investment_ids = []
         if ids:
             for start in range(0, len(ids), 500):
@@ -12023,7 +12039,7 @@ def excluir_operacoes_em_massa():
             chunk=ids[start:start+500]
             marks=','.join('?' for _ in chunk)
             con.execute(f'DELETE FROM operacoes WHERE id IN ({marks})',chunk)
-        # Pluggy-imported operations and their source cache are immutable and excluded above.
+        # A transação de origem permanece como tombstone para bloquear a reimportação.
         pluggy_removed = {'pluggy_investments': 0, 'pluggy_transactions': 0, 'pluggy_events': 0}
         if scope == 'todas':
             # Limpeza integral da carteira: lançamentos, snapshots/importações e cache de posições.
@@ -12059,12 +12075,11 @@ def delete_operacao(op_id):
             _invalidate_operation_dashboard_snapshot()
             return jsonify(ok=True, already_deleted=True)
         return json_error('Lançamento não encontrado.',404)
-    if is_pluggy_operation(current):
-        return json_error('Lançamentos importados pela Pluggy são somente leitura e não podem ser editados ou excluídos.', 403)
     if request.method == 'DELETE':
         effective_day = _operation_effective_date(dict(current))
         if sale_breaks_future_position(current['ticker'], effective_day, 0.0, {op_id}):
             return json_error('Não é possível excluir este lançamento: a alteração deixaria uma venda posterior sem quantidade suficiente.', 409)
+        _pluggy_mark_transaction_removed(current, db())
         cleanup_b3_operation_refs([op_id])
         db().execute('DELETE FROM operacoes WHERE id=?', (op_id,))
         clear_seed_snapshot_when_empty()
@@ -12108,10 +12123,58 @@ def delete_operacao(op_id):
         delta = qtd if lado == 'compra' else -qtd
         if sale_breaks_future_position(ticker, effective_day, delta, {op_id}):
             return json_error('A edição deixaria a posição negativa em uma data posterior, considerando compras, vendas agendadas e saldos importados.', 409)
-        details=j.get('detalhes',current['detalhes'] or '{}')
-        if isinstance(details,dict): details=json.dumps(details,ensure_ascii=False)
+        current_details = current['detalhes'] or '{}'
+        try:
+            original_details = json.loads(current_details) if isinstance(current_details, (str, bytes)) else dict(current_details or {})
+        except (TypeError, ValueError):
+            original_details = {}
+        if not isinstance(original_details, dict):
+            original_details = {}
+        raw_details = j.get('detalhes', current_details)
+        if isinstance(raw_details, dict):
+            parsed_details = dict(raw_details)
         else:
-            parsed=json.loads(details or '{}'); details=json.dumps(parsed,ensure_ascii=False)
+            parsed_details = json.loads(raw_details or '{}')
+        if not isinstance(parsed_details, dict):
+            parsed_details = {}
+        # Mescla campos editáveis sem perder metadados privados da integração.
+        merged_details = dict(original_details)
+        merged_details.update(parsed_details)
+        if is_pluggy_operation(current):
+            for key in (
+                'origem', 'pluggy_transaction_id', 'pluggy_trade_date',
+                'pluggy_trade_timestamp', 'item_id', 'investment_id'
+            ):
+                if key in original_details:
+                    merged_details[key] = original_details[key]
+            transaction_id = str(merged_details.get('pluggy_transaction_id') or '').strip()
+            if transaction_id:
+                source_row = db().execute(
+                    """SELECT item_id,investment_id,transaction_date,raw_json
+                       FROM pluggy_investment_transactions WHERE transaction_id=?""",
+                    (transaction_id,)
+                ).fetchone()
+                if source_row:
+                    try:
+                        source_movement = json.loads(source_row['raw_json'] or '{}')
+                    except (TypeError, ValueError):
+                        source_movement = {}
+                    if not isinstance(source_movement, dict):
+                        source_movement = {}
+                    if not str(merged_details.get('pluggy_trade_date') or '').strip():
+                        merged_details['pluggy_trade_date'] = str(
+                            source_row['transaction_date'] or current['data'] or ''
+                        )[:10]
+                    if not str(merged_details.get('pluggy_trade_timestamp') or '').strip():
+                        merged_details['pluggy_trade_timestamp'] = str(
+                            source_movement.get('tradeDate') or source_movement.get('date')
+                            or source_row['transaction_date'] or ''
+                        )
+                    merged_details.setdefault('item_id', str(source_row['item_id'] or ''))
+                    merged_details.setdefault('investment_id', str(source_row['investment_id'] or ''))
+            merged_details['editado_pelo_usuario'] = True
+            merged_details['editado_em'] = datetime.now(TZ).isoformat(timespec='seconds')
+        details = json.dumps(merged_details, ensure_ascii=False)
         db().execute('UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,custos=?,data=?,status=?,data_execucao=?,detalhes=? WHERE id=?',
             (ticker,tipo,lado,qtd,preco,custos,execution.date().isoformat(),status,execution.isoformat(timespec='minutes'),details,op_id))
         db().commit()
