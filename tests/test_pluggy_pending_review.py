@@ -125,7 +125,9 @@ def test_endpoint_marks_only_imported_only_and_is_idempotent():
                          if isinstance(node, ast.FunctionDef) and node.name == "pluggy_resolve_pending_movement")
     active_wallet = ContextVar("pending_review_wallet", default="user-a:wallet-a")
     databases = {"user-a:wallet-a": con}
+    flask_app = Flask(__name__)
     namespace = {
+        "app": flask_app,
         "db": lambda: databases[active_wallet.get()],
         "datetime": datetime,
         "TZ": ZoneInfo("America/Sao_Paulo"),
@@ -133,8 +135,6 @@ def test_endpoint_marks_only_imported_only_and_is_idempotent():
     }
     exec(compile(ast.Module(body=[endpoint_node], type_ignores=[]), "app/main.py", "exec"), namespace)
     endpoint = namespace["pluggy_resolve_pending_movement"]
-    flask_app = Flask(__name__)
-
     def call(transaction_id):
         with flask_app.test_request_context("/api/pluggy/pending/" + transaction_id + "/resolve", method="POST"):
             result = endpoint(transaction_id)
@@ -188,7 +188,9 @@ def test_endpoint_uses_the_active_wallet_database_and_does_not_cross_wallets():
     databases = {"user-a:wallet-a": first, "user-b:wallet-b": second}
     endpoint_node = next(node for node in TREE.body
                          if isinstance(node, ast.FunctionDef) and node.name == "pluggy_resolve_pending_movement")
+    flask_app = Flask(__name__)
     namespace = {
+        "app": flask_app,
         "db": lambda: databases[active_wallet.get()],
         "datetime": datetime,
         "TZ": ZoneInfo("America/Sao_Paulo"),
@@ -196,7 +198,6 @@ def test_endpoint_uses_the_active_wallet_database_and_does_not_cross_wallets():
     }
     exec(compile(ast.Module(body=[endpoint_node], type_ignores=[]), "app/main.py", "exec"), namespace)
     endpoint = namespace["pluggy_resolve_pending_movement"]
-    flask_app = Flask(__name__)
     with flask_app.test_request_context("/api/pluggy/pending/same-external-id/resolve", method="POST"):
         response = endpoint("same-external-id")
     assert response.get_json() == {"ok": True}
