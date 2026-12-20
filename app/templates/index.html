@@ -4575,6 +4575,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 </div>
 <main>
 <section id="page-resumo" class="page"><div class="pagehead summary-pagehead"><div><h1>Visão geral da carteira</h1><div class="sub">Acompanhe seu patrimônio e seus investimentos em um só lugar.</div></div><div class="toolbar"><button class="primary summary-mobile-duplicate-action" onclick="openModal('op')">＋ Adicionar lançamento</button></div></div>
+<div id="corporateEventNotice" class="corporate-event-notice" aria-live="polite" hidden></div>
 <div class="grid stats summary-investor10" id="stats"></div><div class="grid charts"><div class="panel"><div class="panelhead"><h2>Evolução do patrimônio</h2><div class="toolbar"><select id="aportePeriod" aria-label="Período da evolução" onchange="renderEvolutionChart()"><option value="3">Últimos 3 meses</option><option value="6">Últimos 6 meses</option><option value="12" selected>Últimos 12 meses</option><option value="24">Últimos 24 meses</option><option value="all">Todo o período</option></select><select id="aporteType" aria-label="Tipo de ativo da evolução" onchange="renderEvolutionChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div></div><div class="chartbox"><canvas id="aporteChart"></canvas></div><div class="chart-footnote">Patrimônio mensal calculado com histórico de preços dos ativos, incluindo ganhos e prejuízos.</div></div><div class="panel allocation-panel"><div class="panelhead"><h2>Ativos na carteira</h2><select id="allocationType" aria-label="Filtrar ativos na carteira" onchange="renderAllocationChart()"><option value="todos">Todos os tipos</option><option value="acao">Ações</option><option value="fii">FIIs</option><option value="bdr">BDRs</option><option value="etf">ETFs</option><option value="internacional">ETFs Internacionais</option><option value="renda_fixa">Renda Fixa</option><option value="stocks">Stocks</option><option value="reit">REITs</option><option value="cripto">Criptomoedas</option><option value="tesouro">Tesouro Direto</option><option value="fundo">Fundos de Investimentos</option><option value="outros">Outros</option></select></div><div class="allocation-content"><div class="chartbox small"><canvas id="allocationChart"></canvas></div><div id="allocationLegend" class="allocation-legend"></div></div></div></div>
 <div id="positionInsights" class="position-insights"></div><div class="sectionhead summary-assets-head"><h2>Meus ativos <span class="mini" id="summaryAssetCount">(0)</span></h2></div><div id="summaryGroups" class="position-groups summary-position-groups"></div></section>
 <section id="page-proventos" class="page hidden">
@@ -4746,7 +4747,26 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 </div>
 </section>
 
-<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1></div><button class="ghost settings-refresh-button" id="settingsRefreshButton" type="button" onclick="refreshSettingsPage()">↻ Atualizar</button></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
+<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1></div><button class="ghost settings-refresh-button" id="settingsRefreshButton" type="button" onclick="refreshSettingsPage()">↻ Atualizar</button></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><section class="panel corporate-events-settings" id="corporateEventsSettings">
+ <div class="panelhead"><div><h2>Eventos corporativos</h2><div class="mini">Revise conversões e trocas de ticker. Nenhum evento é aplicado sem sua confirmação.</div></div><button class="ghost" type="button" onclick="loadCorporateEvents()">Atualizar</button></div>
+ <div id="corporateEventSettingsMessage" class="corporate-event-message" role="status" aria-live="polite"></div>
+ <div id="corporateEventSettingsList" class="corporate-event-settings-list mini">Carregando eventos corporativos…</div>
+ <div class="corporate-event-form-wrap"><h3>Cadastrar evento manual</h3>
+  <form id="corporateEventManualForm" class="corporate-event-form" onsubmit="submitCorporateEventManual(event)">
+   <label>Identificador (opcional)<input id="corporateManualKey" type="text" maxlength="80" placeholder="Gerado automaticamente"></label>
+   <label>Ticker antigo<input id="corporateManualOldTicker" type="text" maxlength="12" required placeholder="RBRR11"></label>
+   <label>Ticker novo<input id="corporateManualNewTicker" type="text" maxlength="12" required placeholder="PCIP11"></label>
+   <label>Fator de conversão<input id="corporateManualFactor" type="number" min="0.00000001" step="0.00000001" required></label>
+   <label>Dinheiro por cota (R$)<input id="corporateManualCash" type="number" min="0" step="0.00000001" value="0" required></label>
+   <label>Preço de referência do ticker novo (R$)<input id="corporateManualReferencePrice" type="number" min="0" step="0.00000001" placeholder="Opcional"></label>
+   <label>Data efetiva<input id="corporateManualDate" type="date"></label>
+   <label class="corporate-event-confirm-choice"><input id="corporateManualConfirmed" type="checkbox"> Evento e data já conferidos</label>
+   <label class="corporate-event-form-full">Fonte (URL)<input id="corporateManualSource" type="url" maxlength="1000" placeholder="https://..."></label>
+   <label class="corporate-event-form-full">Observação<textarea id="corporateManualObservation" rows="2" maxlength="2000"></textarea></label>
+   <div class="corporate-event-form-full"><button class="primary" type="submit">Cadastrar evento</button></div>
+  </form>
+ </div>
+</section><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
 <div id="securityUsersPanel" class="security-users-panel" hidden><div class="security-divider"></div><div class="panelhead"><div><h2>Gerenciar usuários</h2></div><button class="ghost" type="button" onclick="loadManagedUsers()">↻ Atualizar</button></div><div id="securityUsersList" class="security-users-list"><div class="mini">Carregando usuários…</div></div><div id="securityUsersMessage" class="mini" role="status" aria-live="polite"></div></div>
 {% endif %}<div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2><span id="securityPinStatus" class="badge ok">Obrigatório</span></div><p class="mini" id="securityPinDescription">O PIN é obrigatório para entrar na sua conta.</p><div id="securityPinActions" class="formgrid" style="max-width:720px"><div class="field"><label for="securityCurrentPin">PIN atual</label><input id="securityCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="Digite seu PIN atual"></div><div class="field"><label for="securityNewPin">Novo PIN (6 a 12 números)</label><input id="securityNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Novo PIN"></div><div class="field"><label for="securityConfirmPin">Confirmar novo PIN</label><input id="securityConfirmPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Repita o novo PIN"></div><div class="toolbar full"><button class="primary" type="button" id="securitySavePin" onclick="saveSecurityPin()">Alterar PIN</button></div></div><div id="securityPinMessage" class="mini" role="status" style="margin-top:12px"></div><div class="notice" style="margin-top:18px"><b>Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN. A sessão é encerrada após 30 minutos sem atividade. Ao reiniciar o Docker, os acessos anteriores são invalidados e será necessário entrar novamente.</div><div class="security-delete-zone" id="securityDeleteAccountPanel"><div class="security-divider"></div><div class="panelhead"><h2 id="securityDeleteAccountTitle">{% if current_user_role == 'master' %}Excluir instalação{% else %}Excluir minha conta{% endif %}</h2><span class="badge danger-badge" id="securityDeleteAccountBadge">{% if current_user_role == 'master' %}Master · Ação irreversível{% else %}Sua conta · Ação irreversível{% endif %}</span></div><p class="mini" id="securityDeleteAccountDescription">{% if current_user_role == 'master' %}Você pode apagar sua própria conta a qualquer momento. Se houver outras contas, a conta mais antiga restante será promovida automaticamente a Master; somente seus dados serão removidos. Se você for o único usuário, a instalação será reiniciada para o primeiro acesso. Backups antigos não são alterados automaticamente.{% else %}Você pode apagar sua própria conta a qualquer momento. Isso exclui somente seu usuário, todas as suas carteiras, dados financeiros, conexões bancárias Pluggy, tokens de API compartilhados entre suas carteiras e caches. Todos os outros usuários e seus dados permanecem preservados. Backups antigos não são alterados automaticamente.{% endif %}</p><button class="danger" type="button" id="securityDeleteAccountButton" onclick="deleteOwnAccount()">Excluir minha conta</button><div class="mini" id="securityDeleteAccountMessage" role="status" aria-live="polite" style="margin-top:10px"></div></div></div></div></section>
 {% if current_user_role in ['master','admin'] %}<div class="modalback" id="managedUserEditorBack" onclick="if(event.target===this)closeManagedUserEditor()"><div class="modal managed-user-modal"><div class="modalhead"><div><h2 id="managedUserEditorTitle">Editar usuário</h2><div class="mini">Confirme sua senha PIN atual para autorizar a alteração.</div></div><button class="close" type="button" onclick="closeManagedUserEditor()">×</button></div><form id="managedUserEditorForm"><input id="managedUserId" type="hidden"><div class="formgrid"><div class="field"><label for="managedUserName">Nome de usuário</label><input id="managedUserName" type="text" minlength="3" maxlength="24" required></div><div class="field" id="managedUserRoleField"><label for="managedUserRole">Permissão</label><select id="managedUserRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div><div class="field"><label for="managedUserNewPin">Novo PIN (opcional)</label><input id="managedUserNewPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password"></div><div class="field"><label for="managedUserConfirmPin">Confirmar novo PIN</label><input id="managedUserConfirmPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password"></div><div class="field" style="grid-column:1/-1"><label for="managedUserActorPin">Seu PIN atual</label><input id="managedUserActorPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" required></div></div><div id="managedUserEditorMessage" class="mini" role="status" style="margin-top:10px"></div><div class="modalactions"><button class="ghost" type="button" onclick="closeManagedUserEditor()">Cancelar</button><button class="primary" id="managedUserEditorSave" type="submit">Salvar alterações</button></div></form></div></div>{% endif %}
@@ -4755,6 +4775,12 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 
 <div class="modalback" id="walletEditorBack" onclick="if(event.target===this)closeWalletEditor()"><div class="modal wallet-editor-modal"><div class="modalhead"><div><h2 id="walletEditorTitle">Criar carteira</h2><div class="sub" id="walletEditorSubtitle">Cada carteira mantém dados e conexões bancárias independentes; as credenciais de APIs de mercado são compartilhadas entre as carteiras do mesmo usuário.</div></div><button class="close" type="button" onclick="closeWalletEditor()">×</button></div><form id="walletEditorForm"><div class="field"><label for="walletEditorName">Nome da carteira</label><input id="walletEditorName" type="text" maxlength="32" placeholder="Ex.: Aposentadoria" required></div><div class="mini" id="walletEditorMessage" role="status">Você pode criar até três carteiras por usuário. Uma nova carteira começa vazia e sem conexões Pluggy.</div><div class="modalactions"><button class="ghost" type="button" onclick="closeWalletEditor()">Cancelar</button><button class="primary" id="walletEditorSubmit" type="submit">Criar carteira</button></div></form></div></div>
 <div class="footer">Lonely Wallet v{{ app_version }} · Controle pessoal de investimentos<br>Dados de cotação podem sofrer atrasos ou indisponibilidade. Este sistema é apenas informativo.</div>
+<div class="modalback corporate-event-modal-back hidden" id="corporateEventModalBack" onclick="if(event.target===this)closeCorporateEventModal()">
+ <div class="modal corporate-event-modal" role="dialog" aria-modal="true" aria-labelledby="corporateEventModalTitle">
+  <div class="modalhead"><div><h2 id="corporateEventModalTitle">Revisar conversão</h2><div class="mini" id="corporateEventModalSubtitle"></div></div><button class="close" type="button" onclick="closeCorporateEventModal()">×</button></div>
+  <div id="corporateEventModalBody"></div>
+ </div>
+</div>
 </main>
 <div class="modalback" id="launchDistributionBack" onclick="if(event.target===this)closeLaunchDistribution()"><div class="modal" style="width:min(900px,100%)"><div class="modalhead"><div><h2 id="launchDistributionTitle">Distribuição de aportes</h2><div class="sub" id="launchDistributionSubtitle">Operações do período selecionado.</div></div><button class="close" type="button" onclick="closeLaunchDistribution()">×</button></div><div class="launch-distribution-switch segmented"><button type="button" id="launchDistAssetTab" class="active" onclick="setLaunchDistributionMode('ativo')">◉ Por Ativo</button><button type="button" id="launchDistTypeTab" onclick="setLaunchDistributionMode('tipo')">◉ Por Tipo</button><span class="launch-dist-switch-spacer"></span><button type="button" id="launchDistBuyTab" class="active" onclick="setLaunchDistributionSide('compra')">Compra</button><button type="button" id="launchDistSellTab" onclick="setLaunchDistributionSide('venda')">Venda</button></div><div class="launch-distribution-layout"><div class="launch-distribution-chart"><canvas id="launchDistributionChart"></canvas></div><div class="launch-distribution-legend"><div class="launch-distribution-total"><b>Total</b><strong id="launchDistributionTotal"></strong></div><div id="launchDistributionRows"></div></div></div><div class="modalactions"><button class="ghost" type="button" onclick="closeLaunchDistribution()">Fechar</button></div></div></div>
 <div class="modalback" id="b3ImportsManagerBack" onclick="if(event.target===this)closeB3ImportsManager()"><div class="modal" style="width:min(860px,100%)"><div class="modalhead"><div><h2>Importações da B3</h2><div class="sub">Histórico das planilhas importadas. Você pode excluir uma importação recente e os registros criados exclusivamente por ela.</div></div><button class="close" onclick="closeB3ImportsManager()">×</button></div><div id="b3ImportsList" class="section mini">Carregando importações…</div><div class="modalactions"><button class="ghost" type="button" onclick="closeB3ImportsManager()">Fechar</button></div></div></div><div class="modalback utility-modal-back" id="operationManagerBack" onclick="if(event.target===this)closeOperationManager()"><div class="modal utility-modal" style="width:min(1100px,100%)"><div class="modalhead"><div><h2>Gerenciar lançamentos de ativos</h2><div class="sub">Filtre por classe e ativo para revisar ou excluir operações. A exclusão em massa é permanente.</div></div><button class="close" onclick="closeOperationManager()">×</button></div><div class="formgrid operation-manager-filters"><div class="field"><label for="operationManagerType">Classe do ativo</label><select id="operationManagerType" onchange="onOperationManagerTypeChange()"><option value="">Todas as classes</option></select></div><div class="field"><label for="operationManagerTicker">Ativo</label><select id="operationManagerTicker" onchange="renderOperationManagerRows()"><option value="">Todos os ativos</option></select></div></div><div id="operationManagerSummary" class="mini" style="margin:12px 0">Carregando lançamentos…</div><div id="operationManagerRows" class="tablewrap"></div><div class="modalactions" style="justify-content:space-between;flex-wrap:wrap"><div class="toolbar"><button class="danger" type="button" onclick="confirmDeleteManaged('ativo')">Excluir todos deste ativo</button><button class="danger" type="button" onclick="confirmDeleteManaged('todas')">Excluir todos os lançamentos</button></div><button class="ghost" type="button" onclick="closeOperationManager()">Fechar</button></div></div></div>
@@ -5077,6 +5103,7 @@ async function refresh(){
    if(dashboardInitialRetryTimer){clearTimeout(dashboardInitialRetryTimer);dashboardInitialRetryTimer=null;}
    dashboardInitialRetryAttempt=0;
    render();
+   await loadCorporateEvents();
    applyPositionColumnPrefs();
    hideDashboardDataWait();
    finishInitialDashboardLoading();
@@ -7854,6 +7881,15 @@ function standardTablePagination(className,ariaLabel,totalPages,currentPage,acti
  }).join('');
  return `<nav class="${className}" aria-label="${escapeHTML(ariaLabel)}"><button type="button" ${currentPage===1?'disabled':''} onclick='${actionForPage(currentPage-1)}' >Anterior</button>${pageButtons}<button type="button" ${currentPage===totalPages?'disabled':''} onclick='${actionForPage(currentPage+1)}' >Próximo</button><span class="page-info">${rowsCountLabel(totalPages,currentPage)}</span></nav>`;
 }
+function operationGroupTotals(rows){
+ const visible=(rows||[]).filter(row=>{
+  let details={};try{details=typeof row.detalhes==='string'?JSON.parse(row.detalhes||'{}'):(row.detalhes||{});}catch(error){}
+  return String(details.origem||'').toLowerCase()!=='eventocorporativo';
+ });
+ const buys=visible.filter(row=>row.lado==='compra').reduce((sum,row)=>sum+Number(row.quantidade||0)*Number(row.preco||0)+Number(row.custos||0),0);
+ const sells=visible.filter(row=>row.lado==='venda').reduce((sum,row)=>sum+Number(row.quantidade||0)*Number(row.preco||0)-Number(row.custos||0),0);
+ return {buys,sells,net:buys-sells};
+}
 function renderOperationsByType(allOps){
  const host=document.getElementById('operationGroups');
  if(!host)return;
@@ -7872,8 +7908,8 @@ function renderOperationsByType(allOps){
  if(!keys.length){host.innerHTML='<div class="empty">Nenhum lançamento cadastrado.</div>';return;}
  host.innerHTML=keys.map(key=>{
   const rows=operationsForGroup(key).sort((a,b)=>String(b.data_execucao||b.data).localeCompare(String(a.data_execucao||a.data)));
-  const buys=rows.filter(x=>x.lado==='compra').reduce((sum,x)=>sum+Number(x.quantidade||0)*Number(x.preco||0)+Number(x.custos||0),0);
-  const sells=rows.filter(x=>x.lado==='venda').reduce((sum,x)=>sum+Number(x.quantidade||0)*Number(x.preco||0)-Number(x.custos||0),0);
+  const operationTotals=operationGroupTotals(rows);
+  const buys=operationTotals.buys,sells=operationTotals.sells;
   const totalPages=Math.max(1,Math.ceil(rows.length/OPERATION_GROUP_PAGE_SIZE));
   const currentPage=Math.min(Math.max(1,Number(operationGroupPages[key])||1),totalPages);
   operationGroupPages[key]=currentPage;
@@ -7885,9 +7921,9 @@ function renderOperationsByType(allOps){
    const when=dateBR(o.data_execucao||o.data);
    const metadata=(()=>{try{return typeof o.detalhes==='string'?JSON.parse(o.detalhes||'{}'):(o.detalhes||{})}catch{return {}}})();
    const details=metadata.descricao||metadata.observacoes||'';
-   const source=metadata.origem==='Pluggy'?' · Pluggy':metadata.origem==='Importação B3'?' · B3':'';
+   const source=metadata.origem==='Pluggy'?' · Pluggy':metadata.origem==='EventoCorporativo'?' · Evento corporativo':metadata.origem==='Importação B3'?' · B3':'';
    const total=Number(o.quantidade||0)*Number(o.preco||0)+Number(o.custos||0);
-   const locked=metadata.origem==='Pluggy';
+   const locked=metadata.origem==='Pluggy'||metadata.origem==='EventoCorporativo';
    return `<tr><td>${escapeHTML(when)}</td><td class="ticker"><span class="asset-inline-label">${assetLogoMarkup(o.ticker,o.tipo)}<span>${escapeHTML(o.ticker)}</span></span>${source?`<div class="mini">Origem${escapeHTML(source)}</div>`:''}${details?`<div class="mini">${escapeHTML(details)}</div>`:''}</td><td class="${o.lado==='compra'?'green':'red'}">${o.lado==='compra'?'Compra':'Venda'}</td><td>${operationQuantity(o.quantidade)}</td><td>${brl(o.preco)}</td><td>${brl(total)}</td><td>${o.status==='agendada'?'<span class="tag">Agendada</span>':'<span class="tag">Executada</span>'}</td><td>${locked?'<span class="tag" title="Importado pela Pluggy e protegido contra alterações">Somente leitura</span>':`<div class="prov-edit-actions"><button class="ghost" type="button" onclick="editOperation(${Number(o.id)})">Editar lançamento</button><button class="ghost" type="button" onclick="removeOperation(${Number(o.id)})">Excluir</button></div>`}</td></tr>`;
   }).join('')||rowEmpty(8,filterValue?'Nenhum lançamento encontrado nesta classe.':'Nenhum lançamento cadastrado nesta classe.')}</tbody></table></div>${operationGroupPagination(key,totalPages,currentPage)}</section>`;
  }).join('');
@@ -7947,7 +7983,7 @@ function calculateTotalProfit(capitalGain, receivedDividends){
  return Number((safeGain+safeDividends).toFixed(2));
 }
 
-function render(){const r=state.resumo||{},provDash=state.proventos_dashboard||{};
+function render(){renderCorporateEventNotice();const r=state.resumo||{},provDash=state.proventos_dashboard||{};
 const allTypesHistory=getAllTypesPortfolioHistory().rows;
 const latestEvolution=allTypesHistory.length?allTypesHistory[allTypesHistory.length-1]:null;
 const summaryApplied=Number(r.investido||0);
@@ -8188,6 +8224,122 @@ async function markPluggyPendingResolved(transactionId,buttonEl){
  }
 }
 
+let corporateEventState={events:[],suggestions:[]};
+let corporateEventLoading=false;
+let corporateEventModalKey='';
+function corporateEventMoney(value){const n=Number(value);return Number.isFinite(n)?n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'—';}
+function corporateEventNumber(value,digits=6){const n=Number(value);return Number.isFinite(n)?n.toLocaleString('pt-BR',{maximumFractionDigits:digits}):'—';}
+function corporateEventStatusLabel(status){return ({pendente:'Pendente',aplicado:'Aplicado',ignorado:'Ignorado',desfeito:'Desfeito',inativo:'Inativo'})[status]||'Pendente';}
+function renderCorporateEventNotice(){
+ const host=document.getElementById('corporateEventNotice');if(!host)return;
+ const rows=corporateEventState.suggestions||[];
+ if(!rows.length){host.hidden=true;host.innerHTML='';return;}
+ host.hidden=false;
+ host.innerHTML=rows.map(e=>'<article class="corporate-event-notice-row"><div><strong>'+escapeHTML(e.ticker_antigo)+' virou '+escapeHTML(e.ticker_novo)+'</strong><div class="mini">('+escapeHTML(corporateEventNumber(e.fator,8))+' por cota). '+(e.confirmado&&e.data_efetiva?'Data efetiva: '+escapeHTML(e.data_efetiva):'Data e confirmação pendentes.')+'</div></div><button class="primary" type="button" data-event-key="'+escapeHTML(e.event_key)+'" onclick="openCorporateEventModal(this.dataset.eventKey)">Revisar conversão</button></article>').join('');
+}
+function renderCorporateEventSettings(){
+ const host=document.getElementById('corporateEventSettingsList');if(!host)return;
+ const rows=corporateEventState.events||[];
+ if(!rows.length){host.innerHTML='<div class="empty">Nenhum evento corporativo cadastrado.</div>';return;}
+ host.innerHTML=rows.map(e=>{
+  const app=e.aplicacao||null,status=String(e.status||'pendente'),key=String(e.event_key||'');
+  const url=String(e.fonte_url||''),safeUrl=/^https:\/\/[a-z0-9.-]+/i.test(url)?url:'';
+  const confirm=status==='pendente'&&(!e.confirmado||!e.data_efetiva)
+   ?'<div class="corporate-event-confirm-row"><label>Data efetiva<input type="date" data-event-date="'+escapeHTML(key)+'" value="'+escapeHTML(e.data_efetiva||'')+'"></label><button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="confirmCorporateEventFromSettings(this.dataset.eventKey)">Confirmar data e evento</button></div>':'';
+  const source=safeUrl?'<a href="'+escapeHTML(safeUrl)+'" target="_blank" rel="noopener noreferrer">Abrir comunicado oficial</a>':'';
+  const detail=app?'<div class="mini">Aplicado em '+escapeHTML(app.aplicado_em||'')+' · '+escapeHTML(corporateEventNumber(app.qtd_antiga,6))+' '+escapeHTML(e.ticker_antigo)+' → '+escapeHTML(corporateEventNumber(app.qtd_nova_inteira,0))+' '+escapeHTML(e.ticker_novo)+(Number(app.compra_ignorada)===1?' · Compra nova não criada: snapshot/Pluggy já contabilizado.':'')+'</div>':'';
+  const actions=status==='aplicado'?'<button class="ghost" type="button" data-application-id="'+escapeHTML(app?.id||'')+'" onclick="undoCorporateEventApplication(this.dataset.applicationId)">Desfazer</button>'
+   :status==='pendente'?'<button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="openCorporateEventModal(this.dataset.eventKey)">Revisar conversão</button><button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="ignoreCorporateEvent(this.dataset.eventKey)">Já tratei / ignorar</button>':'';
+  return '<article class="corporate-event-setting-row"><div class="corporate-event-setting-head"><div><strong>'+escapeHTML(e.ticker_antigo)+' → '+escapeHTML(e.ticker_novo)+'</strong><div class="mini">Fator '+escapeHTML(corporateEventNumber(e.fator,8))+' · '+escapeHTML(corporateEventMoney(e.dinheiro_por_cota))+' por cota antiga · '+escapeHTML(e.origem||'')+'</div></div><span class="corporate-event-status '+escapeHTML(status)+'">'+escapeHTML(corporateEventStatusLabel(status))+'</span></div><div class="mini">Data efetiva: '+escapeHTML(e.data_efetiva||'Não informada')+' · '+(Number(e.confirmado)===1?'Confirmado':'Aguardando confirmação')+'</div>'+(e.observacao?'<div class="mini">'+escapeHTML(e.observacao)+'</div>':'')+source+detail+confirm+'<div class="corporate-event-setting-actions">'+actions+'</div></article>';
+ }).join('');
+}
+async function loadCorporateEvents(){
+ if(corporateEventLoading)return;corporateEventLoading=true;
+ try{const d=await api('/api/corporate-events',{skipAutoRefresh:true});corporateEventState={events:Array.isArray(d.events)?d.events:[],suggestions:Array.isArray(d.suggestions)?d.suggestions:[]};renderCorporateEventNotice();renderCorporateEventSettings();}
+ catch(error){const node=document.getElementById('corporateEventSettingsMessage');if(node)node.textContent=error.message||'Não foi possível carregar os eventos corporativos.';}
+ finally{corporateEventLoading=false;}
+}
+function openCorporateEventModal(key){
+ const e=(corporateEventState.suggestions||[]).find(row=>String(row.event_key)===String(key));if(!e)return;
+ corporateEventModalKey=String(key);
+ const p=e.previsao||{},pos=e.posicao_antiga||{},hasCost=Boolean(pos.custo_conhecido);
+ const duplicate=e.pluggy_duplicate,baseline=Boolean(e.snapshot_novo_com_custo);
+ const body=document.getElementById('corporateEventModalBody');
+ const subtitle=document.getElementById('corporateEventModalSubtitle');
+ if(subtitle)subtitle.textContent=String(e.ticker_antigo)+' → '+String(e.ticker_novo);
+ if(!body)return;
+ const confirmBlock=(!e.confirmado||!e.data_efetiva)
+  ?'<div class="corporate-event-confirm-box"><b>Confirmação necessária</b><p class="mini">Informe a data efetiva conferida no comunicado e confirme antes de aplicar.</p><label>Data efetiva<input id="corporateEventEffectiveDate" type="date" value="'+escapeHTML(e.data_efetiva||'')+'"></label><button class="ghost" type="button" onclick="confirmCorporateEventFromModal()">Confirmar evento e data</button></div>'
+  :'<div class="mini corporate-event-effective-date">Data efetiva confirmada: <b>'+escapeHTML(e.data_efetiva)+'</b></div>';
+ const manualBlock=!hasCost?'<label class="corporate-event-manual-cost">Custo total da posição antiga (R$)<input id="corporateEventManualCost" type="number" min="0.01" step="0.01" placeholder="Informe o custo total" oninput="updateCorporateEventPreview()"><small class="mini">Sem custo completo conhecido. Informe o custo de aquisição para aplicar.</small></label>':'<div class="mini">Custo total conhecido: <b>'+escapeHTML(corporateEventMoney(pos.custo_total))+'</b></div>';
+ const duplicateBlock=duplicate?'<div class="corporate-event-warning"><b>Possível duplicidade com a Pluggy</b><p class="mini">Já existe compra de '+escapeHTML(e.ticker_novo)+' em '+escapeHTML(duplicate.data)+' com quantidade '+escapeHTML(corporateEventNumber(duplicate.quantidade,6))+'. Confirme se deve criar somente a baixa do ticker antigo.</p><label class="corporate-event-check"><input id="corporateEventConfirmNoBuy" type="checkbox" onchange="updateCorporateEventPreview()"> Confirmo: aplicar somente a baixa do ticker antigo</label></div>':'';
+ const snapshotBlock=baseline?'<div class="corporate-event-info">A Pluggy já tem snapshot com custo posterior à data efetiva. A compra do ticker novo não será criada novamente.</div>':'';
+ body.innerHTML=confirmBlock+'<div class="corporate-event-preview-grid"><div><span>Quantidade antiga</span><b>'+escapeHTML(corporateEventNumber(p.quantidade_antiga,6))+' '+escapeHTML(e.ticker_antigo)+'</b></div><div><span>Custo antigo</span><b id="corporatePreviewOldCost">'+(hasCost?escapeHTML(corporateEventMoney(p.custo_antigo)):'Sem custo conhecido')+'</b></div><div><span>Cotas novas inteiras</span><b id="corporatePreviewNewQuantity">'+escapeHTML(corporateEventNumber(p.qtd_nova_inteira,0))+' '+escapeHTML(e.ticker_novo)+'</b></div><div><span>Fração (não vira lançamento)</span><b id="corporatePreviewFraction">'+escapeHTML(corporateEventNumber(p.fracao,8))+'</b></div><div><span>Dinheiro total (informativo)</span><b>'+escapeHTML(corporateEventMoney(p.dinheiro_total))+'</b></div><div><span>Preço médio novo</span><b id="corporatePreviewNewAverage">'+(p.preco_medio_novo?escapeHTML(corporateEventMoney(p.preco_medio_novo)):'Informe o custo')+'</b></div></div><label class="corporate-event-cost-mode">Distribuição do custo<select id="corporateEventCostMode" onchange="updateCorporateEventPreview()"><option value="proporcional" '+(p.custo_modo==='proporcional'?'selected':'')+'>Proporcional entre cotas e dinheiro</option><option value="integral" '+(p.custo_modo==='integral'?'selected':'')+'>Integral nas cotas novas</option></select></label>'+manualBlock+duplicateBlock+snapshotBlock+'<div class="corporate-event-tax-warning">Atenção: o tratamento fiscal da parte em dinheiro e da fração leiloada deve ser conferido com sua corretora e com a Receita Federal. O Lonely Wallet não oferece orientação tributária.</div><div id="corporateEventModalMessage" class="corporate-event-message" role="alert" aria-live="polite"></div><div class="corporate-event-modal-actions"><button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="ignoreCorporateEvent(this.dataset.eventKey)">Já tratei / ignorar</button><button class="ghost" type="button" onclick="closeCorporateEventModal()">Cancelar</button><button class="primary" id="corporateEventApplyButton" type="button" onclick="applyCorporateEvent()">Aplicar conversão</button></div>';
+ document.getElementById('corporateEventModalBack')?.classList.remove('hidden');updateCorporateEventPreview();
+}
+function updateCorporateEventPreview(){
+ const e=(corporateEventState.suggestions||[]).find(row=>String(row.event_key)===corporateEventModalKey);if(!e)return;
+ const p=e.previsao||{},mode=document.getElementById('corporateEventCostMode')?.value||p.custo_modo||'integral';
+ const raw=document.getElementById('corporateEventManualCost')?.value||'',manual=Number(raw),manualOk=raw!==''&&Number.isFinite(manual)&&manual>0;
+ const known=Boolean(e.posicao_antiga?.custo_conhecido)||manualOk,cost=manualOk?manual:Number(p.custo_antigo||0);
+ const q=Number(p.quantidade_antiga||0),factor=Number(e.fator||0),cash=Number(e.dinheiro_por_cota||0),ref=Number(e.preco_ref_novo||0);
+ const total=q*factor,n=Math.floor(total+1e-10),fraction=Math.max(0,total-n),weight=factor*ref;
+ const proportional=mode==='proporcional'&&ref>0,shareCost=proportional&&weight+cash>0?cost*weight/(weight+cash):cost;
+ const price=n>0&&known?shareCost/n:0;
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+ set('corporatePreviewOldCost',known?corporateEventMoney(cost):'Sem custo conhecido');
+ set('corporatePreviewNewQuantity',corporateEventNumber(n,0)+' '+e.ticker_novo);
+ set('corporatePreviewFraction',corporateEventNumber(fraction,8));
+ set('corporatePreviewNewAverage',price>0?corporateEventMoney(price):'Informe o custo');
+ const dupOk=!e.pluggy_duplicate||Boolean(document.getElementById('corporateEventConfirmNoBuy')?.checked);
+ const apply=document.getElementById('corporateEventApplyButton');
+ if(apply)apply.disabled=!(e.confirmado&&e.data_efetiva&&known&&cost>0&&n>0&&price>0&&dupOk);
+}
+function closeCorporateEventModal(){document.getElementById('corporateEventModalBack')?.classList.add('hidden');corporateEventModalKey='';}
+async function confirmCorporateEventFromModal(){await confirmCorporateEvent(corporateEventModalKey,document.getElementById('corporateEventEffectiveDate')?.value||'',true);}
+async function confirmCorporateEventFromSettings(key){const input=Array.from(document.querySelectorAll('[data-event-date]')).find(el=>el.dataset.eventDate===key);await confirmCorporateEvent(key,input?.value||'',false);}
+async function confirmCorporateEvent(key,day,reopen){
+ const message=document.getElementById(reopen?'corporateEventModalMessage':'corporateEventSettingsMessage');
+ try{await api('/api/corporate-events/'+encodeURIComponent(key)+'/confirm',{method:'POST',body:JSON.stringify({data_efetiva:day}),skipAutoRefresh:true});await loadCorporateEvents();if(reopen)openCorporateEventModal(key);if(message)message.textContent='Evento e data confirmados.';}
+ catch(error){if(message)message.textContent=error.message||'Não foi possível confirmar o evento.';}
+}
+async function applyCorporateEvent(){
+ const key=corporateEventModalKey,e=(corporateEventState.suggestions||[]).find(row=>String(row.event_key)===key);if(!e)return;
+ const message=document.getElementById('corporateEventModalMessage'),raw=document.getElementById('corporateEventManualCost')?.value||'';
+ const payload={custo_modo:document.getElementById('corporateEventCostMode')?.value||'integral',data_efetiva:e.data_efetiva,confirmar_sem_compra:Boolean(document.getElementById('corporateEventConfirmNoBuy')?.checked)};
+ if(raw!=='')payload.custo_manual=Number(raw);
+ const button=document.getElementById('corporateEventApplyButton');if(button)button.disabled=true;
+ try{await api('/api/corporate-events/'+encodeURIComponent(key)+'/apply',{method:'POST',body:JSON.stringify(payload),skipAutoRefresh:true});closeCorporateEventModal();await refresh();await loadCorporateEvents();toast('Conversão corporativa aplicada.');}
+ catch(error){if(message)message.textContent=error.message||'Não foi possível aplicar a conversão.';if(button)button.disabled=false;}
+}
+async function ignoreCorporateEvent(key){
+ if(!await appConfirm('Ignorar evento corporativo','O evento deixará de aparecer nas sugestões desta carteira. Nenhuma operação será criada.','Ignorar'))return;
+ try{await api('/api/corporate-events/'+encodeURIComponent(key)+'/ignore',{method:'POST',skipAutoRefresh:true});closeCorporateEventModal();await loadCorporateEvents();toast('Evento marcado como ignorado.');}
+ catch(error){const msg=document.getElementById('corporateEventModalMessage')||document.getElementById('corporateEventSettingsMessage');if(msg)msg.textContent=error.message||'Não foi possível ignorar o evento.';}
+}
+async function undoCorporateEventApplication(id){
+ if(!await appConfirm('Desfazer conversão','As operações criadas pelo evento serão removidas. Só é possível desfazer se não tiverem sido editadas.','Desfazer'))return;
+ const msg=document.getElementById('corporateEventSettingsMessage');
+ try{await api('/api/corporate-events/applications/'+encodeURIComponent(id)+'/undo',{method:'POST',skipAutoRefresh:true});await refresh();await loadCorporateEvents();toast('Conversão desfeita.');}
+ catch(error){if(msg)msg.textContent=error.message||'Não foi possível desfazer a conversão.';}
+}
+async function submitCorporateEventManual(event){
+ event.preventDefault();const msg=document.getElementById('corporateEventSettingsMessage');
+ const payload={
+  event_key:document.getElementById('corporateManualKey')?.value.trim()||'',
+  ticker_antigo:document.getElementById('corporateManualOldTicker')?.value.trim().toUpperCase()||'',
+  ticker_novo:document.getElementById('corporateManualNewTicker')?.value.trim().toUpperCase()||'',
+  fator:Number(document.getElementById('corporateManualFactor')?.value||0),
+  dinheiro_por_cota:Number(document.getElementById('corporateManualCash')?.value||0),
+  preco_ref_novo:Number(document.getElementById('corporateManualReferencePrice')?.value||0),
+  data_efetiva:document.getElementById('corporateManualDate')?.value||'',
+  confirmado:Boolean(document.getElementById('corporateManualConfirmed')?.checked),
+  fonte_url:document.getElementById('corporateManualSource')?.value.trim()||'',
+  observacao:document.getElementById('corporateManualObservation')?.value.trim()||''
+ };
+ try{await api('/api/corporate-events',{method:'POST',body:JSON.stringify(payload),skipAutoRefresh:true});document.getElementById('corporateEventManualForm')?.reset();if(msg)msg.textContent='Evento manual cadastrado.';await loadCorporateEvents();}
+ catch(error){if(msg)msg.textContent=error.message||'Não foi possível cadastrar o evento.';}
+}
 async function loadPluggyState(){
  const host=document.getElementById('pluggyState');if(!host||pluggyStateLoading)return;
  pluggyStateLoading=true;
@@ -8991,6 +9143,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  closePluggyManager();
  document.querySelectorAll('.page').forEach(p=>p.classList.add('hidden'));
  targetPage.classList.remove('hidden');
+ if(name==='seguranca')loadCorporateEvents();
  if(previousPage&&previousPage!==targetPage)playLwEntryMotion(targetPage,pageMotion==='backward'?'lw-page-enter-backward':'lw-page-enter-forward',280);
  resetPageFilterDefaults(name);
  document.querySelectorAll('#nav a[data-page]').forEach(link=>{const active=link.dataset.page===name;link.classList.toggle('active',active);if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current','page');});
@@ -15827,5 +15980,38 @@ html.light-theme body .pluggy-pending-reason {
     grid-template-columns: minmax(0,1fr) !important;
   }
 }
+</style>
+<style id="corporate-events-ui">
+.corporate-event-notice{display:grid;gap:10px;margin:0 0 16px;min-width:0}
+.corporate-event-notice-row{display:flex;align-items:center;justify-content:space-between;gap:14px;min-width:0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.corporate-event-notice-row>div{min-width:0;display:grid;gap:4px}.corporate-event-notice-row button{flex:0 0 auto}
+.corporate-events-settings{margin:18px 0;padding:16px}.corporate-event-message{margin:0 0 8px;color:var(--red);font-size:12px;overflow-wrap:anywhere}
+.corporate-event-settings-list{display:grid;gap:10px}
+.corporate-event-setting-row{display:grid;gap:8px;min-width:0;padding:13px;border:1px solid var(--border);border-radius:10px;background:var(--panel2)}
+.corporate-event-setting-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.corporate-event-status{flex:0 0 auto;padding:4px 8px;border:1px solid var(--border);border-radius:999px;font-size:10px;font-weight:700}
+.corporate-event-status.aplicado{color:var(--green)}.corporate-event-status.ignorado,.corporate-event-status.desfeito{color:var(--muted)}
+.corporate-event-setting-row>a{font-size:11px;color:var(--blue);overflow-wrap:anywhere}
+.corporate-event-setting-actions,.corporate-event-confirm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.corporate-event-confirm-row label{display:grid;gap:4px;font-size:11px;color:var(--muted)}
+.corporate-event-form-wrap{margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}.corporate-event-form-wrap h3{margin:0 0 12px;font-size:14px}
+.corporate-event-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.corporate-event-form label,.corporate-event-confirm-box label{display:grid;gap:5px;min-width:0;font-size:11px;color:var(--muted)}
+.corporate-event-form input,.corporate-event-form textarea,.corporate-event-confirm-box input,.corporate-event-cost-mode select,.corporate-event-manual-cost input{box-sizing:border-box;width:100%;min-width:0;min-height:38px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;background:var(--panel2);color:var(--text);font:inherit}
+.corporate-event-form textarea{resize:vertical}.corporate-event-form-full{grid-column:1/-1}
+.corporate-event-confirm-choice{display:flex!important;align-items:center;gap:8px}.corporate-event-confirm-choice input,.corporate-event-check input{width:16px!important;min-height:16px!important}
+.corporate-event-modal-back{z-index:1250}.corporate-event-modal{width:min(720px,calc(100vw - 28px));max-height:min(88vh,900px);overflow:auto}
+.corporate-event-modal .modalhead{position:sticky;top:0;z-index:2;background:var(--panel)}
+.corporate-event-confirm-box,.corporate-event-warning,.corporate-event-info,.corporate-event-tax-warning{display:grid;gap:7px;margin:12px 0;padding:12px;border:1px solid var(--border);border-radius:9px;background:var(--panel2);font-size:12px;overflow-wrap:anywhere}
+.corporate-event-confirm-box button{justify-self:start}.corporate-event-warning{border-color:color-mix(in srgb,var(--red) 45%,var(--border))}
+.corporate-event-check{display:flex;align-items:flex-start;gap:8px;font-size:12px}.corporate-event-tax-warning{color:var(--muted);line-height:1.5}
+.corporate-event-preview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.corporate-event-preview-grid>div{display:grid;gap:5px;min-width:0;padding:11px;border:1px solid var(--border);border-radius:9px;background:var(--panel2)}
+.corporate-event-preview-grid span{font-size:10px;color:var(--muted)}.corporate-event-preview-grid b{font-size:13px;overflow-wrap:anywhere}
+.corporate-event-cost-mode,.corporate-event-manual-cost{display:grid;gap:6px;margin:10px 0;font-size:12px;color:var(--muted)}
+.corporate-event-manual-cost small{line-height:1.4}.corporate-event-modal-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:14px}
+body.light-theme .corporate-event-setting-row,body.light-theme .corporate-event-preview-grid>div,body.light-theme .corporate-event-confirm-box,body.light-theme .corporate-event-warning,body.light-theme .corporate-event-info,body.light-theme .corporate-event-tax-warning{background:var(--panel2);color:var(--text)}
+@media(max-width:760px){.corporate-event-notice-row{align-items:stretch;flex-direction:column}.corporate-event-notice-row button{width:100%}.corporate-event-form{grid-template-columns:repeat(2,minmax(0,1fr))}.corporate-event-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.corporate-event-setting-head{flex-direction:column}.corporate-event-modal{width:calc(100vw - 18px);max-height:92vh;padding:14px}.corporate-event-modal-actions button{flex:1 1 130px}}
+@media(max-width:460px){.corporate-event-form{grid-template-columns:minmax(0,1fr)}.corporate-event-form-full{grid-column:1}.corporate-event-preview-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </body></html>
