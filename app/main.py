@@ -11331,8 +11331,32 @@ def corporate_events_collection():
         )
         suggestion['pluggy_duplicate'] = duplicate
         suggestion['previsao']['compra_ja_importada_pluggy'] = bool(duplicate)
+    # Só eventos de ativos que o usuário tem (ou já teve): aplicados/desfeitos,
+    # ou com lançamentos, posição ou saldo importado em qualquer um dos dois tickers.
+    traded = {
+        str(row[0] or '').strip().upper()
+        for row in con.execute('SELECT DISTINCT ticker FROM operacoes').fetchall()
+    }
+
+    def _event_is_relevant(event):
+        if str(event.get('event_key')) in applications:
+            return True
+        for field in ('ticker_antigo', 'ticker_novo'):
+            symbol = str(event.get(field) or '').strip().upper()
+            if not symbol:
+                continue
+            if symbol in traded:
+                return True
+            if float((positions.get(symbol) or {}).get('quantidade') or 0) > 1e-8:
+                return True
+            if float((snapshots.get(symbol) or {}).get('quantity') or 0) > 1e-8:
+                return True
+        return False
+
     event_payload = []
     for event in events:
+        if not _event_is_relevant(event):
+            continue
         application = applications.get(str(event['event_key']))
         output = dict(event)
         output['status'] = _corporate_event_status(output, application)
