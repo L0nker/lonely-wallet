@@ -160,7 +160,7 @@ def test_pluggy_variable_manual_reconciliation_is_called_only_after_real_buy_or_
     importer_start = SOURCE.index('def _pluggy_import_investment_transaction(')
     importer_end = SOURCE.index('\n\ndef ', importer_start + 1)
     importer = SOURCE[importer_start:importer_end]
-    assert "if movement_type in ('BUY', 'SELL') and ticker and trade_date and qty > 0:" in importer
+    assert "if movement_type in ('BUY', 'SELL') and ticker and trade_date and qty > 0 and has_estimable_price:" in importer
     assert '_pluggy_reconcile_variable_manual_operation(' in importer
     helper = SOURCE[SOURCE.index('def _pluggy_reconcile_variable_manual_operation('):SOURCE.index('def _pluggy_import_investment_transaction(')]
     assert "'renda_fixa'" not in helper.split('_PLUGGY_VARIABLE_ASSET_TYPES', 1)[-1].split('def _pluggy_reconcile_variable_manual_operation', 1)[0]

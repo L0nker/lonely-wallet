@@ -5796,7 +5796,10 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     state = 'imported_only'
     imported_operation_id = None
 
-    if movement_type in ('BUY', 'SELL') and ticker and trade_date and qty > 0:
+    # Só vira lançamento com Data, Ativo, Operação, Quantidade e Preço unitário
+    # (informado ou estimável pelo valor total). Sem isso o movimento fica pendente.
+    has_estimable_price = unit_value > 0 or (amount > 0 and qty > 0)
+    if movement_type in ('BUY', 'SELL') and ticker and trade_date and qty > 0 and has_estimable_price:
         side = 'compra' if movement_type == 'BUY' else 'venda'
         price = unit_value if unit_value > 0 else (amount / qty if qty else 0)
         asset_type = _refine_pluggy_asset_type(investment)
