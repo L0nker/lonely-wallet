@@ -241,6 +241,27 @@ def test_detection_supports_both_triggers_and_excludes_applied_ignored_or_inacti
     assert terminal == []
 
 
+
+def _ledger_calculation_namespace():
+    names = ("_position_purchase_cost", "_position_priced_quantity", "_position_average_purchase_price")
+    namespace = {}
+    exec(compile(ast.Module(body=_nodes(*names), type_ignores=[]), "app/main.py", "exec"), namespace)
+    return namespace
+
+
+def _snapshot_quantity_namespace(con):
+    names = ("_operation_after_pluggy_snapshot", "_quantity_as_of_excluding")
+    namespace = {
+        "json": json, "db": lambda: con, "datetime": datetime,
+        "TZ": ZoneInfo("America/Sao_Paulo"),
+        "snapshot_date_for": lambda _cutoff=None: None,
+        "imported_balance": lambda *_args: None,
+        "_timestamp_after": lambda value, checkpoint: str(value) > str(checkpoint),
+    }
+    exec(compile(ast.Module(body=_nodes(*names), type_ignores=[]), "app/main.py", "exec"), namespace)
+    return namespace
+
+
 def test_apply_creates_old_sale_and_new_buy_and_second_apply_fails_then_undo_restores():
     con = _db()
     _add_old_holding(con)
@@ -258,6 +279,18 @@ def test_apply_creates_old_sale_and_new_buy_and_second_apply_fails_then_undo_res
     ]
     assert all(r["preco"] > 0 for r in rows)
     assert all(json.loads(r["detalhes"])["conversao"] is True for r in rows)
+    ledger=_ledger_calculation_namespace()
+    old_ops=con.execute("SELECT * FROM operacoes WHERE UPPER(ticker)='RBRR11' ORDER BY id").fetchall()
+    old_q,old_cost=ledger["_position_purchase_cost"](0,0,old_ops)
+    old_priced=ledger["_position_priced_quantity"](0,0,old_ops)
+    assert old_q==0 and old_priced==0
+    assert ledger["_position_average_purchase_price"](old_q,old_cost,known_cost_quantity=old_priced)==0
+    new_ops=con.execute("SELECT * FROM operacoes WHERE UPPER(ticker)='PCIP11' ORDER BY id").fetchall()
+    new_q,new_cost=ledger["_position_purchase_cost"](0,0,new_ops)
+    new_priced=ledger["_position_priced_quantity"](0,0,new_ops)
+    new_average=ledger["_position_average_purchase_price"](new_q,new_cost,known_cost_quantity=new_priced)
+    assert new_q==97 and new_priced==97
+    assert math.isclose(new_average,10000/97,rel_tol=1e-10)
     body2,status2=_call(app,ns["corporate_event_apply"],"/apply",{"custo_modo":"integral"},"rbrr11_pcip11_test")
     assert status2==409 and "já foi aplicado" in body2["error"].lower()
     application=con.execute("SELECT id,operacao_ids FROM corporate_event_applications").fetchone()
@@ -320,6 +353,42 @@ def test_pluggy_duplicate_needs_user_confirmation_then_skips_second_buy():
     con.close()
 
 
+def test_snapshot_with_incomplete_cost_does_not_suppress_the_manual_conversion_buy():
+    helper = next(node for node in TREE.body if isinstance(node, ast.FunctionDef)
+                  and node.name == "_corporate_event_new_snapshot_baseline")
+    namespace = {}
+    exec(compile(ast.Module(body=[helper], type_ignores=[]), "app/main.py", "exec"), namespace)
+    baseline = namespace["_corporate_event_new_snapshot_baseline"]
+    event = _event()
+    assert baseline(event, {
+        "quantity": 97, "amount_original": 9000, "cost_quantity": 97,
+        "snapshot_at": "2026-12-03T10:00:00-03:00"
+    })
+    assert not baseline(event, {
+        "quantity": 97, "amount_original": 4500, "cost_quantity": 48,
+        "snapshot_at": "2026-12-03T10:00:00-03:00"
+    })
+
+
+def test_partial_snapshot_cost_keeps_entire_quantity_reviewable_and_requires_manual_cost():
+    node = next(item for item in TREE.body if isinstance(item, ast.FunctionDef)
+                and item.name == "_corporate_event_position_info")
+    namespace = {
+        "datetime": datetime, "TZ": ZoneInfo("America/Sao_Paulo"),
+        "_position_purchase_cost_for_ticker": lambda *_args: (10, 1000, 10),
+        "_corporate_event_snapshot_info": lambda _ticker: {
+            "quantity": 19, "amount_original": 1000, "cost_quantity": 10,
+            "snapshot_at": "2026-12-03T10:00:00-03:00",
+        },
+        "_quantity_as_of_excluding": lambda *_args: 19,
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    position=namespace["_corporate_event_position_info"]("RBRR11")
+    assert position["quantidade"]==19
+    assert position["custo_conhecido"] is False
+    assert position["custo_total"] is None
+
+
 def test_costed_new_ticker_snapshot_suppresses_event_buy_to_prevent_double_quantity():
     con=_db();_add_old_holding(con);_insert_event(con)
     con.execute("INSERT INTO pluggy_items(item_id,active) VALUES('item-1',1)")
@@ -329,6 +398,9 @@ def test_costed_new_ticker_snapshot_suppresses_event_buy_to_prevent_double_quant
     body,status=_call(app,ns["corporate_event_apply"],"/apply",{"custo_modo":"integral"},"rbrr11_pcip11_test")
     assert status==200 and body["compra_criada"] is False
     assert con.execute("SELECT COUNT(*) FROM operacoes WHERE UPPER(ticker)='PCIP11' AND json_extract(detalhes,'$.origem')='EventoCorporativo'").fetchone()[0]==0
+    quantities=_snapshot_quantity_namespace(con)
+    assert quantities["_quantity_as_of_excluding"]("PCIP11","2026-12-19")==97
+    assert quantities["_quantity_as_of_excluding"]("RBRR11","2026-12-19")==0
     con.close()
 
 
