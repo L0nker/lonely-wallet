@@ -5483,7 +5483,8 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
         if not investment_id:
             continue
         balance = float(investment.get('balance') or investment.get('amount') or investment.get('value') or 0)
-        principal = float(investment.get('amountOriginal') or investment.get('amountInvested') or balance)
+        # Saldo atual não é custo de aquisição. Só aceita campos explícitos de principal.
+        principal = max(0.0, float(investment.get('amountOriginal') or investment.get('amountInvested') or 0))
         details = investment.get('details') if isinstance(investment.get('details'), dict) else {}
         if asset_type == 'renda_fixa':
             # Títulos individuais de renda fixa não são importados para a carteira.
@@ -10109,19 +10110,62 @@ def _position_purchase_cost(quantity, purchase_cost, operations):
     return quantity, purchase_cost
 
 
-def _position_average_purchase_price(quantity, purchase_cost, fallback_purchase_cost=0.0):
-    """Calcula o preço médio pelo ledger; usa o custo original da Pluggy só sem custo no ledger."""
+def _position_priced_quantity(quantity, purchase_cost, operations):
+    """Quantidade atual cuja base de custo é conhecida, sem diluir por saldo-base sem custo."""
+    total_quantity = max(0.0, float(quantity or 0))
+    priced_quantity = total_quantity if float(purchase_cost or 0) > 1e-8 else 0.0
+    unpriced_quantity = max(0.0, total_quantity - priced_quantity)
+    for operation in operations or ():
+        qty = max(0.0, float(operation['quantidade'] or 0))
+        if operation['lado'] == 'compra':
+            total_quantity += qty
+            if max(0.0, float(operation['preco'] or 0)) > 1e-8:
+                priced_quantity += qty
+            else:
+                unpriced_quantity += qty
+        elif operation['lado'] == 'venda':
+            sold = min(total_quantity, qty)
+            # Primeiro consome o saldo-base sem custo; só depois reduz unidades
+            # que possuem aquisição registrada e, portanto, preço médio conhecido.
+            unpriced_sold = min(unpriced_quantity, sold)
+            unpriced_quantity = max(0.0, unpriced_quantity - unpriced_sold)
+            priced_sold = min(priced_quantity, max(0.0, sold - unpriced_sold))
+            priced_quantity = max(0.0, priced_quantity - priced_sold)
+            total_quantity = max(0.0, total_quantity - sold)
+    return min(total_quantity, max(0.0, priced_quantity))
+
+
+def _position_average_purchase_price(
+    quantity, purchase_cost, fallback_purchase_cost=0.0,
+    known_cost_quantity=None, fallback_quantity=None
+):
+    """Calcula o preço médio apenas sobre unidades com custo de aquisição conhecido.
+
+    Sem os argumentos de quantidade conhecida, preserva a assinatura legada para
+    chamadas externas aos cálculos de carteira.
+    """
     quantity = max(0.0, float(quantity or 0))
-    if quantity <= 1e-8:
-        return 0.0
     purchase_cost = max(0.0, float(purchase_cost or 0))
-    if purchase_cost <= 1e-8:
-        purchase_cost = max(0.0, float(fallback_purchase_cost or 0))
-    return purchase_cost / quantity
+    fallback_purchase_cost = max(0.0, float(fallback_purchase_cost or 0))
+    if known_cost_quantity is None and fallback_quantity is None:
+        if quantity <= 1e-8:
+            return 0.0
+        if purchase_cost <= 1e-8:
+            purchase_cost = fallback_purchase_cost
+        return purchase_cost / quantity
+
+    if purchase_cost > 1e-8:
+        divisor = max(0.0, float(known_cost_quantity or 0))
+    else:
+        purchase_cost = fallback_purchase_cost
+        divisor = max(0.0, float(fallback_quantity or 0))
+    if purchase_cost <= 1e-8 or divisor <= 1e-8:
+        return 0.0
+    return purchase_cost / divisor
 
 
 def _position_purchase_cost_for_ticker(ticker, as_of=None):
-    """Retorna quantidade e custo acumulado do ledger manual + Pluggy do ativo."""
+    """Retorna quantidade, custo acumulado e quantidade com custo conhecido."""
     cutoff = as_of or datetime.now(TZ).date().isoformat()
     base_date = snapshot_date_for(cutoff)
     balance = imported_balance(ticker, cutoff) if base_date else None
@@ -10138,13 +10182,18 @@ def _position_purchase_cost_for_ticker(ticker, as_of=None):
             "SELECT * FROM operacoes WHERE ticker=? AND status='executada' AND data<=? ORDER BY data,id",
             (str(ticker).upper(), cutoff)
         ).fetchall()
-    return _position_purchase_cost(quantity, purchase_cost, operations)
+    total_quantity, total_cost = _position_purchase_cost(quantity, purchase_cost, operations)
+    priced_quantity = _position_priced_quantity(quantity, purchase_cost, operations)
+    return total_quantity, total_cost, priced_quantity
 
 
 def posicao(ticker, as_of=None):
-    """Calcula posição pelo saldo-base e o custo total das compras manuais e Pluggy."""
-    quantity, purchase_cost = _position_purchase_cost_for_ticker(ticker, as_of)
-    return quantity, (purchase_cost / quantity if quantity > 0 else 0)
+    """Calcula a posição e o preço médio sem atribuir custo ao saldo-base desconhecido."""
+    quantity, purchase_cost, priced_quantity = _position_purchase_cost_for_ticker(ticker, as_of)
+    average = _position_average_purchase_price(
+        quantity, purchase_cost, known_cost_quantity=priced_quantity
+    )
+    return quantity, average
 
 
 def json_error(message, status=400):
@@ -11411,10 +11460,17 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
     itens=[]; invested=actual=received=0.0
     receipt_totals = received_proventos_by_ticker(tickers)
     for ticker in sorted(tickers):
-        qty, avg = posicao(ticker)
+        ledger_quantity, purchase_cost, ledger_cost_quantity = _position_purchase_cost_for_ticker(ticker)
+        qty = max(0.0, float(ledger_quantity or 0))
+        known_cost_quantity = min(qty, max(0.0, float(ledger_cost_quantity or 0)))
+        known_purchase_cost = max(0.0, float(purchase_cost or 0)) if known_cost_quantity > 1e-8 else 0.0
+        avg = _position_average_purchase_price(
+            qty, purchase_cost, known_cost_quantity=ledger_cost_quantity
+        )
         pluggy_position = db().execute(
             "SELECT s.asset_type, SUM(s.quantity) AS quantity, "
             "SUM(s.amount_original) AS amount_original, SUM(s.balance) AS balance, "
+            "SUM(CASE WHEN s.amount_original>0 AND s.quantity>0 THEN s.quantity ELSE 0 END) AS cost_quantity, "
             "MAX(s.snapshot_at) AS snapshot_at, MIN(s.snapshot_at) AS oldest_snapshot_at, "
             "MAX(v.name) AS position_name "
             "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
@@ -11424,17 +11480,26 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         ).fetchone()
         snapshot_quantity = max(0.0, float(pluggy_position['quantity'] or 0)) if pluggy_position else 0.0
         if pluggy_position:
-            # A fotografia da Pluggy define a quantidade atual, mas o custo é
-            # consolidado pelo ledger único, que contém operações manuais e Pluggy.
-            # Assim nenhuma origem é privilegiada nem a mesma compra é somada duas vezes.
+            # A fotografia da Pluggy define a quantidade total, mas só há preço
+            # médio para unidades com principal explícito ou compras registradas.
             portfolio_cutoff = datetime.now(TZ).date().isoformat()
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
-            _ledger_quantity, purchase_cost = _position_purchase_cost_for_ticker(ticker, portfolio_cutoff)
-            # O valor original da Pluggy é um fallback legado para posições sem
-            # compras no ledger. Havendo compras registradas, o ledger prevalece.
+            original_cost = max(0.0, float(pluggy_position['amount_original'] or 0))
+            pluggy_cost_quantity = max(0.0, float(pluggy_position['cost_quantity'] or 0))
             avg = _position_average_purchase_price(
-                qty, purchase_cost, pluggy_position['amount_original']
+                qty, purchase_cost, original_cost,
+                known_cost_quantity=ledger_cost_quantity,
+                fallback_quantity=pluggy_cost_quantity
             )
+            if purchase_cost > 1e-8 and ledger_cost_quantity > 1e-8:
+                known_cost_quantity = min(qty, ledger_cost_quantity)
+                known_purchase_cost = purchase_cost
+            elif original_cost > 1e-8 and pluggy_cost_quantity > 1e-8:
+                known_cost_quantity = min(qty, pluggy_cost_quantity)
+                known_purchase_cost = original_cost
+            else:
+                known_cost_quantity = 0.0
+                known_purchase_cost = 0.0
         if qty <= 1e-8: continue
         imported = imported_balance(ticker)
         op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
@@ -11488,7 +11553,9 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
         divs = (quote.get('dividendsData') or {}).get('cashDividends',[])[:12]
         annual_div = sum(float(x.get('rate') or 0) for x in divs)
         ceiling = annual_div / .06 if annual_div else None
-        cost = qty * avg
+        # O investido usa somente o custo efetivamente conhecido. Unidades do
+        # saldo-base sem principal/compras não recebem custo fictício por rateio.
+        cost = known_purchase_cost
         fixed_calc_ok = False
         fixed_calc_warning = None
         fixed_tax_estimate = {'saldo': None, 'iof': None, 'ir': None, 'mensagem': 'Aguardando atualização do indexador.'}
@@ -11557,7 +11624,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             net_profit_value = (float(fixed_tax_estimate['saldo']) - cost
                                 if fixed_tax_estimate.get('saldo') is not None else None)
         elif price_reference_available and avg > 0:
-            variation_value = (valuation_price - avg) * qty
+            variation_value = (valuation_price - avg) * known_cost_quantity
             variation_pct = round((valuation_price / avg - 1) * 100, 2)
             price_result = variation_value
             profitability_pct = round((price_result + dividends) / cost * 100, 2) if cost else 0.0
@@ -11575,7 +11642,7 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             display_price = valuation_price
         else:
             display_price = None
-        itens.append({'ticker':ticker,'nome':default_name,'tipo':kind,'currency':str(quote.get('currency') or '').upper(),'quantidade':round(qty,6),'preco_medio':round(avg,2), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source,'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
+        itens.append({'ticker':ticker,'nome':default_name,'tipo':kind,'currency':str(quote.get('currency') or '').upper(),'quantidade':round(qty,6),'preco_medio':round(avg,2),'quantidade_com_custo':round(known_cost_quantity,6),'custo_base_incompleto':bool(known_cost_quantity + 1e-8 < qty), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source,'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
     allocation={}
     for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
     payload = {
