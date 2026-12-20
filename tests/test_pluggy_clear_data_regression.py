@@ -154,7 +154,7 @@ def test_clear_route_preserves_manual_operations_and_rebuilds_dashboard():
 
 
 def test_cleanup_confirmation_promises_all_manual_launches_are_preserved():
-    assert "Todos os lançamentos manuais serão preservados" in (
+    assert "Todos os lançamentos manuais e todos os lançamentos editados pelo usuário serão preservados" in (
         ROOT / "app" / "templates" / "index.html"
     ).read_text(encoding="utf-8")
 
