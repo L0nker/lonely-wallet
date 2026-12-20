@@ -12346,6 +12346,53 @@ def _validate_b3_xlsx_container(raw):
         raise ValueError('O arquivo XLSX está corrompido ou não é um ZIP válido.') from exc
 
 
+_B3_HEADER_ALIASES = {
+    'entrada/saida': ('entrada/saida', 'entrada / saida', 'entrada-saida', 'e/s'),
+    'data': ('data', 'data da operacao', 'data do negocio', 'data movimentacao'),
+    'movimentacao': ('movimentacao', 'tipo de movimentacao', 'tipo movimentacao', 'evento'),
+    'produto': ('produto', 'ativo', 'codigo de negociacao', 'codigo'),
+    'quantidade': ('quantidade', 'qtd', 'qtde'),
+    'preco unitario': ('preco unitario', 'preco', 'preco unit', 'preco unitario (r$)'),
+    'valor da operacao': ('valor da operacao', 'valor operacao', 'valor', 'valor total', 'valor da operacao (r$)'),
+}
+
+
+def _b3_header_key(value):
+    text = _b3_normalize(str(value or '').replace('\xa0', ' '))
+    text = re.sub(r'\s+', ' ', text).strip(' :*')
+    return text
+
+
+def _b3_map_header(row):
+    """Mapeia as colunas de uma linha candidata a cabeçalho para as chaves canônicas."""
+    found = {}
+    for idx, value in enumerate(row or ()):
+        if value is None:
+            continue
+        key = _b3_header_key(value)
+        for canonical, aliases in _B3_HEADER_ALIASES.items():
+            if canonical not in found and key in aliases:
+                found[canonical] = idx
+                break
+    return found
+
+
+def _b3_locate_header(wb, max_scan_rows=30):
+    """Procura o cabeçalho em todas as abas, nas primeiras linhas (a B3 pode
+    incluir título/linhas em branco antes da tabela ou usar outra aba ativa)."""
+    sheets = [wb.active] + [w for w in wb.worksheets if w is not wb.active]
+    for ws in sheets:
+        if ws is None:
+            continue
+        if (ws.max_column or 0) > MAX_B3_XLSX_COLUMNS:
+            raise ValueError('A planilha excede o limite de 64 colunas suportadas.')
+        for number, row in enumerate(ws.iter_rows(min_row=1, max_row=max_scan_rows, values_only=True), start=1):
+            mapped = _b3_map_header(row)
+            if len(mapped) == len(_B3_HEADER_ALIASES):
+                return ws, mapped, number
+    return None
+
+
 def _parse_b3_workbook(file_storage):
     if not file_storage or not str(file_storage.filename or '').lower().endswith('.xlsx'):
         raise ValueError('Selecione uma planilha Excel da B3 no formato .xlsx.')
@@ -12362,21 +12409,14 @@ def _parse_b3_workbook(file_storage):
         raise RuntimeError('Proteção XML indisponível. Instale a dependência defusedxml.')
     wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
     try:
-        ws = wb.active
-        if ws is None or (ws.max_column or 0) > MAX_B3_XLSX_COLUMNS:
-            raise ValueError('A planilha excede o limite de 64 colunas suportadas.')
-        rows = ws.iter_rows(values_only=True)
-        header = next(rows, None)
-        if not header:
-            raise ValueError('A planilha não contém cabeçalho.')
-        headers = {_b3_normalize(v): i for i, v in enumerate(header) if v is not None}
-        required = ['entrada/saida', 'data', 'movimentacao', 'produto', 'quantidade', 'preco unitario', 'valor da operacao']
-        missing = [h for h in required if h not in headers]
-        if missing:
+        header_info = _b3_locate_header(wb)
+        if not header_info:
             raise ValueError('Não reconheci o formato da planilha. Confira se é a planilha de movimentações exportada pela B3.')
+        ws, headers, header_row_number = header_info
+        rows = ws.iter_rows(min_row=header_row_number + 1, values_only=True)
         parsed = []
-        for row_number, row in enumerate(rows, start=2):
-            if row_number > MAX_B3_XLSX_ROWS + 1:
+        for row_number, row in enumerate(rows, start=header_row_number + 1):
+            if row_number > MAX_B3_XLSX_ROWS + header_row_number:
                 raise ValueError('A planilha ultrapassa o limite de 200.000 linhas.')
             if not row or not any(v is not None for v in row):
                 continue
@@ -12483,6 +12523,16 @@ def _b3_semantic_duplicate(item):
                AND ABS(preco-?)<=0.00000001 LIMIT 1""",
             (str(rec['ticker']).upper(),str(rec['tipo']).lower(),str(rec['lado']).lower(),
              rec['data'],float(rec['quantidade']),float(rec['preco']))
+        ).fetchone()
+        if row:
+            return row['id']
+        # Lançamentos vindos da Pluggy podem ter preço/data ligeiramente diferentes
+        # da nota B3; mesmo ativo, lado, dia e quantidade já representam a operação.
+        row=db().execute(
+            """SELECT id FROM operacoes WHERE upper(ticker)=? AND lower(lado)=?
+               AND date(data)=date(?) AND ABS(quantidade-?)<=0.00000001
+               AND detalhes LIKE '%Pluggy%' LIMIT 1""",
+            (str(rec['ticker']).upper(),str(rec['lado']).lower(),rec['data'],float(rec['quantidade']))
         ).fetchone()
         return row['id'] if row else None
     row=db().execute(
