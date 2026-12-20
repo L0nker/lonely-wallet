@@ -429,7 +429,8 @@ def test_api_routes_share_authenticated_origin_guard_and_event_operations_are_re
     assert "@app.route('/api/corporate-events/<event_key>/ignore', methods=['POST'])" in SOURCE
     assert "@app.route('/api/corporate-events/applications/<int:application_id>/undo', methods=['POST'])" in SOURCE
     assert "function operationGroupTotals(rows){" in HTML
-    assert "metadata.origem==='EventoCorporativo'?' · Evento corporativo'" in HTML
-    assert "metadata.origem==='Pluggy'||metadata.origem==='EventoCorporativo'" in HTML
+    assert "metadata.origem==='EventoCorporativo'?'Origem · Evento corporativo'" in HTML
+    assert "const locked=metadata.origem==='EventoCorporativo';" in HTML
+    assert "metadata.origem==='Pluggy'" in HTML and "Origem · Pluggy · " in HTML
     totals=HTML[HTML.index("function operationGroupTotals(rows){"):HTML.index("function renderOperationsByType(allOps){")]
     assert "eventocorporativo" in totals.lower()
