@@ -11793,7 +11793,25 @@ def _pluggy_mark_transaction_removed(operation, connection=None, now_text=None):
            WHERE transaction_id=?""",
         (stamp, transaction_id)
     )
-    return cursor.rowcount > 0
+    if cursor.rowcount == 0:
+        # Compatibilidade com registros Pluggy antigos anteriores à tabela de
+        # transações: o tombstone ainda precisa existir para impedir reimportação.
+        try:
+            ticker = str(operation['ticker'] if hasattr(operation, 'keys') else operation.get('ticker') or '')
+        except (KeyError, AttributeError):
+            ticker = ''
+        con.execute(
+            """INSERT OR IGNORE INTO pluggy_investment_transactions
+               (transaction_id,item_id,investment_id,ticker,transaction_date,
+                description,movement_type,quantity,unit_value,amount,import_state,
+                imported_operation_id,import_reason,raw_json,updated_at)
+               VALUES(?,?,?,?,?,'','',0,0,0,'removed_by_user',NULL,?,'{}',?)""",
+            (transaction_id, str(details.get('item_id') or ''),
+             str(details.get('investment_id') or ''), ticker,
+             str(details.get('pluggy_trade_date') or ''),
+             'Lançamento removido pelo usuário; reimportação bloqueada.', stamp)
+        )
+    return True
 
 
 def _invalidate_operation_dashboard_snapshot(connection=None):
