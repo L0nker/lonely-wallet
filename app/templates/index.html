@@ -4523,136 +4523,7 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 @keyframes lwMobilePullRefreshSpin{to{transform:rotate(360deg)}}
 @media(min-width:761px){.lw-mobile-pull-refresh-indicator{display:none!important}}
 </style>
-<style id="v7-0-45-operation-left-align-and-pluggy-pending-review">
-/* Lançamentos: o cabeçalho, os valores e as ações compartilham a mesma borda esquerda. */
-.operation-group .operation-records-table th,
-.operation-group .operation-records-table td,
-body.light-theme .operation-group .operation-records-table th,
-body.light-theme .operation-group .operation-records-table td,
-html.light-theme body .operation-group .operation-records-table th,
-html.light-theme body .operation-group .operation-records-table td {
-  text-align: left !important;
-  vertical-align: middle !important;
-}
-.operation-group .operation-records-table .num,
-.operation-group .operation-records-table .right,
-.operation-group .operation-records-table .center,
-body.light-theme .operation-group .operation-records-table .num,
-body.light-theme .operation-group .operation-records-table .right,
-body.light-theme .operation-group .operation-records-table .center,
-html.light-theme body .operation-group .operation-records-table .num,
-html.light-theme body .operation-group .operation-records-table .right,
-html.light-theme body .operation-group .operation-records-table .center {
-  text-align: left !important;
-  justify-content: flex-start !important;
-}
-.operation-group .operation-records-table td:nth-child(2) > .asset-inline-label {
-  width: fit-content !important;
-  margin: 0 !important;
-  justify-content: flex-start !important;
-  text-align: left !important;
-}
-.operation-group .operation-records-table td:nth-child(2) > .mini {
-  margin-left: 0 !important;
-  text-align: left !important;
-}
-.operation-group .operation-records-table .prov-edit-actions {
-  justify-content: flex-start !important;
-  align-items: center !important;
-  text-align: left !important;
-}
-.operation-group .operation-records-table .prov-edit-actions > * {
-  text-align: left !important;
-}
 
-/* Pendências: título e explicação empilhados; cartões ocupam toda a largura disponível. */
-.pluggy-manager-section.pluggy-pending-section {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: stretch !important;
-  width: 100% !important;
-  min-width: 0 !important;
-}
-.pluggy-pending-copy {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: flex-start !important;
-  gap: 4px !important;
-  min-width: 0 !important;
-  width: 100% !important;
-}
-.pluggy-pending-copy h4 { margin: 0 !important; }
-.pluggy-pending-copy > .mini { margin: 0 !important; }
-.pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
-  display: grid !important;
-  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
-  gap: 12px !important;
-  align-items: stretch !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  margin-top: 12px !important;
-}
-.pluggy-pending-row {
-  box-sizing: border-box !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  height: 100% !important;
-  overflow-wrap: anywhere !important;
-}
-.pluggy-pending-heading {
-  align-items: flex-start !important;
-  flex-wrap: wrap !important;
-  justify-content: space-between !important;
-  min-width: 0 !important;
-}
-.pluggy-pending-heading strong,
-.pluggy-pending-heading span,
-.pluggy-pending-values span,
-.pluggy-pending-reason {
-  min-width: 0 !important;
-  max-width: 100% !important;
-  overflow-wrap: anywhere !important;
-}
-.pluggy-pending-values { min-width: 0 !important; }
-.pluggy-pending-actions {
-  display: flex !important;
-  justify-content: flex-start !important;
-  align-items: center !important;
-  min-width: 0 !important;
-}
-.pluggy-pending-resolve-button { white-space: nowrap; }
-.pluggy-pending-resolve-button:disabled { opacity: .65; cursor: wait; }
-.pluggy-pending-error {
-  color: var(--red,#ef6b73) !important;
-  font-size: 11px !important;
-  overflow-wrap: anywhere !important;
-}
-body.light-theme .pluggy-pending-row,
-html.light-theme body .pluggy-pending-row {
-  border-color: var(--border) !important;
-  color: var(--text) !important;
-}
-body.light-theme .pluggy-pending-reason,
-html.light-theme body .pluggy-pending-reason {
-  color: var(--red,#c03948) !important;
-}
-@media (max-width: 1100px) {
-  .pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
-    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
-  }
-}
-@media (max-width: 700px) {
-  .operation-group .operation-records-table th,
-  .operation-group .operation-records-table td,
-  body.light-theme .operation-group .operation-records-table th,
-  body.light-theme .operation-group .operation-records-table td {
-    text-align: left !important;
-  }
-  .pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
-    grid-template-columns: minmax(0,1fr) !important;
-  }
-}
-</style>
 
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
@@ -15824,6 +15695,136 @@ html.light-theme body::-webkit-scrollbar-thumb{
     place-items: center !important;
     min-width: 8px !important;
     margin: 0 !important;
+  }
+}
+</style>
+<style id="v7-0-45-operation-left-align-and-pluggy-pending-review">
+/* Lançamentos: o cabeçalho, os valores e as ações compartilham a mesma borda esquerda. */
+.operation-group .operation-records-table th,
+.operation-group .operation-records-table td,
+body.light-theme .operation-group .operation-records-table th,
+body.light-theme .operation-group .operation-records-table td,
+html.light-theme body .operation-group .operation-records-table th,
+html.light-theme body .operation-group .operation-records-table td {
+  text-align: left !important;
+  vertical-align: middle !important;
+}
+.operation-group .operation-records-table .num,
+.operation-group .operation-records-table .right,
+.operation-group .operation-records-table .center,
+body.light-theme .operation-group .operation-records-table .num,
+body.light-theme .operation-group .operation-records-table .right,
+body.light-theme .operation-group .operation-records-table .center,
+html.light-theme body .operation-group .operation-records-table .num,
+html.light-theme body .operation-group .operation-records-table .right,
+html.light-theme body .operation-group .operation-records-table .center {
+  text-align: left !important;
+  justify-content: flex-start !important;
+}
+.operation-group .operation-records-table td:nth-child(2) > .asset-inline-label {
+  width: fit-content !important;
+  margin: 0 !important;
+  justify-content: flex-start !important;
+  text-align: left !important;
+}
+.operation-group .operation-records-table td:nth-child(2) > .mini {
+  margin-left: 0 !important;
+  text-align: left !important;
+}
+.operation-group .operation-records-table .prov-edit-actions {
+  justify-content: flex-start !important;
+  align-items: center !important;
+  text-align: left !important;
+}
+.operation-group .operation-records-table .prov-edit-actions > * {
+  text-align: left !important;
+}
+
+/* Pendências: título e explicação empilhados; cartões ocupam toda a largura disponível. */
+.pluggy-manager-section.pluggy-pending-section {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+.pluggy-pending-copy {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  width: 100% !important;
+}
+.pluggy-pending-copy h4 { margin: 0 !important; }
+.pluggy-pending-copy > .mini { margin: 0 !important; }
+.pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
+  display: grid !important;
+  grid-template-columns: repeat(3,minmax(0,1fr)) !important;
+  gap: 12px !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  margin-top: 12px !important;
+}
+.pluggy-pending-row {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  overflow-wrap: anywhere !important;
+}
+.pluggy-pending-heading {
+  align-items: flex-start !important;
+  flex-wrap: wrap !important;
+  justify-content: space-between !important;
+  min-width: 0 !important;
+}
+.pluggy-pending-heading strong,
+.pluggy-pending-heading span,
+.pluggy-pending-values span,
+.pluggy-pending-reason {
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+}
+.pluggy-pending-values { min-width: 0 !important; }
+.pluggy-pending-actions {
+  display: flex !important;
+  justify-content: flex-start !important;
+  align-items: center !important;
+  min-width: 0 !important;
+}
+.pluggy-pending-resolve-button { white-space: nowrap; }
+.pluggy-pending-resolve-button:disabled { opacity: .65; cursor: wait; }
+.pluggy-pending-error {
+  color: var(--red,#ef6b73) !important;
+  font-size: 11px !important;
+  overflow-wrap: anywhere !important;
+}
+body.light-theme .pluggy-pending-row,
+html.light-theme body .pluggy-pending-row {
+  border-color: var(--border) !important;
+  color: var(--text) !important;
+}
+body.light-theme .pluggy-pending-reason,
+html.light-theme body .pluggy-pending-reason {
+  color: var(--red,#c03948) !important;
+}
+@media (max-width: 1100px) {
+  .pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
+    grid-template-columns: repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media (max-width: 700px) {
+  .operation-group .operation-records-table th,
+  .operation-group .operation-records-table td,
+  body.light-theme .operation-group .operation-records-table th,
+  body.light-theme .operation-group .operation-records-table td {
+    text-align: left !important;
+  }
+  .pluggy-manager-section.pluggy-pending-section #pluggyMovimentacoesPendentes.pluggy-pending-list {
+    grid-template-columns: minmax(0,1fr) !important;
   }
 }
 </style>
