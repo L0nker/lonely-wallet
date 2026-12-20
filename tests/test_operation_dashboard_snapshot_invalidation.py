@@ -78,7 +78,7 @@ def test_stale_delete_is_idempotent_and_refreshes_the_history_ui():
     start = MAIN.index("def delete_operacao(op_id):")
     end = MAIN.index("@app.route('/api/proventos', methods=['GET'])", start)
     route = MAIN[start:end]
-    missing_branch = route[route.index("if not current:"):route.index("if is_pluggy_operation(current):")]
+    missing_branch = route[route.index("if not current:"):route.index("if request.method == 'DELETE':")]
     assert "request.method == 'DELETE'" in missing_branch
     assert "already_deleted=True" in missing_branch
     assert "_invalidate_operation_dashboard_snapshot()" in missing_branch
