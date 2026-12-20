@@ -5721,6 +5721,9 @@ def _reconcile_existing_pluggy_b3_duplicates(item_id=None):
             metadata = {}
         if not isinstance(metadata, dict):
             continue
+        if metadata.get('editado_pelo_usuario') is True:
+            # A conciliação automática não altera um lançamento revisado pelo usuário.
+            continue
         operation_item_id = str(metadata.get('item_id') or '').strip()
         if requested_item_id and operation_item_id != requested_item_id:
             continue
@@ -5772,7 +5775,8 @@ _PLUGGY_VARIABLE_ASSET_TYPES = frozenset({'acao', 'fii', 'etf', 'bdr', 'stocks',
 
 def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, asset_type,
                                                 side, trade_date, quantity, price, costs,
-                                                amount, movement, description, now_text):
+                                                amount, movement, description, now_text,
+                                                investment_id=None):
     """Replace only confirmed same-day manual variable-income quantities with Pluggy data.
 
     The manual rows remain untouched until a real BUY/SELL movement arrives from
@@ -5834,7 +5838,10 @@ def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, as
     base_details = {
         'origem': 'Pluggy',
         'pluggy_transaction_id': str(external_id),
+        'pluggy_trade_date': day,
+        'pluggy_trade_timestamp': str(movement.get('tradeDate') or movement.get('date') or day),
         'item_id': str(item_id),
+        'investment_id': str(investment_id or ''),
         'descricao': str(description or movement.get('type') or ''),
         'valor_bruto': float(amount or (quantity * price)),
         'valor_liquido': float(movement.get('netAmount') or amount or (quantity * price)),
@@ -5969,6 +5976,84 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
     external_id = str(movement.get('id') or '').strip()
     if not external_id:
         return 'sem_id'
+
+    # Tombstones são definitivos: uma movimentação removida pelo usuário não
+    # pode ser recriada em sincronizações futuras.
+    prior_tx = db().execute(
+        """SELECT import_state,imported_operation_id,transaction_date,raw_json
+           FROM pluggy_investment_transactions WHERE transaction_id=?""",
+        (external_id,)
+    ).fetchone()
+    if prior_tx:
+        prior_state = str(prior_tx['import_state'] or '').strip()
+        if prior_state == 'removed_by_user':
+            return 'removed_by_user'
+
+        # Verifica primeiro o vínculo relacional e depois eventuais partes
+        # adicionais da mesma movimentação (conciliação de quantidade parcial).
+        linked_candidates = []
+        if prior_tx['imported_operation_id']:
+            linked = db().execute(
+                'SELECT id,detalhes FROM operacoes WHERE id=?',
+                (int(prior_tx['imported_operation_id']),)
+            ).fetchone()
+            if linked:
+                linked_candidates.append(linked)
+        linked_candidates.extend(db().execute(
+            'SELECT id,detalhes FROM operacoes WHERE detalhes LIKE ?',
+            ('%' + external_id + '%',)
+        ).fetchall())
+        edited_operation = None
+        for candidate in linked_candidates:
+            try:
+                candidate_details = json.loads(candidate['detalhes'] or '{}')
+            except (TypeError, ValueError):
+                candidate_details = {}
+            if (isinstance(candidate_details, dict)
+                    and str(candidate_details.get('pluggy_transaction_id') or '') == external_id
+                    and candidate_details.get('editado_pelo_usuario') is True):
+                edited_operation = (candidate, candidate_details)
+                break
+        if edited_operation:
+            operation, operation_details = edited_operation
+            try:
+                original_movement = json.loads(prior_tx['raw_json'] or '{}')
+            except (TypeError, ValueError):
+                original_movement = {}
+            if not isinstance(original_movement, dict):
+                original_movement = {}
+            original_trade_date = (
+                operation_details.get('pluggy_trade_date')
+                or prior_tx['transaction_date']
+                or _pluggy_date(movement.get('tradeDate') or movement.get('date'))
+            )
+            original_trade_timestamp = (
+                operation_details.get('pluggy_trade_timestamp')
+                or original_movement.get('tradeDate')
+                or original_movement.get('date')
+                or original_trade_date
+            )
+            # Atualiza apenas os metadados de ligação. Os campos financeiros e
+            # a data escolhida pelo usuário permanecem exatamente como foram salvos.
+            operation_details.setdefault('origem', 'Pluggy')
+            operation_details['pluggy_transaction_id'] = external_id
+            operation_details['pluggy_trade_date'] = str(original_trade_date or '')[:10]
+            operation_details['pluggy_trade_timestamp'] = str(original_trade_timestamp or '')
+            operation_details['item_id'] = str(item_id)
+            operation_details['investment_id'] = str(investment.get('id') or '')
+            db().execute(
+                'UPDATE operacoes SET detalhes=? WHERE id=?',
+                (json.dumps(operation_details, ensure_ascii=False), int(operation['id']))
+            )
+            db().execute(
+                """UPDATE pluggy_investment_transactions
+                   SET item_id=?,investment_id=?,imported_operation_id=?,updated_at=?
+                   WHERE transaction_id=? AND import_state<>'removed_by_user'""",
+                (str(item_id), str(investment.get('id') or ''), int(operation['id']),
+                 str(now_text), external_id)
+            )
+            return prior_state or 'imported_operation'
+
     asset_type = _refine_pluggy_asset_type(investment)
     ticker = _pluggy_ticker(investment)
     trade_date = _pluggy_date(movement.get('tradeDate') or movement.get('date'))
@@ -6008,7 +6093,8 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
         amount_for_match = amount
         manual_match_id = _pluggy_reconcile_variable_manual_operation(
             item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
-            costs, amount_for_match, movement, description, now_text
+            costs, amount_for_match, movement, description, now_text,
+            str(investment.get('id') or '')
         )
         existing = None
         if manual_match_id is None:
@@ -6043,7 +6129,10 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
                    VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
                 (ticker, asset_type, side, qty, price, trade_date, costs, 'executada',
                  trade_date, trade_date + 'T10:00:00-03:00',
-                 json.dumps({'origem':'Pluggy','pluggy_transaction_id':external_id,'item_id':item_id,
+                 json.dumps({'origem':'Pluggy','pluggy_transaction_id':external_id,
+                              'pluggy_trade_date':trade_date,
+                              'pluggy_trade_timestamp':str(movement.get('tradeDate') or movement.get('date') or trade_date),
+                              'item_id':item_id,'investment_id':str(investment.get('id') or ''),
                              'descricao':description,'valor_bruto':amount,
                              'valor_liquido':float(movement.get('netAmount') or amount),
                              'corretagem_despesas':costs,'numero_nota':movement.get('brokerageNumber')}, ensure_ascii=False))
@@ -6132,17 +6221,40 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
             quantity,unit_value,amount,import_state,imported_operation_id,import_reason,raw_json,updated_at)
            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(transaction_id) DO UPDATE SET
-             item_id=excluded.item_id, investment_id=excluded.investment_id, ticker=excluded.ticker,
-             transaction_date=excluded.transaction_date, description=excluded.description,
-             movement_type=excluded.movement_type, quantity=excluded.quantity, unit_value=excluded.unit_value,
-             amount=excluded.amount, import_state=CASE
+             item_id=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                          THEN pluggy_investment_transactions.item_id ELSE excluded.item_id END,
+             investment_id=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                                THEN pluggy_investment_transactions.investment_id ELSE excluded.investment_id END,
+             ticker=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                         THEN pluggy_investment_transactions.ticker ELSE excluded.ticker END,
+             transaction_date=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                                   THEN pluggy_investment_transactions.transaction_date ELSE excluded.transaction_date END,
+             description=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                              THEN pluggy_investment_transactions.description ELSE excluded.description END,
+             movement_type=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                                THEN pluggy_investment_transactions.movement_type ELSE excluded.movement_type END,
+             quantity=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                           THEN pluggy_investment_transactions.quantity ELSE excluded.quantity END,
+             unit_value=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                             THEN pluggy_investment_transactions.unit_value ELSE excluded.unit_value END,
+             amount=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                         THEN pluggy_investment_transactions.amount ELSE excluded.amount END,
+             import_state=CASE
+               WHEN pluggy_investment_transactions.import_state='removed_by_user'
+               THEN pluggy_investment_transactions.import_state
                WHEN pluggy_investment_transactions.import_state IN ('imported_operation','imported_provento','matched_existing')
                THEN pluggy_investment_transactions.import_state ELSE excluded.import_state END,
-             imported_operation_id=COALESCE(pluggy_investment_transactions.imported_operation_id,excluded.imported_operation_id),
+             imported_operation_id=CASE
+               WHEN pluggy_investment_transactions.import_state='removed_by_user' THEN NULL
+               ELSE COALESCE(pluggy_investment_transactions.imported_operation_id,excluded.imported_operation_id) END,
              import_reason=CASE
+               WHEN pluggy_investment_transactions.import_state='removed_by_user'
+               THEN pluggy_investment_transactions.import_reason
                WHEN pluggy_investment_transactions.import_state IN ('imported_operation','imported_provento','matched_existing')
                THEN '' ELSE excluded.import_reason END,
-             raw_json=excluded.raw_json, updated_at=excluded.updated_at""",
+             raw_json=CASE WHEN pluggy_investment_transactions.import_state='removed_by_user'
+                           THEN pluggy_investment_transactions.raw_json ELSE excluded.raw_json END,
+             updated_at=excluded.updated_at""",
         (external_id, item_id, str(investment.get('id') or ''), ticker, trade_date, description,
          movement_type, qty, unit_value, amount, state, imported_operation_id, import_reason,
          json.dumps(movement, ensure_ascii=False), now_text)
