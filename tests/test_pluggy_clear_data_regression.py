@@ -207,3 +207,46 @@ def test_pluggy_state_exposes_legacy_orphaned_rows_to_cleanup_selector():
     assert "_pluggy_orphaned_generated_operation_ids(db())" in route
     assert "item_data['imported_data_count']" in route
     assert "orphaned_legacy_operations_count" in route
+
+
+def test_user_edited_pluggy_operation_is_preserved_and_detached_as_manual_on_connection_cleanup():
+    item = "12345678-1234-1234-1234-123456789012"
+    con = _database()
+    con.execute("INSERT INTO pluggy_items(item_id,created_at) VALUES(?,?)", (item, "2026-12-01"))
+    con.execute(
+        "INSERT INTO pluggy_investment_transactions VALUES(?,?,?,?)",
+        ("edited-tx", item, "imported_operation", 90),
+    )
+    original = {
+        "origem": "Pluggy",
+        "item_id": item,
+        "investment_id": "investment-90",
+        "pluggy_transaction_id": "edited-tx",
+        "pluggy_trade_date": "2026-12-04",
+        "pluggy_trade_timestamp": "2026-12-04T14:00:00Z",
+        "editado_pelo_usuario": True,
+        "editado_em": "2026-12-19T22:10:00-03:00",
+        "descricao": "Quantidade ajustada pelo usuário",
+        "quantidade": 13,
+    }
+    con.execute("INSERT INTO operacoes VALUES(?,?)", (90, json.dumps(original)))
+    con.commit()
+
+    helpers = _helpers(con)
+    assert helpers["_pluggy_generated_operation_ids"](item, con) == []
+    assert helpers["_pluggy_detach_manual_operations"](item, con) == 1
+
+    row = con.execute("SELECT detalhes FROM operacoes WHERE id=90").fetchone()
+    assert row is not None
+    details = json.loads(row["detalhes"])
+    assert details["origem"] == "Manual"
+    assert details["editado_pelo_usuario"] is True
+    assert details["editado_em"] == "2026-12-19T22:10:00-03:00"
+    assert details["descricao"] == "Quantidade ajustada pelo usuário"
+    assert details["quantidade"] == 13
+    for key in (
+        "item_id", "investment_id", "pluggy_transaction_id",
+        "pluggy_trade_date", "pluggy_trade_timestamp",
+    ):
+        assert key not in details
+    assert helpers["_pluggy_generated_operation_ids"](item, con) == []
