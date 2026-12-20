@@ -1,0 +1,377 @@
+"""Regression coverage for editable Pluggy operations, tombstones and snapshot dates."""
+import ast
+import json
+import math
+import sqlite3
+from datetime import date, datetime, time
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from flask import Flask, jsonify, request
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
+HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+TREE = ast.parse(SOURCE)
+TZ = ZoneInfo("America/Sao_Paulo")
+
+
+def _function(name):
+    return next(node for node in TREE.body
+                if isinstance(node, ast.FunctionDef) and node.name == name)
+
+
+def _database():
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+        CREATE TABLE operacoes(
+            id INTEGER PRIMARY KEY,ticker TEXT,tipo TEXT,lado TEXT,quantidade REAL,
+            preco REAL,data TEXT,custos REAL,status TEXT,data_registro TEXT,
+            data_execucao TEXT,detalhes TEXT
+        );
+        CREATE TABLE pluggy_investment_transactions(
+            transaction_id TEXT PRIMARY KEY,item_id TEXT,investment_id TEXT,ticker TEXT,
+            transaction_date TEXT,description TEXT,movement_type TEXT,quantity REAL,
+            unit_value REAL,amount REAL,import_state TEXT,imported_operation_id INTEGER,
+            import_reason TEXT,raw_json TEXT,updated_at TEXT,reviewed_at TEXT DEFAULT ''
+        );
+        CREATE TABLE pluggy_items(item_id TEXT PRIMARY KEY,active INTEGER DEFAULT 1);
+        CREATE TABLE pluggy_position_snapshots(
+            item_id TEXT,investment_id TEXT,ticker TEXT,asset_type TEXT,quantity REAL,
+            amount_original REAL,balance REAL,snapshot_at TEXT,baseline_at TEXT
+        );
+    """)
+    return con
+
+
+def _add_pluggy_operation(con, operation_id=1, transaction_id="tx-1",
+                          quantity=10, price=20, costs=0.5,
+                          trade_date="2026-12-04", displayed_date=None):
+    displayed_date = displayed_date or trade_date
+    details = {
+        "origem": "Pluggy",
+        "pluggy_transaction_id": transaction_id,
+        "pluggy_trade_date": trade_date,
+        "pluggy_trade_timestamp": trade_date + "T14:00:00Z",
+        "item_id": "item-1",
+        "investment_id": "investment-1",
+    }
+    con.execute(
+        """INSERT INTO operacoes
+           (id,ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,
+            data_execucao,detalhes)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (operation_id, "PETR4", "acao", "compra", quantity, price, displayed_date,
+         costs, "executada", displayed_date, displayed_date + "T10:00:00-03:00",
+         json.dumps(details)),
+    )
+    con.execute(
+        """INSERT INTO pluggy_investment_transactions
+           (transaction_id,item_id,investment_id,ticker,transaction_date,description,
+            movement_type,quantity,unit_value,amount,import_state,imported_operation_id,
+            import_reason,raw_json,updated_at,reviewed_at)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (transaction_id, "item-1", "investment-1", "PETR4", trade_date, "Buy",
+         "BUY", quantity, price, quantity * price, "imported_operation", operation_id,
+         "", json.dumps({"id": transaction_id, "type": "BUY",
+                         "tradeDate": trade_date + "T14:00:00Z",
+                         "quantity": quantity, "value": price,
+                         "amount": quantity * price}),
+         "2026-12-19T10:00:00-03:00", ""),
+    )
+    con.commit()
+
+
+def _route_harness(con, break_sales=False):
+    app = Flask("pluggy-editable-operation-tests")
+    sales_calls = []
+
+    def validate_sale(ticker, day, delta, excluded):
+        sales_calls.append((ticker, day, delta, set(excluded or set())))
+        return bool(break_sales)
+
+    namespace = {
+        "app": app,
+        "db": lambda: con,
+        "request": request,
+        "jsonify": jsonify,
+        "json": json,
+        "math": math,
+        "date": date,
+        "datetime": datetime,
+        "TZ": TZ,
+        "time": time,
+        "MARKET_OPEN": time(10, 0),
+        "MARKET_CLOSE": time(17, 0),
+        "b3_holidays": lambda _year: set(),
+        "next_b3_session": lambda value: value,
+        "json_error": lambda message, status=400: (jsonify(ok=False, error=message), status),
+        "sale_breaks_future_position": validate_sale,
+        "cleanup_b3_operation_refs": lambda _ids: None,
+        "clear_seed_snapshot_when_empty": lambda: None,
+        "_invalidate_operation_dashboard_snapshot": lambda *_args, **_kwargs: None,
+        "CACHE": {},
+        "asset_type_for_ticker": lambda _ticker, _day: "acao",
+        "create_predelete_backup": lambda: "backup-test",
+    }
+    nodes = [
+        _function("_operation_effective_date"),
+        _function("is_pluggy_operation"),
+        _function("_pluggy_mark_transaction_removed"),
+        _function("delete_operacao"),
+        _function("excluir_operacoes_em_massa"),
+    ]
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), "app/main.py", "exec"), namespace)
+    return app, namespace, sales_calls
+
+
+def _call(app, function, path, method, payload=None, *args):
+    with app.test_request_context(path, method=method, json=payload):
+        result = function(*args)
+    response, status = result if isinstance(result, tuple) else (result, 200)
+    return response.get_json(), status
+
+
+def _importer(con):
+    node = _function("_pluggy_import_investment_transaction")
+    namespace = {
+        "json": json,
+        "db": lambda: con,
+        "_pluggy_date": lambda value: str(value or "")[:10] or None,
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    return namespace[node.name]
+
+
+def _pending(con):
+    node = _function("pluggy_movimentacoes_pendentes")
+    namespace = {"json": json, "db": lambda: con, "math": math}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    return namespace[node.name](con)
+
+
+def test_put_edits_pluggy_operation_and_next_sync_preserves_financial_fields_and_source_date():
+    con = _database()
+    _add_pluggy_operation(con)
+    app, namespace, _sales_calls = _route_harness(con)
+    payload = {
+        "ticker": "PETR4", "tipo": "acao", "lado": "compra",
+        "quantidade": 13, "preco": 24.5, "custos": 3.25,
+        "data": "2026-12-08", "data_hora": "2026-12-08T11:15",
+    }
+
+    body, status = _call(app, namespace["delete_operacao"],
+                         "/api/operacoes/1", "PUT", payload, 1)
+    assert status == 200 and body["ok"] is True
+    edited = con.execute(
+        "SELECT quantidade,preco,custos,data,detalhes FROM operacoes WHERE id=1"
+    ).fetchone()
+    details = json.loads(edited["detalhes"])
+    assert tuple(edited[:4]) == (13, 24.5, 3.25, "2026-12-08")
+    assert details["editado_pelo_usuario"] is True
+    assert details["editado_em"]
+    assert details["pluggy_trade_date"] == "2026-12-04"
+    assert details["pluggy_trade_timestamp"] == "2026-12-04T14:00:00Z"
+    assert details["pluggy_transaction_id"] == "tx-1"
+    assert details["item_id"] == "item-1"
+    assert details["investment_id"] == "investment-1"
+
+    source_before = con.execute(
+        "SELECT transaction_date,quantity,unit_value,amount,raw_json "
+        "FROM pluggy_investment_transactions WHERE transaction_id='tx-1'"
+    ).fetchone()
+    result = _importer(con)(
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "tx-1", "type": "BUY", "tradeDate": "2026-12-04T14:00:00Z",
+         "quantity": 10, "value": 20, "amount": 200},
+        "2026-12-20T08:00:00-03:00",
+    )
+    assert result == "imported_operation"
+    after = con.execute(
+        "SELECT quantidade,preco,custos,data,detalhes FROM operacoes WHERE id=1"
+    ).fetchone()
+    assert tuple(after[:4]) == (13, 24.5, 3.25, "2026-12-08")
+    after_details = json.loads(after["detalhes"])
+    assert after_details["editado_pelo_usuario"] is True
+    assert after_details["pluggy_trade_date"] == "2026-12-04"
+    source_after = con.execute(
+        "SELECT transaction_date,quantity,unit_value,amount,raw_json "
+        "FROM pluggy_investment_transactions WHERE transaction_id='tx-1'"
+    ).fetchone()
+    assert tuple(source_after) == tuple(source_before)
+    con.close()
+
+
+def test_delete_pluggy_operation_marks_terminal_tombstone_and_sync_never_recreates_it():
+    con = _database()
+    _add_pluggy_operation(con)
+    app, namespace, _sales_calls = _route_harness(con)
+
+    body, status = _call(app, namespace["delete_operacao"],
+                         "/api/operacoes/1", "DELETE", None, 1)
+    assert status == 200 and body["ok"] is True
+    assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
+    transaction = con.execute(
+        "SELECT import_state,imported_operation_id,import_reason "
+        "FROM pluggy_investment_transactions WHERE transaction_id='tx-1'"
+    ).fetchone()
+    assert transaction["import_state"] == "removed_by_user"
+    assert transaction["imported_operation_id"] is None
+    assert "reimportação bloqueada" in transaction["import_reason"]
+
+    result = _importer(con)(
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "tx-1", "type": "BUY", "tradeDate": "2026-12-04T14:00:00Z",
+         "quantity": 10, "value": 20, "amount": 200},
+        "2026-12-20T08:00:00-03:00",
+    )
+    assert result == "removed_by_user"
+    assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
+    assert _pending(con) == []
+    con.close()
+
+
+def test_bulk_delete_marks_pluggy_transactions_removed_for_asset_scope():
+    con = _database()
+    _add_pluggy_operation(con)
+    app, namespace, _sales_calls = _route_harness(con)
+
+    body, status = _call(
+        app, namespace["excluir_operacoes_em_massa"],
+        "/api/operacoes/gerenciar", "DELETE",
+        {"escopo": "ativo", "tipo": "acao", "ticker": "PETR4", "confirmar": True},
+    )
+    assert status == 200 and body["ok"] is True and body["excluidos"] == 1
+    assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
+    transaction = con.execute(
+        "SELECT import_state,imported_operation_id FROM pluggy_investment_transactions "
+        "WHERE transaction_id='tx-1'"
+    ).fetchone()
+    assert tuple(transaction) == ("removed_by_user", None)
+    con.close()
+
+
+def test_pluggy_edit_and_delete_still_return_409_when_they_break_a_later_sale():
+    con = _database()
+    _add_pluggy_operation(con)
+    app, namespace, calls = _route_harness(con, break_sales=True)
+    payload = {
+        "ticker": "PETR4", "tipo": "acao", "lado": "compra",
+        "quantidade": 5, "preco": 20, "custos": 0,
+        "data": "2026-12-08", "data_hora": "2026-12-08T11:15",
+    }
+
+    body, status = _call(app, namespace["delete_operacao"],
+                         "/api/operacoes/1", "PUT", payload, 1)
+    assert status == 409 and body["ok"] is False
+    body, status = _call(app, namespace["delete_operacao"],
+                         "/api/operacoes/1", "DELETE", None, 1)
+    assert status == 409 and body["ok"] is False
+    assert len(calls) == 2
+    assert con.execute("SELECT COUNT(*) FROM operacoes WHERE id=1").fetchone()[0] == 1
+    assert con.execute(
+        "SELECT import_state FROM pluggy_investment_transactions WHERE transaction_id='tx-1'"
+    ).fetchone()[0] == "imported_operation"
+    con.close()
+
+
+def test_bulk_delete_route_includes_pluggy_operations_and_uses_the_same_sale_validation():
+    start = SOURCE.index("def excluir_operacoes_em_massa():")
+    end = SOURCE.index("@app.route('/api/operacoes/<int:op_id>'", start)
+    route = SOURCE[start:end]
+    assert "ids=[int(r['id']) for r in all_rows]" in route
+    assert "ids=[int(r['id']) for r in asset_rows]" in route
+    assert "_pluggy_mark_transaction_removed(row, con)" in route
+    assert "sale_breaks_future_position(ticker, first_day, 0.0, set(ids))" in route
+
+
+def test_costless_snapshot_uses_original_pluggy_trade_date_after_user_changes_visible_date():
+    con = _database()
+    con.execute("INSERT INTO pluggy_items(item_id,active) VALUES('item-1',1)")
+    con.execute(
+        """INSERT INTO pluggy_position_snapshots
+           (item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,
+            snapshot_at,baseline_at)
+           VALUES('item-1','investment-1','PETR4','acao',100,0,2000,
+                  '2026-12-15T08:00:00-03:00','2026-12-03T08:00:00-03:00')"""
+    )
+    _add_pluggy_operation(
+        con, quantity=14, price=25, costs=1.2,
+        trade_date="2026-12-04", displayed_date="2026-12-15",
+    )
+    namespace = {
+        "json": json, "datetime": datetime, "TZ": TZ,
+        "db": lambda: con,
+        "snapshot_date_for": lambda _cutoff: "2026-12-03",
+        "imported_balance": lambda _ticker, _cutoff: {
+            "quantidade": 100, "preco_medio": 20,
+        },
+    }
+    nodes = [
+        _function("_timestamp_after"),
+        _function("_operation_after_pluggy_snapshot"),
+        _function("_quantity_as_of_excluding"),
+    ]
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), "app/main.py", "exec"), namespace)
+    quantity = namespace["_quantity_as_of_excluding"]("PETR4", "2026-12-10")
+    assert quantity == 114
+
+    con.execute("UPDATE operacoes SET data=? WHERE id=1", ("2026-12-07",))
+    details = json.loads(con.execute("SELECT detalhes FROM operacoes WHERE id=1").fetchone()[0])
+    details["pluggy_trade_date"] = "2026-12-02"
+    con.execute("UPDATE operacoes SET detalhes=? WHERE id=1", (json.dumps(details),))
+    con.commit()
+    assert namespace["_quantity_as_of_excluding"]("PETR4", "2026-12-10") == 100
+    con.close()
+
+
+def test_costed_snapshot_remains_authoritative_and_imported_transaction_is_not_double_counted():
+    con = _database()
+    con.execute("INSERT INTO pluggy_items(item_id,active) VALUES('item-1',1)")
+    con.execute(
+        """INSERT INTO pluggy_position_snapshots
+           (item_id,investment_id,ticker,asset_type,quantity,amount_original,balance,
+            snapshot_at,baseline_at)
+           VALUES('item-1','investment-1','PETR4','acao',100,1800,2000,
+                  '2026-12-08T18:00:00-03:00','2026-12-03T08:00:00-03:00')"""
+    )
+    _add_pluggy_operation(
+        con, quantity=14, price=25, costs=1.2,
+        trade_date="2026-12-04", displayed_date="2026-12-10",
+    )
+    namespace = {
+        "json": json, "datetime": datetime, "TZ": TZ,
+        "db": lambda: con,
+        "snapshot_date_for": lambda _cutoff: "2026-12-03",
+        "imported_balance": lambda _ticker, _cutoff: {
+            "quantidade": 100, "preco_medio": 20,
+        },
+    }
+    nodes = [
+        _function("_timestamp_after"),
+        _function("_operation_after_pluggy_snapshot"),
+        _function("_quantity_as_of_excluding"),
+    ]
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), "app/main.py", "exec"), namespace)
+    assert namespace["_quantity_as_of_excluding"]("PETR4", "2026-12-10") == 100
+    con.close()
+
+
+def test_launch_table_shows_edit_delete_and_origin_badge_without_readonly_copy():
+    assert "Somente leitura" not in HTML
+    assert "Lançamentos importados pela Pluggy são somente leitura" not in HTML
+    assert "Origem · Pluggy · " in HTML
+    assert "' · editado'" in HTML
+    assert "Editar lançamento" in HTML
+    assert "removeOperation(" in HTML
+    assert "escapeHTML(source)" in HTML
+    manager_start = HTML.index("function renderOperationManager")
+    manager_end = HTML.index("async function removeManagedOperation", manager_start)
+    manager = HTML[manager_start:manager_end]
+    assert "isPluggyOperation(o)?" not in manager
+    assert "Somente leitura" not in manager
+    assert "selected.filter(x=>!isPluggyOperation(x))" not in HTML
+    assert "editados pelo usuário" in HTML.lower()
