@@ -6661,6 +6661,8 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
             details = {}
         if not isinstance(details, dict):
             continue
+        if details.get('editado_pelo_usuario') is True:
+            continue
         origin = str(details.get('origem') or '').strip().casefold()
         manual_confirmed = (
             details.get('confirmacao_lancamento_manual') is True
