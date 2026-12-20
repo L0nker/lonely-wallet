@@ -67,7 +67,8 @@ class AveragePurchasePriceTests(unittest.TestCase):
         self.assertEqual(purchase_cost / quantity, 18)
 
     def test_dashboard_uses_combined_ledger_not_pluggy_only_history(self):
-        self.assertIn("_position_purchase_cost_for_ticker(ticker, portfolio_cutoff)", SOURCE)
+        self.assertIn("_position_purchase_cost_for_ticker(ticker)", SOURCE)
+        self.assertIn("known_cost_quantity", SOURCE)
         self.assertNotIn("_pluggy_average_purchase_price", SOURCE)
 
     def test_unpriced_baseline_does_not_dilute_average_of_known_purchases(self):
