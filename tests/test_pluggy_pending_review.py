@@ -238,6 +238,8 @@ def test_pending_list_hides_reviewed_rows_and_preserves_other_incomplete_rows():
              "Preço unitário ausente", "2026-12-19T22:00:00-03:00", "{}", "2026-12-19"),
             ("imported-c","item-1","inv-3","BBDC4","2026-12-06","BUY",1,1,1,"imported_operation",
              "", "", "{}", "2026-12-19"),
+            ("removed-d","item-1","inv-4","ITUB4","2026-12-07","BUY",2,10,20,"removed_by_user",
+             "Lançamento removido pelo usuário", "", "{}", "2026-12-19"),
         ],
     )
     con.commit()
