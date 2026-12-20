@@ -123,6 +123,7 @@ class PluggyInvestmentMappingTests(unittest.TestCase):
         self.assertEqual(row["asset_type"], "fundo")
         self.assertEqual(row["quantity"], 2.5)
         self.assertEqual(row["balance"], 1150)
+        self.assertEqual(row["amount_original"], 1000)
 
 
 if __name__ == "__main__":
@@ -254,3 +255,29 @@ def test_clearing_removed_pluggy_connection_resets_deduplication_for_reimport():
     assert "_start_pluggy_item_sync_after_add(" not in add
     assert "if was_disconnected:" in add
     assert "DELETE FROM pluggy_sync_runs WHERE item_id=?" in add
+
+
+
+def test_market_position_without_original_amount_does_not_use_balance_as_cost():
+    con = _connection()
+    helpers = _load_pluggy_helpers(con)
+    investment = {
+        "id": "equity-without-cost",
+        "type": "EQUITY",
+        "subtype": "STOCK",
+        "code": "PETR4",
+        "name": "Petrobras",
+        "quantity": 100,
+        "balance": 2500,
+        "status": "ACTIVE",
+    }
+    counts = helpers["_pluggy_fixed_income_snapshot_rows"](
+        "item-no-cost", [investment], "2026-12-19", "2026-12-19T12:00:00-03:00"
+    )
+    assert counts == (0, 1, 0)
+    row = con.execute(
+        "SELECT quantity,amount_original,balance FROM pluggy_position_snapshots"
+    ).fetchone()
+    assert row["quantity"] == 100
+    assert row["amount_original"] == 0
+    assert row["balance"] == 2500
