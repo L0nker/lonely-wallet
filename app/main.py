@@ -11042,6 +11042,9 @@ def corporate_event_suggestions(events, positions, snapshot_positions, applicati
         known_cost = old_position.get('custo_total') if has_cost else None
         mode = 'proporcional' if float(event.get('preco_ref_novo') or 0) > 0 else 'integral'
         preview = corporate_event_calculate_preview(event, quantity, known_cost, mode, has_known_cost=has_cost)
+        preview['evento_confirmado'] = bool(event.get('confirmado')) and bool(effective_date)
+        preview['data_efetiva_preenchida'] = bool(effective_date)
+        preview['pode_aplicar'] = bool(preview.get('pode_aplicar')) and preview['evento_confirmado']
         suggestions.append({
             **event,
             'ticker_antigo': old_ticker,
@@ -11306,7 +11309,15 @@ def corporate_event_apply(event_key):
             'Snapshot Pluggy com custo, posterior à data efetiva, já representa as cotas novas.'
             if snapshot_baseline else ''
         )
-        asset_type = _asset_type_for_ticker(event['ticker_antigo']) or 'fii'
+        kind_row = con.execute(
+            'SELECT tipo FROM operacoes WHERE UPPER(ticker)=? ORDER BY id DESC LIMIT 1',
+            (str(event['ticker_antigo']).upper(),)
+        ).fetchone()
+        imported_kind = con.execute(
+            'SELECT tipo FROM saldos_importados WHERE UPPER(ticker)=? ORDER BY data_base DESC LIMIT 1',
+            (str(event['ticker_antigo']).upper(),)
+        ).fetchone()
+        asset_type = str((kind_row['tipo'] if kind_row else None) or (imported_kind['tipo'] if imported_kind else None) or 'fii').lower()
         now_text = datetime.now(TZ).isoformat(timespec='seconds')
         description_base = {
             'origem': 'EventoCorporativo',
@@ -11420,7 +11431,7 @@ def corporate_event_undo(application_id):
             con.execute('DELETE FROM operacoes WHERE id=?', (int(operation_id),))
         now_text = datetime.now(TZ).isoformat(timespec='seconds')
         con.execute(
-            'UPDATE corporate_event_applications SET desfeito_em=? WHERE id=? AND desfeito_em=\\'\\'',
+            "UPDATE corporate_event_applications SET desfeito_em=? WHERE id=? AND desfeito_em=''",
             (now_text, int(application_id))
         )
         con.commit()
