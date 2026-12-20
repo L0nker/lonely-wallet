@@ -29,6 +29,13 @@ POSITION_AVERAGE_PRICE_NODE = next(
 exec(compile(ast.Module(body=[POSITION_AVERAGE_PRICE_NODE], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), NAMESPACE)
 position_average_purchase_price = NAMESPACE["_position_average_purchase_price"]
 
+POSITION_PRICED_QUANTITY_NODE = next(
+    node for node in TREE.body
+    if isinstance(node, ast.FunctionDef) and node.name == "_position_priced_quantity"
+)
+exec(compile(ast.Module(body=[POSITION_PRICED_QUANTITY_NODE], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), NAMESPACE)
+position_priced_quantity = NAMESPACE["_position_priced_quantity"]
+
 
 class AveragePurchasePriceTests(unittest.TestCase):
     def test_original_pluggy_cost_is_only_a_fallback_when_ledger_has_no_cost(self):
@@ -62,6 +69,32 @@ class AveragePurchasePriceTests(unittest.TestCase):
     def test_dashboard_uses_combined_ledger_not_pluggy_only_history(self):
         self.assertIn("_position_purchase_cost_for_ticker(ticker, portfolio_cutoff)", SOURCE)
         self.assertNotIn("_pluggy_average_purchase_price", SOURCE)
+
+    def test_unpriced_baseline_does_not_dilute_average_of_known_purchases(self):
+        average = position_average_purchase_price(
+            110, 200, known_cost_quantity=10
+        )
+        self.assertEqual(average, 20.0)
+
+    def test_pluggy_original_principal_is_divided_only_by_units_with_known_cost(self):
+        average = position_average_purchase_price(
+            110, 0, 1000, known_cost_quantity=0, fallback_quantity=10
+        )
+        self.assertEqual(average, 100.0)
+
+    def test_sales_consume_unpriced_baseline_before_costed_purchases(self):
+        priced_quantity = position_priced_quantity(100, 0, [
+            {"lado": "compra", "quantidade": 10, "preco": 20},
+            {"lado": "venda", "quantidade": 5, "preco": 25},
+        ])
+        self.assertEqual(priced_quantity, 10.0)
+
+    def test_sales_reduce_costed_quantity_after_unpriced_baseline_is_exhausted(self):
+        priced_quantity = position_priced_quantity(100, 0, [
+            {"lado": "compra", "quantidade": 10, "preco": 20},
+            {"lado": "venda", "quantidade": 105, "preco": 25},
+        ])
+        self.assertEqual(priced_quantity, 5.0)
 
 
 def operation(op_id, day, side, qty, price, costs=0.0, ticker="ABC3"):
