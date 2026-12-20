@@ -10847,7 +10847,10 @@ def _corporate_event_position_info(ticker, cutoff=None):
     snapshot_quantity = max(0.0, float(snapshot.get('quantity') or 0))
     snapshot_cost = max(0.0, float(snapshot.get('amount_original') or 0))
     snapshot_cost_quantity = max(0.0, float(snapshot.get('cost_quantity') or 0))
-    snapshot_is_priced = snapshot_quantity > 1e-8 and snapshot_cost > 1e-8 and snapshot_cost_quantity > 1e-8
+    snapshot_is_priced = (
+        snapshot_quantity > 1e-8 and snapshot_cost > 1e-8
+        and snapshot_cost_quantity + max(1e-6, snapshot_quantity * 1e-6) >= snapshot_quantity
+    )
     if snapshot_is_priced:
         quantity = max(0.0, float(_quantity_as_of_excluding(symbol, reference_date)))
         if ledger_cost > 1e-8 and ledger_cost_quantity > 1e-8:
@@ -10866,8 +10869,8 @@ def _corporate_event_position_info(ticker, cutoff=None):
         # Preserve a quantity-only ledger as a reviewable exception. It remains
         # excluded from the normal portfolio until its cost basis is known.
         raw_quantity = max(0.0, float(_quantity_as_of_excluding(symbol, reference_date)))
-        if quantity <= 1e-8 and raw_quantity > 1e-8:
-            quantity = raw_quantity
+        # Quantity-only provider snapshots stay reviewable, but never become a cost basis.
+        quantity = max(quantity, raw_quantity, snapshot_quantity)
     has_known_cost = (
         quantity > 1e-8 and cost_total > 1e-8
         and cost_quantity + max(1e-6, quantity * 1e-6) >= quantity

@@ -105,7 +105,7 @@ def _preview_namespace():
 
 def _suggestion_namespace():
     namespace = {"math": math, "datetime": datetime, "TZ": ZoneInfo("America/Sao_Paulo")}
-    exec(compile(ast.Module(body=_nodes("corporate_event_calculate_preview", "corporate_event_suggestions"),
+    exec(compile(ast.Module(body=_nodes("corporate_event_calculate_preview", "_corporate_event_new_snapshot_baseline", "corporate_event_suggestions"),
                             type_ignores=[]), "app/main.py", "exec"), namespace)
     return namespace
 
