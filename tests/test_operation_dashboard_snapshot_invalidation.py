@@ -136,3 +136,19 @@ def test_single_operation_edit_and_delete_are_serialized_with_future_sale_valida
     assert "sale_breaks_future_position(current['ticker'], old_effective_day, 0.0, {op_id})" in route
     assert "sale_breaks_future_position(ticker, effective_day, delta, {op_id})" in route
     assert "if con.in_transaction:" in route and "con.rollback()" in route
+
+
+
+def test_bulk_delete_rechecks_snapshot_after_backup_and_serializes_final_validation():
+    start = MAIN.index("def excluir_operacoes_em_massa():")
+    end = MAIN.index("@app.route('/api/operacoes/<int:op_id>'", start)
+    route = MAIN[start:end]
+    version = route.index("PRAGMA data_version")
+    backup = route.index("backup_path = create_predelete_backup()")
+    lock = route.index("con.execute('BEGIN IMMEDIATE')")
+    version_check = route.index("current_data_version = int(con.execute('PRAGMA data_version')")
+    reselect = route.index("ids, selected = load_rows()", route.index("# Re-read and revalidate"))
+    guard = route.index("validation_error = validate_future_sales(ids, selected)", reselect)
+    delete = route.index("con.execute(f'DELETE FROM operacoes")
+    assert version < backup < lock < version_check < reselect < guard < delete
+    assert "current_data_version != backup_data_version" in route

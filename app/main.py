@@ -12450,55 +12450,100 @@ def create_predelete_backup():
 
 @app.route('/api/operacoes/gerenciar', methods=['DELETE'])
 def excluir_operacoes_em_massa():
-    con=db()
-    payload=request.get_json(silent=True) or {}
-    scope=str(payload.get('escopo') or '').lower()
-    if scope=='todas':
-        all_rows=con.execute('SELECT id,detalhes FROM operacoes').fetchall()
-        ids=[int(r['id']) for r in all_rows]
-        ticker=''
-        tipo=''
-    elif scope=='ativo':
-        tipo=str(payload.get('tipo') or '').strip().lower()
-        ticker=str(payload.get('ticker') or '').strip().upper()
-        if not tipo or not ticker:
-            return json_error('Selecione a classe e o ativo para excluir os lançamentos.')
-        asset_rows=con.execute('SELECT id,detalhes FROM operacoes WHERE lower(tipo)=? AND upper(ticker)=?',(tipo,ticker)).fetchall()
-        ids=[int(r['id']) for r in asset_rows]
-    else:
+    con = db()
+    payload = request.get_json(silent=True) or {}
+    scope = str(payload.get('escopo') or '').lower()
+    if scope not in ('todas', 'ativo'):
         return json_error('Escopo de exclusão inválido.')
+    tipo = str(payload.get('tipo') or '').strip().lower() if scope == 'ativo' else ''
+    ticker = str(payload.get('ticker') or '').strip().upper() if scope == 'ativo' else ''
+    if scope == 'ativo' and (not tipo or not ticker):
+        return json_error('Selecione a classe e o ativo para excluir os lançamentos.')
     if payload.get('confirmar') is not True:
         return json_error('Confirme explicitamente a exclusão para continuar.', 409)
-    try:
-        if ids:
-            selected = db().execute(
-                'SELECT id,ticker,data,lado,quantidade,status,data_execucao,detalhes FROM operacoes WHERE id IN (' + ','.join('?' for _ in ids) + ')', ids
+
+    def load_rows():
+        if scope == 'todas':
+            all_rows = con.execute('SELECT id,detalhes FROM operacoes').fetchall()
+            ids = [int(row['id']) for row in all_rows]
+        else:
+            asset_rows = con.execute(
+                'SELECT id,detalhes FROM operacoes WHERE lower(tipo)=? AND upper(ticker)=?',
+                (tipo, ticker)
             ).fetchall()
-            for ticker in {str(row['ticker']).upper() for row in selected}:
-                ticker_rows = [row for row in selected if str(row['ticker']).upper() == ticker]
-                first_day = min(_operation_effective_date(dict(row)) for row in ticker_rows)
-                if sale_breaks_future_position(ticker, first_day, 0.0, set(ids)):
-                    return json_error(f'A exclusão deixaria uma venda posterior de {ticker} sem quantidade suficiente. Ajuste os lançamentos antes de excluir.', 409)
-        backup_path = create_predelete_backup()
-        for row in selected if ids else []:
+            ids = [int(row['id']) for row in asset_rows]
+        selected_rows = []
+        if ids:
+            marks = ','.join('?' for _ in ids)
+            selected_rows = con.execute(
+                'SELECT id,ticker,data,lado,quantidade,status,data_execucao,detalhes '
+                'FROM operacoes WHERE id IN (' + marks + ')',
+                ids
+            ).fetchall()
+        return ids, selected_rows
+
+    def validate_future_sales(ids, selected_rows):
+        if not ids:
+            return None
+        for symbol in {str(row['ticker']).upper() for row in selected_rows}:
+            ticker_rows = [row for row in selected_rows if str(row['ticker']).upper() == symbol]
+            first_day = min(_operation_effective_date(dict(row)) for row in ticker_rows)
+            if sale_breaks_future_position(symbol, first_day, 0.0, set(ids)):
+                return (
+                    f'A exclusão deixaria uma venda posterior de {symbol} sem quantidade suficiente. '
+                    'Ajuste os lançamentos antes de excluir.'
+                )
+        return None
+
+    # Preflight before the backup gives immediate feedback for known-invalid
+    # deletions. The data_version check below rejects any concurrent DB write
+    # that occurs while the full SQLite backup is being prepared.
+    backup_data_version = int(con.execute('PRAGMA data_version').fetchone()[0])
+    ids, selected = load_rows()
+    validation_error = validate_future_sales(ids, selected)
+    if validation_error:
+        return json_error(validation_error, 409)
+
+    backup_path = create_predelete_backup()
+    con.execute('BEGIN IMMEDIATE')
+    try:
+        current_data_version = int(con.execute('PRAGMA data_version').fetchone()[0])
+        if current_data_version != backup_data_version:
+            con.rollback()
+            return json_error(
+                'A carteira mudou durante a preparação do backup. Nenhum lançamento foi excluído; atualize a tela e tente novamente.',
+                409
+            )
+
+        # Re-read and revalidate under the write reservation. No other
+        # connection can commit a new purchase/sale before these rows are deleted.
+        ids, selected = load_rows()
+        validation_error = validate_future_sales(ids, selected)
+        if validation_error:
+            con.rollback()
+            return json_error(validation_error, 409)
+
+        for row in selected:
             _pluggy_mark_transaction_removed(row, con)
         pluggy_investment_ids = []
         if ids:
-            for start in range(0, len(ids), 500):
-                chunk = ids[start:start+500]
+            for start_index in range(0, len(ids), 500):
+                chunk = ids[start_index:start_index + 500]
                 marks = ','.join('?' for _ in chunk)
-                for row in con.execute(f'SELECT detalhes FROM operacoes WHERE id IN ({marks})', chunk).fetchall():
+                for row in con.execute(
+                    f'SELECT detalhes FROM operacoes WHERE id IN ({marks})', chunk
+                ).fetchall():
                     try:
                         meta = json.loads(row[0] or '{}')
                         if meta.get('origem') == 'Pluggy' and meta.get('investment_id'):
                             pluggy_investment_ids.append(str(meta['investment_id']))
                     except Exception:
                         pass
-        for start in range(0,len(ids),500):
-            chunk=ids[start:start+500]
-            marks=','.join('?' for _ in chunk)
-            con.execute(f'DELETE FROM operacoes WHERE id IN ({marks})',chunk)
-        # A transação de origem permanece como tombstone para bloquear a reimportação.
+        for start_index in range(0, len(ids), 500):
+            chunk = ids[start_index:start_index + 500]
+            marks = ','.join('?' for _ in chunk)
+            con.execute(f'DELETE FROM operacoes WHERE id IN ({marks})', chunk)
+
         pluggy_removed = {'pluggy_investments': 0, 'pluggy_transactions': 0, 'pluggy_events': 0}
         if scope == 'todas':
             # Limpeza integral da carteira: lançamentos, snapshots/importações e cache de posições.
@@ -12508,18 +12553,19 @@ def excluir_operacoes_em_massa():
             con.execute('DELETE FROM proventos')
             # Preserve Pluggy source records and imported-event ledger.
             con.execute('DELETE FROM integracao_estado WHERE chave LIKE ?', ('snapshot_%',))
-            pluggy_removed = {'pluggy_investments': pluggy_removed.get('pluggy_investments',0),
-                              'pluggy_transactions': pluggy_removed.get('pluggy_transactions',0),
-                              'pluggy_events': pluggy_removed.get('pluggy_events',0)}
-            CACHE.clear(); _portfolio_history_cache().clear()
+            CACHE.clear()
+            _portfolio_history_cache().clear()
             _proventos_sync_cache().update(time=0, result=None, signature=None)
         clear_seed_snapshot_when_empty()
         con.commit()
         _invalidate_operation_dashboard_snapshot(con)
     except Exception:
-        con.rollback()
+        if con.in_transaction:
+            con.rollback()
         raise
-    return jsonify(ok=True,excluidos=len(ids),pluggy_removidos=pluggy_removed,backup=backup_path)
+    return jsonify(
+        ok=True, excluidos=len(ids), pluggy_removidos=pluggy_removed, backup=backup_path
+    )
 
 
 @app.route('/api/operacoes/<int:op_id>', methods=['DELETE','PUT'])
