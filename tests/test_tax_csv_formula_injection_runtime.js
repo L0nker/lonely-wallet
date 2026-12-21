@@ -29,5 +29,11 @@ assert.equal(context.csvSafeCell(0), '"0"');
 assert.equal(context.csvSafeCell('PETR4'), '"PETR4"');
 assert.ok(download[0].includes('row.map(csvSafeCell)'),
   'every CSV cell must use the safe formatter');
+const exportStart = html.indexOf('function exportCSV(){');
+const exportEnd = html.indexOf('\nfunction toast(', exportStart);
+assert.ok(exportStart >= 0 && exportEnd > exportStart, 'positions CSV export must exist');
+assert.ok(html.slice(exportStart, exportEnd).includes('r.map(csvSafeCell)'),
+  'IRPF positions CSV must use the same formula-safe cell formatter');
+
 
 console.log('Tax CSV formula-injection runtime checks passed.');

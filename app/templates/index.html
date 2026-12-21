@@ -10027,7 +10027,7 @@ document.getElementById('darfForm').addEventListener('submit',async event=>{
 });
 setupTaxYearFilters();
 
-function exportCSV(){let rows=[['Ativo','Classe','Quantidade','Preço médio','Custo total'],...state.itens.map(i=>[i.ticker,labels[i.tipo]||i.tipo,i.quantidade,i.preco_medio,i.investido])];let csv=rows.map(r=>r.join(';')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='posicoes-irpf.csv';a.click();URL.revokeObjectURL(a.href)}
+function exportCSV(){let rows=[['Ativo','Classe','Quantidade','Preço médio','Custo total'],...state.itens.map(i=>[i.ticker,labels[i.tipo]||i.tipo,i.quantidade,i.preco_medio,i.investido])];let csv=rows.map(r=>r.map(csvSafeCell).join(';')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='posicoes-irpf.csv';a.click();URL.revokeObjectURL(a.href)}
 function toast(msg){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';el.style='position:fixed;bottom:22px;right:22px;background:#303745;border:1px solid #515b6c;padding:12px 16px;border-radius:9px;z-index:20;box-shadow:0 8px 30px #0008';document.body.append(el)}el.textContent=msg;el.style.display='block';clearTimeout(window.toastTimer);window.toastTimer=setTimeout(()=>el.style.display='none',3200)}
 
 // Distribuição-alvo da carteira: configuração persistida no SQLite.
