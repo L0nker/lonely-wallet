@@ -15954,7 +15954,7 @@ body.light-theme .corporate-event-setting-row,body.light-theme .corporate-event-
 .lw-onboarding-actions .lw-onboarding-next{min-width:118px}
 .lw-onboarding-actions .lw-onboarding-prev{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
 .lw-onboarding-settings-button{white-space:nowrap}
-body.lw-onboarding-open{overflow:hidden!important}
+html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
 @media(max-width:560px){
  .lw-onboarding-overlay{align-items:end;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
  .lw-onboarding-dialog{width:100%;max-height:min(580px,calc(100dvh - 20px));border-radius:18px;padding:24px 20px calc(20px + env(safe-area-inset-bottom))}
@@ -16014,11 +16014,13 @@ body.lw-onboarding-open{overflow:hidden!important}
   if(markCompleted)rememberCompletion();
   overlay.hidden=true;overlay.setAttribute('aria-hidden','true');
   document.body.classList.remove('lw-onboarding-open');
+  document.documentElement.classList.remove('lw-onboarding-open');
  }
  function open(force=false){
   if(!force&&completed())return false;
   index=0;render();overlay.hidden=false;overlay.setAttribute('aria-hidden','false');
   document.body.classList.add('lw-onboarding-open');
+  document.documentElement.classList.add('lw-onboarding-open');
   if(dialog)dialog.focus({preventScroll:true});
   return true;
  }
