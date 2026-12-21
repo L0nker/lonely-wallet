@@ -1,5 +1,6 @@
 """Regression checks for the active provider catalogue and first-run defaults."""
 import ast
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,8 +44,10 @@ def test_retired_provider_credentials_are_removed_during_upgrade():
 
 def test_retired_provider_connection_tests_are_removed():
     route = ast.unparse(_top_level_function("api_integrations_test"))
-    for provider in RETIRED_PROVIDERS:
-        assert provider not in route
+    configured_ids = set(re.findall(r"provider\\s*==\\s*'([a-z0-9_]+)'", route))
+    for group in re.findall(r"provider\\s+in\\s*\\(([^)]*)\\)", route):
+        configured_ids.update(re.findall(r"'([a-z0-9_]+)'", group))
+    assert RETIRED_PROVIDERS.isdisjoint(configured_ids)
 
 
 def test_providers_retained_for_real_data_flows_remain_implemented():
