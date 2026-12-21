@@ -182,12 +182,15 @@ class MultiUserIsolationContractTests(unittest.TestCase):
         self.assertIn("_identity_lock_response", setup)
 
     def test_identity_and_wallet_databases_and_existing_keys_are_restricted_to_owner(self):
-        self.assertIn("os.chmod(USER_DB_PATH, 0o600)", SOURCE)
+        self.assertIn("os.chmod(identity_path, 0o600)", SOURCE)
         self.assertIn("os.chmod(database_path, 0o600)", SOURCE)
         self.assertIn("os.chmod(token_path, 0o600)", SOURCE)
         self.assertIn("os.chmod(path, 0o600)", SOURCE)
         self.assertIn("os.chmod(key_path, 0o600)", SOURCE)
-        self.assertIn("current.mkdir(exist_ok=True, mode=0o700)", SOURCE)
+        self.assertIn("candidate.mkdir(exist_ok=True, mode=0o700)", SOURCE)
+        self.assertIn("if candidate.is_symlink()", SOURCE)
+        self.assertIn("candidate.resolve(strict=True).relative_to(data_root)", SOURCE)
+        self.assertIn("_storage_path_without_symlinks", SOURCE)
 
     def test_admin_cannot_manage_admin_identities_or_change_existing_roles(self):
         permission_node = _function_node("_user_management_permission")
