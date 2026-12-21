@@ -102,6 +102,28 @@ class BackupAtomicTests(unittest.TestCase):
         manifest = json.loads((folder / 'manifest.json').read_text())
         self.assertFalse(any('.deletion-staging' in name or '.deleting-users' in name for name in manifest['files']))
 
+    def test_backup_database_fails_when_source_disappears_before_copy(self):
+        from scripts.backup import backup_database
+        missing = self.data / 'removed-during-backup.db'
+        target = self.out / 'removed-during-backup.db'
+        with self.assertRaisesRegex(FileNotFoundError, 'desapareceu antes do backup'):
+            backup_database(missing, target)
+        self.assertFalse(target.exists())
+
+    def test_backup_database_rejects_symbolic_link_sources(self):
+        from scripts.backup import backup_database
+        real_source = self.data / 'real.db'
+        link_source = self.data / 'linked.db'
+        target = self.out / 'linked.db'
+        con = sqlite3.connect(real_source)
+        con.execute('CREATE TABLE sample(value INTEGER)')
+        con.commit()
+        con.close()
+        link_source.symlink_to(real_source)
+        with self.assertRaisesRegex(RuntimeError, 'link simbólico'):
+            backup_database(link_source, target)
+        self.assertFalse(target.exists())
+
     def test_backup_database_supports_special_path_characters(self):
         from scripts.backup import backup_database
         root = self.data / 'origem ? # % com espaco'

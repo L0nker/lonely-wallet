@@ -18,8 +18,10 @@ def backup_database(source: Path, target: Path) -> None:
     """Copy one SQLite database through SQLite's online backup API and verify it."""
     source = Path(source)
     target = Path(target)
-    if not source.is_file() or source.is_symlink():
-        return
+    if source.is_symlink():
+        raise RuntimeError(f"Banco de dados não pode ser link simbólico: {source.name}")
+    if not source.is_file():
+        raise FileNotFoundError(f"Banco de dados desapareceu antes do backup: {source}")
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     src = sqlite3.connect(source.expanduser().resolve().as_uri() + "?mode=ro", uri=True, timeout=30)
     dst = sqlite3.connect(target, timeout=30)
