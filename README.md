@@ -505,6 +505,8 @@ O botão de engrenagem no cabeçalho abre a página **Configurações**. A prime
 
 O painel visual de **Consumo das APIs** permanece removido para simplificar a interface. O backend continua mantendo cache, intervalos, pausas e mecanismos de controle de requisições. A remoção do painel não desativa os provedores.
 
+Os tokens de APIs e as credenciais Client ID/Secret da Pluggy são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. A interface exibe apenas valores mascarados, nunca os segredos em texto aberto. A página exige autenticação por usuário e PIN. Essas credenciais são compartilhadas entre as carteiras do mesmo usuário; as conexões bancárias Pluggy, incluindo `itemId`, contas e transações, são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. Para acesso remoto, utilize HTTPS ou VPN e não exponha a porta diretamente à internet.
+
 Para provedores que exigem credencial:
 
 1. Crie/acessar a conta diretamente no serviço.

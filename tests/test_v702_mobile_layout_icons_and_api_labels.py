@@ -72,3 +72,20 @@ def test_readme_does_not_include_version_changelog_or_release_highlights():
     assert "## Destaques da versão" not in readme
     assert "## Changelog" not in readme
     assert "Versão 7.0.3" not in readme
+
+
+def test_api_settings_remove_security_and_scheduler_status_legends_but_keep_provider_statuses():
+    assert '<div class="api-security-note"><b>Segurança:</b>' not in HTML
+    assert "apiQuoteRotationSummary" not in HTML
+    assert "Agendador automático de cotações indisponível." not in HTML
+    assert "apiQuoteRotation.sources" in HTML
+    assert "api-quote-rotation-status" in HTML
+
+
+def test_readme_documents_api_credential_security_and_wallet_sharing_scope():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "armazenados criptografados no volume local" in readme
+    assert "A página exige autenticação por usuário e PIN" in readme
+    assert "compartilhadas entre as carteiras do mesmo usuário" in readme
+    assert "`itemId`, contas e transações" in readme
+    assert "não exponha a porta diretamente à internet" in readme
