@@ -196,11 +196,9 @@ def test_semantic_duplicate_matches_pluggy_with_settlement_date_and_small_quanti
         con.commit()
 
 
-def test_reconcile_existing_pluggy_b3_duplicates_accepts_unit_price_match():
+def test_reconcile_existing_pluggy_b3_duplicates_accepts_unit_price_match(monkeypatch):
     import json
     import sqlite3
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
 
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
@@ -231,17 +229,14 @@ def test_reconcile_existing_pluggy_b3_duplicates_accepts_unit_price_match():
     con.execute("INSERT INTO pluggy_investment_transactions VALUES('tx-1','imported_operation',1,'')")
     con.commit()
 
-    old_db = m.db
-    m.db = lambda: con
+    monkeypatch.setattr(m, "db", lambda: con)
     try:
         with m.app.app_context():
             removed = m._reconcile_existing_pluggy_b3_duplicates('item-1')
         assert removed == 1
-        assert con.execute("SELECT id FROM operacoes").fetchall() == [sqlite3.Row] if False else True
         assert con.execute("SELECT id FROM operacoes").fetchone()[0] == 2
         assert tuple(con.execute(
             "SELECT import_state,imported_operation_id FROM pluggy_investment_transactions WHERE transaction_id='tx-1'"
         ).fetchone()) == ('matched_existing', 2)
     finally:
-        m.db = old_db
         con.close()
