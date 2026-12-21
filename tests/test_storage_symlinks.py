@@ -243,3 +243,64 @@ def test_sgs_json_cache_symlink_is_blocked_without_breaking_sqlite_snapshot(tmp_
     assert outside.read_text(encoding="utf-8") == '{"external":"must remain untouched"}'
     assert list(root.glob("sgs_cache.json.*.tmp")) == []
 
+
+def test_wallet_deletion_marker_rejects_symlink_parent(tmp_path):
+    import re
+
+    root = tmp_path / "data"
+    outside = tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+    (root / ".deleting-wallets").symlink_to(outside, target_is_directory=True)
+
+    required = [
+        "_storage_path_without_symlinks",
+        "_ensure_private_data_directory",
+        "_create_wallet_deletion_marker",
+    ]
+    nodes = [next(item for item in TREE.body if isinstance(item, ast.FunctionDef) and item.name == name) for name in required]
+    namespace = {"Path": Path, "os": os, "re": re, "DATA_ROOT": root, "BOOT_ID": "test-boot"}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["_create_wallet_deletion_marker"]("user-1", "wallet-1")
+    assert list(outside.iterdir()) == []
+
+
+def test_account_deletion_marker_rejects_symlink_parent(tmp_path):
+    root = tmp_path / "data"
+    outside = tmp_path / "outside"
+    root.mkdir()
+    outside.mkdir()
+    (root / ".deleting-users").symlink_to(outside, target_is_directory=True)
+
+    required = [
+        "_storage_path_without_symlinks",
+        "_ensure_private_data_directory",
+        "_create_account_deletion_marker",
+    ]
+    nodes = [next(item for item in TREE.body if isinstance(item, ast.FunctionDef) and item.name == name) for name in required]
+    namespace = {"Path": Path, "os": os, "DATA_ROOT": root, "BOOT_ID": "test-boot"}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["_create_account_deletion_marker"]("user-1", reset_installation=False)
+    assert list(outside.iterdir()) == []
+
+
+def test_deletion_marker_creation_uses_private_mode_and_no_follow(tmp_path):
+    root = tmp_path / "data"
+    root.mkdir()
+    required = [
+        "_storage_path_without_symlinks",
+        "_ensure_private_data_directory",
+        "_create_account_deletion_marker",
+    ]
+    nodes = [next(item for item in TREE.body if isinstance(item, ast.FunctionDef) and item.name == name) for name in required]
+    namespace = {"Path": Path, "os": os, "DATA_ROOT": root, "BOOT_ID": "test-boot"}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    marker = namespace["_create_account_deletion_marker"]("user-1", reset_installation=False)
+    assert marker.read_text(encoding="ascii") == "test-boot"
+    assert marker.stat().st_mode & 0o777 == 0o600
+

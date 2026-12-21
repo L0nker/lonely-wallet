@@ -138,8 +138,9 @@ def _marker_matches_current_process(path):
     if not boot_id:
         return False
     try:
-        return Path(path).is_file() and Path(path).read_text(encoding='ascii').strip() == str(boot_id)
-    except OSError:
+        safe_path = _storage_path_without_symlinks(path, 'marcador de exclusão')
+        return Path(safe_path).is_file() and Path(safe_path).read_text(encoding='ascii').strip() == str(boot_id)
+    except (OSError, RuntimeError):
         return False
 
 
@@ -162,9 +163,12 @@ def _create_wallet_deletion_marker(user_id, wallet_id):
     safe_wallet = str(wallet_id or '')
     if not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', safe_user) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}', safe_wallet):
         raise ValueError('Identificador inválido para exclusão de carteira.')
-    marker = DATA_ROOT / '.deleting-wallets' / (safe_user + '_' + safe_wallet + '.deleting')
-    marker.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    marker_dir = DATA_ROOT / '.deleting-wallets'
+    _ensure_private_data_directory(marker_dir)
+    marker = Path(_storage_path_without_symlinks(
+        marker_dir / (safe_user + '_' + safe_wallet + '.deleting'), 'marcador de exclusão da carteira'
+    ))
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
     fd = os.open(str(marker), flags, 0o600)
     with os.fdopen(fd, 'w', encoding='ascii') as handle:
         handle.write(str(globals().get('BOOT_ID') or 'unknown'))
@@ -175,8 +179,9 @@ def _create_wallet_deletion_marker(user_id, wallet_id):
 
 def _create_account_deletion_marker(user_id=None, reset_installation=False):
     marker = DATA_ROOT / '.deleting-installation' if reset_installation else DATA_ROOT / '.deleting-users' / (str(user_id) + '.deleting')
-    marker.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    _ensure_private_data_directory(marker.parent)
+    marker = Path(_storage_path_without_symlinks(marker, 'marcador de exclusão da conta'))
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
     fd = os.open(str(marker), flags, 0o600)
     with os.fdopen(fd, 'w', encoding='ascii') as handle:
         handle.write(str(globals().get('BOOT_ID') or 'unknown'))
@@ -187,7 +192,8 @@ def _create_account_deletion_marker(user_id=None, reset_installation=False):
 
 def _remove_account_deletion_marker(marker):
     if marker:
-        Path(marker).unlink(missing_ok=True)
+        safe_marker = _storage_path_without_symlinks(marker, 'marcador de exclusão')
+        Path(safe_marker).unlink(missing_ok=True)
 
 
 def active_scope_key():
