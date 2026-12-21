@@ -61,6 +61,12 @@ class RetiredAssetResearchPageTests(unittest.TestCase):
         self.assertNotIn('### 7. Consulta de ativos', README)
 
 
+def test_market_overview_escapes_external_currency_variation_source_in_footer():
+    template = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+    assert "escapeHTML(item.variacao_fonte||'Investidor10')" in template
+    assert "12M salvo · '+(item.variacao_fonte||'Investidor10')" not in template
+
+
 if __name__ == '__main__':
     unittest.main()
 
