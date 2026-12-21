@@ -368,33 +368,49 @@ def normalize_fii_history(payload, symbol=''):
 
 def normalize_yahoo_chart(payload, symbol=''):
     chart_data = (payload or {}).get('chart', {}) if isinstance(payload, dict) else {}
-    result = next(iter(chart_data.get('result') or []), {}) if isinstance(chart_data, dict) else {}
+    raw_results = chart_data.get('result') if isinstance(chart_data, dict) else None
+    result = raw_results[0] if isinstance(raw_results, list) and raw_results else {}
     if not isinstance(result, dict):
         result = {}
     meta = result.get('meta') if isinstance(result.get('meta'), dict) else {}
     timestamps = result.get('timestamp') if isinstance(result.get('timestamp'), list) else []
     indicators = result.get('indicators') if isinstance(result.get('indicators'), dict) else {}
-    quote_rows = (indicators.get('quote') or [{}])
-    quote = quote_rows[0] if quote_rows and isinstance(quote_rows[0], dict) else {}
-    adjusted_rows = indicators.get('adjclose') or []
-    adjusted = adjusted_rows[0].get('adjclose', []) if adjusted_rows and isinstance(adjusted_rows[0], dict) else []
+    quote_rows = indicators.get('quote')
+    quote = quote_rows[0] if isinstance(quote_rows, list) and quote_rows and isinstance(quote_rows[0], dict) else {}
+    adjusted_rows = indicators.get('adjclose')
+    adjusted_row = adjusted_rows[0] if isinstance(adjusted_rows, list) and adjusted_rows and isinstance(adjusted_rows[0], dict) else {}
+    adjusted = adjusted_row.get('adjclose')
+    adjusted = adjusted if isinstance(adjusted, list) else []
+
+    def quote_series(name):
+        values = quote.get(name)
+        return values if isinstance(values, list) else []
+
+    closes = quote_series('close')
+    volumes = quote_series('volume')
+    opens = quote_series('open')
+    highs = quote_series('high')
+    lows = quote_series('low')
     history = []
     for idx, stamp in enumerate(timestamps):
-        close = finite_number(quote.get('close', [])[idx]) if idx < len(quote.get('close') or []) else None
-        adj = finite_number(adjusted[idx]) if idx < len(adjusted or []) else None
-        value = adj if adj and adj > 0 else close
+        day = normalize_stock_date(stamp)
+        if not day:
+            continue
+        close = finite_number(closes[idx]) if idx < len(closes) else None
+        adj = finite_number(adjusted[idx]) if idx < len(adjusted) else None
+        value = adj if adj is not None and adj > 0 else close
         if value is None or value <= 0:
             continue
         if close is None or close <= 0:
             close = value
         history.append({
-            'date': normalize_stock_date(stamp), 'close': value,
+            'date': day, 'close': value,
             'raw_close': close, 'adjusted_close': value,
             'adjusted_close_available': adj is not None and adj > 0,
-            'volume': finite_number(quote.get('volume', [])[idx]) if idx < len(quote.get('volume') or []) else None,
-            'open': finite_number(quote.get('open', [])[idx]) if idx < len(quote.get('open') or []) else None,
-            'high': finite_number(quote.get('high', [])[idx]) if idx < len(quote.get('high') or []) else None,
-            'low': finite_number(quote.get('low', [])[idx]) if idx < len(quote.get('low') or []) else None,
+            'volume': finite_number(volumes[idx]) if idx < len(volumes) else None,
+            'open': finite_number(opens[idx]) if idx < len(opens) else None,
+            'high': finite_number(highs[idx]) if idx < len(highs) else None,
+            'low': finite_number(lows[idx]) if idx < len(lows) else None,
         })
     history.sort(key=lambda row: row['date'])
     # O endpoint Chart do Yahoo devolve eventos em um mapa indexado por timestamp.

@@ -314,5 +314,31 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertIn("Cobertura parcial", result["note"])
 
 
+    def test_yahoo_chart_ignores_malformed_result_and_indicator_shapes(self):
+        malformed_payloads = [
+            {"chart": {"result": 7}},
+            {"chart": {"result": {"meta": {"symbol": "PETR4"}}}},
+            {"chart": {"result": [{"timestamp": [1794009600], "indicators": {"quote": {"close": [10]}}}]}},
+            {"chart": {"result": [{"timestamp": [1794009600], "indicators": {"quote": [{"close": {"0": 10}}]}}]}},
+            {"chart": {"result": [{"timestamp": [1794009600], "indicators": {"quote": [{"close": [10]}], "adjclose": {"adjclose": [11]}}}]}},
+        ]
+        for payload in malformed_payloads:
+            with self.subTest(payload=payload):
+                normalized = normalize_yahoo_chart(payload, "PETR4")
+                self.assertIsInstance(normalized, dict)
+                self.assertIsInstance(normalized["history"], list)
+
+    def test_yahoo_chart_skips_invalid_dates_and_keeps_valid_rows(self):
+        normalized = normalize_yahoo_chart({
+            "chart": {"result": [{
+                "meta": {"symbol": "PETR4"},
+                "timestamp": ["not-a-date", 1794009600],
+                "indicators": {"quote": [{"close": [10, 11]}]},
+            }]}
+        }, "PETR4")
+        self.assertEqual(len(normalized["history"]), 1)
+        self.assertGreater(normalized["history"][0]["close"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
