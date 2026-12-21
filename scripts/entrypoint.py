@@ -8,7 +8,7 @@ import tempfile
 import stat
 from pathlib import Path
 
-DATA = Path(os.environ.get('DATA_DIR', '/data'))
+DATA = Path(os.environ.get('DATA_DIR', '/data')).expanduser()
 USER = 'app'
 GROUP = 'app'
 MARKER = DATA / '.lonely-wallet-permissions-v1'

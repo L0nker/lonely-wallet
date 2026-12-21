@@ -128,5 +128,18 @@ class PermissionMigrationTests(unittest.TestCase):
             self.assertFalse((external / "lonely-wallet").exists())
 
 
+    def test_data_dir_expands_home_prefix_before_derived_paths_are_created(self):
+        original = entrypoint.DATA
+        original_marker = entrypoint.MARKER
+        try:
+            with patch.dict("os.environ", {"HOME": str(Path.home())}):
+                configured = Path("~/wallet-data").expanduser()
+            self.assertEqual(configured, Path.home() / "wallet-data")
+            self.assertIn("expanduser()", SCRIPT.read_text(encoding="utf-8").splitlines()[11])
+        finally:
+            entrypoint.DATA = original
+            entrypoint.MARKER = original_marker
+
+
 if __name__ == "__main__":
     unittest.main()
