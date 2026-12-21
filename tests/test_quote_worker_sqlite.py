@@ -177,3 +177,27 @@ def test_released_lease_cannot_be_renewed_by_previous_owner(tmp_path):
     assert not first.renew(now=10_001)
     assert second.acquire(now=10_001)
     second.release()
+
+
+
+def test_stale_mark_does_not_override_a_newer_quote_written_after_the_read(tmp_path):
+    connection = sqlite3.connect(tmp_path / "quotes-race.db", timeout=15)
+    ensure_quotes_schema(connection)
+    observed_at = datetime(2026, 12, 21, 10, 0, tzinfo=TZ)
+    newer_at = observed_at + timedelta(minutes=1)
+    assert upsert_quote(connection, _candidate("PETR4", 35.0, observed_at, observed_at))
+    observed = load_quote(connection, "PETR4")
+
+    assert upsert_quote(connection, _candidate("PETR4", 36.0, newer_at, newer_at))
+    assert mark_quotes_stale(
+        connection, ["PETR4"], expected_quoted_at=observed["quoteLastUpdated"]
+    ) == 0
+    current = load_quote(connection, "PETR4")
+    assert current["regularMarketPrice"] == 36.0
+    assert current["quoteIsStale"] is False
+
+    assert mark_quotes_stale(
+        connection, ["PETR4"], expected_quoted_at=current["quoteLastUpdated"]
+    ) == 1
+    assert load_quote(connection, "PETR4")["quoteIsStale"] is True
+    connection.close()

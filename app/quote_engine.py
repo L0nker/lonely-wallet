@@ -327,15 +327,29 @@ def upsert_quote(connection: sqlite3.Connection, candidate: QuoteCandidate | Map
         connection.rollback()
         raise
 
-def mark_quotes_stale(connection: sqlite3.Connection, tickers: Iterable[str]) -> int:
+def mark_quotes_stale(
+    connection: sqlite3.Connection,
+    tickers: Iterable[str],
+    expected_quoted_at: Any = None,
+) -> int:
+    """Mark only the quote snapshot that the caller inspected as stale.
+
+    When a refresh raced with this call, a newer quote timestamp is preserved.
+    Omitting the expected timestamp keeps the legacy bulk-marking behavior.
+    """
     symbols = sorted({str(t).strip().upper() for t in tickers if str(t).strip()})
     if not symbols:
         return 0
     marks = ",".join("?" for _ in symbols)
-    cursor = connection.execute(
-        f"UPDATE quotes SET status='stale' WHERE ticker IN ({marks}) AND status<>'stale'",
-        tuple(symbols),
-    )
+    sql = f"UPDATE quotes SET status='stale' WHERE ticker IN ({marks}) AND status<>'stale'"
+    params: tuple[Any, ...] = tuple(symbols)
+    if expected_quoted_at is not None:
+        expected = iso_market_datetime(expected_quoted_at)
+        if not expected:
+            return 0
+        sql += " AND quoted_at=?"
+        params = (*params, expected)
+    cursor = connection.execute(sql, params)
     connection.commit()
     return max(0, int(cursor.rowcount or 0))
 

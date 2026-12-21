@@ -21633,7 +21633,7 @@ def _quote_worker_process_active_wallet():
                 continue
             age = _quote_source_age_seconds(current_quote)
             if age is None or age >= QUOTE_FRESHNESS_MAX_AGE_SECONDS:
-                mark_quotes_stale(db(), [symbol])
+                mark_quotes_stale(db(), [symbol], expected_quoted_at=current_quote.get('quoteLastUpdated'))
 
         if b3_due:
             _quote_worker_mark_window('b3', B3_QUOTE_REFRESH_INTERVAL_SECONDS, {
