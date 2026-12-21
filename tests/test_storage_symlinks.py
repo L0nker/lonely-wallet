@@ -3,6 +3,9 @@ import ast
 import os
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
@@ -152,7 +155,7 @@ def test_quote_worker_lease_rejects_identity_database_symlink(tmp_path):
         "DATA_ROOT": root,
         "USER_DB_PATH": str(linked),
         "QUOTE_WORKER": None,
-        "QUOTE_WORKER_TICK": lambda: None,
+        "_quote_worker_tick": lambda: None,
         "QuoteWorker": lambda *args, **kwargs: pytest.fail("worker não deveria ser criado"),
         "_storage_path_without_symlinks": _validator(root),
         "app": type("App", (), {"debug": False, "logger": object()})(),
@@ -194,7 +197,7 @@ def test_quote_worker_lease_receives_validated_identity_database_path(tmp_path):
     }
     exec(compile(ast.Module(body=[worker_start], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
 
-    with __import__("unittest").mock.patch.dict(os.environ, {"LONELY_WALLET_ENABLE_QUOTE_WORKER": "1"}):
+    with patch.dict(os.environ, {"LONELY_WALLET_ENABLE_QUOTE_WORKER": "1"}):
         assert namespace["_start_quote_worker"]() is True
     assert created["path"] == str(identity)
 
