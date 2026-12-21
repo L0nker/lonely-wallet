@@ -99,6 +99,50 @@ class WalletDeletionContractTests(unittest.TestCase):
             self.assertTrue((cache_dir / "dashboard_cache.json").is_file())
             self.assertEqual(token_vault.read_bytes(), b"shared user API tokens")
 
+    def test_private_directory_creation_rejects_symlink_inside_data_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "data"
+            outside = Path(tmp) / "outside"
+            root.mkdir()
+            outside.mkdir()
+            victim = outside / "user-a"
+            victim.mkdir()
+            victim.chmod(0o755)
+            (root / "users").symlink_to(outside, target_is_directory=True)
+
+            ensure = load_function(
+                "_ensure_private_data_directory",
+                DATA_ROOT=root,
+                Path=Path,
+                os=os,
+            )
+            with self.assertRaisesRegex(RuntimeError, "link simbólico"):
+                ensure(root / "users" / "user-a" / "wallets" / "wallet-1")
+
+            self.assertEqual(victim.stat().st_mode & 0o777, 0o755)
+            self.assertFalse((victim / "wallets").exists())
+
+    def test_private_directory_creation_rejects_symlink_at_wallet_leaf(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "data"
+            outside = Path(tmp) / "outside"
+            (root / "users" / "user-a" / "wallets").mkdir(parents=True)
+            outside.mkdir()
+            wallet_link = root / "users" / "user-a" / "wallets" / "wallet-1"
+            wallet_link.symlink_to(outside, target_is_directory=True)
+            outside.chmod(0o755)
+
+            ensure = load_function(
+                "_ensure_private_data_directory",
+                DATA_ROOT=root,
+                Path=Path,
+                os=os,
+            )
+            with self.assertRaisesRegex(RuntimeError, "link simbólico"):
+                ensure(wallet_link)
+
+            self.assertEqual(outside.stat().st_mode & 0o777, 0o755)
+
     def test_wallet_staging_rejects_legacy_default_wallet(self):
         stage = load_function(
             "_stage_wallet_storage",

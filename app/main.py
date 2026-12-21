@@ -3867,20 +3867,43 @@ def _create_wallet_record(con, user_id, name, storage_key=None, is_default=False
 
 
 def _ensure_private_data_directory(path):
-    """Create a wallet/cache directory tree with owner-only permissions."""
-    target = Path(path).expanduser().resolve()
+    """Create private directories without following links out of the data volume."""
+    requested = Path(path).expanduser()
+    lexical_target = Path(os.path.abspath(str(requested)))
+    data_root = Path(DATA_ROOT).expanduser().resolve()
     try:
-        relative = target.relative_to(DATA_ROOT)
+        relative = lexical_target.relative_to(data_root)
     except ValueError:
+        # Explicitly configured external storage remains supported. Resolve it
+        # only after deciding it is outside the managed application volume.
+        target = lexical_target.resolve(strict=False)
         target.mkdir(parents=True, exist_ok=True, mode=0o700)
         os.chmod(target, 0o700)
         return target
-    current = DATA_ROOT
+
+    current = data_root
     for part in relative.parts:
-        current = current / part
-        current.mkdir(exist_ok=True, mode=0o700)
-        os.chmod(current, 0o700)
-    return target
+        candidate = current / part
+        if candidate.is_symlink():
+            raise RuntimeError(
+                f'Não é permitido preparar diretório de carteira por link simbólico: {candidate.name}.'
+            )
+        candidate.mkdir(exist_ok=True, mode=0o700)
+        # Recheck after mkdir so a pre-existing/replaced link is never chmod'ed
+        # or traversed as part of the managed wallet directory tree.
+        if candidate.is_symlink() or not candidate.is_dir():
+            raise RuntimeError(
+                f'Diretório de carteira inválido ou inseguro: {candidate.name}.'
+            )
+        try:
+            candidate.resolve(strict=True).relative_to(data_root)
+        except (OSError, ValueError) as exc:
+            raise RuntimeError(
+                f'O diretório da carteira saiu do volume de dados: {candidate.name}.'
+            ) from exc
+        os.chmod(candidate, 0o700)
+        current = candidate
+    return current
 
 
 def _initialize_wallet_storage(context):
