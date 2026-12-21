@@ -5763,14 +5763,25 @@ def _reconcile_existing_pluggy_b3_duplicates(item_id=None):
         if not ticker or not trade_date or qty <= 0 or amount <= 0:
             continue
         candidates = db().execute(
-            """SELECT * FROM operacoes
-               WHERE id<>? AND UPPER(ticker)=? AND lower(lado)=?
-                 AND detalhes LIKE '%Importação B3%'
-                 AND date(data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
-                 AND ABS(quantidade-?)<=?
-                 AND ABS((quantidade*preco)-?)<=MAX(1.00,?*0.01)""",
+            """SELECT b3.* FROM operacoes b3
+               WHERE b3.id<>? AND UPPER(b3.ticker)=? AND lower(b3.lado)=?
+                 AND b3.detalhes LIKE '%Importação B3%'
+                 AND date(b3.data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
+                 AND ABS(b3.quantidade-?)<=?
+                 AND (ABS(b3.preco-?)<=0.03
+                      OR ABS((b3.quantidade*b3.preco)-?)<=MAX(1.00,?*0.01))
+                 AND NOT EXISTS (
+                   SELECT 1 FROM pluggy_investment_transactions linked
+                   WHERE linked.imported_operation_id=b3.id
+                     AND linked.import_state='matched_existing'
+                     AND linked.transaction_id<>?
+                 )
+               ORDER BY ABS(julianday(b3.data)-julianday(?)),
+                        ABS(b3.preco-?), b3.id""",
             (pluggy_op['id'], ticker, side, trade_date, trade_date, qty,
-             max(0.00001, qty * 0.001), amount, amount)
+             max(0.00001, qty * 0.001), float(pluggy_op['preco'] or 0),
+             amount, amount, str(metadata.get('pluggy_transaction_id') or ''),
+             trade_date, float(pluggy_op['preco'] or 0))
         ).fetchall()
         if len(candidates) != 1:
             continue
@@ -6175,16 +6186,23 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
             existing = None
             if manual_match_id is None:
                 # A busca aproximada fica restrita às operações explicitamente importadas da B3.
-                legacy_sql = """SELECT id FROM operacoes
-                   WHERE UPPER(ticker)=? AND lower(lado)=?
-                     AND date(data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
-                     AND ABS(quantidade-?)<=?
-                     AND (ABS(preco-?)<=0.03 OR ABS((quantidade*preco)-?)<=MAX(1.00,?*0.01))"""
+                legacy_sql = """SELECT o.id FROM operacoes o
+                   WHERE UPPER(o.ticker)=? AND lower(o.lado)=?
+                     AND date(o.data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
+                     AND ABS(o.quantidade-?)<=?
+                     AND (ABS(o.preco-?)<=0.03 OR ABS((o.quantidade*o.preco)-?)<=MAX(1.00,?*0.01))"""
                 legacy_params = [ticker, side, trade_date, trade_date, qty, max(0.00001, qty * 0.001),
                                  price, amount_for_match, amount_for_match]
                 if asset_type in _PLUGGY_VARIABLE_ASSET_TYPES:
-                    legacy_sql += " AND detalhes LIKE '%Importação B3%'"
-                legacy_sql += ' ORDER BY ABS(julianday(data)-julianday(?)), id LIMIT 1'
+                    legacy_sql += """ AND o.detalhes LIKE '%Importação B3%'
+                       AND NOT EXISTS (
+                         SELECT 1 FROM pluggy_investment_transactions linked
+                         WHERE linked.imported_operation_id=o.id
+                           AND linked.import_state='matched_existing'
+                           AND linked.transaction_id<>?
+                       )"""
+                    legacy_params.append(external_id)
+                legacy_sql += ' ORDER BY ABS(julianday(o.data)-julianday(?)), o.id LIMIT 1'
                 legacy_params.append(trade_date)
                 existing = db().execute(legacy_sql, legacy_params).fetchone()
             if manual_match_id is not None:
@@ -12682,7 +12700,12 @@ def excluir_lote_b3(lote_id):
                 deleted_provs += cur.rowcount
         con.execute('DELETE FROM b3_importados WHERE lote_id=?', (lote_id,))
         con.execute('DELETE FROM b3_import_lotes WHERE id=?', (lote_id,))
+        if deleted_ops:
+            clear_seed_snapshot_when_empty()
         con.commit()
+        # A tela usa o último snapshot processado; invalida todas as projeções
+        # derivadas de operações/proventos antes de responder à exclusão.
+        _invalidate_operation_dashboard_snapshot(con)
     except Exception:
         con.rollback()
         raise
@@ -12720,12 +12743,21 @@ def _b3_semantic_duplicate(item, consumed=None):
         ).fetchall())
         if found:
             return found
+        b3_quantity = abs(float(rec.get('quantidade') or 0))
+        b3_price = abs(float(rec.get('preco') or 0))
+        b3_amount = b3_quantity * b3_price
         return first_free(db().execute(
             """SELECT id FROM operacoes WHERE upper(ticker)=? AND lower(lado)=?
-               AND date(data) BETWEEN date(?,'-1 day') AND date(?,'+1 day')
-               AND ABS(quantidade-?)<=0.00000001 AND detalhes LIKE '%Pluggy%'
-               ORDER BY ABS(julianday(data)-julianday(?)),id""",
-            (ticker, lado, rec['data'], rec['data'], float(rec['quantidade']), rec['data'])
+               AND date(data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
+               AND ABS(quantidade-?)<=?
+               AND (ABS(preco-?)<=0.03
+                    OR ABS((quantidade*preco)-?)<=MAX(1.00,?*0.01))
+               AND detalhes LIKE '%Pluggy%'
+               ORDER BY ABS(julianday(data)-julianday(?)),
+                        ABS(preco-?), ABS(quantidade-?), id""",
+            (ticker, lado, rec['data'], rec['data'], b3_quantity,
+             max(0.00001, b3_quantity * 0.001), b3_price,
+             b3_amount, b3_amount, rec['data'], b3_price, b3_quantity)
         ).fetchall())
     found = first_free(db().execute(
         """SELECT id FROM proventos WHERE upper(ticker)=? AND date(data)=date(?)
@@ -12789,6 +12821,9 @@ def importar_b3():
                         (item['fingerprint'],item['categoria'],imported_at,lote_id,record_id))
         con.execute('UPDATE b3_import_lotes SET operacoes=?,proventos=? WHERE id=?',(inserted_ops,inserted_provs,lote_id))
         con.commit()
+        # A importação altera a carteira; não deixe o dashboard reaproveitar
+        # um snapshot anterior às operações recém-criadas pela B3.
+        _invalidate_operation_dashboard_snapshot(con)
         # A importação altera a carteira: verifica eventos de proventos dos ativos que permaneceram em posição.
         # Em segundo plano: calcular a carteira e enfileirar a busca de proventos pode
         # levar bastante e não deve atrasar a resposta da importação.

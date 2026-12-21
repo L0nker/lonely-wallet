@@ -156,7 +156,14 @@ def test_deleting_b3_batch_releases_pluggy_operation_and_provento_links():
     con.commit()
 
     app = Flask("b3-batch-delete-test")
-    namespace = {"app": app, "db": lambda: con, "jsonify": jsonify}
+    invalidations = []
+    namespace = {
+        "app": app,
+        "db": lambda: con,
+        "jsonify": jsonify,
+        "clear_seed_snapshot_when_empty": lambda: None,
+        "_invalidate_operation_dashboard_snapshot": lambda _con=None: invalidations.append(True),
+    }
     node = next(item for item in ast.parse(SOURCE).body
                 if isinstance(item, ast.FunctionDef) and item.name == "excluir_lote_b3")
     exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
@@ -164,6 +171,7 @@ def test_deleting_b3_batch_releases_pluggy_operation_and_provento_links():
         response = namespace["excluir_lote_b3"]("batch-1")
     body = response.get_json()
     assert body["ok"] is True and body["operacoes"] == 1 and body["proventos"] == 1
+    assert invalidations == [True]
     assert tuple(con.execute(
         "SELECT import_state,imported_operation_id FROM pluggy_investment_transactions WHERE transaction_id='tx-op'"
     ).fetchone()) == ("imported_only", None)
@@ -174,3 +182,69 @@ def test_deleting_b3_batch_releases_pluggy_operation_and_provento_links():
         "SELECT target_id,import_state FROM pluggy_imported_events WHERE external_id='tx-div'"
     ).fetchone()) == (None, "pending")
     con.close()
+
+def test_semantic_duplicate_matches_pluggy_with_settlement_date_and_small_quantity_difference():
+    import json
+    with m.app.test_request_context('/'):
+        con = m.db()
+        con.execute("DELETE FROM operacoes WHERE ticker='ZZZZ3'")
+        con.execute(
+            "INSERT INTO operacoes (ticker,tipo,lado,quantidade,preco,data,custos,status,detalhes) "
+            "VALUES (?,?,?,?,?,?,?,?,?)",
+            ('ZZZZ3', 'acao', 'compra', 1000.2, 0.50, '2026-12-19', 0, 'executada',
+             json.dumps({'origem': 'Pluggy', 'pluggy_transaction_id': 'tx-b3-match'}))
+        )
+        con.commit()
+        item = {'categoria': 'operacao', 'registro': {
+            'ticker': 'ZZZZ3', 'tipo': 'acao', 'lado': 'compra',
+            'quantidade': 1000, 'preco': 0.52, 'data': '2026-12-21'
+        }}
+        assert m._b3_semantic_duplicate(item)
+        con.execute("DELETE FROM operacoes WHERE ticker='ZZZZ3'")
+        con.commit()
+
+
+def test_reconcile_existing_pluggy_b3_duplicates_accepts_unit_price_match(monkeypatch):
+    import json
+    import sqlite3
+
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+        CREATE TABLE operacoes(
+            id INTEGER PRIMARY KEY,ticker TEXT,tipo TEXT,lado TEXT,quantidade REAL,
+            preco REAL,data TEXT,custos REAL,status TEXT,data_registro TEXT,
+            data_execucao TEXT,detalhes TEXT
+        );
+        CREATE TABLE pluggy_investment_transactions(
+            transaction_id TEXT PRIMARY KEY,import_state TEXT,imported_operation_id INTEGER,updated_at TEXT
+        );
+        CREATE TABLE pluggy_items(item_id TEXT PRIMARY KEY,active INTEGER);
+    """)
+    pluggy_details = json.dumps({
+        'origem': 'Pluggy', 'pluggy_transaction_id': 'tx-1', 'item_id': 'item-1'
+    })
+    b3_details = json.dumps({'origem': 'Importação B3'}, ensure_ascii=False)
+    con.execute(
+        "INSERT INTO operacoes VALUES(1,'ZZZZ3','acao','compra',1000.2,0.50,'2026-12-19',0,'executada','2026-12-19','2026-12-19T10:00:00-03:00',?)",
+        (pluggy_details,)
+    )
+    con.execute(
+        "INSERT INTO operacoes VALUES(2,'ZZZZ3','acao','compra',1000,0.52,'2026-12-21',0,'executada','2026-12-21','2026-12-21T10:00:00-03:00',?)",
+        (b3_details,)
+    )
+    con.execute("INSERT INTO pluggy_items VALUES('item-1',1)")
+    con.execute("INSERT INTO pluggy_investment_transactions VALUES('tx-1','imported_operation',1,'')")
+    con.commit()
+
+    monkeypatch.setattr(m, "db", lambda: con)
+    try:
+        with m.app.app_context():
+            removed = m._reconcile_existing_pluggy_b3_duplicates('item-1')
+        assert removed == 1
+        assert con.execute("SELECT id FROM operacoes").fetchone()[0] == 2
+        assert tuple(con.execute(
+            "SELECT import_state,imported_operation_id FROM pluggy_investment_transactions WHERE transaction_id='tx-1'"
+        ).fetchone()) == ('matched_existing', 2)
+    finally:
+        con.close()
