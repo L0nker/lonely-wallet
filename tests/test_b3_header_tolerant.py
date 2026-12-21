@@ -1,7 +1,10 @@
 import io
+from pathlib import Path
 from openpyxl import Workbook
 from werkzeug.datastructures import FileStorage
 import app.main as m
+
+SOURCE = Path(m.__file__).read_text(encoding='utf-8')
 
 HDR = ['Entrada/Saída', 'Data', 'Movimentação', 'Produto', 'Instituição', 'Quantidade', 'Preço unitário', 'Valor da Operação']
 
