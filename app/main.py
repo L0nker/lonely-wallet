@@ -12465,13 +12465,13 @@ def excluir_operacoes_em_massa():
     def load_rows():
         if scope == 'todas':
             all_rows = con.execute('SELECT id,detalhes FROM operacoes').fetchall()
-            ids = [int(row['id']) for row in all_rows]
+            ids=[int(r['id']) for r in all_rows]
         else:
             asset_rows = con.execute(
                 'SELECT id,detalhes FROM operacoes WHERE lower(tipo)=? AND upper(ticker)=?',
                 (tipo, ticker)
             ).fetchall()
-            ids = [int(row['id']) for row in asset_rows]
+            ids=[int(r['id']) for r in asset_rows]
         selected_rows = []
         if ids:
             marks = ','.join('?' for _ in ids)
@@ -12485,12 +12485,12 @@ def excluir_operacoes_em_massa():
     def validate_future_sales(ids, selected_rows):
         if not ids:
             return None
-        for symbol in {str(row['ticker']).upper() for row in selected_rows}:
-            ticker_rows = [row for row in selected_rows if str(row['ticker']).upper() == symbol]
+        for ticker in {str(row['ticker']).upper() for row in selected_rows}:
+            ticker_rows = [row for row in selected_rows if str(row['ticker']).upper() == ticker]
             first_day = min(_operation_effective_date(dict(row)) for row in ticker_rows)
-            if sale_breaks_future_position(symbol, first_day, 0.0, set(ids)):
+            if sale_breaks_future_position(ticker, first_day, 0.0, set(ids)):
                 return (
-                    f'A exclusão deixaria uma venda posterior de {symbol} sem quantidade suficiente. '
+                    f'A exclusão deixaria uma venda posterior de {ticker} sem quantidade suficiente. '
                     'Ajuste os lançamentos antes de excluir.'
                 )
         return None
