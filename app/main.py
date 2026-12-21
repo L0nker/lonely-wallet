@@ -12351,6 +12351,522 @@ def _b3_normalize(value):
     return ''.join(ch for ch in raw if not unicodedata.combining(ch))
 
 
+def _pluggy_total_return(ticker, current_value, dividends=0.0):
+    """Retorno total desde a primeira compra usando o histórico importado da Pluggy."""
+    rows = db().execute(
+        "SELECT movement_type, transaction_date, quantity, unit_value, amount, raw_json "
+        "FROM pluggy_investment_transactions WHERE UPPER(ticker)=? "
+        "AND import_state IN ('imported_operation','matched_existing') "
+        "ORDER BY transaction_date, transaction_id",
+        (str(ticker or '').upper(),)
+    ).fetchall()
+    if not rows:
+        return None
+    buys = sells = 0.0
+    first_buy = None
+    for row in rows:
+        movement = str(row['movement_type'] or '').upper()
+        amount = abs(float(row['amount'] or 0))
+        qty = abs(float(row['quantity'] or 0))
+        unit = abs(float(row['unit_value'] or 0))
+        if amount <= 0 and qty > 0 and unit > 0:
+            amount = qty * unit
+        try:
+            raw = json.loads(row['raw_json'] or '{}')
+        except (TypeError, ValueError):
+            raw = {}
+        expenses = _pluggy_expenses_total(raw)
+        if movement == 'BUY':
+            buys += amount + expenses
+            if first_buy is None:
+                first_buy = str(row['transaction_date'] or '')[:10] or None
+        elif movement == 'SELL':
+            sells += max(0.0, amount - expenses)
+    if buys <= 0:
+        return None
+    # Variação considera somente resultado de preço e operações realizadas.
+    # Rentabilidade total acrescenta os proventos recebidos no período.
+    variation_value = float(current_value or 0) + sells - buys
+    total_return_value = variation_value + float(dividends or 0)
+    return {
+        'variation_pct': round(variation_value / buys * 100, 2),
+        'variation_value': round(variation_value, 2),
+        'total_pct': round(total_return_value / buys * 100, 2),
+        'total_value': round(total_return_value, 2),
+        'invested': round(buys, 2), 'first_buy': first_buy
+    }
+
+
+def _cotacao_worker(symbol, force_refresh=False, quote_source=None):
+    with app.app_context():
+        return cotacao(symbol, force_refresh=force_refresh, quote_source=quote_source)
+
+
+def _prefetch_quotes_parallel(tickers):
+    """Aquece o cache de cotações em sequência, respeitando o intervalo da brapi."""
+    symbols = sorted({str(t or '').strip().upper() for t in tickers if str(t or '').strip()})
+    now = time.time()
+    pending = [s for s in symbols if s not in CACHE or now - CACHE[s][0] >= CACHE_TTL]
+    for symbol in pending:
+        try:
+            _cotacao_worker(symbol)
+        except Exception:
+            # Uma falha individual não impede o cache dos próximos ativos.
+            continue
+
+
+@app.route('/api/carteira')
+def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_market_quotes=False, quote_source=None):
+    process_due_operations()
+    base_date = snapshot_date_for()
+    ticker_rows = db().execute('SELECT DISTINCT ticker FROM operacoes').fetchall()
+    all_tickers = {str(row[0]).upper() for row in ticker_rows}
+    all_tickers.update(str(row[0]).upper() for row in db().execute(
+        "SELECT DISTINCT s.ticker FROM pluggy_position_snapshots s "
+        "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND s.quantity>0 AND s.amount_original>0"
+    ).fetchall())
+    if base_date:
+        all_tickers.update(str(row[0]).upper() for row in db().execute(
+            'SELECT ticker FROM saldos_importados WHERE data_base=?', (base_date,)
+        ).fetchall())
+    # Tickers zerados por venda/conversão permanecem no ledger histórico, mas
+    # não compõem a carteira nem provocam consultas de cotação.
+    tickers = {
+        ticker for ticker in all_tickers
+        if _portfolio_quantity_for_ticker(ticker) > 1e-8
+    }
+    refreshed_quotes = {}
+    if force_refresh_quotes and tickers:
+        quote_types = {}
+        for row in db().execute("SELECT ticker,tipo FROM operacoes WHERE status='executada' ORDER BY id").fetchall():
+            quote_types[str(row['ticker']).upper()] = str(row['tipo'] or '').strip().lower()
+        if base_date:
+            for row in db().execute('SELECT ticker,tipo FROM saldos_importados WHERE data_base=?', (base_date,)).fetchall():
+                quote_types[str(row['ticker']).upper()] = str(row['tipo'] or '').strip().lower()
+        for row in db().execute(
+            "SELECT s.ticker,s.asset_type FROM pluggy_position_snapshots s "
+            "JOIN pluggy_items i ON i.item_id=s.item_id WHERE i.active=1 AND s.quantity>0 AND s.amount_original>0"
+        ).fetchall():
+            quote_types[str(row['ticker']).upper()] = str(row['asset_type'] or '').strip().lower()
+        market_tickers = [
+            ticker for ticker in sorted(tickers)
+            if quote_types.get(ticker) not in ('renda_fixa', 'fundo')
+            and not ticker.startswith(('FND', 'ISIN', 'PLG'))
+        ]
+        if market_tickers:
+            # Atualiza um ativo por vez. Reaproveita cada resposta no payload
+            # para evitar uma segunda chamada ao mesmo provedor na montagem.
+            for ticker in market_tickers:
+                try:
+                    refreshed_quotes[ticker] = (
+                        _cotacao_worker(ticker, True, quote_source=quote_source)
+                        if quote_source else _cotacao_worker(ticker, True)
+                    )
+                except Exception:
+                    # cotacao() preserva a última cotação válida quando uma fonte falha.
+                    refreshed_quotes[ticker] = cotacao_cacheada(ticker)
+    itens=[]; invested=actual=received=0.0
+    receipt_totals = received_proventos_by_ticker(all_tickers)
+    for ticker in sorted(tickers):
+        ledger_quantity, purchase_cost, ledger_cost_quantity = _position_purchase_cost_for_ticker(ticker)
+        qty = max(0.0, float(ledger_quantity or 0))
+        known_cost_quantity = min(qty, max(0.0, float(ledger_cost_quantity or 0)))
+        known_purchase_cost = max(0.0, float(purchase_cost or 0)) if known_cost_quantity > 1e-8 else 0.0
+        avg = _position_average_purchase_price(
+            qty, purchase_cost, known_cost_quantity=ledger_cost_quantity
+        )
+        pluggy_position = db().execute(
+            "SELECT s.asset_type, SUM(s.quantity) AS quantity, "
+            "SUM(s.amount_original) AS amount_original, SUM(s.balance) AS balance, "
+            "SUM(CASE WHEN s.amount_original>0 AND s.quantity>0 THEN s.quantity ELSE 0 END) AS cost_quantity, "
+            "MAX(s.snapshot_at) AS snapshot_at, MIN(s.snapshot_at) AS oldest_snapshot_at, "
+            "MAX(v.name) AS position_name "
+            "FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
+            "LEFT JOIN pluggy_investments v ON v.item_id=s.item_id AND v.investment_id=s.investment_id "
+            "WHERE i.active=1 AND UPPER(s.ticker)=? AND s.quantity>0 AND s.amount_original>0 GROUP BY UPPER(s.ticker)",
+            (ticker,)
+        ).fetchone()
+        snapshot_quantity = max(0.0, float(pluggy_position['quantity'] or 0)) if pluggy_position else 0.0
+        if pluggy_position:
+            # A fotografia da Pluggy define a quantidade total, mas só há preço
+            # médio para unidades com principal explícito ou compras registradas.
+            portfolio_cutoff = datetime.now(TZ).date().isoformat()
+            qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
+            original_cost = max(0.0, float(pluggy_position['amount_original'] or 0))
+            pluggy_cost_quantity = max(0.0, float(pluggy_position['cost_quantity'] or 0))
+            avg = _position_average_purchase_price(
+                qty, purchase_cost, original_cost,
+                known_cost_quantity=ledger_cost_quantity,
+                fallback_quantity=pluggy_cost_quantity
+            )
+            if purchase_cost > 1e-8 and ledger_cost_quantity > 1e-8:
+                known_cost_quantity = min(qty, ledger_cost_quantity)
+                known_purchase_cost = purchase_cost
+            elif original_cost > 1e-8 and pluggy_cost_quantity > 1e-8:
+                known_cost_quantity = min(qty, pluggy_cost_quantity)
+                known_purchase_cost = original_cost
+            else:
+                known_cost_quantity = 0.0
+                known_purchase_cost = 0.0
+        if qty <= 1e-8: continue
+        imported = imported_balance(ticker)
+        op_kind = db().execute('SELECT tipo FROM operacoes WHERE ticker=? ORDER BY id LIMIT 1',(ticker,)).fetchone()
+        kind = (pluggy_position['asset_type'] if pluggy_position else None) or (imported.get('tipo') if imported else None) or (op_kind['tipo'] if op_kind else 'outros')
+        # Renda fixa usa o indexador e a data de cada aplicação, não cotação de bolsa.
+        quote = {} if kind in ('renda_fixa', 'fundo') or ticker.startswith(('FND', 'ISIN', 'PLG')) else (cotacao_cacheada(ticker) if (use_cached_quotes or use_cached_market_quotes) else (refreshed_quotes.get(ticker) or cotacao_cacheada(ticker) if force_refresh_quotes else cotacao(ticker)))
+        observed_price = _first_positive_price(
+            quote.get('regularMarketPrice'), quote.get('close'), quote.get('price')
+        )
+        quote_is_stale = bool(quote.get('quoteIsStale'))
+        market_quote_available = observed_price > 0 and not quote_is_stale
+        stale_quote_available = observed_price > 0 and quote_is_stale
+        imported_price = float(imported.get('preco_base') or 0) if imported else 0.0
+        snapshot_balance = float(pluggy_position['balance'] or 0) if pluggy_position else 0.0
+        pluggy_snapshot_date = str(pluggy_position['snapshot_at'] or '')[:10] if pluggy_position else ''
+        pluggy_snapshot_is_base = bool(
+            pluggy_snapshot_date and pluggy_snapshot_date <= datetime.now(TZ).date().isoformat()
+            and (not base_date or pluggy_snapshot_date >= base_date)
+        )
+        if pluggy_snapshot_is_base and snapshot_quantity > 1e-8:
+            # Se houve venda local depois da fotografia, ajusta o saldo institucional
+            # proporcionalmente à quantidade que ainda permanece na carteira.
+            snapshot_balance = max(0.0, snapshot_balance * qty / snapshot_quantity)
+        snapshot_balance_available = (
+            pluggy_snapshot_is_base and math.isfinite(snapshot_balance) and snapshot_balance > 0
+        )
+        # O Investidor10 mantém o preço médio separado da cotação atual.
+        # Havendo cotação, o valor de mercado é sempre quantidade × cotação.
+        # Sem cotação, o saldo institucional pode ser mostrado apenas como
+        # referência de posição, nunca convertido em preço unitário.
+        if market_quote_available or stale_quote_available:
+            price = observed_price
+            value = qty * price
+            quote_source = quote.get('quoteProvider') or 'brapi'
+        elif snapshot_balance_available:
+            price = avg
+            value = snapshot_balance
+            quote_source = 'Saldo institucional da Pluggy (referência sem cotação)'
+        elif imported_price > 0:
+            price = imported_price
+            value = qty * price
+            quote_source = 'Preço-base importado (referência histórica)'
+        else:
+            price = avg
+            value = qty * price
+            quote_source = 'Custo médio (estimativa sem cotação atual)'
+        quote_available = market_quote_available
+        price_reference_available = market_quote_available or stale_quote_available
+        valuation_price = observed_price
+        dividends = float(receipt_totals.get(ticker, 0.0))
+        divs = (quote.get('dividendsData') or {}).get('cashDividends',[])[:12]
+        annual_div = sum(float(x.get('rate') or 0) for x in divs)
+        ceiling = annual_div / .06 if annual_div else None
+        # O investido usa somente o custo efetivamente conhecido. Unidades do
+        # saldo-base sem principal/compras não recebem custo fictício por rateio.
+        cost = known_purchase_cost
+        fixed_calc_ok = False
+        fixed_calc_warning = None
+        fixed_tax_estimate = {'saldo': None, 'iof': None, 'ir': None, 'mensagem': 'Aguardando atualização do indexador.'}
+        if kind == 'renda_fixa':
+            if use_cached_quotes:
+                # Não consulta BCB/SGS na primeira pintura; usa o saldo-base ou
+                # custo médio como referência temporária até a atualização completa.
+                fixed_calc_ok = False
+                fixed_calc_warning = 'Atualização do indexador em segundo plano'
+                quote_available = False
+                quote_source = 'Atualização do indexador'
+            else:
+                cost, value, fixed_calc_ok, fixed_calc_warning = _fixed_income_position_value(ticker, cost, value)
+                price = value / qty if qty > 0 else value
+                quote_available = fixed_calc_ok
+                price_reference_available = fixed_calc_ok
+                quote_source = ('Saldo atual informado pela instituição'
+                                if fixed_calc_warning and 'saldo atual informado pela instituição' in str(fixed_calc_warning).lower()
+                                else 'Indexador' if fixed_calc_ok else 'Sem indexador')
+                if fixed_calc_ok and not quote.get('quoteLastUpdated'):
+                    # Quando o último pregão ainda não foi publicado, identifica
+                    # a data real da última observação usada no cálculo, sem
+                    # carimbar o resultado como se tivesse sido atualizado agora.
+                    last_official_match = re.search(
+                        r'observação oficial \((\d{2}/\d{2}/\d{4})\)',
+                        str(fixed_calc_warning or ''), re.IGNORECASE
+                    )
+                    if last_official_match:
+                        try:
+                            quote['quoteLastUpdated'] = datetime.strptime(
+                                last_official_match.group(1), '%d/%m/%Y'
+                            ).date().isoformat()
+                        except ValueError:
+                            quote['quoteLastUpdated'] = None
+                    if not quote.get('quoteLastUpdated'):
+                        quote['quoteLastUpdated'] = datetime.now(TZ).isoformat(timespec='seconds')
+                fixed_tax_estimate = _fixed_income_net_balance_estimate(ticker, value)
+        pluggy_return = _pluggy_total_return(ticker, value, dividends) if pluggy_position else None
+        invested += cost; actual += value; received += (0.0 if kind == 'renda_fixa' else dividends)
+        default_name = (
+            (pluggy_position['position_name'] if pluggy_position and pluggy_position['position_name'] else None)
+            or (imported.get('nome') if imported else None)
+        )
+        if not default_name and kind == 'renda_fixa':
+            snapshot_operation = db().execute(
+                "SELECT detalhes FROM operacoes WHERE UPPER(ticker)=? AND detalhes LIKE '%PluggySnapshot:%' ORDER BY id DESC LIMIT 1",
+                (ticker,)
+            ).fetchone()
+            if snapshot_operation:
+                try:
+                    snapshot_details = json.loads(snapshot_operation['detalhes'] or '{}')
+                except (TypeError, ValueError):
+                    snapshot_details = {}
+                default_name = snapshot_details.get('nome')
+        default_name = str(default_name or ticker)
+        daily_variation = quote.get('regularMarketChangePercent') if quote.get('regularMarketChangePercent') is not None else quote.get('changePercent')
+        # Variação individual: crescimento bruto do capital, antes de tributos/descontos.
+        # Rentabilidade da renda fixa: crescimento líquido estimado após IOF/IR.
+        # Nas demais classes, preserva-se a regra de preço + proventos recebidos.
+        has_usable_valuation = price_reference_available or (kind == 'renda_fixa' and fixed_calc_ok)
+        if kind == 'renda_fixa' and fixed_calc_ok:
+            variation_value = value - cost
+            variation_pct, profitability_pct = _fixed_income_return_percentages(
+                cost, value, fixed_tax_estimate.get('saldo')
+            )
+            net_profit_value = (float(fixed_tax_estimate['saldo']) - cost
+                                if fixed_tax_estimate.get('saldo') is not None else None)
+        elif price_reference_available and avg > 0:
+            variation_value = (valuation_price - avg) * known_cost_quantity
+            variation_pct = round((valuation_price / avg - 1) * 100, 2)
+            price_result = variation_value
+            profitability_pct = round((price_result + dividends) / cost * 100, 2) if cost else 0.0
+            net_profit_value = variation_value + dividends
+        else:
+            variation_value = None
+            variation_pct = None
+            # Sem cotação/valuation utilizável, rentabilidade é desconhecida.
+            # Não publicar 0% como se fosse resultado efetivamente calculado.
+            profitability_pct = None
+            net_profit_value = None
+        if kind == 'renda_fixa' and fixed_calc_ok:
+            display_price = price
+        elif price_reference_available:
+            display_price = valuation_price
+        else:
+            display_price = None
+        itens.append({'ticker':ticker,'nome':default_name,'tipo':kind,'currency':str(quote.get('currency') or '').upper(),'quantidade':round(qty,6),'preco_medio':round(avg,2),'quantidade_com_custo':round(known_cost_quantity,6),'custo_base_incompleto':bool(known_cost_quantity + 1e-8 < qty), 'preco_atual':round(display_price,8) if display_price is not None else None,'cotacao_disponivel':quote_available,'cotacao_desatualizada':stale_quote_available,'cotacao_referencia_disponivel':price_reference_available,'valor_atual_origem':quote_source,'rentabilidade_parcial':(not has_usable_valuation) or (kind=='renda_fixa' and profitability_pct is None),'cotacao_ultima_atualizacao':quote.get('quoteLastUpdated'),'cotacao_ultima_consulta':quote.get('quoteFetchedAt'),'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source,'cotacao_horario_nao_informado':('sim' if quote.get('quoteTimestampUnavailable') else 'nao'),'cotacao_origem':quote_source,'investido':round(cost,2),'valor_atual':round(value,2),'lucro':round(net_profit_value,2) if net_profit_value is not None else (round(variation_value,2) if kind!='renda_fixa' and variation_value is not None else None),'lucro_pct':profitability_pct,'variacao_valor':round(variation_value,2) if variation_value is not None else None,'variacao_pct':variation_pct,'rentabilidade_liquida_disponivel':(profitability_pct is not None) if kind=='renda_fixa' else None,'pluggy_variacao_pct':pluggy_return['variation_pct'] if pluggy_return else None,'pluggy_variacao_valor':pluggy_return['variation_value'] if pluggy_return else None,'pluggy_retorno_pct':pluggy_return['total_pct'] if pluggy_return else None,'pluggy_retorno_valor':pluggy_return['total_value'] if pluggy_return else None,'pluggy_investido_historico':pluggy_return['invested'] if pluggy_return else None,'pluggy_primeira_compra':pluggy_return['first_buy'] if pluggy_return else None,'proventos':0.0 if kind=='renda_fixa' else round(dividends,2),'calculo_indexador':fixed_calc_ok if kind=='renda_fixa' else None,'aviso_calculo':fixed_calc_warning if kind=='renda_fixa' else None,'saldo_com_descontos':fixed_tax_estimate.get('saldo') if kind=='renda_fixa' else None,'desconto_iof_estimado':fixed_tax_estimate.get('iof') if kind=='renda_fixa' else None,'desconto_ir_estimado':fixed_tax_estimate.get('ir') if kind=='renda_fixa' else None,'desconto_outros_estimado':fixed_tax_estimate.get('outros') if kind=='renda_fixa' else None,'aviso_saldo_com_descontos':fixed_tax_estimate.get('mensagem') if kind=='renda_fixa' else None,'pl':quote.get('priceEarnings'),'pvp':quote.get('priceToBook') or quote.get('priceToBookRatio') or quote.get('priceToBookValue'),'avaliacao':_fundamental_rating(quote, kind),'preco_teto_bazin':round(ceiling,2) if ceiling else None,'abaixo_do_teto':bool(ceiling and market_quote_available and observed_price and observed_price<=ceiling),'nome':quote.get('longName') or quote.get('shortName') or default_name or ticker,'logo':quote.get('logourl') or quote.get('logo') or ('/static/lonely-wallet-logo.png' if kind=='renda_fixa' else f'https://icons.brapi.dev/icons/{ticker}.svg'),'variacao_dia':variation_pct,'pluggy_snapshot_at':pluggy_position['snapshot_at'] if pluggy_position else None,'pluggy_snapshot':bool(pluggy_position)})
+    allocation={}
+    for item in itens: allocation[item['tipo']]=allocation.get(item['tipo'],0)+item['valor_atual']
+    payload = {
+        'itens': itens,
+        'resumo': {
+            'investido': round(invested, 2), 'atual': round(actual, 2),
+            'lucro': round(actual - invested, 2),
+            'lucro_pct': round((actual / invested - 1) * 100, 2) if invested else 0,
+            'proventos': round(received, 2), 'ativos': len(itens)
+        },
+        'alocacao': allocation
+    }
+    return jsonify(**_reconcile_market_position_values(payload))
+
+
+def _patrimony_classification_cache_read(connection, ticker, kind):
+    row = connection.execute(
+        'SELECT payload_json,status FROM patrimony_classification_cache WHERE ticker=? AND tipo=?',
+        (str(ticker).upper(), str(kind).lower())
+    ).fetchone()
+    if not row:
+        return None
+    try:
+        payload = json.loads(row[0] or '{}')
+    except (TypeError, ValueError):
+        payload = {}
+    return {
+        'payload': payload if isinstance(payload, dict) else {},
+        'status': str(row[1] or 'unclassified'),
+    }
+
+
+def _patrimony_classification_cache_write(connection, ticker, kind, payload, status):
+    connection.execute(
+        '''INSERT INTO patrimony_classification_cache(ticker,tipo,payload_json,status,checked_at)
+           VALUES(?,?,?,?,?)
+           ON CONFLICT(tipo,ticker) DO UPDATE SET
+             payload_json=excluded.payload_json,
+             status=excluded.status,
+             checked_at=excluded.checked_at''',
+        (
+            str(ticker).upper(), str(kind).lower(),
+            json.dumps(payload if isinstance(payload, dict) else {}, ensure_ascii=False, separators=(',', ':')),
+            str(status or 'unclassified'), time.time(),
+        )
+    )
+    connection.commit()
+
+
+@app.route('/api/patrimonio/classificacoes')
+def patrimonio_classificacoes(max_external_lookups=None):
+    """Use the wallet's persistent cache; query Investidor10 only for newly added assets."""
+    portfolio_response = carteira(use_cached_quotes=True)
+    portfolio = portfolio_response.get_json(silent=True) if hasattr(portfolio_response, 'get_json') else {}
+    portfolio_items = (portfolio or {}).get('itens') or []
+    eligible = []
+    seen = set()
+    for item in portfolio_items:
+        kind = str(item.get('tipo') or '').strip().lower()
+        ticker = str(item.get('ticker') or '').strip().upper()
+        if kind not in ('acao', 'fii') or not re.fullmatch(r'[A-Z0-9.-]{2,16}', ticker):
+            continue
+        key = (kind, ticker)
+        if key in seen:
+            continue
+        seen.add(key)
+        eligible.append((kind, ticker))
+
+    connection = None
+    try:
+        connection = _api_cache_connection()
+        cached_by_key = {}
+        missing_assets = []
+        temporarily_unavailable = []
+        classifications = {}
+        unavailable = []
+
+        # First pass is SQLite-only. Existing assets are never re-requested on F5.
+        for kind, ticker in eligible:
+            cached = _patrimony_classification_cache_read(connection, ticker, kind)
+            if cached is None:
+                missing_assets.append((kind, ticker))
+                continue
+            cached_by_key[(kind, ticker)] = cached
+            if cached['payload']:
+                classifications[ticker] = cached['payload']
+            else:
+                unavailable.append(ticker)
+                if cached['status'] == 'unavailable':
+                    temporarily_unavailable.append((kind, ticker))
+
+        # A new asset is the only automatic cache invalidation signal.
+        # On that event, retry prior transport failures once; a normal page reload
+        # does not trigger any request to Investidor10.
+        fetch_targets = list(missing_assets)
+        if missing_assets:
+            fetch_targets.extend(
+                item for item in temporarily_unavailable if item not in fetch_targets
+            )
+        if max_external_lookups is not None:
+            try:
+                lookup_limit = max(1, min(20, int(max_external_lookups)))
+            except (TypeError, ValueError):
+                lookup_limit = 1
+            fetch_targets = fetch_targets[:lookup_limit]
+
+        headers = {
+            'User-Agent': USER_AGENT,
+            'Accept': 'text/html,application/xhtml+xml',
+            'Accept-Language': 'pt-BR,pt;q=0.9',
+        }
+        consulted = 0
+        for kind, ticker in fetch_targets:
+            consulted += 1
+            category_path = 'acoes' if kind == 'acao' else 'fiis'
+            url = f'https://investidor10.com.br/{category_path}/{ticker}/'
+            try:
+                response = _provider_get(
+                    'investidor10', url, headers=headers, timeout=20,
+                    cache_ttl=12 * 3600, stale_ttl=30 * 86400
+                )
+                if int(getattr(response, 'status_code', 0) or 0) != 200:
+                    _patrimony_classification_cache_write(connection, ticker, kind, {}, 'unavailable')
+                    if ticker not in unavailable:
+                        unavailable.append(ticker)
+                    continue
+                parsed = parse_investidor10_patrimony_classification(
+                    response.text or '', kind, ticker=ticker
+                )
+                if parsed:
+                    parsed['desatualizado'] = response.headers.get('X-LonelyWallet-Cache') == 'stale'
+                    classifications[ticker] = parsed
+                    _patrimony_classification_cache_write(connection, ticker, kind, parsed, 'ready')
+                    if ticker in unavailable:
+                        unavailable.remove(ticker)
+                else:
+                    _patrimony_classification_cache_write(connection, ticker, kind, {}, 'unclassified')
+                    if ticker not in unavailable:
+                        unavailable.append(ticker)
+            except (requests.RequestException, ValueError, TypeError) as exc:
+                app.logger.info(
+                    'Classificação pública do Investidor10 indisponível para %s: %s',
+                    ticker, safe_error_text(exc, 120)
+                )
+                _patrimony_classification_cache_write(connection, ticker, kind, {}, 'unavailable')
+                if ticker not in unavailable:
+                    unavailable.append(ticker)
+
+        return jsonify(
+            ok=True,
+            fonte='Investidor10',
+            classificacoes=classifications,
+            nao_classificados=unavailable,
+            ativos_consultados=consulted,
+            cache_persistente=True,
+        )
+    except sqlite3.Error as exc:
+        app.logger.exception('Não foi possível acessar o cache persistente das classificações do Patrimônio.')
+        return jsonify(ok=False, error='Não foi possível acessar o cache local das classificações.'), 503
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+def position_quantity_on_date_details(ticker, reference_date):
+    """Retorna a quantidade estimada na data-com e informa a origem do cálculo.
+
+    O saldo-base de 31/10/2026 é a fotografia mais confiável da carteira. Como o
+    histórico importado pode não conter todas as operações anteriores, a quantidade
+    retroativa é reconstruída revertendo as operações conhecidas. Se a reversão
+    resultar em zero/negativo apesar de haver saldo-base, mantém-se uma estimativa
+    pelo saldo-base, com aviso explícito, em vez de descartar silenciosamente o evento.
+    """
+    symbol = str(ticker or '').strip().upper()
+    try:
+        ref = date.fromisoformat(str(reference_date)[:10])
+    except (TypeError, ValueError):
+        return 0.0, 'data inválida'
+
+    base_date = snapshot_date_for()
+    if base_date:
+        base_day = date.fromisoformat(base_date)
+        if ref < base_day:
+            base_row = db().execute(
+                'SELECT quantidade FROM saldos_importados WHERE ticker=? AND data_base=?',
+                (symbol, base_date)
+            ).fetchone()
+            if base_row:
+                base_quantity = max(0.0, float(base_row['quantidade'] or 0))
+                quantity = base_quantity
+                later_ops = db().execute(
+                    "SELECT lado,quantidade FROM operacoes WHERE ticker=? AND status='executada' AND data>? AND data<=? ORDER BY data DESC,id DESC",
+                    (symbol, ref.isoformat(), base_date)
+                ).fetchall()
+                for operation in later_ops:
+                    amount = float(operation['quantidade'] or 0)
+                    if operation['lado'] == 'compra':
+                        quantity -= amount
+                    else:
+                        quantity += amount
+                if quantity > 1e-8:
+                    return round(quantity, 8), f'estimada pela reversão do saldo-base de {base_date}; confirme o histórico de operações'
+                if base_quantity > 1e-8:
+                    return round(base_quantity, 8), f'estimada pelo saldo-base de {base_date}; histórico parcial não permite determinar a quantidade exata na data-com'
+                return 0.0, 'sem saldo-base; quantidade depende do histórico de operações'
+
+    quantity = posicao(symbol, as_of=ref.isoformat())[0]
+    return round(max(0.0, quantity), 8), 'histórico de operações'
+
+
+def position_quantity_on_date(ticker, reference_date):
+    """Quantidade detida na data, respeitando saldo-base e operações posteriores."""
+    return position_quantity_on_date_details(ticker, reference_date)[0]
+
+
+
 def previous_b3_session(day):
     """Retorna o pregão anterior quando a fonte só informa a data ex."""
     candidate = day - timedelta(days=1)
