@@ -320,9 +320,12 @@ def _dashboard_cache_signature():
         except OSError:
             pass
     try:
-        quote_stat = os.stat(QUOTE_HISTORY_PATH)
-        records.append((QUOTE_HISTORY_PATH, int(quote_stat.st_mtime_ns), int(quote_stat.st_size)))
-    except OSError:
+        quote_history_path = _storage_path_without_symlinks(
+            QUOTE_HISTORY_PATH, 'cache legado de cotações'
+        )
+        quote_stat = os.stat(quote_history_path)
+        records.append((quote_history_path, int(quote_stat.st_mtime_ns), int(quote_stat.st_size)))
+    except (OSError, RuntimeError):
         records.append((QUOTE_HISTORY_PATH, 0, 0))
     # A pending payment is excluded after its scheduled date. Include the local
     # calendar date so the dashboard snapshot drops expired forecasts at midnight
@@ -8492,13 +8495,16 @@ def _load_last_valid_quote(ticker):
     if not isinstance(record, dict):
         # Migração transparente do arquivo JSON usado por versões anteriores.
         try:
+            quote_history_path = _storage_path_without_symlinks(
+                QUOTE_HISTORY_PATH, 'cache legado de cotações'
+            )
             with QUOTE_HISTORY_LOCK:
-                with open(QUOTE_HISTORY_PATH, 'r', encoding='utf-8') as handle:
+                with open(quote_history_path, 'r', encoding='utf-8') as handle:
                     records = json.load(handle)
             record = records.get(symbol) if isinstance(records, dict) else None
             if isinstance(record, dict):
                 _wallet_snapshot_store('quote:' + symbol, record, source='Migração do cache de cotações')
-        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        except (OSError, ValueError, TypeError, RuntimeError, json.JSONDecodeError):
             record = None
     if not isinstance(record, dict):
         return {}
@@ -8604,22 +8610,36 @@ def _save_last_valid_quote(ticker, quote):
             return
         # Preserve quote availability even when the SQLite cache is temporarily busy.
         with QUOTE_HISTORY_LOCK:
-            os.makedirs(os.path.dirname(QUOTE_HISTORY_PATH) or '.', exist_ok=True)
+            quote_history_path = _storage_path_without_symlinks(
+                QUOTE_HISTORY_PATH, 'cache legado de cotações'
+            )
+            quote_history_dir = os.path.dirname(quote_history_path) or '.'
+            os.makedirs(quote_history_dir, exist_ok=True)
             try:
-                with open(QUOTE_HISTORY_PATH, 'r', encoding='utf-8') as handle:
+                with open(quote_history_path, 'r', encoding='utf-8') as handle:
                     records = json.load(handle)
                 if not isinstance(records, dict):
                     records = {}
             except (OSError, ValueError, json.JSONDecodeError):
                 records = {}
             records[symbol] = record
-            temporary = QUOTE_HISTORY_PATH + '.tmp'
-            with open(temporary, 'w', encoding='utf-8') as handle:
-                json.dump(records, handle, ensure_ascii=False, separators=(',', ':'))
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(temporary, QUOTE_HISTORY_PATH)
-    except (OSError, ValueError, TypeError, sqlite3.Error):
+            fd, temporary = tempfile.mkstemp(
+                prefix=os.path.basename(quote_history_path) + '.', suffix='.tmp',
+                dir=quote_history_dir
+            )
+            try:
+                with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+                    os.fchmod(handle.fileno(), 0o600)
+                    json.dump(records, handle, ensure_ascii=False, separators=(',', ':'))
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(temporary, quote_history_path)
+            finally:
+                try:
+                    os.unlink(temporary)
+                except FileNotFoundError:
+                    pass
+    except (OSError, ValueError, TypeError, RuntimeError, sqlite3.Error):
         # Falha no cache persistente não deve interromper a consulta da carteira.
         pass
 
@@ -9218,12 +9238,15 @@ def _load_sgs_cache_from_disk():
         raw = cached_snapshot.get('payload') if cached_snapshot else None
         if not isinstance(raw, dict):
             try:
-                if os.path.isfile(SGS_CACHE_PATH) and os.path.getsize(SGS_CACHE_PATH) <= 12 * 1024 * 1024:
-                    with open(SGS_CACHE_PATH, 'r', encoding='utf-8') as handle:
+                sgs_cache_path = _storage_path_without_symlinks(
+                    SGS_CACHE_PATH, 'cache SGS'
+                )
+                if os.path.isfile(sgs_cache_path) and os.path.getsize(sgs_cache_path) <= 12 * 1024 * 1024:
+                    with open(sgs_cache_path, 'r', encoding='utf-8') as handle:
                         raw = json.load(handle)
                     if isinstance(raw, dict):
                         _wallet_snapshot_store('macro:sgs', raw, source='Migração do cache SGS JSON')
-            except (OSError, ValueError, TypeError) as exc:
+            except (OSError, ValueError, TypeError, RuntimeError) as exc:
                 app.logger.warning('Não foi possível carregar o cache legado SGS: %s', type(exc).__name__)
                 raw = None
         try:
@@ -9281,22 +9304,25 @@ def _persist_sgs_cache():
         if callable(snapshot_store):
             snapshot_store('macro:sgs', snapshot_payload, source='Banco Central do Brasil · SGS')
         payload = json.dumps(snapshot_payload, ensure_ascii=False, separators=(',', ':'))
-        directory = os.path.dirname(SGS_CACHE_PATH) or '.'
+        sgs_cache_path = _storage_path_without_symlinks(SGS_CACHE_PATH, 'cache SGS')
+        directory = os.path.dirname(sgs_cache_path) or '.'
         os.makedirs(directory, exist_ok=True)
-        tmp_path = SGS_CACHE_PATH + f'.tmp-{os.getpid()}-{threading.get_ident()}'
+        tmp_fd, tmp_path = tempfile.mkstemp(
+            prefix=os.path.basename(sgs_cache_path) + '.', suffix='.tmp', dir=directory
+        )
         try:
-            with open(tmp_path, 'w', encoding='utf-8') as handle:
+            with os.fdopen(tmp_fd, 'w', encoding='utf-8') as handle:
+                os.fchmod(handle.fileno(), 0o600)
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.chmod(tmp_path, 0o600)
-            os.replace(tmp_path, SGS_CACHE_PATH)
-        except OSError as exc:
+            os.replace(tmp_path, sgs_cache_path)
+        except (OSError, RuntimeError) as exc:
             app.logger.warning('Não foi possível persistir o cache SGS: %s', type(exc).__name__)
+        finally:
             try:
-                if os.path.exists(tmp_path):
-                    os.remove(tmp_path)
-            except OSError:
+                os.unlink(tmp_path)
+            except FileNotFoundError:
                 pass
 
 

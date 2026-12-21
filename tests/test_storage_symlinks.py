@@ -112,3 +112,24 @@ def test_legacy_token_merge_rejects_symlink_source_before_reading(tmp_path):
     with pytest.raises(RuntimeError, match="link simbólico"):
         namespace["_merge_legacy_wallet_tokens"](link, root / "users" / "user-a" / "tokens.db")
     assert outside.read_bytes() == b"outside credentials"
+
+def test_legacy_json_cache_read_write_paths_are_validated_before_file_io():
+    expected = {
+        "_dashboard_cache_signature",
+        "_load_last_valid_quote",
+        "_save_last_valid_quote",
+        "_load_sgs_cache_from_disk",
+        "_persist_sgs_cache",
+    }
+    functions = {
+        node.name: ast.unparse(node)
+        for node in TREE.body if isinstance(node, ast.FunctionDef)
+    }
+    for name in expected:
+        assert name in functions
+        assert "_storage_path_without_symlinks" in functions[name]
+
+    assert "open(QUOTE_HISTORY_PATH" not in functions["_load_last_valid_quote"]
+    assert "open(QUOTE_HISTORY_PATH" not in functions["_save_last_valid_quote"]
+    assert "open(SGS_CACHE_PATH" not in functions["_load_sgs_cache_from_disk"]
+    assert "os.replace(tmp_path, SGS_CACHE_PATH)" not in functions["_persist_sgs_cache"]
