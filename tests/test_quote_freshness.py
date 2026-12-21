@@ -451,9 +451,19 @@ def test_latest_quote_fetch_info_keeps_api_name_and_timestamp_from_same_cache_re
     }
 
 
-def test_portfolio_payload_exposes_api_name_for_quote_tooltip():
-    assert "'cotacao_api_consultada':quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source" in MAIN
-    assert "'cotacao_api_consultada': quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or 'API'" in MAIN
+def test_portfolio_payload_exposes_normalized_api_name_for_quote_tooltip():
+    assert "'cotacao_api_consultada':_quote_provider_display_name(quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or quote_source)" in MAIN
+    assert "'cotacao_api_consultada': _quote_provider_display_name(quote.get('quoteFetchedProvider') or quote.get('quoteProvider') or 'API')" in MAIN
+
+
+def test_quote_provider_display_name_hides_yfinance_implementation_suffix():
+    assert wallet._quote_provider_display_name("Yahoo Finance (yfinance)") == "Yahoo Finance"
+    assert wallet._quote_provider_display_name("yahoo finance (yfinance) · lote") == "Yahoo Finance"
+    assert wallet._quote_provider_display_name("yfinance") == "Yahoo Finance"
+    assert wallet._quote_provider_display_name("BRAPI") == "BRAPI"
+    assert wallet._quote_provider_display_name("HG Brasil") == "HG Brasil"
+    assert wallet._quote_provider_display_name("Provedor (versão 2)") == "Provedor (versão 2)"
+    assert wallet._quote_provider_display_name("") == "API"
 
 
 
