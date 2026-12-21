@@ -219,6 +219,7 @@ class BackupAtomicTests(unittest.TestCase):
         if not hasattr(os, "mkfifo"):
             self.skipTest("FIFO não é suportado nesta plataforma")
         source = self.data / "quotes_last_valid.json"
+        source.unlink(missing_ok=True)
         os.mkfifo(source)
         target = self.out / "cache.json"
 
