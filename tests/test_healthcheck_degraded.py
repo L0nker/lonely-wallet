@@ -125,8 +125,7 @@ class HealthcheckStrictModeTests(unittest.TestCase):
             response = Response(json.dumps(value).encode('utf-8'))
             output = io.StringIO()
             errors = io.StringIO()
-            with patch.object(module, 'urlopen', return_value=response), \\
-                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            with patch.object(module, 'urlopen', return_value=response), contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
                 self.assertEqual(module.main(), 1)
             self.assertIn('resposta inválida', errors.getvalue())
             self.assertNotIn('Traceback', errors.getvalue())
