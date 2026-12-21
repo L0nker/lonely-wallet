@@ -1,7 +1,7 @@
 <div align="center">
   <img src="app/static/lonely-wallet-logotype.png" alt="Lonely Wallet" width="360">
   <h1>Lonely Wallet</h1>
-  <p><strong>Gerenciador pessoal de carteira de investimentos, auto-hospedado em Docker.</strong></p>
+  <p><strong>Gerenciador pessoal de carteira de investimentos: 100% no Android ou no seu servidor Docker.</strong></p>
   <p>
     Interface em português (Brasil) · Python/Flask · SQLite · Docker
   </p>
@@ -11,6 +11,8 @@
 
 ## Índice
 
+- [Duas formas de usar](#duas-formas-de-usar)
+- [Aplicativo Android autônomo](#aplicativo-android-autônomo)
 - [Sobre o projeto](#sobre-o-projeto)
 - [Principais recursos](#principais-recursos)
 - [Uso em celulares e tablets](#uso-em-celulares-e-tablets)
@@ -46,6 +48,55 @@
 - [Licença](#licença)
 
 ---
+
+## Duas formas de usar
+
+Baixe o APK na [release mais recente](https://github.com/L0nker/lonely-wallet/releases/latest).
+
+| | [LonelyWalletFullAndroid.apk](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWalletFullAndroid.apk) | [LonelyWalletFullDocker.apk](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWalletFullDocker.apk) |
+|---|---|---|
+| **Funcionamento** | Tudo roda no próprio celular | Abre o servidor Docker (ZimaOS/CasaOS) pelo Tailscale |
+| **Precisa de servidor** | Não | Sim |
+| **Onde ficam os dados** | No aparelho | No servidor |
+| **Usuários** | Um, com PIN | Vários, com Master, Admin e Usuário comum |
+| **Carteiras** | Até três | Até três por usuário |
+| **Atualização de cotações** | Com o app em uso | No servidor, mesmo com o app fechado |
+
+Os dois usam identificadores diferentes e podem ficar instalados ao mesmo tempo. Eles **não sincronizam** dados entre si.
+
+> Das seções deste README, as de instalação Docker, usuários, permissões e isolamento de dados valem somente para a edição com servidor.
+
+## Aplicativo Android autônomo
+
+O `LonelyWalletFullAndroid.apk` leva o backend Python dentro do app, sem Docker, servidor ou Tailscale. O código fica no branch [`android-standalone`](https://github.com/L0nker/lonely-wallet/tree/android-standalone). Exige Android 8.0 ou superior. A internet continua necessária para cotações e Pluggy.
+
+### Primeiro uso
+
+1. Instale o APK e abra o app.
+2. Crie seu usuário e um PIN de 6 a 12 números, ou toque em **Restaurar backup**.
+
+### Trazer os dados do servidor Docker
+
+No servidor, gere o zip da pasta de dados:
+
+```bash
+cd /DATA/AppData/lonely-wallet
+sudo docker stop lonely-wallet
+sudo docker run --rm -v "$PWD":/w -w /w python:3.12-slim python -m zipfile -c lonely-wallet-backup.zip data
+sudo docker start lonely-wallet
+```
+
+Copie o zip para o celular e toque em **Restaurar backup**. Só a conta Master e as carteiras dela são importadas. A restauração substitui os dados atuais do aparelho.
+
+### Backup e atualização
+
+- Exporte o backup em **Configurações → Backup**. O zip contém suas chaves de API: guarde em local seguro.
+- **Antes de atualizar, exporte um backup.** Um APK novo pode ter outra assinatura, e o Android exigirá desinstalar o anterior, o que apaga os dados.
+
+### Diferenças em relação ao servidor
+
+- As cotações do Yahoo são consultadas sem a biblioteca `yfinance`.
+- O calendário de feriados das bolsas é simplificado.
 
 ## Uso em celulares e tablets
 
@@ -87,11 +138,11 @@ Formulários passam a uma coluna. Diálogos abrem próximos à parte inferior da
 
 > A revisão responsiva foi verificada em larguras de referência de 280 px a 1.920 px, incluindo orientação retrato e paisagem. A validação automatizada não substitui o teste em aparelhos físicos e navegadores diferentes.
 
-A revisão responsiva não substitui um aplicativo Android/iOS nativo. A interface mobile é a mesma aplicação web, ligada ao mesmo servidor e aos mesmos dados.
+Na edição com servidor, a interface mobile é a mesma aplicação web, ligada ao mesmo servidor e aos mesmos dados.
 
 ## Aplicativo Android com Tailscale integrado
 
-O **Lonely Wallet Android v7.0.42** é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
+O [`LonelyWalletFullDocker.apk`](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWalletFullDocker.apk) (**Lonely Wallet Android v7.0.42**) é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
 
 - **Guia de instalação e configuração:** [android/README.md](android/README.md)
 - Cliente Tailscale `tsnet` integrado ao APK. Não é necessário instalar o app Tailscale separadamente no celular.
