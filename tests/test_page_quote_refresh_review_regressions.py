@@ -27,6 +27,10 @@ def test_dashboard_lock_is_not_based_on_quote_cache_expiration():
     assert "should_lock = not cached_snapshot" in source
 
 
+def test_quote_tooltip_hides_yfinance_implementation_suffix_from_api_name():
+    hint = HTML[HTML.index("function quoteTooltipHint("):HTML.index("function variationMoneyHint")]
+    assert "'yahoo finance (yfinance)':'Yahoo Finance'" in hint
+
 def test_quote_tooltip_shows_only_date_and_minute_in_sao_paulo():
     hint = HTML[HTML.index("function quoteUpdatedHint("):HTML.index("function variationMoneyHint")]
     assert "function quoteUpdatedHint(fetchedAt)" in hint

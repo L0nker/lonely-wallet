@@ -5981,7 +5981,7 @@ function quoteUpdatedHint(fetchedAt){
 
 function quoteTooltipHint(item){
  const raw=String(item?.cotacao_api_consultada||'').split('·')[0].trim();
- const names={brapi:'BRAPI','hg brasil':'HG Brasil',hgbrasil:'HG Brasil','yahoo finance':'Yahoo Finance',yahoo:'Yahoo Finance'};
+ const names={brapi:'BRAPI','hg brasil':'HG Brasil',hgbrasil:'HG Brasil','yahoo finance':'Yahoo Finance','yahoo finance (yfinance)':'Yahoo Finance',yahoo:'Yahoo Finance'};
  const api=names[raw.toLowerCase()]||raw||'API';
  return `${api}\n${quoteUpdatedHint(item?.cotacao_ultima_consulta)}`;
 }
