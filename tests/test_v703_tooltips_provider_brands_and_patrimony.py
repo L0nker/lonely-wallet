@@ -40,12 +40,19 @@ def test_patrimony_lists_include_asset_logos_and_category_marks():
     assert "patrimony-category-title" in renderer
 
 
-def test_provider_icons_use_provider_brand_assets_not_generic_initial_tiles():
+def test_provider_icons_use_only_active_api_provider_brands():
     assert "const API_PROVIDER_BRAND_ASSETS={" in HTML
-    for provider in ["pluggy", "brapi", "hgbrasil", "fred", "bcb", "ibge", "tesouro", "cvm", "b3", "yahoo", "coingecko", "dadosb3", "bolsai"]:
-        assert f"{provider}:" in HTML
+    active = ["pluggy", "brapi", "hgbrasil", "bcb", "ibge", "yahoo", "coingecko", "dadosb3", "bolsai"]
+    retired = ["fred", "tesouro", "cvm", "b3"]
+    start = HTML.index("const API_PROVIDER_BRAND_ASSETS={")
+    end = HTML.index("\n};", start)
+    brand_assets = HTML[start:end]
+    for provider in active:
+        assert f"{provider}:" in brand_assets
+    for provider in retired:
+        assert f"{provider}:" not in brand_assets
     assert "'/static/api-providers/pluggy.png'" in HTML
-    assert "class=\"api-provider-logo\"" in HTML
+    assert 'class="api-provider-logo"' in HTML
     assert "api-provider-icon" not in HTML
 
 
