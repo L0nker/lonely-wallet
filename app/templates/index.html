@@ -8934,6 +8934,17 @@ function clearMarketOverviewRefreshTimer(){Object.values(marketOverviewState).fo
 function marketOverviewNumber(value){const raw=String(value??'').trim();if(!raw)return null;const match=raw.match(/[+-]?\d[\d.,]*/);if(!match)return null;const normalized=match[0].replace(/\.(?=\d{3}(?:[,.]|$))/g,'').replace(',','.');const n=Number(normalized);return Number.isFinite(n)?n:null;}
 function marketOverviewVariation(value){const n=marketOverviewNumber(value);if(n===null)return 'Variação não disponível';return `${n>0?'+':''}${n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}% nos últimos 12M`;}
 function marketOverviewSortValue(item,kind){const metrics=item?.metrica||{};const variations=Array.isArray(metrics.variacoes)?metrics.variacoes:[];const ticker=String(item?.ticker||'').toUpperCase();const raw=(kind==='commodities'||kind==='moedas')?metrics.variacao_12m:(ticker==='IPCA'?(variations[1]??variations[0]):(variations[0]??metrics.variacao_12m));return marketOverviewNumber(raw)??-Infinity;}
+function safeMarketOverviewHref(value,kind){
+ const fallback='https://investidor10.com.br/'+String(kind||'indices')+'/';
+ try{const url=new URL(String(value||fallback),'https://investidor10.com.br/');if(url.protocol==='https:'&&['investidor10.com.br','www.investidor10.com.br'].includes(url.hostname.toLowerCase()))return url.href;}catch(e){}
+ return fallback;
+}
+function safeMarketOverviewIcon(value){
+ const raw=String(value||'').trim();
+ if(/^\/static\/market\/(?:indices\.svg|commodities\/[a-z0-9-]+\.svg)$/i.test(raw))return raw;
+ try{const url=new URL(raw,'https://investidor10.com.br/');if(url.protocol==='https:'&&['investidor10.com.br','www.investidor10.com.br'].includes(url.hostname.toLowerCase()))return url.href;}catch(e){}
+ return '/static/market/indices.svg';
+}
 function renderMarketOverviewPage(kind){
  const state=marketOverviewState[kind];const host=document.getElementById(kind+'Cards');if(!host)return;
  let rows=[...(state.items||[])];const sort=document.getElementById(kind+'Sort')?.value||'source';
@@ -8948,8 +8959,8 @@ function renderMarketOverviewPage(kind){
  host.innerHTML=rows.map(item=>{
   const metrics=item.metrica||{};const variation=(kind==='commodities'||kind==='moedas')?metrics.variacao_12m:(metrics.variacoes?.[0]??'');
   const direction=marketOverviewNumber(variation);const signClass=direction===null?'':direction<0?'negative':'positive';
-  const link=String(item.href||'https://investidor10.com.br/'+kind+'/');
-  const icon=item.icone||'/static/market/indices.svg';
+  const link=safeMarketOverviewHref(item.href,kind);
+  const icon=safeMarketOverviewIcon(item.icone);
   let metricHtml='';
   if(kind==='commodities'){
    metricHtml=`<div class="market-overview-variation ${signClass}">${variation!==''?marketOverviewVariation(variation):'Variação não disponível'}</div><div class="market-overview-price"><span>Cotação</span><strong>${escapeHTML(metrics.cotacao_texto||'Último preço não disponível')}</strong></div>`;

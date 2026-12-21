@@ -7,6 +7,23 @@ import unicodedata
 
 BASE = 'https://investidor10.com.br/'
 
+
+def _safe_investidor10_url(value):
+    """Resolve only HTTPS links hosted by Investidor10 before rendering them."""
+    raw = str(value or '').strip()
+    if not raw:
+        return ''
+    try:
+        resolved = urljoin(BASE, raw)
+        parsed = urlparse(resolved)
+        if parsed.scheme.lower() != 'https' or parsed.netloc.lower() not in (
+            'investidor10.com.br', 'www.investidor10.com.br'
+        ):
+            return ''
+        return resolved
+    except (TypeError, ValueError):
+        return ''
+
 # Todos os ícones de commodities são servidos do próprio pacote, sem depender
 # de URLs relativas ou assets temporários do HTML público do Investidor10.
 COMMODITY_ICON_BY_SLUG = {
@@ -54,7 +71,7 @@ class _OverviewParser(HTMLParser):
         classes = set(attrs.get('class', '').split())
         if tag == 'a' and 'index-card' in classes:
             self._finish_card()
-            href = urljoin(BASE, attrs.get('href') or '')
+            href = _safe_investidor10_url(attrs.get('href'))
             self.card = {'href': href, 'nome': '', 'ticker': '', 'icone': '',
                          'variacoes': [], 'pontos': [], 'paragrafos': []}
             self.variation_values = []
@@ -64,7 +81,7 @@ class _OverviewParser(HTMLParser):
         if tag == 'img' and not self.card.get('icone'):
             src = attrs.get('src') or ''
             if 'indices.svg' not in src and src:
-                self.card['icone'] = urljoin(BASE, src)
+                self.card['icone'] = _safe_investidor10_url(src)
             self.card['alt'] = attrs.get('alt') or ''
         if tag == 'h2' and 'name' in classes:
             self.capture = 'nome'; self.capture_text = []
@@ -175,7 +192,7 @@ class _CurrencyParser(HTMLParser):
         if not self.card:
             return
         if tag == 'a' and attrs.get('href'):
-            self.card['href'] = urljoin(BASE, attrs.get('href'))
+            self.card['href'] = _safe_investidor10_url(attrs.get('href'))
         elif tag == 'div' and 'template-components-coin-symbol' in classes:
             self.capture = 'simbolo'; self.capture_text = []
         elif tag == 'h2' and 'name' in classes:

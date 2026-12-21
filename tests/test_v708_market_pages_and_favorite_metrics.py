@@ -101,6 +101,26 @@ def test_market_page_parser_extracts_names_tickers_variation_prices_and_points()
     assert index['metrica']['pontos_texto'] == 'Pontos: 170.000,00'
 
 
+def test_market_parsers_reject_javascript_and_untrusted_external_urls():
+    malicious_index = '''<a class="index-card" href="javascript:alert(1)">
+      <img src="javascript:alert(2)"><h2 class="name">Índice falso</h2><p class="ticker">BAD</p></a>'''
+    external_index = '''<a class="index-card" href="https://attacker.example/market/">
+      <h2 class="name">Índice externo</h2><p class="ticker">BAD</p></a>'''
+    malicious_currency = '''<div class="template-components-coin-card">
+      <a href="data:text/html,<script>alert(1)</script>">
+      <div class="template-components-coin-symbol">$</div><h2 class="name">DÓLAR</h2>
+      <p class="ticker">USD</p></a></div>'''
+    assert parse_overview_cards(malicious_index, 'indices') == []
+    assert parse_overview_cards(external_index, 'indices') == []
+    assert parse_currency_cards(malicious_currency) == []
+
+    safe_index = '''<a class="index-card" href="/indices/ibovespa/">
+      <img src="javascript:alert(3)"><h2 class="name">Ibovespa</h2><p class="ticker">IBOV</p></a>'''
+    parsed = parse_overview_cards(safe_index, 'indices')[0]
+    assert parsed['href'] == 'https://investidor10.com.br/indices/ibovespa/'
+    assert parsed['icone'] == ''
+
+
 def test_market_api_uses_external_html_with_persistent_stale_fallback_and_seeds():
     config = block_after(MAIN, 'MARKET_OVERVIEW_CONFIG = {', '\n\n\ndef _market_overview_seed')
     assert "'indices': {'url': 'https://investidor10.com.br/indices/'" in config
