@@ -131,27 +131,7 @@ class MultiUserIsolationContractTests(unittest.TestCase):
             con.execute("INSERT INTO wallets(id,user_id,name,name_norm,storage_key,is_default,created_at,updated_at) VALUES('w2','u1','padrão','padrão','w2',0,'now','now')")
         con.close()
 
-    def test_new_portfolios_have_no_pluggy_connections_and_clear_default_targets(self):
-        self.assertIn("CREATE TABLE IF NOT EXISTS api_credentials", SOURCE)
-        self.assertIn("CREATE TABLE IF NOT EXISTS pluggy_items", SOURCE)
-        self.assertIn("token_storage_key", SOURCE)
-        self.assertIn("DELETE FROM distribuicao_alvo", SOURCE)
-        self.assertIn("_initialize_wallet_storage(context)", SOURCE)
-        self.assertIn("storage_key='legacy' if legacy else None", SOURCE)
-        self.assertIn("message='Usuário criado com uma carteira Padrão vazia. Tokens de APIs são próprios do usuário; conexões bancárias Pluggy não são compartilhadas.'", SOURCE)
 
-    def test_protected_account_creation_is_not_a_public_auth_endpoint(self):
-        start = SOURCE.index("def require_user_authentication():")
-        end = SOURCE.index("@app.route('/api/auth/status')", start)
-        middleware = SOURCE[start:end]
-        self.assertIn("'auth_status', 'auth_setup', 'auth_login', 'health', 'static'", middleware)
-        self.assertNotIn("'auth_register'", middleware)
-        start = SOURCE.index("def auth_register():")
-        end = SOURCE.index("def auth_login():", start)
-        register = SOURCE[start:end]
-        self.assertIn("creator['role']", register)
-        self.assertIn("not in ('master', 'admin')", register)
-        self.assertIn("current_pin", register)
 
     def test_all_wallet_management_queries_are_scoped_to_session_user(self):
         for route_name in ("wallets_collection", "wallet_rename", "wallet_select"):
@@ -196,25 +176,7 @@ class MultiUserIsolationContractTests(unittest.TestCase):
         self.assertIn("candidate.resolve(strict=True).relative_to(data_root)", SOURCE)
         self.assertIn("_storage_path_without_symlinks", SOURCE)
 
-    def test_admin_cannot_manage_admin_identities_or_change_existing_roles(self):
-        permission_node = _function_node("_user_management_permission")
-        permission = ast.unparse(permission_node)
-        self.assertIn("if actor == 'admin'", permission)
-        self.assertIn("return target == 'user' and action in", permission)
-        update = ast.unparse(_function_node("users_management_update"))
-        self.assertIn("new_role is not None and (not _user_management_permission(actor_role, target_role, 'change_role'))", update)
-        listing = ast.unparse(_function_node("users_management_list"))
-        self.assertIn("can_change_role", listing)
-        html = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("roleSelect.disabled=user.can_change_role!==true", html)
-        self.assertIn("Somente o Master pode promover ou rebaixar", update)
 
-    def test_sensitive_pin_confirmations_share_persistent_rate_limit(self):
-        self.assertIn("def _confirm_identity_pin(", SOURCE)
-        for name in ("auth_register", "auth_change_pin", "auth_change_username"):
-            self.assertIn("_confirm_identity_pin(", ast.unparse(_function_node(name)), name)
-        self.assertIn("if new_pin != confirm_pin", ast.unparse(_function_node("auth_change_pin")))
-        self.assertIn("confirm:confirmPin", (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8"))
 
     def test_wallet_editor_form_is_bound_to_submit_handler(self):
         html = (ROOT / 'app' / 'templates' / 'index.html').read_text(encoding='utf-8')
@@ -224,16 +186,6 @@ class MultiUserIsolationContractTests(unittest.TestCase):
         self.assertIn("const response=await fetch(url,{method:isRename?'PUT':'POST'", html)
         self.assertIn("if(!data.ok||!data.wallet?.id)", html)
 
-    def test_master_and_admin_account_panels_are_rendered_and_backend_enforces_roles(self):
-        html = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("{% if current_user_role in ['master','admin'] %}<div class=\"security-add-user\" id=\"securityAddUserPanel\" data-creator-role=\"{{ current_user_role }}\" hidden>", html)
-        self.assertIn("const panel=document.getElementById('securityAddUserPanel');", html)
-        self.assertIn("if(!panel||panel.hidden)return;", html)
-        register = ast.unparse(_function_node('auth_register'))
-        self.assertIn("creator['role']", register)
-        self.assertIn("not in ('master', 'admin')", register)
-        self.assertIn("\'master\'", ast.unparse(_function_node('_create_user_account')))
-        self.assertIn("in ('master', 'admin')", ast.unparse(_function_node('auth_status')))
 
     def test_sensitive_pin_gate_rejects_wrong_pin_and_resets_on_success(self):
         import hmac
@@ -450,12 +402,6 @@ class MultiUserRuntimeIsolationTests(unittest.TestCase):
         self.assertIn(("192.0.2.3", "alice"), remaining)
         connection.close()
 
-    def test_registration_attempt_log_is_pruned_before_new_attempt(self):
-        register = ast.unparse(_function_node("_create_additional_user"))
-        self.assertIn("DELETE FROM registration_attempts WHERE created_at < ?", register)
-        self.assertIn("now_epoch - 86400", register)
-        self.assertIn("now_epoch - 3600", register)
-        self.assertIn("con.commit()", register)
 
 
 if __name__ == "__main__":

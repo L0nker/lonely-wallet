@@ -7,15 +7,6 @@ COMPOSE = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 
 
-def test_long_role_explanation_is_removed_from_settings_users_panel():
-    start = HTML.index('<div id="securityUsersPanel"')
-    end = HTML.index('<div id="securityUsersList"', start)
-    panel_header = HTML[start:end]
-    assert "Master: cria usuários comuns e Admins" not in panel_header
-    assert "Usuário comum: pode somente redefinir o próprio PIN" not in panel_header
-    assert '<h2>Gerenciar usuários</h2>' in panel_header
-    assert 'onclick="loadManagedUsers()"' not in panel_header
-    assert "if(d.can_manage_users===true)await loadManagedUsers();" in HTML
 
 
 def test_mobile_hides_only_duplicate_summary_add_operation_button():
@@ -32,11 +23,6 @@ def test_mobile_hides_only_duplicate_summary_add_operation_button():
     assert 'onclick="refresh()"' not in summary
 
 
-def test_permissions_and_backend_are_not_changed_by_copy_removal():
-    main = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
-    assert "Somente o Master pode promover ou rebaixar contas existentes." in main
-    assert "current_user_role" in HTML
-    assert "can_change_role" in HTML
 
 
 def test_release_version_metadata_is_consistent():

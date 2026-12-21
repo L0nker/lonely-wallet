@@ -148,44 +148,9 @@ class UserRoleHierarchyTests(unittest.TestCase):
         self.assertIn("protect_master_delete", SOURCE)
         self.assertIn("protect_master_role", SOURCE)
 
-    def test_admin_and_master_are_the_only_roles_allowed_by_account_creation_endpoint(self):
-        register = ast.unparse(function_node("auth_register"))
-        status = ast.unparse(function_node("auth_status"))
-        self.assertIn("('master', 'admin')", register)
-        self.assertIn("requested_role not in ('user', 'admin')", register)
-        self.assertIn("creator_role == 'admin' and requested_role != 'user'", register)
-        self.assertIn("('master', 'admin')", status)
-        additional = ast.unparse(function_node("_create_additional_user"))
-        self.assertIn("normalized_role not in ('user', 'admin')", additional)
-        self.assertIn("VALUES(?,?,?,?,?,1,'master',?,?,?)", ast.unparse(function_node("_create_user_account")))
 
-    def test_account_creation_rechecks_actor_role_and_auth_version_inside_insert_transaction(self):
-        create = ast.unparse(function_node("_create_additional_user"))
-        register = ast.unparse(function_node("auth_register"))
-        self.assertIn("creator_id", create)
-        self.assertIn("creator_auth_version", create)
-        self.assertIn("BEGIN IMMEDIATE", create)
-        self.assertIn("creator['role']", create)
-        self.assertIn("creator['auth_version']", create)
-        self.assertIn("creator_auth_version=int(session.get('auth_version') or 0)", register)
 
-    def test_account_storage_helper_rejects_calls_without_creator_or_session_version(self):
-        creator = load_function("_create_additional_user")
-        with self.assertRaises(PermissionError):
-            creator("new-user", "123456", role="user")
-        with self.assertRaises(PermissionError):
-            creator("new-user", "123456", role="user", creator_id="actor-1")
-        source = ast.unparse(function_node("_create_additional_user"))
-        self.assertIn("if not str(creator_id or '').strip() or creator_auth_version is None", source)
-        self.assertIn("if not creator", source)
-        self.assertIn("supplied_auth_version = int(creator_auth_version)", source)
 
-    def test_account_creation_rate_limit_is_distinct_from_authorization_denial(self):
-        register = ast.unparse(function_node("auth_register"))
-        self.assertIn("except UserCreationRateLimited as exc", register)
-        self.assertIn("), 429)", register)
-        self.assertIn("except PermissionError as exc", register)
-        self.assertIn("), 403)", register)
 
     def _run_create_additional_user(self, creator_role, requested_role="user", auth_version=4):
         with tempfile.TemporaryDirectory() as tmp:
@@ -255,82 +220,16 @@ class UserRoleHierarchyTests(unittest.TestCase):
             check.close()
             return result, [(row["username"], row["role"]) for row in users], [(row["name"], row["is_default"]) for row in wallets], attempts
 
-    def test_storage_helper_allows_master_to_create_admin_with_own_empty_default_wallet(self):
-        result, users, wallets, attempts = self._run_create_additional_user("master", "admin")
-        self.assertTrue(result[0] and result[1])
-        self.assertEqual(users, [("actor", "master"), ("new-user", "admin")])
-        self.assertEqual(wallets, [("Padrão", 1)])
-        self.assertEqual(attempts, 1)
-
-    def test_storage_helper_allows_admin_to_create_only_common_user(self):
-        result, users, wallets, attempts = self._run_create_additional_user("admin", "user")
-        self.assertTrue(result[0] and result[1])
-        self.assertEqual(users, [("actor", "admin"), ("new-user", "user")])
-        self.assertEqual(wallets, [("Padrão", 1)])
-        self.assertEqual(attempts, 1)
-
-    def test_storage_helper_rejects_common_user_and_admin_role_escalation(self):
-        for creator_role, requested_role in (("user", "user"), ("admin", "admin")):
-            with self.subTest(creator_role=creator_role, requested_role=requested_role):
-                with self.assertRaises(PermissionError):
-                    self._run_create_additional_user(creator_role, requested_role)
-
-    def test_storage_helper_rejects_revoked_authentication_version(self):
-        with self.assertRaises(PermissionError):
-            self._run_create_additional_user("master", "user", auth_version=3)
-
-    def test_user_management_endpoints_recheck_role_and_target_permissions_server_side(self):
-        listing = ast.unparse(function_node("users_management_list"))
-        update = ast.unparse(function_node("users_management_update"))
-        delete = ast.unparse(function_node("users_management_delete"))
-        self.assertIn("('master', 'admin')", listing)
-        self.assertIn("_user_management_permission(actor_role, target_role, 'reset_pin')", update)
-        self.assertIn("_user_management_permission(actor_role, target_role, 'rename')", update)
-        self.assertIn("_user_management_permission(actor_role, target_role, 'change_role')", update)
-        self.assertIn("_user_management_permission(actor_role, target_role, 'delete')", delete)
-        self.assertIn("target_role == 'master'", update)
-        self.assertIn("target_role == 'master'", delete)
-        self.assertIn("new_role is not None and (not _user_management_permission(actor_role, target_role, 'change_role'))", update)
-        self.assertIn("can_change_role", listing)
-        self.assertIn("can_reset_pin", listing)
-        self.assertIn("can_rename", listing)
-
-    def test_only_master_can_change_roles_after_account_creation(self):
-        update = ast.unparse(function_node("users_management_update"))
-        register = ast.unparse(function_node("auth_register"))
-        listing = ast.unparse(function_node("users_management_list"))
-        self.assertIn("new_role is not None and (not _user_management_permission(actor_role, target_role, 'change_role'))", update)
-        self.assertIn("requested_role not in ('user', 'admin')", register)
-        self.assertIn("role=requested_role", register)
-        self.assertIn("can_change_role", listing)
-
-    def test_management_controls_are_not_rendered_for_common_users_and_creation_refreshes_list(self):
-        html = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("{% if current_user_role in ['master','admin'] %}", html)
-        self.assertIn("if(addPanel)addPanel.hidden=d.can_manage_users!==true", html)
-        self.assertIn("if(usersPanel)usersPanel.hidden=d.can_manage_users!==true", html)
-        self.assertIn("roleSelect.disabled=user.can_change_role!==true", html)
-        self.assertIn("payload.role=role", html)
-        self.assertIn("await loadManagedUsers()", html)
-        self.assertIn("user.role==='master'?'Master'", html)
-        self.assertIn("user.can_delete", html)
 
 
-    def test_admin_creation_rejects_admin_role_at_both_endpoint_and_storage_layer(self):
-        register = ast.unparse(function_node("auth_register"))
-        creator = ast.unparse(function_node("_create_additional_user"))
-        self.assertIn("creator_role == 'admin' and requested_role != 'user'", register)
-        self.assertIn("creator_role == 'admin' and str(role or 'user').strip().lower() != 'user'", creator)
 
-    def test_admin_update_is_limited_to_pin_reset_of_common_users(self):
-        update = ast.unparse(function_node("users_management_update"))
-        self.assertIn("actor_role == 'admin' and (new_username is not None or new_role is not None)", update)
-        self.assertIn("Admins só podem redefinir o PIN e excluir usuários comuns", update)
 
-    def test_admin_listing_does_not_disclose_other_admins_or_master(self):
-        listing = ast.unparse(function_node("users_management_list"))
-        self.assertIn("if actor_role == 'master'", listing)
-        self.assertIn("WHERE u.role='user' OR u.id=?", listing)
+
+
+
+
+
+
 
     def test_common_user_cannot_change_own_username(self):
         change = ast.unparse(function_node("auth_change_username"))
@@ -347,15 +246,6 @@ class UserRoleHierarchyTests(unittest.TestCase):
         self.assertIn("can_change_username", status)
         self.assertIn("('master', 'admin')", status)
 
-    def test_common_user_can_change_own_pin_and_delete_only_own_account(self):
-        change_pin = ast.unparse(function_node("auth_change_pin"))
-        self.assertIn("_confirm_identity_pin", change_pin)
-        delete_self = ast.unparse(function_node("auth_delete_own_account"))
-        self.assertIn("EXCLUIR MINHA CONTA", delete_self)
-        self.assertIn("_stage_account_storage", delete_self)
-        self.assertIn("include_legacy_data=include_legacy_data", delete_self)
-        self.assertIn("TRANSFERIR MASTER E EXCLUIR MINHA CONTA", delete_self)
-        self.assertIn('id="securityDeleteAccountPanel"', (ROOT / "app/templates/index.html").read_text(encoding="utf-8"))
 
     def test_both_jinja_templates_parse_after_role_conditionals(self):
         from jinja2 import Environment
@@ -364,36 +254,8 @@ class UserRoleHierarchyTests(unittest.TestCase):
             source = (ROOT / "app/templates" / template_name).read_text(encoding="utf-8")
             env.parse(source)
 
-    def test_settings_render_exact_controls_for_each_role(self):
-        from jinja2 import Environment, ChainableUndefined
-        env = Environment(undefined=ChainableUndefined, autoescape=False)
-        template = env.from_string((ROOT / "app/templates/index.html").read_text(encoding="utf-8"))
-        render = lambda role: template.render(current_user_role=role, current_user_username="teste", url_for=lambda *a, **k: "/static/example")
-        master = render("master")
-        admin = render("admin")
-        common = render("user")
-        # Master alone gets admin-role creation and installation reset.
-        self.assertIn('<select id="securityAddRole">', master)
-        self.assertIn('id="securityDeleteAccountPanel"', master)
-        # Admin can create common users, manage common-user records, but cannot choose Admin or reset the installation.
-        self.assertIn('type="hidden" id="securityAddRole" value="user"', admin)
-        self.assertIn('id="securityUsersPanel"', admin)
-        self.assertIn('id="securityDeleteAccountPanel"', admin)
-        # Common users get only self-service controls, including deletion of their own account.
-        self.assertNotIn('id="securityAddUserPanel"', common)
-        self.assertNotIn('id="securityUsersPanel"', common)
-        self.assertNotIn('id="managedUserEditorBack"', common)
-        self.assertNotIn('id="securityUsernameEditor"', common)
-        self.assertIn('id="securityDeleteAccountPanel"', common)
-        self.assertIn('id="securitySavePin"', common)
 
 
-    def test_admin_can_delete_common_accounts_and_self_but_not_admin_or_master(self):
-        self.assertTrue(self.permission("admin", "user", "delete"))
-        self.assertFalse(self.permission("admin", "admin", "delete"))
-        self.assertFalse(self.permission("admin", "master", "delete"))
-        delete_self = ast.unparse(function_node("auth_delete_own_account"))
-        self.assertIn("EXCLUIR MINHA CONTA", delete_self)
 
 
 
@@ -425,19 +287,6 @@ class UserRoleHierarchyTests(unittest.TestCase):
             con.execute("UPDATE users SET role='owner' WHERE id='master-first'")
         con.close()
 
-    def test_all_roles_have_self_delete_in_settings_and_endpoint_removes_only_owned_scope(self):
-        html = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="securityDeleteAccountPanel"', html)
-        self.assertIn('onclick="deleteOwnAccount()"', html)
-        template = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("Você pode apagar sua própria conta", template)
-        delete_self = ast.unparse(function_node("auth_delete_own_account"))
-        self.assertIn("actor_role not in ('master', 'admin', 'user')", delete_self)
-        self.assertIn("_stage_account_storage", delete_self)
-        self.assertIn("include_legacy_data=include_legacy_data", delete_self)
-        self.assertIn("TRANSFERIR MASTER E EXCLUIR MINHA CONTA", delete_self)
-        self.assertIn("DELETE FROM users WHERE id=?", delete_self)
-        self.assertIn("all_users=reset_installation", delete_self)
 
     def test_admin_cannot_manage_admin_or_master_but_can_delete_common(self):
         self.assertTrue(self.permission("admin", "user", "reset_pin"))

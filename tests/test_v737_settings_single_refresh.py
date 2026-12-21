@@ -12,10 +12,3 @@ def test_settings_header_has_no_manual_refresh_button():
     assert "refreshSettingsPage" not in HTML
 
 
-def test_settings_data_loads_automatically_when_the_page_is_opened():
-    navigation = HTML.split(
-        "function showPage(name,historyMode='push',requestedMarketTab=null){", 1
-    )[1].split("document.getElementById('nav').addEventListener('click'", 1)[0]
-    assert "if(name==='seguranca'){loadAPIProviders();loadSecuritySettings();}" in navigation
-    security_loader = HTML.split("async function loadSecuritySettings(){", 1)[1]
-    assert "if(d.can_manage_users===true)await loadManagedUsers();" in security_loader

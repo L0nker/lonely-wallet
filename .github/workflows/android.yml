@@ -1,0 +1,59 @@
+name: APK Android autônomo
+
+on:
+  push:
+    branches: [android-standalone]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Testes do backend
+        env:
+          TZ: America/Sao_Paulo
+          DATA_DIR: /tmp/lw
+          DB_PATH: /tmp/lw/carteira.db
+          ASSETS_DB_PATH: /tmp/lw/ativos.db
+          TOKEN_DB_PATH: /tmp/lw/tokens.db
+          SESSION_SECRET_FILE: /tmp/lw/.session.key
+          API_KEYS_KEY_FILE: /tmp/lw/.api.key
+          EXTERNAL_PROVIDER_REQUEST_GAP_SECONDS: "0"
+          BRAPI_SANDBOX_REQUEST_GAP_SECONDS: "0"
+          COINGECKO_PUBLIC_REQUEST_GAP_SECONDS: "0"
+        run: |
+          mkdir -p "$DATA_DIR"
+          pip install -r requirements.txt pytest
+          python -m pytest -q
+      - name: Baixar o Chart.js
+        run: python scripts/vendor_chartjs.py
+      - name: Gerar o APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.LW_KEYSTORE_BASE64 }}
+          LW_KEYSTORE_PASSWORD: ${{ secrets.LW_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/lw.jks"
+            export LW_KEYSTORE_FILE="$RUNNER_TEMP/lw.jks"
+          fi
+          gradle -p android-standalone :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LonelyWallet-apk
+          path: android-standalone/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

@@ -1,0 +1,64 @@
+plugins {
+    id 'com.android.application'
+    id 'com.chaquo.python'
+}
+
+// O backend é o mesmo do repositório: copiado a cada build para dentro do APK.
+def backend = layout.buildDirectory.dir('backend')
+tasks.register('syncBackend', Sync) {
+    from('../../app') { into 'app'; exclude '**/__pycache__/**' }
+    from('../../VERSION') { into 'app' }
+    into backend
+}
+
+def keystore = System.getenv('LW_KEYSTORE_FILE')
+
+android {
+    namespace 'com.lonelywallet.standalone'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.lonelywallet.standalone'
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1') as int)
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    signingConfigs {
+        if (keystore) {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv('LW_KEYSTORE_PASSWORD')
+                keyAlias 'lonelywallet'
+                keyPassword System.getenv('LW_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { signingConfig keystore ? signingConfigs.release : signingConfigs.debug }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version '3.12'
+        pip {
+            install 'flask==3.1.3'
+            install 'requests==2.34.2'
+            install 'openpyxl==3.1.5'
+            install 'cryptography'
+            install 'tzdata'
+        }
+        // Templates, arquivos estáticos e sementes JSON precisam existir como arquivos.
+        extractPackages 'app'
+    }
+    sourceSets {
+        main { srcDir backend.get().asFile }
+    }
+}
+
+tasks.configureEach {
+    if (name != 'syncBackend' && name ==~ /(merge|generate|extract).*Python.*/) {
+        dependsOn 'syncBackend'
+    }
+}

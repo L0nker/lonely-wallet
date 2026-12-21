@@ -292,58 +292,11 @@ class MasterSuccessionTests(unittest.TestCase):
 
 
 class AccountDeletionContractTests(unittest.TestCase):
-    def test_managed_self_delete_route_redirects_users_to_self_service_settings(self):
-        source = ast.unparse(node("users_management_delete"))
-        self.assertIn("Configurações → Excluir minha conta", source)
-        self.assertNotIn("disponível somente ao Master", source)
 
-    def test_all_roles_can_delete_self_and_master_can_transfer_or_reset(self):
-        source = ast.unparse(node("auth_delete_own_account"))
-        self.assertIn("actor_role not in ('master', 'admin', 'user')", source)
-        self.assertIn("ORDER BY created_at,id LIMIT 1", source)
-        self.assertIn("EXCLUIR MINHA CONTA", source)
-        self.assertIn("_confirm_identity_pin", source)
-        self.assertIn("APAGAR TODA A INSTALAÇÃO", source)
-        self.assertIn("DELETE FROM users WHERE id=?", source)
-        self.assertIn("_stage_account_storage", source)
-        self.assertIn("include_legacy_data=include_legacy_data", source)
-        self.assertIn("con.execute('DELETE FROM users')", source)
-        self.assertIn("session.clear()", source)
 
-    def test_self_delete_endpoint_allows_all_three_roles_but_scopes_non_master_data(self):
-        source = ast.unparse(node("auth_delete_own_account"))
-        self.assertIn("actor_role not in ('master', 'admin', 'user')", source)
-        self.assertIn("required_phrase = 'EXCLUIR MINHA CONTA'", source)
-        self.assertIn("_stage_account_storage", source)
-        self.assertIn("con.execute('DELETE FROM users WHERE id=?', (actor_id,))", source)
-        self.assertIn("all_users=reset_installation", source)
-        self.assertIn("As demais contas, carteiras, conexões Pluggy e credenciais próprias foram preservadas", source)
 
-    def test_master_self_delete_transfers_master_to_oldest_remaining_account(self):
-        source = ast.unparse(node("auth_delete_own_account"))
-        self.assertIn("ORDER BY created_at,id LIMIT 1", source)
-        self.assertIn("required_phrase = 'TRANSFERIR MASTER E EXCLUIR MINHA CONTA'", source)
-        self.assertIn("_delete_master_and_promote_successor", source)
-        self.assertIn("required_phrase = 'APAGAR TODA A INSTALAÇÃO'", source)
-        self.assertIn("A conta mais antiga restante", source)
 
-    def test_managed_deletion_removes_scoped_storage_and_enforces_role_matrix(self):
-        source = ast.unparse(node("users_management_delete"))
-        self.assertIn("target_user_id == actor_id", source)
-        self.assertIn("_user_management_permission(actor_role, target_role, 'delete')", source)
-        self.assertIn("_stage_account_storage(str(target_user_id), reset_installation=False)", source)
-        self.assertIn("con.execute('DELETE FROM users WHERE id=?', (str(target_user_id),))", source)
 
-    def test_ui_explains_personal_and_master_deletion_scopes(self):
-        html = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
-        self.assertIn('id="securityDeleteAccountButton"', html)
-        self.assertIn("EXCLUIR MINHA CONTA", html)
-        self.assertIn("{% if current_user_role == 'master' %}", html)
-        self.assertIn("APAGAR TODA A INSTALAÇÃO", html)
-        self.assertIn("conta mais antiga restante será promovida automaticamente a Master", html)
-        self.assertIn("ativos.db", html)
-        self.assertIn("tokens.db", html)
-        self.assertIn("/api/account/self", html)
 
     def test_database_and_backup_paths_are_included_in_master_wipe(self):
         source = ast.unparse(node("_stage_account_storage"))
@@ -353,19 +306,11 @@ class AccountDeletionContractTests(unittest.TestCase):
         backup = (ROOT / "scripts/backup.py").read_text(encoding="utf-8")
         self.assertIn('"backups"', backup)
 
-    def test_managed_account_deletion_also_removes_auth_attempt_history(self):
-        source = ast.unparse(node("users_management_delete"))
-        self.assertIn("DELETE FROM auth_attempts WHERE username_norm=?", source)
-        self.assertIn("_clear_runtime_state_for_deleted_account(user_id=str(target_user_id))", source)
 
     def test_cached_database_connections_recheck_account_deletion_marker(self):
         self.assertIn("_assert_wallet_context_not_deleting(context)", ast.unparse(node("db")))
         self.assertIn("_assert_wallet_context_not_deleting(context)", ast.unparse(node("token_db")))
 
-    def test_managed_credential_reset_clears_old_auth_lockout(self):
-        source = ast.unparse(node("users_management_update"))
-        self.assertIn("DELETE FROM auth_attempts WHERE username_norm=?", source)
-        self.assertIn("if new_username is not None or new_pin", source)
 
     def test_self_deletion_clears_user_or_installation_runtime_caches(self):
         source = ast.unparse(node("auth_delete_own_account"))

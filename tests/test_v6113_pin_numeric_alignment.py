@@ -55,10 +55,10 @@ class PinNumericAndAlignmentTests(unittest.TestCase):
         self.assertIn("preparePinNumericInput(input)", INDEX)
 
     def test_all_dashboard_pin_markup_uses_numeric_inputmode(self):
-        pin_labels = ("securityUsernamePin", "securityAddPin", "securityAddPinConfirm",
-                      "securityAddCurrentPin", "securityCurrentPin", "securityNewPin",
-                      "securityConfirmPin", "managedUserNewPin", "managedUserConfirmPin",
-                      "managedUserActorPin")
+        pin_labels = ("securityUsernamePin", 
+                      "securityCurrentPin", "securityNewPin",
+                      "securityConfirmPin", 
+                      )
         for element_id in pin_labels:
             with self.subTest(element_id=element_id):
                 start = INDEX.index(f'id="{element_id}"')

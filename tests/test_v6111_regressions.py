@@ -18,13 +18,6 @@ class V6111RegressionTests(unittest.TestCase):
             con.execute("INSERT INTO users VALUES('2','kelvin')")
         con.close()
 
-    def test_register_and_username_change_check_duplicates_after_pin_confirmation(self):
-        register = MAIN[MAIN.index("def auth_register():"):MAIN.index("@app.route('/api/users', methods=['GET'])")]
-        self.assertIn("Esse nome de usuário já está em uso. Escolha outro nome.", register)
-        self.assertLess(register.index("if pin_response:"), register.index("duplicate = con.execute"))
-        change = MAIN[MAIN.index("def auth_change_username():"):MAIN.index("@app.route('/api/wallets', methods=['GET', 'POST'])")]
-        self.assertIn("WHERE username_norm=? AND id<>?", change)
-        self.assertLess(change.index("if pin_response:"), change.index("duplicate = con.execute"))
 
     def test_wallet_editor_modal_visibility_is_implemented(self):
         self.assertIn(".modalback.open{display:flex!important}", HTML)

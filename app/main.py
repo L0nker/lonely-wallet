@@ -206,6 +206,8 @@ def active_scope_key():
 def _active_database_paths():
     return active_db_path(), active_token_db_path()
 VERSION_FILE = Path(__file__).resolve().parents[1] / 'VERSION'
+if not VERSION_FILE.is_file():
+    VERSION_FILE = Path(__file__).resolve().parent / 'VERSION'
 try:
     APP_VERSION = VERSION_FILE.read_text(encoding='utf-8').strip() or 'desconhecida'
 except OSError:
@@ -4054,61 +4056,6 @@ def _create_user_account(username, pin, legacy=False):
         con.close()
 
 
-class UserCreationRateLimited(PermissionError):
-    """Raised when the per-IP user-creation window is exhausted."""
-
-
-def _create_additional_user(username, pin, role='user', creator_id=None, creator_auth_version=None):
-    """Create an account only for a still-authenticated Master/Admin actor."""
-    if not str(creator_id or '').strip() or creator_auth_version is None:
-        raise PermissionError('A criação exige uma sessão autenticada de Master ou Admin.')
-    normalized_role = str(role or 'user').strip().lower()
-    if normalized_role not in ('user', 'admin'):
-        raise ValueError('O papel de uma nova conta deve ser Usuário ou Admin.')
-    user_id = str(uuid.uuid4())
-    salt = secrets.token_bytes(16).hex()
-    digest = pin_digest(pin, salt)
-    now_text = datetime.now(TZ).isoformat(timespec='seconds')
-    con = identity_connection()
-    try:
-        con.execute('BEGIN IMMEDIATE')
-        creator = con.execute('SELECT role,auth_version FROM users WHERE id=?', (str(creator_id),)).fetchone()
-        if not creator:
-            raise PermissionError('A conta responsável pela criação não existe mais. Entre novamente.')
-        creator_role = str(creator['role'] or 'user')
-        if creator_role not in ('master', 'admin'):
-            raise PermissionError('Somente Master ou Admin pode criar usuários.')
-        if creator_role == 'admin' and str(role or 'user').strip().lower() != 'user':
-            raise PermissionError('Admins só podem criar usuários comuns. Somente o Master pode criar contas Admin.')
-        try:
-            supplied_auth_version = int(creator_auth_version)
-        except (TypeError, ValueError):
-            raise PermissionError('A sessão de criação é inválida. Entre novamente e tente outra vez.')
-        if int(creator['auth_version'] or 0) != supplied_auth_version:
-            raise PermissionError('Sua sessão mudou durante a criação. Entre novamente e tente outra vez.')
-        now_epoch = time.time()
-        # Keep a short audit window without allowing an unbounded attempts table.
-        con.execute('DELETE FROM registration_attempts WHERE created_at < ?', (now_epoch - 86400,))
-        count = int(con.execute("SELECT COUNT(*) FROM registration_attempts WHERE client_ip=? AND created_at>=?", (_identity_client_ip(), now_epoch-3600)).fetchone()[0])
-        if count >= 5:
-            con.commit()  # Persist the old-history cleanup even when this request is rate-limited.
-            raise UserCreationRateLimited('Limite de criação de usuários atingido neste endereço. Tente novamente mais tarde.')
-        con.execute('INSERT INTO registration_attempts(client_ip,created_at) VALUES(?,?)', (_identity_client_ip(), now_epoch))
-        con.execute(
-            'INSERT INTO users(id,username,username_norm,pin_salt,pin_hash,auth_version,role,token_storage_key,created_at,updated_at) VALUES(?,?,?,?,?,1,?,?,?,?)',
-            (user_id, username, _username_normalized(username), salt, digest, normalized_role, user_id, now_text, now_text)
-        )
-        wallet_id = _create_wallet_record(con, user_id, 'Padrão', is_default=True)
-        con.execute('UPDATE users SET last_wallet_id=? WHERE id=?', (wallet_id, user_id))
-        con.commit()
-        return user_id, wallet_id
-    except Exception:
-        con.rollback()
-        raise
-    finally:
-        con.close()
-
-
 def _start_authenticated_session(user_id, wallet_id, auth_version=1):
     session.clear()
     session['authenticated'] = True
@@ -4452,275 +4399,6 @@ def auth_setup():
     return jsonify(ok=True, username=username, wallet_id=wallet_id)
 
 
-@app.route('/api/auth/register', methods=['POST'])
-def auth_register():
-    """Create an isolated account only from an authenticated session."""
-    payload = request.get_json(silent=True) or {}
-    username, username_error = _validate_username(payload.get('username'))
-    valid_pin, pin_error = _validate_pin_pair(payload.get('pin'), payload.get('confirm'))
-    if username_error:
-        return jsonify(ok=False, error=username_error), 400
-    if not valid_pin:
-        return jsonify(ok=False, error=pin_error), 400
-    current_pin = str(payload.get('current_pin') or '')
-    requested_role = str(payload.get('role') or 'user').strip().lower()
-    if requested_role not in ('user', 'admin'):
-        return jsonify(ok=False, error='Selecione um papel válido: Usuário ou Admin.'), 400
-    creator_id = str(session.get('user_id') or '')
-    con = identity_connection()
-    try:
-        con.execute('BEGIN IMMEDIATE')
-        creator = con.execute('SELECT pin_salt,pin_hash,username_norm,role FROM users WHERE id=?', (creator_id,)).fetchone()
-        creator_role = str(creator['role'] or 'user') if creator else 'user'
-        if creator_role not in ('master', 'admin'):
-            return jsonify(ok=False, error='Somente Master ou Admin pode criar usuários.'), 403
-        if creator_role == 'admin' and requested_role != 'user':
-            return jsonify(ok=False, error='Admins só podem criar usuários comuns. Somente o Master pode criar contas Admin.'), 403
-        pin_response = _confirm_identity_pin(
-            con, str(creator['username_norm']), creator['pin_salt'], creator['pin_hash'], current_pin,
-            'Confirme a criação de usuário com seu PIN atual.'
-        )
-        if pin_response:
-            return pin_response
-        duplicate = con.execute('SELECT 1 FROM users WHERE username_norm=?', (_username_normalized(username),)).fetchone()
-        if duplicate:
-            return jsonify(ok=False, error='Esse nome de usuário já está em uso. Escolha outro nome.'), 409
-        con.commit()
-    finally:
-        con.close()
-    user_id = None
-    wallet_id = None
-    context = None
-    try:
-        user_id, wallet_id = _create_additional_user(username, str(payload['pin']), role=requested_role, creator_id=creator_id, creator_auth_version=int(session.get('auth_version') or 0))
-    except sqlite3.IntegrityError:
-        return jsonify(ok=False, error='Esse nome de usuário já está em uso.'), 409
-    except UserCreationRateLimited as exc:
-        return jsonify(ok=False, error=str(exc)), 429
-    except PermissionError as exc:
-        return jsonify(ok=False, error=str(exc)), 403
-    try:
-        context = _wallet_context_for_ids(user_id, wallet_id)
-        if not context:
-            raise RuntimeError('A carteira inicial do novo usuário não foi encontrada no registro.')
-        _initialize_wallet_storage(context)
-    except Exception:
-        app.logger.exception('Falha ao criar a carteira inicial do novo usuário.')
-        cleanup = identity_connection()
-        try:
-            cleanup.execute('DELETE FROM users WHERE id=?', (user_id,))
-            cleanup.commit()
-        finally:
-            cleanup.close()
-        if context:
-            # A new user's token vault is shared at /data/users/<user_id>/tokens.db,
-            # outside the wallet directory. Remove the entire user data tree on
-            # failed first-wallet initialization; no existing user's data is touched.
-            _remove_created_storage_tree(DATA_ROOT / 'users' / user_id)
-            _remove_created_storage_tree(DATA_ROOT / 'cache' / user_id)
-        return jsonify(ok=False, error='Não foi possível preparar os dados do novo usuário.'), 500
-    return jsonify(ok=True, username=username, role=requested_role, wallet_id=wallet_id,
-                   message='Usuário criado com uma carteira Padrão vazia. Tokens de APIs são próprios do usuário; conexões bancárias Pluggy não são compartilhadas.')
-
-
-@app.route('/api/users', methods=['GET'])
-def users_management_list():
-    '''List accounts for Master/Admin only; never expose hashes, salts or tokens.'''
-    actor_id = str(session.get('user_id') or '')
-    con = identity_connection()
-    try:
-        actor = con.execute('SELECT id,role FROM users WHERE id=?', (actor_id,)).fetchone()
-        actor_role = str(actor['role'] or 'user') if actor else 'user'
-        if actor_role not in ('master', 'admin'):
-            return jsonify(ok=False, error='Somente Master ou Admin pode gerenciar usuários.'), 403
-        # Admins see only themselves and common users; other Admins and the
-        # Master are not disclosed to them. Master sees every non-master account.
-        if actor_role == 'master':
-            rows = con.execute('''
-                SELECT u.id,u.username,u.role,u.created_at,
-                       COUNT(w.id) AS wallet_count,
-                       COALESCE(SUM(CASE WHEN w.is_default=1 THEN 1 ELSE 0 END),0) AS default_wallet_count
-                FROM users u LEFT JOIN wallets w ON w.user_id=u.id
-                GROUP BY u.id ORDER BY CASE u.role WHEN 'master' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END,u.created_at,u.username_norm
-            ''').fetchall()
-        else:
-            rows = con.execute('''
-                SELECT u.id,u.username,u.role,u.created_at,
-                       COUNT(w.id) AS wallet_count,
-                       COALESCE(SUM(CASE WHEN w.is_default=1 THEN 1 ELSE 0 END),0) AS default_wallet_count
-                FROM users u LEFT JOIN wallets w ON w.user_id=u.id
-                WHERE u.role='user' OR u.id=?
-                GROUP BY u.id ORDER BY CASE u.role WHEN 'admin' THEN 0 ELSE 1 END,u.created_at,u.username_norm
-            ''', (actor_id,)).fetchall()
-        users = []
-        for row in rows:
-            target_role = str(row['role'] or 'user')
-            is_self = str(row['id']) == actor_id
-            can_reset_pin = (not is_self) and _user_management_permission(actor_role, target_role, 'reset_pin')
-            can_rename = (not is_self) and _user_management_permission(actor_role, target_role, 'rename')
-            can_delete = (not is_self) and _user_management_permission(actor_role, target_role, 'delete')
-            can_change_role = (not is_self) and _user_management_permission(actor_role, target_role, 'change_role')
-            can_manage = can_reset_pin or can_rename or can_change_role
-            users.append({
-                'id':str(row['id']), 'username':str(row['username']), 'role':target_role,
-                'created_at':str(row['created_at']), 'wallet_count':int(row['wallet_count'] or 0),
-                'is_self':is_self, 'can_manage':can_manage, 'can_reset_pin':can_reset_pin,
-                'can_rename':can_rename, 'can_delete':can_delete,
-                'can_change_role':can_change_role,
-            })
-        return jsonify(ok=True, users=users, actor_role=actor_role, is_master=actor_role == 'master')
-    finally:
-        con.close()
-
-
-@app.route('/api/users/<target_user_id>', methods=['PATCH'])
-def users_management_update(target_user_id):
-    '''Master/Admin updates username, role or PIN of another account.'''
-    payload = request.get_json(silent=True) or {}
-    actor_id = str(session.get('user_id') or '')
-    current_pin = str(payload.get('current_pin') or '')
-    new_username = None
-    if 'username' in payload:
-        new_username, username_error = _validate_username(payload.get('username'))
-        if username_error:
-            return jsonify(ok=False, error=username_error), 400
-    new_role = None
-    if 'role' in payload:
-        new_role = str(payload.get('role') or '').strip().lower()
-        if new_role not in ('user', 'admin'):
-            return jsonify(ok=False, error='O papel permitido é Usuário ou Admin. A conta Master é única.'), 400
-    new_pin = str(payload.get('new_pin') or '')
-    confirm_pin = str(payload.get('confirm_pin') or '')
-    if new_pin or confirm_pin:
-        valid_pin, pin_error = _validate_pin_pair(new_pin, confirm_pin)
-        if not valid_pin:
-            return jsonify(ok=False, error=pin_error), 400
-    if new_username is None and new_role is None and not new_pin:
-        return jsonify(ok=False, error='Informe pelo menos uma alteração.'), 400
-    if target_user_id == actor_id:
-        return jsonify(ok=False, error='Use as opções da própria conta para alterar seu usuário ou PIN.'), 409
-
-    con = identity_connection()
-    try:
-        con.execute('BEGIN IMMEDIATE')
-        actor = con.execute('SELECT id,username_norm,pin_salt,pin_hash,role FROM users WHERE id=?', (actor_id,)).fetchone()
-        target = con.execute('SELECT id,username,username_norm,role,auth_version FROM users WHERE id=?', (str(target_user_id),)).fetchone()
-        if not actor or str(actor['role'] or 'user') not in ('master', 'admin'):
-            return jsonify(ok=False, error='Somente Master ou Admin pode gerenciar usuários.'), 403
-        if not target:
-            return jsonify(ok=False, error='Usuário não encontrado.'), 404
-        actor_role = str(actor['role'] or 'user')
-        target_role = str(target['role'] or 'user')
-        if target_role == 'master':
-            return jsonify(ok=False, error='A conta Master não pode ser gerenciada por outra conta. O Master altera seus próprios dados em Segurança.'), 403
-        if new_username is not None and not _user_management_permission(actor_role, target_role, 'rename'):
-            return jsonify(ok=False, error='Somente o Master pode renomear outras contas.'), 403
-        if new_pin and not _user_management_permission(actor_role, target_role, 'reset_pin'):
-            return jsonify(ok=False, error='Você não tem permissão para redefinir o PIN desta conta.'), 403
-        if new_role is not None and not _user_management_permission(actor_role, target_role, 'change_role'):
-            return jsonify(ok=False, error='Somente o Master pode promover ou rebaixar contas existentes.'), 403
-        if actor_role == 'admin' and (new_username is not None or new_role is not None):
-            return jsonify(ok=False, error='Admins só podem redefinir o PIN e excluir usuários comuns. Alterar nomes ou papéis é exclusivo do Master.'), 403
-        pin_response = _confirm_identity_pin(con, str(actor['username_norm']), actor['pin_salt'], actor['pin_hash'], current_pin,
-                                             'Confirme a alteração com seu PIN atual.')
-        if pin_response:
-            return pin_response
-        next_username = str(target['username']) if new_username is None else new_username
-        next_role = target_role if new_role is None else new_role
-        next_salt = None
-        next_hash = None
-        if new_pin:
-            next_salt = secrets.token_bytes(16).hex()
-            next_hash = pin_digest(new_pin, next_salt)
-        new_auth_version = int(target['auth_version'] or 1) + 1
-        if new_username is not None or new_pin:
-            con.execute('DELETE FROM auth_attempts WHERE username_norm=?', (str(target['username_norm']),))
-        if next_salt:
-            con.execute('UPDATE users SET username=?,username_norm=?,role=?,pin_salt=?,pin_hash=?,auth_version=?,updated_at=? WHERE id=?',
-                        (next_username,_username_normalized(next_username),next_role,next_salt,next_hash,new_auth_version,datetime.now(TZ).isoformat(timespec='seconds'),str(target_user_id)))
-        else:
-            con.execute('UPDATE users SET username=?,username_norm=?,role=?,auth_version=?,updated_at=? WHERE id=?',
-                        (next_username,_username_normalized(next_username),next_role,new_auth_version,datetime.now(TZ).isoformat(timespec='seconds'),str(target_user_id)))
-        con.commit()
-        return jsonify(ok=True, user={'id':str(target_user_id),'username':next_username,'role':next_role},
-                       message='Conta atualizada. O usuário deverá entrar novamente para aplicar as alterações.')
-    except sqlite3.IntegrityError:
-        return jsonify(ok=False, error='Esse nome de usuário já está em uso.'), 409
-    finally:
-        con.close()
-
-
-@app.route('/api/users/<target_user_id>', methods=['DELETE'])
-def users_management_delete(target_user_id):
-    """Master/Admin deletes another account and atomically removes its private DB tree."""
-    actor_id = str(session.get('user_id') or '')
-    payload = request.get_json(silent=True) or {}
-    current_pin = str(payload.get('current_pin') or '')
-    if target_user_id == actor_id:
-        return jsonify(ok=False, error='Para excluir sua própria conta, use Configurações → Excluir minha conta e confirme com seu PIN atual.'), 409
-
-    con = identity_connection()
-    stage_root = None
-    deletion_marker = None
-    committed = False
-    try:
-        con.execute('BEGIN IMMEDIATE')
-        actor = con.execute('SELECT id,username_norm,pin_salt,pin_hash,role FROM users WHERE id=?', (actor_id,)).fetchone()
-        target = con.execute('SELECT id,username,username_norm,role FROM users WHERE id=?', (str(target_user_id),)).fetchone()
-        if not actor or str(actor['role'] or 'user') not in ('master', 'admin'):
-            return jsonify(ok=False, error='Somente Master ou Admin pode excluir outros usuários.'), 403
-        if not target:
-            return jsonify(ok=False, error='Usuário não encontrado.'), 404
-        actor_role = str(actor['role'] or 'user')
-        target_role = str(target['role'] or 'user')
-        if target_role == 'master':
-            return jsonify(ok=False, error='A conta Master só pode ser excluída pelo próprio Master, por meio da exclusão total da instalação.'), 403
-        if not _user_management_permission(actor_role, target_role, 'delete'):
-            return jsonify(ok=False, error='Admins não podem excluir outras contas Admin. Somente o Master pode fazê-lo.'), 403
-        pin_response = _confirm_identity_pin(con, str(actor['username_norm']), actor['pin_salt'], actor['pin_hash'], current_pin,
-                                             'Confirme a exclusão com seu PIN atual.')
-        if pin_response:
-            return pin_response
-        deletion_marker = _create_account_deletion_marker(str(target_user_id), reset_installation=False)
-        stage_root = _stage_account_storage(str(target_user_id), reset_installation=False)
-        con.execute('DELETE FROM auth_attempts WHERE username_norm=?', (str(target['username_norm'] or ''),))
-        con.execute('DELETE FROM users WHERE id=?', (str(target_user_id),))
-        con.commit()
-        committed = True
-    except sqlite3.IntegrityError as exc:
-        con.rollback()
-        if stage_root:
-            _restore_staged_account_storage(stage_root)
-            stage_root = None
-        _remove_account_deletion_marker(deletion_marker)
-        return jsonify(ok=False, error=str(exc) or 'Não foi possível excluir esta conta.'), 409
-    except Exception:
-        con.rollback()
-        if stage_root:
-            try:
-                _restore_staged_account_storage(stage_root)
-                stage_root = None
-            except Exception:
-                app.logger.exception('Falha crítica ao restaurar os dados da conta após exclusão cancelada.')
-        _remove_account_deletion_marker(deletion_marker)
-        app.logger.exception('Falha ao excluir a conta %s.', target_user_id)
-        return jsonify(ok=False, error='Não foi possível concluir a exclusão. Os dados foram preservados quando possível.'), 500
-    finally:
-        con.close()
-    cleanup_pending = False
-    if committed:
-        _clear_runtime_state_for_deleted_account(user_id=str(target_user_id))
-    if committed and stage_root:
-        try:
-            _finalize_staged_account_storage(stage_root)
-        except Exception:
-            cleanup_pending = True
-            app.logger.exception('A conta foi removida, mas o descarte definitivo da quarentena ficou pendente.')
-    return jsonify(ok=True, deleted_user_id=str(target_user_id), cleanup_pending=cleanup_pending,
-                   message='Usuário, suas carteiras e seus bancos de dados foram excluídos. Backups anteriores que contenham cópias desses dados permanecem preservados.' if not cleanup_pending else
-                           'A conta foi removida. A limpeza física final será concluída automaticamente na próxima inicialização; backups anteriores permanecem preservados.')
-
-
 @app.route('/api/account/self', methods=['DELETE'])
 def auth_delete_own_account():
     """Delete the authenticated account and only its owned data.
@@ -4748,27 +4426,9 @@ def auth_delete_own_account():
         actor = con.execute('SELECT id,username,username_norm,pin_salt,pin_hash,role FROM users WHERE id=?', (actor_id,)).fetchone()
         if not actor:
             return jsonify(ok=False, error='Conta não encontrada ou já excluída.'), 404
-        actor_role = str(actor['role'] or 'user')
-        if actor_role not in ('master', 'admin', 'user'):
-            return jsonify(ok=False, error='Papel de conta inválido. Exclusão cancelada.'), 403
-        is_master = actor_role == 'master'
-        if is_master:
-            successor = con.execute(
-                'SELECT id,username,username_norm,auth_version FROM users WHERE id<>? ORDER BY created_at,id LIMIT 1',
-                (actor_id,)
-            ).fetchone()
-            transfer_master = successor is not None
-            reset_installation = not transfer_master
-            if transfer_master:
-                required_phrase = 'TRANSFERIR MASTER E EXCLUIR MINHA CONTA'
-                # Root-level databases are the legacy storage scope of the
-                # original Master. Stage any that still exist even if an old
-                # or partially migrated registry no longer has its legacy row.
-                include_legacy_data = True
-            else:
-                required_phrase = 'APAGAR TODA A INSTALAÇÃO'
-        else:
-            required_phrase = 'EXCLUIR MINHA CONTA'
+        is_master = True
+        reset_installation = True
+        required_phrase = 'APAGAR TODOS OS DADOS'
 
         if confirmation != required_phrase:
             return jsonify(ok=False, error=f'Digite exatamente: {required_phrase}.'), 400
@@ -4784,14 +4444,7 @@ def auth_delete_own_account():
             include_legacy_data=include_legacy_data,
         )
 
-        if is_master and transfer_master:
-            promoted = _delete_master_and_promote_successor(
-                con, actor_id, now=datetime.now(TZ).isoformat(timespec='seconds')
-            )
-            if not promoted:
-                raise RuntimeError('Não foi possível transferir a administração para a próxima conta.')
-            successor = promoted
-        elif is_master:
+        if reset_installation:
             # The Master is the final account: reset local installation data,
             # but preserve the identity schema for the next first-run setup.
             con.execute('DROP TRIGGER IF EXISTS protect_master_delete')
@@ -4801,9 +4454,6 @@ def auth_delete_own_account():
             con.execute("""CREATE TRIGGER protect_master_delete
                 BEFORE DELETE ON users WHEN OLD.role='master'
                 BEGIN SELECT RAISE(ABORT, 'A conta Master só pode ser excluída pelo fluxo de exclusão pessoal ou reset.'); END""")
-        else:
-            con.execute('DELETE FROM users WHERE id=?', (actor_id,))
-            con.execute('DELETE FROM auth_attempts WHERE username_norm=?', (str(actor['username_norm']),))
         con.commit()
         committed = True
     except sqlite3.IntegrityError as exc:
@@ -4868,20 +4518,7 @@ def auth_delete_own_account():
         return jsonify(ok=True, deleted=True, deleted_installation=True, cleanup_pending=cleanup_pending,
                        external_backups_preserved=external_backups_preserved, message=message)
 
-    if transfer_master:
-        new_master_username = str(successor.get('username') or '') if isinstance(successor, dict) else str(successor['username'])
-        message = (f'Sua conta Master e todos os dados vinculados a ela foram excluídos. '
-                   f'A conta mais antiga restante ({new_master_username}) foi promovida automaticamente a Master e precisará entrar novamente. '
-                   'As demais contas, carteiras, conexões Pluggy e credenciais próprias foram preservadas. '
-                   'Backups anteriores que contenham cópias da conta excluída permanecem preservados e devem ser removidos separadamente se necessário.')
-    else:
-        message = ('Sua conta, todas as suas carteiras, bancos financeiros, conexões bancárias Pluggy, tokens de API compartilhados entre suas carteiras e caches foram excluídos. '
-                   'As demais contas não foram alteradas. Backups anteriores que contenham cópias desses dados permanecem preservados e precisam ser removidos separadamente se a intenção for eliminar também essas cópias.')
-    if cleanup_pending:
-        message += ' A limpeza física final será concluída automaticamente na próxima inicialização.'
-    return jsonify(ok=True, deleted=True, deleted_installation=False, master_transferred=transfer_master,
-                   new_master_username=(new_master_username if transfer_master else None),
-                   cleanup_pending=cleanup_pending, message=message)
+    return jsonify(ok=False, error='Não foi possível concluir a exclusão.'), 500
 
 
 @app.route('/api/auth/login', methods=['POST'])
@@ -21102,6 +20739,36 @@ def _persist_yahoo_rate_limit(exc=None):
     )
 
 
+def _yahoo_chart_batch(symbols, currencies):
+    """Cotações do Yahoo via requests, para ambientes sem yfinance (Android)."""
+    results = {}
+    for ticker, symbol in symbols.items():
+        if _provider_cooldown_remaining('yahoo') > 0:
+            break
+        try:
+            response = requests.get(
+                f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(symbol, safe="")}',
+                params={'range': '1d', 'interval': '1d'},
+                headers={'User-Agent': USER_AGENT}, timeout=10,
+            )
+            if response.status_code == 429:
+                _persist_yahoo_rate_limit()
+                break
+            response.raise_for_status()
+            meta = response.json()['chart']['result'][0]['meta']
+            now = datetime.now(TZ)
+            candidate = make_quote_candidate(
+                ticker, meta.get('regularMarketPrice'), currencies.get(ticker, 'BRL'),
+                'Yahoo Finance', meta.get('regularMarketTime'), now, now=now,
+            )
+            if candidate:
+                results[str(ticker).upper()] = candidate
+            time.sleep(0.2)
+        except Exception as exc:
+            app.logger.warning('Yahoo indisponível para %s: %s', symbol, safe_error_text(exc, 120))
+    return results
+
+
 def _quote_worker_download_yahoo_batch(assets):
     """Fetch eligible BRL and USD assets in one yfinance call with bounded threads."""
     symbols = {}
@@ -21129,8 +20796,8 @@ def _quote_worker_download_yahoo_batch(assets):
     try:
         import yfinance as yf
     except ImportError as exc:
-        app.logger.error('yfinance não está instalado; lote principal indisponível: %s', exc)
-        return {}
+        app.logger.info('yfinance indisponível; usando a API de gráficos do Yahoo: %s', exc)
+        return _yahoo_chart_batch(symbols, currencies)
 
     tickers = list(dict.fromkeys(symbols.values()))
     workers = max(1, min(len(tickers), YFINANCE_DOWNLOAD_THREADS))

@@ -175,13 +175,6 @@ class WalletDeletionContractTests(unittest.TestCase):
         self.assertIn("async function deleteSelectedWallet()", TEMPLATE)
         self.assertIn("/api/wallets/'+encodeURIComponent(walletId)", TEMPLATE)
 
-    def test_delete_confirmations_use_project_theme_dialog_not_native_prompts(self):
-        self.assertIn("function appPrompt(", TEMPLATE)
-        self.assertIn("function appNotice(", TEMPLATE)
-        self.assertIn("async function deleteOwnAccount()", TEMPLATE)
-        self.assertIn("async function deleteManagedUser(user)", TEMPLATE)
-        self.assertNotIn("window.confirm(warning)", TEMPLATE)
-        self.assertNotIn("window.prompt('Digite seu PIN atual para autorizar a exclusão:'", TEMPLATE)
 
     def test_logout_button_is_in_header_and_not_pin_settings(self):
         header = TEMPLATE[TEMPLATE.index('<header class="top">'):TEMPLATE.index('</header>', TEMPLATE.index('<header class="top">'))]
