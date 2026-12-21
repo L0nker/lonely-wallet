@@ -60,9 +60,9 @@ def _write_marker(uid: int, gid: int) -> None:
         with os.fdopen(fd, 'w', encoding='utf-8') as handle:
             handle.write('permissions-migrated-v1\n')
             handle.flush()
+            os.fchmod(handle.fileno(), 0o600)
+            os.fchown(handle.fileno(), uid, gid)
             os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
-        os.chown(temporary, uid, gid, follow_symlinks=False)
         os.replace(temporary, MARKER)
         try:
             directory_fd = os.open(DATA, os.O_RDONLY)

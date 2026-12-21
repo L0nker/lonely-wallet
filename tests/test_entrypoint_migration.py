@@ -74,7 +74,7 @@ class PermissionMigrationTests(unittest.TestCase):
             with patch.object(entrypoint, "DATA", root), patch.object(
                 entrypoint, "MARKER", root / ".marker"
             ), patch.object(
-                entrypoint.os, "chown", side_effect=PermissionError("denied")
+                entrypoint.os, "fchown", side_effect=PermissionError("denied")
             ):
                 with self.assertRaises(PermissionError):
                     entrypoint._write_marker(10001, 10001)
