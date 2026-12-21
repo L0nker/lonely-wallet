@@ -40,6 +40,10 @@ const context = {
       add(name){bodyClasses.add(name);},
       remove(name){bodyClasses.delete(name);}
     }},
+    documentElement: {classList: {
+      add(name){bodyClasses.add(name);},
+      remove(name){bodyClasses.delete(name);}
+    }},
     getElementById(id){return ids[id] || null;},
     addEventListener(type, handler){documentHandlers[type]=handler;}
   },
