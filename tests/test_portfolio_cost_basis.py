@@ -47,24 +47,24 @@ class AveragePurchasePriceTests(unittest.TestCase):
         )
         self.assertEqual(position_average_purchase_price(0, 0, 1277.64), 0.0)
 
-    def test_manual_and_pluggy_buys_are_combined_and_sales_only_reduce_quantity(self):
+    def test_manual_and_pluggy_buys_are_combined_and_sales_keep_the_average_price(self):
         quantity, purchase_cost = position_purchase_cost(0, 0, [
             {"lado": "compra", "quantidade": 10, "preco": 10, "detalhes": '{"origem":"manual"}'},
             {"lado": "compra", "quantidade": 10, "preco": 20, "detalhes": '{"origem":"Pluggy"}'},
             {"lado": "venda", "quantidade": 5, "preco": 30, "detalhes": '{"origem":"Pluggy"}'},
         ])
         self.assertEqual(quantity, 15)
-        self.assertEqual(purchase_cost, 300)
-        self.assertEqual(purchase_cost / quantity, 20)
+        self.assertAlmostEqual(purchase_cost, 225)
+        self.assertAlmostEqual(purchase_cost / quantity, 15)
 
-    def test_later_purchase_adds_to_total_spend_after_partial_sale(self):
+    def test_later_purchase_averages_with_remaining_cost_after_partial_sale(self):
         quantity, purchase_cost = position_purchase_cost(20, 300, [
             {"lado": "venda", "quantidade": 5, "preco": 30},
             {"lado": "compra", "quantidade": 5, "preco": 12},
         ])
         self.assertEqual(quantity, 20)
-        self.assertEqual(purchase_cost, 360)
-        self.assertEqual(purchase_cost / quantity, 18)
+        self.assertAlmostEqual(purchase_cost, 285)
+        self.assertAlmostEqual(purchase_cost / quantity, 14.25)
 
     def test_dashboard_uses_combined_ledger_not_pluggy_only_history(self):
         self.assertIn("_position_purchase_cost_for_ticker(ticker)", SOURCE)
@@ -96,6 +96,30 @@ class AveragePurchasePriceTests(unittest.TestCase):
             {"lado": "venda", "quantidade": 105, "preco": 25},
         ])
         self.assertEqual(priced_quantity, 5.0)
+
+
+class SaleCostRemovalTests(unittest.TestCase):
+    def test_rebuy_after_full_sale_starts_a_new_average(self):
+        quantity, cost = position_purchase_cost(0, 0, [
+            {"lado": "compra", "quantidade": 100, "preco": 10},
+            {"lado": "venda", "quantidade": 100, "preco": 15},
+            {"lado": "compra", "quantidade": 10, "preco": 20},
+        ])
+        self.assertEqual((quantity, cost), (10, 200))
+
+    def test_selling_unpriced_units_first_keeps_known_cost(self):
+        quantity, cost = position_purchase_cost(100, 0, [
+            {"lado": "compra", "quantidade": 10, "preco": 20},
+            {"lado": "venda", "quantidade": 105, "preco": 25},
+        ])
+        self.assertEqual(quantity, 5)
+        self.assertAlmostEqual(cost, 100)
+
+    def test_irpf_processes_same_day_buys_before_sales(self):
+        self.assertIn(
+            "AND data>? AND data<=? \"\n        \"ORDER BY data,CASE WHEN lado='compra' THEN 0 ELSE 1 END,id",
+            SOURCE,
+        )
 
 
 def operation(op_id, day, side, qty, price, costs=0.0, ticker="ABC3"):

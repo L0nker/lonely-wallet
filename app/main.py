@@ -10853,23 +10853,36 @@ def asset_type_for_ticker(ticker, reference_date=None):
 
 
 def _position_purchase_cost(quantity, purchase_cost, operations):
-    """Soma o custo de todas as compras e usa a quantidade líquida atual no divisor.
+    """Custo de aquisição das unidades que continuam em carteira.
 
-    Vendas reduzem a quantidade em carteira, mas não subtraem o dinheiro recebido
-    nem apagam o desembolso histórico das compras. O ledger operacoes reúne os
-    lançamentos manuais e os importados pelo Pluggy, já reconciliados para evitar
-    contar duas vezes a mesma movimentação.
+    Cada venda baixa o custo pelo preço médio vigente, sem usar o valor da venda,
+    e por isso não altera o preço médio. Unidades sem custo conhecido são
+    consumidas primeiro, como em _position_priced_quantity. As operações precisam
+    chegar em ordem cronológica.
     """
     quantity = max(0.0, float(quantity or 0))
     purchase_cost = max(0.0, float(purchase_cost or 0))
+    priced = quantity if purchase_cost > 1e-8 else 0.0
+    unpriced = quantity - priced
     for operation in operations or ():
         qty = max(0.0, float(operation['quantidade'] or 0))
         if operation['lado'] == 'compra':
-            quantity += qty
-            purchase_cost += qty * max(0.0, float(operation['preco'] or 0))
+            price = max(0.0, float(operation['preco'] or 0))
+            if price > 1e-8:
+                priced += qty
+                purchase_cost += qty * price
+            else:
+                unpriced += qty
         elif operation['lado'] == 'venda':
-            quantity = max(0.0, quantity - min(quantity, qty))
-    return quantity, purchase_cost
+            unpriced_sold = min(unpriced, qty)
+            unpriced -= unpriced_sold
+            priced_sold = min(priced, qty - unpriced_sold)
+            if priced_sold > 0:
+                purchase_cost -= purchase_cost * (priced_sold / priced)
+                priced -= priced_sold
+            if priced <= 1e-8:
+                priced = purchase_cost = 0.0
+    return priced + unpriced, purchase_cost
 
 
 def _position_priced_quantity(quantity, purchase_cost, operations):
@@ -20734,7 +20747,8 @@ def build_irpf_summary(year):
         ops_start = '0001-01-01'
 
     ops = db().execute(
-        "SELECT * FROM operacoes WHERE status='executada' AND data>? AND data<=? ORDER BY data,id",
+        "SELECT * FROM operacoes WHERE status='executada' AND data>? AND data<=? "
+        "ORDER BY data,CASE WHEN lado='compra' THEN 0 ELSE 1 END,id",
         (ops_start, year_end)
     ).fetchall()
     sales = {}
