@@ -285,7 +285,7 @@ def test_operations_page_and_new_manual_launch_use_canonical_classification():
 def test_position_category_labels_and_keys_are_escaped_before_html_attributes():
     source = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
     start = source.index("function renderPositionGroups(")
-    end = source.index("\\nfunction alignCategoryMoveControls(", start)
+    end = source.index("\nfunction alignCategoryMoveControls(", start)
     renderer = source[start:end]
     assert "const safeCategoryName=escapeHTML(cat.name)" in renderer
     assert 'data-tip="Mover ${safeCategoryName} para cima"' in renderer
