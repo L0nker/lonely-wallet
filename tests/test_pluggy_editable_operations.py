@@ -554,3 +554,64 @@ def test_corrected_pluggy_buy_updates_existing_owned_operation_without_duplicate
     ).fetchone()
     assert tuple(transaction) == (12, 22, 264, 1, "imported_operation")
     con.close()
+
+
+
+def test_corrected_pluggy_income_updates_its_own_provento_but_keeps_same_target():
+    con = _database()
+    con.executescript("""
+        CREATE TABLE proventos(id INTEGER PRIMARY KEY,ticker TEXT,valor_total REAL,data TEXT);
+        CREATE TABLE pluggy_imported_events(
+            external_id TEXT PRIMARY KEY,event_type TEXT,ticker TEXT,event_date TEXT,
+            amount REAL,target_id INTEGER,import_state TEXT,created_at TEXT
+        );
+    """)
+    con.execute("INSERT INTO proventos VALUES(10,'PETR4',10,'2026-12-04')")
+    con.execute(
+        """INSERT INTO pluggy_investment_transactions
+           (transaction_id,item_id,investment_id,ticker,transaction_date,description,movement_type,
+            quantity,unit_value,amount,import_state,imported_operation_id,import_reason,raw_json,updated_at)
+           VALUES('income-1','item-1','investment-1','PETR4','2026-12-04','Dividendo',
+                  'INTEREST',0,0,10,'imported_provento',NULL,'','{}','2026-12-04T10:00:00-03:00')"""
+    )
+    con.execute(
+        "INSERT INTO pluggy_imported_events VALUES('income-1','provento','PETR4','2026-12-04',10,10,'imported','2026-12-04')"
+    )
+    con.commit()
+    node = _function("_pluggy_import_investment_transaction")
+    namespace = {
+        "json": json,
+        "math": math,
+        "db": lambda: con,
+        "_pluggy_date": lambda value: str(value or "")[:10],
+        "_refine_pluggy_asset_type": lambda investment: "acao",
+        "_pluggy_ticker": lambda investment: "PETR4",
+        "_pluggy_trade_values": lambda movement: (0, 0, float(movement.get("amount") or 0)),
+        "_pluggy_trade_import_reason": lambda *args: "",
+        "_pluggy_expenses_total": lambda movement: 0,
+        "_pluggy_reconcile_variable_manual_operation": lambda *args, **kwargs: None,
+        "_PLUGGY_VARIABLE_ASSET_TYPES": {"acao"},
+        "_pluggy_trade_positive_value": lambda value: abs(float(value or 0)),
+        "_is_pluggy_income_movement": lambda *args: True,
+        "_normalize_provento_category": lambda *args: "DIVIDENDO",
+        "_pluggy_amount_candidates": lambda *args, **kwargs: [12],
+        "_pluggy_income_receipt_amount": lambda *args, **kwargs: 12,
+        "_mark_matching_api_forecast_paid": lambda *args, **kwargs: None,
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    result = namespace["_pluggy_import_investment_transaction"](
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "income-1", "type": "INTEREST", "description": "Dividendos",
+         "tradeDate": "2026-12-05", "amount": 12},
+        "2026-12-21T12:00:00-03:00",
+    )
+    assert result == "imported_provento"
+    assert tuple(con.execute("SELECT id,ticker,valor_total,data FROM proventos").fetchone()) == (
+        10, "PETR4", 12, "2026-12-05"
+    )
+    assert con.execute("SELECT COUNT(*) FROM proventos").fetchone()[0] == 1
+    assert tuple(con.execute(
+        "SELECT target_id,amount FROM pluggy_imported_events WHERE external_id='income-1'"
+    ).fetchone()) == (10, 12)
+    con.close()

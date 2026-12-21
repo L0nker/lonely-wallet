@@ -6277,7 +6277,19 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
                     (external_id, 'provento', ticker, trade_date, income_receipt_amount, target_id, 'imported', now_text)
                 )
         else:
-            state = 'imported_provento'
+            # Só atualiza o valor/data do recibo quando o alvo foi criado pela
+            # própria Pluggy. Um provento manual ou importado da B3 conciliado
+            # permanece sob controle do usuário.
+            if prior_state == 'imported_provento':
+                db().execute(
+                    'UPDATE proventos SET ticker=?,valor_total=?,data=? WHERE id=?',
+                    (ticker, income_receipt_amount, trade_date, target_id)
+                )
+                state = 'imported_provento'
+            elif prior_state == 'matched_existing':
+                state = 'matched_existing'
+            else:
+                state = 'imported_provento'
             db().execute(
                 """UPDATE pluggy_imported_events
                    SET ticker=?,event_date=?,amount=?,import_state='imported'
