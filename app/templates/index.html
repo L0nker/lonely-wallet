@@ -8134,12 +8134,8 @@ const API_PROVIDER_FALLBACK=[
  {id:'pluggy',name:'Pluggy',connected:false,category:'Open Finance · contas e investimentos',description:'Integração principal para conectar bancos e corretoras via Open Finance. Contas, posições e transações dependem dos produtos e dados disponibilizados por cada instituição.',auth:true,credentialType:'pluggy',url:'https://dashboard.pluggy.ai/',docs:'https://docs.pluggy.ai/'},
  {id:'brapi',name:'brapi',connected:true,category:'Brasil · cotações e histórico',description:'Ações, FIIs, BDRs, ETFs, índices cobertos, dividendos, fundos, Tesouro Direto e séries macroeconômicas. Cobertura e limites variam por plano.',auth:true,url:'https://brapi.dev/dashboard',docs:'https://brapi.dev/docs'},
  {id:'hgbrasil',name:'HG Brasil',connected:true,category:'Brasil · mercado e indicadores',description:'Cotações B3, índices, moedas, juros e dados históricos. Recursos históricos e cotações por ativo dependem do plano.',auth:true,url:'https://console.hgbrasil.com/',docs:'https://console.hgbrasil.com/documentation/finance'},
- {id:'fred',name:'FRED',category:'Macroeconomia internacional',description:'Séries macroeconômicas e indicadores econômicos internacionais; não substitui preços de ativos B3.',auth:true,url:'https://fred.stlouisfed.org/docs/api/api_key.html',docs:'https://fred.stlouisfed.org/docs/api/fred/'},
  {id:'bcb',name:'Banco Central · SGS',connected:true,category:'Brasil · fonte oficial',description:'Séries oficiais como CDI, Selic, IPCA e outros indicadores. API pública sem token.',auth:false,url:'https://www.bcb.gov.br/gestao_site/webservices.asp',docs:'https://www.bcb.gov.br/estabilidadefinanceira/seriestemporais'},
  {id:'ibge',name:'IBGE · SIDRA',category:'Brasil · estatísticas e inflação',description:'Séries estatísticas oficiais, indicadores de preços e atividade econômica. API pública sem token; não fornece cotação de ativos.',auth:false,url:'https://servicodados.ibge.gov.br/api/docs/agregados?versao=3',docs:'https://apisidra.ibge.gov.br/'},
- {id:'tesouro',name:'Tesouro Transparente',category:'Brasil · títulos públicos',description:'Dados abertos de taxas e preços diários de títulos do Tesouro Direto e relatórios da dívida pública. Sem token.',auth:false,url:'https://www.tesourotransparente.gov.br/temas/divida-publica-federal/tesouro-direto',docs:'https://www.tesourotransparente.gov.br/ckan/dataset'},
- {id:'cvm',name:'CVM Dados Abertos',category:'Brasil · fundos e demonstrações',description:'Dados públicos de fundos, informes e demonstrações financeiras. Não é uma API de cotação em tempo real; não exige token.',auth:false,url:'https://dados.cvm.gov.br/',docs:'https://dados.cvm.gov.br/'},
- {id:'b3',name:'B3 · APIs oficiais',category:'Brasil · dados oficiais',description:'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença B2B e autorização do investidor.',auth:false,url:'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/',docs:'https://developers.b3.com.br/apis'},
  {id:'yahoo',name:'Yahoo Finance',category:'Global · fonte complementar',description:'Histórico e cotações por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença comercial.',auth:false,url:'https://finance.yahoo.com/',docs:'https://finance.yahoo.com/'},
  {id:'coingecko',name:'CoinGecko',category:'Global · dados de criptomoedas',description:'Preço, capitalização de mercado, volume, oferta circulante, ranking, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica variam por plano.',auth:true,url:'https://www.coingecko.com/en/api',docs:'https://docs.coingecko.com/reference/introduction'},
  {id:'dadosb3',name:'Dados B3',connected:true,category:'Brasil · fechamentos diários e fundamentos',description:'Fechamento diário de ações, FIIs e ETFs, índices históricos e dados fundamentalistas. Fonte complementar de preço de fim de dia, não intradiária. Chave grátis: 200 consultas/dia.',auth:true,url:'https://dadosb3.com/chave-gratis?de=api',docs:'https://dadosb3.com/api'},
@@ -8153,7 +8149,7 @@ async function loadAPIUsage(){
   const payload=await api('/api/integracoes/consumo',{skipAutoRefresh:true});
   const item=payload.brapi||{},used=Number(item.requests_last_30_days||0);
   const last=item.last_request_epoch?new Date(Number(item.last_request_epoch)*1000).toLocaleString('pt-BR'):'Nenhuma chamada registrada';
-  const labels={pluggy:'Pluggy',hgbrasil:'HG Brasil',dadosb3:'Dados B3',bolsai:'Bolsai',fred:'FRED',yahoo:'Yahoo Finance',coingecko:'CoinGecko'};
+  const labels={pluggy:'Pluggy',hgbrasil:'HG Brasil',dadosb3:'Dados B3',bolsai:'Bolsai',yahoo:'Yahoo Finance',coingecko:'CoinGecko'};
   const otherUsage=Object.entries(item.providers||{}).filter(([name])=>name!=='brapi').map(([name,stats])=>`${escapeHTML(labels[name]||name)}: ${Number(stats.requests_last_30_days||0).toLocaleString('pt-BR')}`).join(' · ');
   const budgetEnabled = item.budget_enabled === true;
   const budgetMetric = budgetEnabled ? `<div><span class="mini">Orçamento interno</span><strong>Ativo</strong></div>` : '';
@@ -8164,18 +8160,14 @@ const API_PROVIDER_BRAND_ASSETS={
  pluggy:'/static/api-providers/pluggy.png',
  brapi:'https://brapi.dev/favicon.ico',
  hgbrasil:'https://hgbrasil.com/images/icons/icon-512x512.png',
- fred:'https://fred.stlouisfed.org/favicon.ico',
  bcb:'https://images.seeklogo.com/logo-png/22/1/banco-central-do-brasil-logo-png_seeklogo-224506.png',
  ibge:'https://seeklogo.com/images/I/instituto-brasileiro-de-geografia-e-estatistica-logo-99AA04B8B6-seeklogo.com.png',
- tesouro:'https://cdn.freebiesupply.com/logos/large/2x/tesouro-nacional-1-logo-png-transparent.png',
- cvm:'https://media.licdn.com/dms/image/v2/D5612AQHpIj3DX8vZEQ/article-cover_image-shrink_720_1280/article-cover_image-shrink_720_1280/0/1673310789858?e=2147483647&t=iR8BAW407zdjx6pYkLgqjKQ9dmoQwDAtexk3Xbj2N8o&v=beta',
- b3:'https://simplywall.st/cdn-cgi/image/format%3Dauto%2Cfit%3Dcover%2Cq%3D80%2Cblur%3D0%2Cmetadata%3Dnone/https%3A/images.simplywall.st/asset/logos/www.b3.com.br?size=40',
  yahoo:'https://logowik.com/content/uploads/images/yahoo-finance-horizontal2184.logowik.com.webp',
  coingecko:'https://logowik.com/content/uploads/images/coingecko7318.jpg',
  dadosb3:'https://dadosb3.com/favicon.ico',
  bolsai:'https://usebolsai.com/favicon.ico'
 };
-const API_PROVIDER_WORDMARKS={pluggy:'pluggy',brapi:'brapi',hgbrasil:'HG',fred:'FRED',bcb:'BCB',ibge:'IBGE',tesouro:'Tesouro',cvm:'CVM',b3:'B3',yahoo:'yahoo!',coingecko:'CoinGecko',dadosb3:'Dados B3',bolsai:'Bolsai'};
+const API_PROVIDER_WORDMARKS={pluggy:'pluggy',brapi:'brapi',hgbrasil:'HG',bcb:'BCB',ibge:'IBGE',yahoo:'yahoo!',coingecko:'CoinGecko',dadosb3:'Dados B3',bolsai:'Bolsai'};
 function apiProviderIconMarkup(id){
  const source=API_PROVIDER_BRAND_ASSETS[id];
  const wordmark=API_PROVIDER_WORDMARKS[id]||String(id||'API').toUpperCase();
@@ -10115,8 +10107,32 @@ function addDistributionClass(){
  distributionItems.push({nome:name,percentual:0});distributionDirty=true;select.value='';renderDistribution();
 }
 function removeDistributionClass(index){
- if(distributionItems.length<=1){toast('Mantenha pelo menos uma classe de ativo.');return;}
  distributionItems.splice(index,1);distributionDirty=true;renderDistribution();
+}
+const API_SETUP_RECOMMENDATION_STORAGE_KEY='lonelyWalletApiSetupRecommendationShownV1';
+let apiSetupRecommendationShownThisSession=false;
+async function recommendApiSetupAfterFirstDistributionSave(){
+ if(apiSetupRecommendationShownThisSession)return;
+ try{
+  if(localStorage.getItem(API_SETUP_RECOMMENDATION_STORAGE_KEY)==='1'){
+   apiSetupRecommendationShownThisSession=true;return;
+  }
+ }catch(error){}
+ apiSetupRecommendationShownThisSession=true;
+ try{localStorage.setItem(API_SETUP_RECOMMENDATION_STORAGE_KEY,'1');}catch(error){}
+ const prompt=appConfirm(
+  'Configure as APIs da carteira',
+  'Sua distribuição foi salva. Configure as fontes disponíveis para melhorar as cotações, os indicadores e a atualização automática dos dados. Você pode fazer isso agora ou depois em Configurações.',
+  'Configurar APIs'
+ );
+ const cancel=document.getElementById('appConfirmCancel');
+ const accept=document.getElementById('appConfirmAccept');
+ const oldCancelText=cancel.textContent,oldAcceptClass=accept.className;
+ cancel.textContent='Agora não';
+ accept.className='primary';
+ const shouldConfigure=await prompt;
+ cancel.textContent=oldCancelText;accept.className=oldAcceptClass;
+ if(shouldConfigure)showPage('seguranca');
 }
 async function saveDistribution(){
  const total=distributionSum();
@@ -10129,6 +10145,7 @@ async function saveDistribution(){
   state.summary_distribution_targets=distributionItems.map(item=>({...item}));
   renderDistribution();syncAssetTypeOptions();renderPositionGroups(state.itens||[],'summaryGroups',true);document.getElementById('distributionStatus').textContent='Salvo com sucesso';
   toast('Distribuição salva com sucesso.');
+  await recommendApiSetupAfterFirstDistributionSave();
  }catch(e){toast(e.message);}
 }
 
@@ -13363,12 +13380,8 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 .api-brand-pluggy .api-provider-logo { object-fit: contain; }
 .api-brand-brapi .api-provider-wordmark { color: #1e6b52; background: #eef8f3; font-size: 11px; }
 .api-brand-hgbrasil .api-provider-wordmark { color: #fff; background: #7f83f5; font-size: 13px; }
-.api-brand-fred .api-provider-wordmark { color: #fff; background: #102e51; font-size: 11px; }
 .api-brand-bcb .api-provider-wordmark { color: #143967; background: #f4f7fb; }
 .api-brand-ibge .api-provider-wordmark { color: #24235c; background: #e9f5fb; }
-.api-brand-tesouro .api-provider-wordmark { color: #24568e; background: #f7f8ed; }
-.api-brand-cvm .api-provider-wordmark { color: #176b4d; background: #f3f8f2; }
-.api-brand-b3 .api-provider-wordmark { color: #164b91; background: #f4f8fd; font-size: 12px; }
 .api-brand-yahoo .api-provider-wordmark { color: #5f2da8; background: #fff; font-size: 11px; }
 .api-brand-coingecko .api-provider-wordmark { color: #548c31; background: #f3f8e9; font-size: 9px; }
 .api-brand-dadosb3 .api-provider-wordmark { color: #164b91; background: #f4f8fd; font-size: 8px; }
@@ -16175,7 +16188,7 @@ html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
  const title=byId('lwGettingStartedTitle'),copy=byId('lwGettingStartedCopy');
  const progress=byId('lwGettingStartedProgress'),stepLabel=byId('lwGettingStartedStep');
  const previous=byId('lwGettingStartedPrevious'),next=byId('lwGettingStartedNext'),finish=byId('lwGettingStartedFinish');
- let index=0,autoPrompted=false,dismissed=false;
+ let index=0,autoPrompted=false,dismissed=false,firstRunTutorialActive=false;
  function completed(){try{return localStorage.getItem(STORAGE_KEY)==='1';}catch(error){return dismissed;}}
  function rememberCompletion(){dismissed=true;try{localStorage.setItem(STORAGE_KEY,'1');}catch(error){}}
  function render(){
@@ -16186,10 +16199,13 @@ html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
   previous.hidden=index===0;next.hidden=index===steps.length-1;finish.hidden=index!==steps.length-1;
  }
  function close(markCompleted=true){
+  const goToDistribution=firstRunTutorialActive;
+  firstRunTutorialActive=false;
   if(markCompleted)rememberCompletion();
   overlay.hidden=true;overlay.setAttribute('aria-hidden','true');
   document.body.classList.remove('lw-onboarding-open');
   document.documentElement.classList.remove('lw-onboarding-open');
+  if(goToDistribution&&typeof window.showPage==='function')window.showPage('distribuicao');
  }
  function open(force=false){
   if(!force&&completed())return false;
@@ -16215,7 +16231,8 @@ html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
  window.maybeShowGettingStartedTutorial=()=>{
   if(autoPrompted||completed())return;
   autoPrompted=true;
-  window.setTimeout(()=>open(false),450);
+  firstRunTutorialActive=true;
+  window.setTimeout(()=>{if(!open(false))firstRunTutorialActive=false;},450);
  };
 })();
 </script>

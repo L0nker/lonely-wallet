@@ -34,6 +34,7 @@ const bodyClasses = new Set();
 const storage = new Map();
 const documentHandlers = {};
 const windowHandlers = {};
+const openedPages = [];
 const context = {
   document: {
     body: {classList: {
@@ -53,7 +54,8 @@ const context = {
   },
   window: {
     setTimeout(callback){callback();return 1;},
-    addEventListener(type,handler){windowHandlers[type]=handler;}
+    addEventListener(type,handler){windowHandlers[type]=handler;},
+    showPage(page){openedPages.push(page);}
   }
 };
 vm.runInNewContext(match[1], context, {timeout:3000});
@@ -72,6 +74,7 @@ assert.equal(ids.lwGettingStartedStep.textContent, 'Etapa 1 de 5');
 
 ids.lwGettingStartedSkip.click();
 assert.equal(ids.lwGettingStarted.hidden, true, 'skip must close the tutorial');
+assert.deepEqual(openedPages, ['distribuicao'], 'first-run skip must direct the user to Distribution');
 assert.equal(storage.get('lonelyWalletGettingStartedCompletedV1'), '1');
 assert.equal(bodyClasses.has('lw-onboarding-open'), false);
 
@@ -85,6 +88,7 @@ assert.equal(ids.lwGettingStartedTitle.textContent, 'Conecte e proteja seus dado
 assert.equal(ids.lwGettingStartedFinish.hidden, false);
 ids.lwGettingStartedFinish.click();
 assert.equal(ids.lwGettingStarted.hidden, true, 'finishing must close the tutorial');
+assert.deepEqual(openedPages, ['distribuicao'], 'manually replaying the tutorial must not redirect again');
 
 const settings = html.slice(html.indexOf('<section id="page-seguranca"'), html.indexOf('<section id="page-seguranca"') + 700);
 assert.match(settings, /onclick="openGettingStartedTutorial\(\)"/);
