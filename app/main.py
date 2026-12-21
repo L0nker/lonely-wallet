@@ -20968,11 +20968,11 @@ def _quote_worker_add_provider_metric(metrics, provider, duration_ms=0, attempts
     bucket['skipped_count'] += max(0, int(skipped or 0))
 
 
-def _quote_worker_refresh_one_fallback(ticker):
+def _quote_worker_refresh_one_fallback(ticker, providers=('brapi', 'hgbrasil', 'bolsai', 'dadosb3')):
     """Try BRAPI, HG, Bolsai and Dados B3 sequentially for this ticker."""
     symbol = str(ticker or '').strip().upper()
     metrics = {}
-    for provider in ('brapi', 'hgbrasil', 'bolsai', 'dadosb3'):
+    for provider in providers:
         cooldown = _provider_cooldown_remaining(provider)
         if cooldown > 0:
             _quote_worker_add_provider_metric(metrics, provider, skipped=1)

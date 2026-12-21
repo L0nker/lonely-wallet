@@ -159,6 +159,10 @@ def test_yahoo_quotes_refresh_outside_market_sessions_and_on_weekends(monkeypatc
         lambda selected: yahoo_batches.append([item["ticker"] for item in selected]) or {},
     )
     monkeypatch.setattr(
+        wallet, "_quote_worker_refresh_one_fallback",
+        lambda ticker: {"ticker": ticker, "updated": False, "provider_metrics": {}},
+    )
+    monkeypatch.setattr(
         wallet, "_quote_worker_fetch_coingecko_batch",
         lambda selected: crypto_batches.append([item["ticker"] for item in selected]) or {},
     )
