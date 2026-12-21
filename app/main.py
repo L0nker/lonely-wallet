@@ -12273,9 +12273,34 @@ def operacoes():
         return jsonify(itens=items)
     process_due_operations()
     payload, error = valid_operation(request.get_json(silent=True) or {})
-    if error: return json_error(error)
-    db().execute('INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) VALUES(?,?,?,?,?,?,?,?,?,?,?)', payload)
-    db().commit()
+    if error:
+        return json_error(error)
+    con = db()
+    if payload[2] == 'venda':
+        # The first validation above gives quick feedback. Recheck while holding
+        # SQLite's write reservation so two concurrent sales cannot both spend
+        # the same available quantity.
+        con.execute('BEGIN IMMEDIATE')
+        try:
+            if sale_breaks_future_position(payload[0], payload[5], -float(payload[3])):
+                con.rollback()
+                return json_error(
+                    'A venda deixaria a posição negativa em uma data posterior, considerando compras, vendas agendadas e saldos importados.'
+                )
+            con.execute(
+                'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+                payload
+            )
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+    else:
+        con.execute(
+            'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+            payload
+        )
+        con.commit()
     _invalidate_operation_dashboard_snapshot()
     return jsonify(ok=True,status=payload[7],data_execucao=payload[9])
 
@@ -12499,122 +12524,134 @@ def excluir_operacoes_em_massa():
 
 @app.route('/api/operacoes/<int:op_id>', methods=['DELETE','PUT'])
 def delete_operacao(op_id):
-    current=db().execute('SELECT * FROM operacoes WHERE id=?',(op_id,)).fetchone()
-    if not current:
-        if request.method == 'DELETE':
-            # A stale UI may retry a row that was already deleted. Treat DELETE
-            # as idempotent and invalidate the old dashboard snapshot either way.
-            _invalidate_operation_dashboard_snapshot()
-            return jsonify(ok=True, already_deleted=True)
-        return json_error('Lançamento não encontrado.',404)
-    if request.method == 'DELETE':
-        effective_day = _operation_effective_date(dict(current))
-        if sale_breaks_future_position(current['ticker'], effective_day, 0.0, {op_id}):
-            return json_error('Não é possível excluir este lançamento: a alteração deixaria uma venda posterior sem quantidade suficiente.', 409)
-        _pluggy_mark_transaction_removed(current, db())
-        db().execute('DELETE FROM operacoes WHERE id=?', (op_id,))
-        clear_seed_snapshot_when_empty()
-        db().commit()
-        _invalidate_operation_dashboard_snapshot()
-        return jsonify(ok=True, already_deleted=False)
-    j=request.get_json(silent=True) or {}
+    con = db()
+    con.execute('BEGIN IMMEDIATE')
     try:
-        ticker=str(j.get('ticker',current['ticker'])).strip().upper()
-        tipo=str(j.get('tipo',current['tipo'])).lower()
-        lado=str(j.get('lado',current['lado'])).lower()
-        qtd=float(j.get('quantidade',current['quantidade']))
-        preco=float(j.get('preco',current['preco']))
-        custos=float(j.get('custos',current['custos'] or 0))
-        dt=str(j.get('data') or current['data'])
-        allowed_types=('acao','fii','etf','bdr','internacional','renda_fixa','cripto','stocks','reit','tesouro','fundo','outros')
-        date.fromisoformat(dt)
-        if not all(math.isfinite(v) for v in (qtd, preco, custos)):
-            raise ValueError('Valores financeiros precisam ser finitos.')
-        if not ticker or len(ticker)>80 or tipo not in allowed_types or lado not in ('compra','venda') or qtd<=0 or preco<0 or custos<0: raise ValueError()
-        if lado=='venda':
-            existing_type=asset_type_for_ticker(ticker, dt)
-            if not existing_type or existing_type!=tipo:
-                return json_error('O ativo selecionado não pertence à categoria informada. Escolha o ativo dentro da categoria correta.')
-        raw=str(j.get('data_hora') or (dt+'T10:00'))
-        requested=datetime.fromisoformat(raw)
-        if requested.tzinfo is None: requested=requested.replace(tzinfo=TZ)
-        now=datetime.now(TZ); now_minute=now.replace(second=0,microsecond=0)
-        if requested.date()<now.date():
-            execution=requested; status='executada'
-        elif tipo=='renda_fixa':
-            execution=now; status='executada'
-        elif requested.date()==now.date() and now.weekday()<5 and now.date() not in b3_holidays(now.year) and MARKET_OPEN<=requested.time()<MARKET_CLOSE and requested<=now_minute:
-            execution=requested; status='executada'
-        else:
-            execution=next_b3_session(requested); status='executada' if execution<=now_minute else 'agendada'
-        effective_day = execution.date().isoformat()
-        old_effective_day = _operation_effective_date(dict(current))
-        if sale_breaks_future_position(current['ticker'], old_effective_day, 0.0, {op_id}):
-            return json_error('A edição deixaria uma venda posterior do ativo original sem quantidade suficiente.', 409)
-        delta = qtd if lado == 'compra' else -qtd
-        if sale_breaks_future_position(ticker, effective_day, delta, {op_id}):
-            return json_error('A edição deixaria a posição negativa em uma data posterior, considerando compras, vendas agendadas e saldos importados.', 409)
-        current_details = current['detalhes'] or '{}'
+        current=db().execute('SELECT * FROM operacoes WHERE id=?',(op_id,)).fetchone()
+        if not current:
+            if request.method == 'DELETE':
+                # A stale UI may retry a row that was already deleted. Treat DELETE
+                # as idempotent and invalidate the old dashboard snapshot either way.
+                _invalidate_operation_dashboard_snapshot()
+                return jsonify(ok=True, already_deleted=True)
+            return json_error('Lançamento não encontrado.',404)
+        if request.method == 'DELETE':
+            effective_day = _operation_effective_date(dict(current))
+            if sale_breaks_future_position(current['ticker'], effective_day, 0.0, {op_id}):
+                return json_error('Não é possível excluir este lançamento: a alteração deixaria uma venda posterior sem quantidade suficiente.', 409)
+            _pluggy_mark_transaction_removed(current, db())
+            db().execute('DELETE FROM operacoes WHERE id=?', (op_id,))
+            clear_seed_snapshot_when_empty()
+            db().commit()
+            _invalidate_operation_dashboard_snapshot()
+            return jsonify(ok=True, already_deleted=False)
+        j=request.get_json(silent=True) or {}
         try:
-            original_details = json.loads(current_details) if isinstance(current_details, (str, bytes)) else dict(current_details or {})
-        except (TypeError, ValueError):
-            original_details = {}
-        if not isinstance(original_details, dict):
-            original_details = {}
-        raw_details = j.get('detalhes', current_details)
-        if isinstance(raw_details, dict):
-            parsed_details = dict(raw_details)
-        else:
-            parsed_details = json.loads(raw_details or '{}')
-        if not isinstance(parsed_details, dict):
-            parsed_details = {}
-        # Mescla campos editáveis sem perder metadados privados da integração.
-        merged_details = dict(original_details)
-        merged_details.update(parsed_details)
-        if is_pluggy_operation(current):
-            for key in (
-                'origem', 'pluggy_transaction_id', 'pluggy_trade_date',
-                'pluggy_trade_timestamp', 'item_id', 'investment_id'
-            ):
-                if key in original_details:
-                    merged_details[key] = original_details[key]
-            transaction_id = str(merged_details.get('pluggy_transaction_id') or '').strip()
-            if transaction_id:
-                source_row = db().execute(
-                    """SELECT item_id,investment_id,transaction_date,raw_json
-                       FROM pluggy_investment_transactions WHERE transaction_id=?""",
-                    (transaction_id,)
-                ).fetchone()
-                if source_row:
-                    try:
-                        source_movement = json.loads(source_row['raw_json'] or '{}')
-                    except (TypeError, ValueError):
-                        source_movement = {}
-                    if not isinstance(source_movement, dict):
-                        source_movement = {}
-                    if not str(merged_details.get('pluggy_trade_date') or '').strip():
-                        merged_details['pluggy_trade_date'] = str(
-                            source_row['transaction_date'] or current['data'] or ''
-                        )[:10]
-                    if not str(merged_details.get('pluggy_trade_timestamp') or '').strip():
-                        merged_details['pluggy_trade_timestamp'] = str(
-                            source_movement.get('tradeDate') or source_movement.get('date')
-                            or source_row['transaction_date'] or ''
-                        )
-                    merged_details.setdefault('item_id', str(source_row['item_id'] or ''))
-                    merged_details.setdefault('investment_id', str(source_row['investment_id'] or ''))
-            merged_details['editado_pelo_usuario'] = True
-            merged_details['editado_em'] = datetime.now(TZ).isoformat(timespec='seconds')
-        details = json.dumps(merged_details, ensure_ascii=False)
-        db().execute('UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,custos=?,data=?,status=?,data_execucao=?,detalhes=? WHERE id=?',
-            (ticker,tipo,lado,qtd,preco,custos,execution.date().isoformat(),status,execution.isoformat(timespec='minutes'),details,op_id))
-        db().commit()
-        CACHE.pop(current['ticker'],None)
-        CACHE.pop(ticker,None)
-        _invalidate_operation_dashboard_snapshot()
-        return jsonify(ok=True,status=status,data_execucao=execution.isoformat(timespec='minutes'))
+            ticker=str(j.get('ticker',current['ticker'])).strip().upper()
+            tipo=str(j.get('tipo',current['tipo'])).lower()
+            lado=str(j.get('lado',current['lado'])).lower()
+            qtd=float(j.get('quantidade',current['quantidade']))
+            preco=float(j.get('preco',current['preco']))
+            custos=float(j.get('custos',current['custos'] or 0))
+            dt=str(j.get('data') or current['data'])
+            allowed_types=('acao','fii','etf','bdr','internacional','renda_fixa','cripto','stocks','reit','tesouro','fundo','outros')
+            date.fromisoformat(dt)
+            if not all(math.isfinite(v) for v in (qtd, preco, custos)):
+                raise ValueError('Valores financeiros precisam ser finitos.')
+            if not ticker or len(ticker)>80 or tipo not in allowed_types or lado not in ('compra','venda') or qtd<=0 or preco<0 or custos<0: raise ValueError()
+            if lado=='venda':
+                existing_type=asset_type_for_ticker(ticker, dt)
+                if not existing_type or existing_type!=tipo:
+                    return json_error('O ativo selecionado não pertence à categoria informada. Escolha o ativo dentro da categoria correta.')
+            raw=str(j.get('data_hora') or (dt+'T10:00'))
+            requested=datetime.fromisoformat(raw)
+            if requested.tzinfo is None: requested=requested.replace(tzinfo=TZ)
+            now=datetime.now(TZ); now_minute=now.replace(second=0,microsecond=0)
+            if requested.date()<now.date():
+                execution=requested; status='executada'
+            elif tipo=='renda_fixa':
+                execution=now; status='executada'
+            elif requested.date()==now.date() and now.weekday()<5 and now.date() not in b3_holidays(now.year) and MARKET_OPEN<=requested.time()<MARKET_CLOSE and requested<=now_minute:
+                execution=requested; status='executada'
+            else:
+                execution=next_b3_session(requested); status='executada' if execution<=now_minute else 'agendada'
+            effective_day = execution.date().isoformat()
+            old_effective_day = _operation_effective_date(dict(current))
+            if sale_breaks_future_position(current['ticker'], old_effective_day, 0.0, {op_id}):
+                return json_error('A edição deixaria uma venda posterior do ativo original sem quantidade suficiente.', 409)
+            delta = qtd if lado == 'compra' else -qtd
+            if sale_breaks_future_position(ticker, effective_day, delta, {op_id}):
+                return json_error('A edição deixaria a posição negativa em uma data posterior, considerando compras, vendas agendadas e saldos importados.', 409)
+            current_details = current['detalhes'] or '{}'
+            try:
+                original_details = json.loads(current_details) if isinstance(current_details, (str, bytes)) else dict(current_details or {})
+            except (TypeError, ValueError):
+                original_details = {}
+            if not isinstance(original_details, dict):
+                original_details = {}
+            raw_details = j.get('detalhes', current_details)
+            if isinstance(raw_details, dict):
+                parsed_details = dict(raw_details)
+            else:
+                parsed_details = json.loads(raw_details or '{}')
+            if not isinstance(parsed_details, dict):
+                parsed_details = {}
+            # Mescla campos editáveis sem perder metadados privados da integração.
+            merged_details = dict(original_details)
+            merged_details.update(parsed_details)
+            if is_pluggy_operation(current):
+                for key in (
+                    'origem', 'pluggy_transaction_id', 'pluggy_trade_date',
+                    'pluggy_trade_timestamp', 'item_id', 'investment_id'
+                ):
+                    if key in original_details:
+                        merged_details[key] = original_details[key]
+                transaction_id = str(merged_details.get('pluggy_transaction_id') or '').strip()
+                if transaction_id:
+                    source_row = db().execute(
+                        """SELECT item_id,investment_id,transaction_date,raw_json
+                           FROM pluggy_investment_transactions WHERE transaction_id=?""",
+                        (transaction_id,)
+                    ).fetchone()
+                    if source_row:
+                        try:
+                            source_movement = json.loads(source_row['raw_json'] or '{}')
+                        except (TypeError, ValueError):
+                            source_movement = {}
+                        if not isinstance(source_movement, dict):
+                            source_movement = {}
+                        if not str(merged_details.get('pluggy_trade_date') or '').strip():
+                            merged_details['pluggy_trade_date'] = str(
+                                source_row['transaction_date'] or current['data'] or ''
+                            )[:10]
+                        if not str(merged_details.get('pluggy_trade_timestamp') or '').strip():
+                            merged_details['pluggy_trade_timestamp'] = str(
+                                source_movement.get('tradeDate') or source_movement.get('date')
+                                or source_row['transaction_date'] or ''
+                            )
+                        merged_details.setdefault('item_id', str(source_row['item_id'] or ''))
+                        merged_details.setdefault('investment_id', str(source_row['investment_id'] or ''))
+                merged_details['editado_pelo_usuario'] = True
+                merged_details['editado_em'] = datetime.now(TZ).isoformat(timespec='seconds')
+            details = json.dumps(merged_details, ensure_ascii=False)
+            db().execute('UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,custos=?,data=?,status=?,data_execucao=?,detalhes=? WHERE id=?',
+                (ticker,tipo,lado,qtd,preco,custos,execution.date().isoformat(),status,execution.isoformat(timespec='minutes'),details,op_id))
+            db().commit()
+            CACHE.pop(current['ticker'],None)
+            CACHE.pop(ticker,None)
+            _invalidate_operation_dashboard_snapshot()
+            return jsonify(ok=True,status=status,data_execucao=execution.isoformat(timespec='minutes'))
+        except Exception:
+            return json_error('Confira ativo, tipo, operação, quantidade, preço, custos e data do lançamento.')
+
+
     except Exception:
-        return json_error('Confira ativo, tipo, operação, quantidade, preço, custos e data do lançamento.')
+        if con.in_transaction:
+            con.rollback()
+        raise
+    finally:
+        if con.in_transaction:
+            con.rollback()
 
 
 @app.route('/api/proventos', methods=['GET'])

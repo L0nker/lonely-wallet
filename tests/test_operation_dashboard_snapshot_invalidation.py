@@ -112,3 +112,27 @@ def test_operation_snapshot_invalidation_discards_legacy_json_snapshot(tmp_path)
                  "app/main.py", "exec"), namespace)
     namespace["_invalidate_operation_dashboard_snapshot"](con)
     assert not legacy_file.exists()
+
+
+
+def test_sale_create_rechecks_future_position_under_sqlite_write_reservation():
+    route_start = MAIN.index("@app.route('/api/operacoes', methods=['GET','POST'])")
+    route_end = MAIN.index("def clear_seed_snapshot_when_empty():", route_start)
+    route = MAIN[route_start:route_end]
+    assert "payload, error = valid_operation(" in route
+    lock = route.index("con.execute('BEGIN IMMEDIATE')")
+    check = route.index("sale_breaks_future_position(payload[0], payload[5], -float(payload[3]))")
+    insert = route.index("INSERT INTO operacoes")
+    assert lock < check < insert
+    assert "con.commit()" in route[lock:insert]
+
+
+def test_single_operation_edit_and_delete_are_serialized_with_future_sale_validation():
+    route_start = MAIN.index("@app.route('/api/operacoes/<int:op_id>', methods=['DELETE','PUT'])")
+    route_end = MAIN.index("@app.route('/api/proventos', methods=['GET'])", route_start)
+    route = MAIN[route_start:route_end]
+    assert "con.execute('BEGIN IMMEDIATE')" in route
+    assert "sale_breaks_future_position(current['ticker'], effective_day, 0.0, {op_id})" in route
+    assert "sale_breaks_future_position(current['ticker'], old_effective_day, 0.0, {op_id})" in route
+    assert "sale_breaks_future_position(ticker, effective_day, delta, {op_id})" in route
+    assert "if con.in_transaction:" in route and "con.rollback()" in route
