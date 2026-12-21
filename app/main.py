@@ -1,4 +1,4 @@
-import os, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, zipfile, contextvars, calendar, logging
+import os, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, contextvars, calendar, logging
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from collections import Counter
@@ -8,7 +8,7 @@ from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 import requests
 from cryptography.fernet import Fernet, InvalidToken
-from openpyxl import load_workbook, Workbook
+from openpyxl import Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
 from app.stock_performance import calculate_asset_performance
@@ -2812,15 +2812,6 @@ def init_db():
       provider TEXT PRIMARY KEY, cooldown_until REAL NOT NULL DEFAULT 0,
       last_status_code INTEGER NOT NULL DEFAULT 0, last_error TEXT NOT NULL DEFAULT ''
     );
-    CREATE TABLE IF NOT EXISTS b3_importados (
-      fingerprint TEXT PRIMARY KEY,
-      categoria TEXT NOT NULL,
-      importado_em TEXT NOT NULL, lote_id TEXT, registro_id INTEGER
-    );
-    CREATE TABLE IF NOT EXISTS b3_import_lotes (
-      id TEXT PRIMARY KEY, arquivo TEXT NOT NULL DEFAULT '', importado_em TEXT NOT NULL,
-      operacoes INTEGER NOT NULL DEFAULT 0, proventos INTEGER NOT NULL DEFAULT 0
-    );
     CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '');
     CREATE TABLE IF NOT EXISTS proventos_sync_queue_state (
       id INTEGER PRIMARY KEY CHECK(id=1),
@@ -3035,9 +3026,10 @@ def init_db():
     # Instalação limpa: não importar capturas nem inserir operações/proventos de demonstração.
     # Os registros já existentes em um banco persistente são preservados.
 
-    b3cols = {row[1] for row in con.execute('PRAGMA table_info(b3_importados)').fetchall()}
-    if 'lote_id' not in b3cols: con.execute('ALTER TABLE b3_importados ADD COLUMN lote_id TEXT')
-    if 'registro_id' not in b3cols: con.execute('ALTER TABLE b3_importados ADD COLUMN registro_id INTEGER')
+    # O importador de planilhas B3 foi removido. Apague somente as tabelas
+    # auxiliares de rastreamento; os lançamentos/proventos históricos permanecem.
+    con.execute('DROP TABLE IF EXISTS b3_importados')
+    con.execute('DROP TABLE IF EXISTS b3_import_lotes')
 
     # Upgrade older persistent installations without discarding their API cache.
     _migrate_api_response_cache_schema(con)
@@ -6784,8 +6776,8 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
             operation_ids.add(operation_id)
 
     operation_ids.difference_update(matched_existing_ids)
-    # Lançamentos da importação da planilha B3 nunca são "dados da API": a limpeza da
-    # Pluggy os preserva (a exclusão deles é feita em Lançamentos > Editar importações da B3).
+    # Operações históricas da antiga planilha B3 não são "dados da API":
+    # a limpeza da Pluggy preserva esses registros financeiros legados.
     b3_ids = {int(r['id']) for r in con.execute(
         "SELECT id FROM operacoes WHERE detalhes LIKE '%Importação B3%'").fetchall()}
     operation_ids.difference_update(b3_ids)
@@ -12012,25 +12004,6 @@ def clear_seed_snapshot_when_empty():
         )
 
 
-def cleanup_b3_operation_refs(operation_ids):
-    ids=[int(x) for x in operation_ids if x is not None]
-    if not ids:
-        return
-    con=db()
-    batch_ids=set()
-    for start in range(0,len(ids),500):
-        chunk=ids[start:start+500]
-        marks=','.join('?' for _ in chunk)
-        batch_ids.update(r[0] for r in con.execute(
-            f"SELECT DISTINCT lote_id FROM b3_importados WHERE categoria='operacao' AND registro_id IN ({marks}) AND lote_id IS NOT NULL", chunk
-        ).fetchall())
-        con.execute(f"DELETE FROM b3_importados WHERE categoria='operacao' AND registro_id IN ({marks})", chunk)
-    for batch_id in batch_ids:
-        counts=con.execute("SELECT COUNT(*) FROM b3_importados WHERE lote_id=? AND categoria='operacao'",(batch_id,)).fetchone()[0]
-        con.execute('UPDATE b3_import_lotes SET operacoes=? WHERE id=?',(int(counts),batch_id))
-
-
-
 def cleanup_pluggy_asset_refs(scope, tipo='', ticker='', operation_ids=None, investment_ids=None):
     """Remove Pluggy investment cache/transactions linked to assets explicitly removed in the asset manager.
     Keeps Pluggy connections and credentials intact; only investment data is handled by the integration.
@@ -12194,7 +12167,6 @@ def excluir_operacoes_em_massa():
                             pluggy_investment_ids.append(str(meta['investment_id']))
                     except Exception:
                         pass
-        cleanup_b3_operation_refs(ids)
         for start in range(0,len(ids),500):
             chunk=ids[start:start+500]
             marks=','.join('?' for _ in chunk)
@@ -12207,8 +12179,6 @@ def excluir_operacoes_em_massa():
             con.execute('DELETE FROM saldos_importados')
             con.execute('DELETE FROM proventos_api')
             con.execute('DELETE FROM proventos')
-            con.execute('DELETE FROM b3_importados')
-            con.execute('DELETE FROM b3_import_lotes')
             # Preserve Pluggy source records and imported-event ledger.
             con.execute('DELETE FROM integracao_estado WHERE chave LIKE ?', ('snapshot_%',))
             pluggy_removed = {'pluggy_investments': pluggy_removed.get('pluggy_investments',0),
@@ -12240,7 +12210,6 @@ def delete_operacao(op_id):
         if sale_breaks_future_position(current['ticker'], effective_day, 0.0, {op_id}):
             return json_error('Não é possível excluir este lançamento: a alteração deixaria uma venda posterior sem quantidade suficiente.', 409)
         _pluggy_mark_transaction_removed(current, db())
-        cleanup_b3_operation_refs([op_id])
         db().execute('DELETE FROM operacoes WHERE id=?', (op_id,))
         clear_seed_snapshot_when_empty()
         db().commit()
@@ -12380,473 +12349,6 @@ def status_sincronizacao_proventos():
 def _b3_normalize(value):
     raw = unicodedata.normalize('NFKD', str(value or '').strip().lower())
     return ''.join(ch for ch in raw if not unicodedata.combining(ch))
-
-
-def _b3_number(value):
-    if value is None or value == '-':
-        return 0.0
-    if isinstance(value, (int, float)):
-        number = float(value)
-    else:
-        raw = str(value).strip().replace('R$', '').replace(' ', '')
-        if not raw or raw == '-':
-            return 0.0
-        if ',' in raw:
-            raw = raw.replace('.', '').replace(',', '.')
-        number = float(raw)
-    if not math.isfinite(number):
-        raise ValueError('A planilha B3 contém um valor numérico não finito.')
-    return number
-
-
-def _b3_date(value):
-    if isinstance(value, datetime):
-        return value.date().isoformat()
-    if isinstance(value, date):
-        return value.isoformat()
-    raw = str(value or '').strip()
-    for fmt in ('%d/%m/%Y', '%Y-%m-%d'):
-        try:
-            return datetime.strptime(raw, fmt).date().isoformat()
-        except ValueError:
-            pass
-    raise ValueError('Data inválida na planilha B3: ' + raw)
-
-
-def _b3_asset(product):
-    name = str(product or '').strip()
-    # O código vem antes do primeiro " - ". Nomes de fundos também têm " - " (ex.:
-    # "MXRF11 - MAXI RENDA FDO INV IMOB - FII"); o sufixo de classe é o último trecho.
-    parts = name.split(' - ')
-    ticker = parts[0].strip().upper()
-    suffix = _b3_normalize(parts[-1]) if len(parts) >= 2 else ''
-    if re.fullmatch(r'[A-Z]{4}(1[2-9]|[12])', ticker):  # direito/recibo de subscrição
-        return '', 'outros'
-    explicit_types = {
-        'acao':'acao','acoes':'acao','fii':'fii','etf':'etf','bdr':'bdr',
-        'internacional':'internacional','stocks':'stocks','reit':'reit',
-        'cripto':'cripto','criptomoeda':'cripto','renda_fixa':'renda_fixa',
-        'tesouro':'tesouro','fundo':'fundo','outros':'outros'
-    }
-    if not ticker:
-        return '', 'outros'
-    if _b3_normalize(name).startswith(('lca ', 'lci ', 'cdb ', 'rdb ', 'tesouro ')) or ticker.startswith(('LCA', 'LCI', 'CDB', 'RDB')):
-        return ticker[:80], 'renda_fixa'
-    # A classificação da B3 prevalece até quando a planilha traz um sufixo de
-    # classe divergente; o sufixo só é fallback para ativos fora do catálogo.
-    market_type = _brapi_asset_type_for_ticker(ticker)
-    if market_type:
-        return ticker[:80], market_type
-    if suffix in explicit_types:
-        return ticker[:80], explicit_types[suffix]
-    if re.fullmatch(r'[A-Z]{4}11', ticker):
-        normalized_name = _b3_normalize(name)
-        if 'fii' in normalized_name or 'imob' in normalized_name or 'fundo imobiliario' in normalized_name:
-            return ticker, 'fii'
-        if ' etf' in (' ' + normalized_name) or 'indice' in normalized_name:
-            return ticker, 'etf'
-        # O sufixo 11 também identifica units e outros instrumentos.
-        # Sem catálogo ou descrição explícita, não presumir que seja FII/ETF.
-        return ticker, 'outros'
-    if re.fullmatch(r'[A-Z]{4}(3[0-9]|[4-9][0-9])', ticker):
-        return ticker, 'bdr'
-    if re.fullmatch(r'[A-Z]{4}[0-9]{1,2}', ticker):
-        return ticker, 'acao'
-    return ticker[:80], 'outros'
-
-
-MAX_B3_UPLOAD_BYTES = 16 * 1024 * 1024
-MAX_B3_XLSX_UNCOMPRESSED_BYTES = 128 * 1024 * 1024
-MAX_B3_XLSX_ENTRIES = 512
-MAX_B3_XLSX_SINGLE_XML_BYTES = 64 * 1024 * 1024
-MAX_B3_XLSX_ROWS = 200_000
-MAX_B3_XLSX_COLUMNS = 64
-
-
-def _validate_b3_xlsx_container(raw):
-    """Reject malformed/oversized ZIP containers before OpenPyXL parses XML."""
-    try:
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            infos = archive.infolist()
-            if not infos or len(infos) > MAX_B3_XLSX_ENTRIES:
-                raise ValueError('A planilha contém uma quantidade inválida de arquivos internos.')
-            names = {info.filename for info in infos}
-            if '[Content_Types].xml' not in names or 'xl/workbook.xml' not in names:
-                raise ValueError('O arquivo não possui a estrutura esperada de uma planilha XLSX.')
-            if 'xl/vbaProject.bin' in names:
-                raise ValueError('Planilhas com macros não são aceitas. Exporte novamente como .xlsx sem macros.')
-            expanded_total = 0
-            for info in infos:
-                if info.is_dir():
-                    continue
-                if info.file_size < 0 or info.compress_size < 0:
-                    raise ValueError('A planilha contém metadados ZIP inválidos.')
-                expanded_total += info.file_size
-                if expanded_total > MAX_B3_XLSX_UNCOMPRESSED_BYTES:
-                    raise ValueError('A planilha descompactada ultrapassa o limite seguro de 128 MB.')
-                if info.file_size > MAX_B3_XLSX_SINGLE_XML_BYTES:
-                    raise ValueError('Um componente interno da planilha ultrapassa o limite seguro de 64 MB.')
-                if info.file_size > 1_000_000 and info.compress_size > 0:
-                    if info.file_size / info.compress_size > 200:
-                        raise ValueError('A planilha apresenta uma taxa de compressão suspeita.')
-            if not any(name.startswith('xl/worksheets/sheet') and name.endswith('.xml') for name in names):
-                raise ValueError('A planilha não contém uma aba de dados válida.')
-    except zipfile.BadZipFile as exc:
-        raise ValueError('O arquivo XLSX está corrompido ou não é um ZIP válido.') from exc
-
-
-_B3_HEADER_ALIASES = {
-    'entrada/saida': ('entrada/saida', 'entrada / saida', 'entrada-saida', 'e/s'),
-    'data': ('data', 'data da operacao', 'data do negocio', 'data movimentacao'),
-    'movimentacao': ('movimentacao', 'tipo de movimentacao', 'tipo movimentacao', 'evento'),
-    'produto': ('produto', 'ativo', 'codigo de negociacao', 'codigo'),
-    'quantidade': ('quantidade', 'qtd', 'qtde'),
-    'preco unitario': ('preco unitario', 'preco', 'preco unit', 'preco unitario (r$)'),
-    'valor da operacao': ('valor da operacao', 'valor operacao', 'valor', 'valor total', 'valor da operacao (r$)'),
-}
-
-
-def _b3_header_key(value):
-    text = _b3_normalize(str(value or '').replace('\xa0', ' '))
-    text = re.sub(r'\s+', ' ', text).strip(' :*')
-    return text
-
-
-def _b3_map_header(row):
-    """Mapeia as colunas de uma linha candidata a cabeçalho para as chaves canônicas."""
-    found = {}
-    for idx, value in enumerate(row or ()):
-        if value is None:
-            continue
-        key = _b3_header_key(value)
-        for canonical, aliases in _B3_HEADER_ALIASES.items():
-            if canonical not in found and key in aliases:
-                found[canonical] = idx
-                break
-    return found
-
-
-def _b3_locate_header(wb, max_scan_rows=30):
-    """Procura o cabeçalho em todas as abas, nas primeiras linhas (a B3 pode
-    incluir título/linhas em branco antes da tabela ou usar outra aba ativa)."""
-    sheets = [wb.active] + [w for w in wb.worksheets if w is not wb.active]
-    for ws in sheets:
-        if ws is None:
-            continue
-        # A B3 grava <dimension ref="A1"/> mesmo com dados em várias colunas; no modo
-        # read_only o openpyxl confiaria nisso e leria só a coluna A.
-        try:
-            ws.reset_dimensions()
-        except Exception:
-            pass
-        if (ws.max_column or 0) > MAX_B3_XLSX_COLUMNS:
-            raise ValueError('A planilha excede o limite de 64 colunas suportadas.')
-        for number, row in enumerate(ws.iter_rows(min_row=1, max_row=max_scan_rows, values_only=True), start=1):
-            mapped = _b3_map_header(row)
-            if len(mapped) == len(_B3_HEADER_ALIASES):
-                return ws, mapped, number
-    return None
-
-
-def _parse_b3_workbook(file_storage):
-    if not file_storage or not str(file_storage.filename or '').lower().endswith('.xlsx'):
-        raise ValueError('Selecione uma planilha Excel da B3 no formato .xlsx.')
-    raw = file_storage.read(MAX_B3_UPLOAD_BYTES + 1)
-    if len(raw) > MAX_B3_UPLOAD_BYTES:
-        raise RequestEntityTooLarge()
-    if not raw:
-        raise ValueError('O arquivo selecionado está vazio.')
-    _validate_b3_xlsx_container(raw)
-    # OpenPyXL uses defusedxml when installed. Fail closed rather than process
-    # untrusted workbook XML with an unprotected parser.
-    from openpyxl.xml import DEFUSEDXML
-    if not DEFUSEDXML:
-        raise RuntimeError('Proteção XML indisponível. Instale a dependência defusedxml.')
-    wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
-    try:
-        header_info = _b3_locate_header(wb)
-        if not header_info:
-            raise ValueError('Não reconheci o formato da planilha. Confira se é a planilha de movimentações exportada pela B3.')
-        ws, headers, header_row_number = header_info
-        rows = ws.iter_rows(min_row=header_row_number + 1, values_only=True)
-        parsed = []
-        occurrences = {}
-        asset_cache = {}
-        for row_number, row in enumerate(rows, start=header_row_number + 1):
-            if row_number > MAX_B3_XLSX_ROWS + header_row_number:
-                raise ValueError('A planilha ultrapassa o limite de 200.000 linhas.')
-            if not row or not any(v is not None for v in row):
-                continue
-            get = lambda key: row[headers[key]] if headers[key] < len(row) else None
-            movement = str(get('movimentacao') or '').strip()
-            movement_norm = _b3_normalize(movement)
-            entry = _b3_normalize(get('entrada/saida'))
-            product = str(get('produto') or '').strip()
-            if product not in asset_cache:
-                asset_cache[product] = _b3_asset(product)
-            ticker, asset_type = asset_cache[product]
-            if not ticker:
-                continue
-            dt = _b3_date(get('data'))
-            qty = _b3_number(get('quantidade'))
-            price = _b3_number(get('preco unitario'))
-            amount = _b3_number(get('valor da operacao'))
-            category = None
-            record = None
-            if movement_norm in ('rendimento', 'juros sobre capital proprio', 'dividendo'):
-                if amount <= 0:
-                    continue
-                category = 'provento'
-                record = {'ticker': ticker, 'valor_total': amount, 'data': dt, 'tipo_evento': movement}
-            elif movement_norm in ('transferencia - liquidacao', 'compra / venda'):
-                if qty <= 0 or amount <= 0:
-                    continue
-                side = 'venda' if entry in ('debito', 'saida', 'saída') else 'compra'
-                if movement_norm == 'compra / venda' and asset_type == 'renda_fixa':
-                    side = 'compra' if entry not in ('debito', 'saida', 'saída') else 'venda'
-                category = 'operacao'
-                record = {'ticker': ticker, 'tipo': asset_type, 'lado': side, 'quantidade': qty,
-                          'preco': price if price > 0 else amount / qty, 'data': dt, 'custos': 0.0,
-                          'status': 'executada', 'detalhes': {'origem': 'Importação B3',
-                          'movimentacao': movement, 'produto': product}}
-            else:
-                # Eventos sem valor negociado não viram compra/venda ou provento.
-                continue
-            # Sem o número da linha: uma planilha nova (outra data de exportação) com
-            # as mesmas movimentações gera as mesmas impressões digitais. Linhas
-            # idênticas no mesmo arquivo são distinguidas pela ordem de ocorrência.
-            content_key = json.dumps(
-                [category, entry, dt, movement_norm, ticker, qty, price, amount],
-                ensure_ascii=False, separators=(',', ':'))
-            occurrence = occurrences.get(content_key, 0)
-            occurrences[content_key] = occurrence + 1
-            fingerprint = hashlib.sha256(
-                (content_key + '|' + str(occurrence)).encode()).hexdigest()
-            parsed.append({'fingerprint': fingerprint, 'categoria': category, 'registro': record})
-        return parsed
-    finally:
-        wb.close()
-
-
-@app.route('/api/importar-b3/lotes', methods=['GET'])
-def listar_lotes_b3():
-    con = db()
-    batches = [dict(r) for r in con.execute("""
-        SELECT l.id, l.arquivo, l.importado_em, l.operacoes, l.proventos,
-               COUNT(i.fingerprint) AS registros
-        FROM b3_import_lotes l LEFT JOIN b3_importados i ON i.lote_id=l.id
-        GROUP BY l.id ORDER BY l.importado_em DESC
-    """).fetchall()]
-    legacy = [dict(r) for r in con.execute("""
-        SELECT importado_em, SUM(CASE WHEN categoria='operacao' THEN 1 ELSE 0 END) AS operacoes,
-               SUM(CASE WHEN categoria='provento' THEN 1 ELSE 0 END) AS proventos,
-               COUNT(*) AS registros
-        FROM b3_importados WHERE lote_id IS NULL GROUP BY importado_em ORDER BY importado_em DESC
-    """).fetchall()]
-    return jsonify(lotes=batches, legados=legacy)
-
-
-@app.route('/api/importar-b3/lotes/<lote_id>', methods=['DELETE'])
-def excluir_lote_b3(lote_id):
-    con = db()
-    lote = con.execute('SELECT * FROM b3_import_lotes WHERE id=?', (lote_id,)).fetchone()
-    if not lote:
-        return jsonify(error='Importação não encontrada ou sem vínculo seguro.'), 404
-    try:
-        con.execute('BEGIN IMMEDIATE')
-        rows = con.execute(
-            'SELECT categoria,registro_id FROM b3_importados WHERE lote_id=?', (lote_id,)
-        ).fetchall()
-        deleted_ops = deleted_provs = 0
-        for row in rows:
-            if not row['registro_id']:
-                continue
-            record_id = int(row['registro_id'])
-            if row['categoria'] == 'operacao':
-                # Solta o vínculo Pluggy que apontava para uma operação B3 removida.
-                con.execute(
-                    """UPDATE pluggy_investment_transactions
-                       SET import_state='imported_only', imported_operation_id=NULL,
-                           import_reason='Vínculo B3 removido; aguardando reconciliação Pluggy.'
-                       WHERE imported_operation_id=? AND import_state='matched_existing'""",
-                    (record_id,)
-                )
-                cur = con.execute(
-                    "DELETE FROM operacoes WHERE id=? AND detalhes LIKE '%Importação B3%'",
-                    (record_id,)
-                )
-                deleted_ops += cur.rowcount
-            elif row['categoria'] == 'provento':
-                # Solta os vínculos dos recibos Pluggy antes de remover o alvo B3.
-                event_rows = con.execute(
-                    """SELECT external_id FROM pluggy_imported_events
-                       WHERE event_type='provento' AND target_id=?""",
-                    (record_id,)
-                ).fetchall()
-                for event_row in event_rows:
-                    con.execute(
-                        """UPDATE pluggy_investment_transactions
-                           SET import_state='imported_only', imported_operation_id=NULL,
-                               import_reason='Provento B3 vinculado removido; aguardando reconciliação Pluggy.'
-                           WHERE transaction_id=? AND import_state IN ('imported_provento','matched_existing')""",
-                        (str(event_row['external_id']),)
-                    )
-                con.execute(
-                    """UPDATE pluggy_imported_events SET target_id=NULL,import_state='pending'
-                       WHERE event_type='provento' AND target_id=?""",
-                    (record_id,)
-                )
-                cur = con.execute('DELETE FROM proventos WHERE id=?', (record_id,))
-                deleted_provs += cur.rowcount
-        con.execute('DELETE FROM b3_importados WHERE lote_id=?', (lote_id,))
-        con.execute('DELETE FROM b3_import_lotes WHERE id=?', (lote_id,))
-        if deleted_ops:
-            clear_seed_snapshot_when_empty()
-        con.commit()
-        # A tela usa o último snapshot processado; invalida todas as projeções
-        # derivadas de operações/proventos antes de responder à exclusão.
-        _invalidate_operation_dashboard_snapshot(con)
-    except Exception:
-        con.rollback()
-        raise
-    return jsonify(ok=True, operacoes=deleted_ops, proventos=deleted_provs)
-
-
-def _b3_semantic_duplicate(item, consumed=None):
-    """Procura, na carteira atual, o registro já existente equivalente à linha da B3.
-
-    Cada registro existente só "absorve" uma linha da planilha (``consumed``): duas
-    execuções iguais no mesmo dia continuam sendo duas operações quando só uma existe.
-    Operações: mesmo ativo, lado, dia, quantidade e preço; ou, contra lançamentos da
-    Pluggy, mesmo ativo, lado e quantidade com até 1 dia de diferença (a Pluggy e a
-    B3 divergem de data/preço). Proventos: mesmo ativo, dia e valor (±R$0,01), ou
-    crédito já importado pela Pluggy."""
-    consumed = consumed if consumed is not None else set()
-    rec = item['registro']
-    ticker = str(rec['ticker']).upper()
-
-    def first_free(rows):
-        for row in rows:
-            key = (item['categoria'], row['id'])
-            if key not in consumed:
-                consumed.add(key)
-                return row['id']
-        return None
-
-    if item['categoria'] == 'operacao':
-        lado = str(rec['lado']).lower()
-        found = first_free(db().execute(
-            """SELECT id FROM operacoes WHERE upper(ticker)=? AND lower(lado)=?
-               AND date(data)=date(?) AND ABS(quantidade-?)<=0.00000001
-               AND ABS(preco-?)<=0.00000001 ORDER BY id""",
-            (ticker, lado, rec['data'], float(rec['quantidade']), float(rec['preco']))
-        ).fetchall())
-        if found:
-            return found
-        b3_quantity = abs(float(rec.get('quantidade') or 0))
-        b3_price = abs(float(rec.get('preco') or 0))
-        b3_amount = b3_quantity * b3_price
-        return first_free(db().execute(
-            """SELECT id FROM operacoes WHERE upper(ticker)=? AND lower(lado)=?
-               AND date(data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
-               AND ABS(quantidade-?)<=?
-               AND (ABS(preco-?)<=0.03
-                    OR ABS((quantidade*preco)-?)<=MAX(1.00,?*0.01))
-               AND detalhes LIKE '%Pluggy%'
-               ORDER BY ABS(julianday(data)-julianday(?)),
-                        ABS(preco-?), ABS(quantidade-?), id""",
-            (ticker, lado, rec['data'], rec['data'], b3_quantity,
-             max(0.00001, b3_quantity * 0.001), b3_price,
-             b3_amount, b3_amount, rec['data'], b3_price, b3_quantity)
-        ).fetchall())
-    found = first_free(db().execute(
-        """SELECT id FROM proventos WHERE upper(ticker)=? AND date(data)=date(?)
-           AND ABS(valor_total-?)<=0.01 ORDER BY id""",
-        (ticker, rec['data'], float(rec['valor_total']))
-    ).fetchall())
-    if found:
-        return found
-    try:
-        if _pluggy_confirmed_provento_exists(ticker, rec['data'], float(rec['valor_total']),
-                                             event_type=rec.get('tipo_evento')):
-            return -1
-    except Exception:
-        pass
-    return None
-
-
-@app.route('/api/importar-b3', methods=['POST'])
-def importar_b3():
-    try:
-        upload = request.files.get('arquivo')
-        parsed=_parse_b3_workbook(upload)
-        filename = os.path.basename(upload.filename or 'Planilha B3.xlsx')
-        mode=request.form.get('modo','preview')
-        existing={r['fingerprint'] for r in db().execute('SELECT fingerprint FROM b3_importados').fetchall()}
-        new_rows=[]; semantic_duplicates=0
-        # A fotografia de duplicatas é tomada antes de inserir qualquer linha do lote.
-        # Assim, duas execuções legítimas e iguais no mesmo arquivo não se eliminam.
-        consumed=set()
-        for item in parsed:
-            if item['fingerprint'] in existing or _b3_semantic_duplicate(item, consumed):
-                semantic_duplicates+=1
-            else:
-                new_rows.append(item)
-        if mode != 'importar':
-            return jsonify(ok=True,total=len(parsed),novos=len(new_rows),duplicados=semantic_duplicates,
-                operacoes=sum(1 for r in new_rows if r['categoria']=='operacao'),
-                proventos=sum(1 for r in new_rows if r['categoria']=='provento'))
-        inserted_ops=inserted_provs=0
-        duplicates=semantic_duplicates
-        con=db()
-        if not new_rows:
-            return jsonify(ok=True,importadas=0,operacoes=0,proventos=0,duplicados=len(parsed),lote_id=None)
-        lote_id=uuid.uuid4().hex
-        imported_at=datetime.now(TZ).isoformat(timespec='seconds')
-        con.execute('INSERT INTO b3_import_lotes(id,arquivo,importado_em,operacoes,proventos) VALUES(?,?,?,?,?)',
-                    (lote_id,filename,imported_at,0,0))
-        for item in new_rows:
-            # Fingerprints já existentes foram filtrados antes da transação; a
-            # restrição PRIMARY KEY permanece como última defesa contra reimportação.
-            if con.execute('SELECT 1 FROM b3_importados WHERE fingerprint=?',(item['fingerprint'],)).fetchone():
-                duplicates+=1; continue
-            rec=item['registro']
-            if item['categoria']=='operacao':
-                cur=con.execute("INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) VALUES(?,?,?,?,?,?,?,?,?,?,?)", (rec['ticker'],rec['tipo'],rec['lado'],rec['quantidade'],rec['preco'],rec['data'],0.0,'executada',rec['data'],rec['data']+'T10:00:00-03:00',json.dumps(rec['detalhes'],ensure_ascii=False)))
-                record_id=cur.lastrowid; inserted_ops+=1
-            else:
-                cur=con.execute('INSERT INTO proventos(ticker,valor_total,data) VALUES(?,?,?)',(rec['ticker'],rec['valor_total'],rec['data']))
-                record_id=cur.lastrowid; inserted_provs+=1
-            con.execute('INSERT INTO b3_importados(fingerprint,categoria,importado_em,lote_id,registro_id) VALUES(?,?,?,?,?)',
-                        (item['fingerprint'],item['categoria'],imported_at,lote_id,record_id))
-        con.execute('UPDATE b3_import_lotes SET operacoes=?,proventos=? WHERE id=?',(inserted_ops,inserted_provs,lote_id))
-        con.commit()
-        # A importação altera a carteira; não deixe o dashboard reaproveitar
-        # um snapshot anterior às operações recém-criadas pela B3.
-        _invalidate_operation_dashboard_snapshot(con)
-        # A importação altera a carteira: verifica eventos de proventos dos ativos que permaneceram em posição.
-        # Em segundo plano: calcular a carteira e enfileirar a busca de proventos pode
-        # levar bastante e não deve atrasar a resposta da importação.
-        def _post_import_dividend_sync():
-            try:
-                with app.app_context():
-                    items = (carteira(use_cached_quotes=True).json or {}).get('itens', [])
-                    _queue_proventos_sync(force=False, quote_items=items, active_items=items)
-            except Exception as dividend_exc:
-                app.logger.warning('Sincronização de proventos pós-importação B3 falhou: %s',
-                                   safe_error_text(dividend_exc, 120))
-        _post_context = contextvars.copy_context()
-        threading.Thread(target=lambda: _post_context.run(_post_import_dividend_sync),
-                         name='b3-post-import-sync', daemon=True).start()
-        dividend_sync = {'ok': True, 'status': 'running', 'mensagem': 'Sincronização de proventos iniciada em segundo plano.'}
-        return jsonify(ok=True,importadas=inserted_ops+inserted_provs,operacoes=inserted_ops,proventos=inserted_provs,duplicados=duplicates,lote_id=lote_id, sincronizacao_proventos=dividend_sync)
-    except RequestEntityTooLarge:
-        return json_error('Arquivo grande demais. O limite de envio é 16 MB.', 413)
-    except ValueError as exc:
-        return json_error(str(exc))
-    except Exception as exc:
-        app.logger.exception('Falha ao importar planilha B3: %s', exc)
-        return json_error('Não foi possível ler a planilha B3. Confira o arquivo e tente novamente.')
 
 
 def _pluggy_total_return(ticker, current_value, dividends=0.0):
@@ -13362,6 +12864,7 @@ def position_quantity_on_date_details(ticker, reference_date):
 def position_quantity_on_date(ticker, reference_date):
     """Quantidade detida na data, respeitando saldo-base e operações posteriores."""
     return position_quantity_on_date_details(ticker, reference_date)[0]
+
 
 
 def previous_b3_session(day):

@@ -58,7 +58,7 @@ class RegressionTests(unittest.TestCase):
             # Each test starts with clean financial source tables. This prevents
             # imported opening balances from leaking into IRPF/position tests.
             for table in (
-                'b3_importados', 'b3_import_lotes', 'proventos_api', 'proventos',
+                'proventos_api', 'proventos',
                 'pluggy_imported_events', 'pluggy_investment_transactions',
                 'operacoes', 'saldos_importados', 'irpf_lancamentos',
                 'api_response_cache', 'api_request_log', 'api_cache_stats', 'api_provider_state'
@@ -942,23 +942,6 @@ class RegressionTests(unittest.TestCase):
             self.assertFalse(destination.exists())
             self.assertEqual(list(root.glob('.carteira.db.migration-*.tmp')), [])
 
-    def test_b3_rejects_non_finite_cells(self):
-        for value in ('NaN', 'Infinity', '-Infinity'):
-            with self.subTest(value=value):
-                with self.assertRaises(ValueError):
-                    wallet._b3_number(value)
-
-    def test_b3_semantic_duplicate_requires_same_date_and_exact_fill(self):
-        with wallet.app.app_context():
-            con = wallet.db()
-            con.execute("INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-                        ('SEMANTIC4','acao','compra',10,10,'2026-03-10',0,'executada','2026-03-10','2026-03-10T10:00:00-03:00','{}'))
-            con.commit()
-            same = {'categoria':'operacao','registro':{'ticker':'SEMANTIC4','tipo':'acao','lado':'compra','quantidade':10,'preco':10,'data':'2026-03-10'}}
-            near = {'categoria':'operacao','registro':{'ticker':'SEMANTIC4','tipo':'acao','lado':'compra','quantidade':10,'preco':10,'data':'2026-03-11'}}
-            self.assertIsNotNone(wallet._b3_semantic_duplicate(same))
-            self.assertIsNone(wallet._b3_semantic_duplicate(near))
-
     def test_irpf_counts_sale_from_imported_opening_balance(self):
         with wallet.app.app_context():
             con = wallet.db()
@@ -980,13 +963,9 @@ class RegressionTests(unittest.TestCase):
         ]
         self.assertEqual(wallet._confirmed_proventos_total_12m(0, upcoming, as_of=as_of), 25.00)
 
-    def test_upload_over_limit_returns_413_with_clear_message(self):
-        payload = b'x' * (16 * 1024 * 1024 + 1)
-        response = self.client.post('/api/importar-b3', data={
-            'arquivo': (io.BytesIO(payload), 'planilha-grande.xlsx')
-        }, content_type='multipart/form-data')
-        self.assertEqual(response.status_code, 413)
-        self.assertIn('Arquivo grande demais', response.get_json()['erro'])
+    def test_b3_spreadsheet_import_endpoint_is_retired(self):
+        response = self.client.post('/api/importar-b3', data={}, content_type='multipart/form-data')
+        self.assertEqual(response.status_code, 404)
 
     def test_legacy_db_migration_supports_special_path_characters(self):
         with tempfile.TemporaryDirectory() as tmp:

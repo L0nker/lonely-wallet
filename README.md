@@ -27,11 +27,10 @@
   - [Proventos](#2-proventos)
   - [Patrimônio](#3-patrimônio)
   - [Lançamentos](#4-lançamentos)
-  - [Importação da B3](#5-importação-da-b3)
-  - [Distribuição da carteira](#6-distribuição-da-carteira)
-  - [Rankings e mercado](#7-rankings-e-mercado)
-  - [Configurações e APIs](#8-configurações-e-apis)
-  - [Segurança](#9-segurança)
+  - [Distribuição da carteira](#5-distribuição-da-carteira)
+  - [Rankings e mercado](#6-rankings-e-mercado)
+  - [Configurações e APIs](#7-configurações-e-apis)
+  - [Segurança](#8-segurança)
 - [Configuração da Pluggy](#configuração-da-pluggy)
 - [Provedores de dados](#provedores-de-dados)
 - [Configurações do container](#configurações-do-container)
@@ -57,7 +56,6 @@ A interface web é responsiva e pode ser aberta pelo navegador do celular ou tab
 - Em telas estreitas, a navegação principal fica em uma faixa horizontal. Deslize para os lados para acessar Resumo, Proventos, Patrimônio, Lançamentos, Distribuição e Rankings. Commodities, Moedas e Índices ficam em abas dentro de Rankings; Configurações é acessada pela engrenagem no cabeçalho. O cabeçalho mantém o seletor de carteira e os controles essenciais, sem um atalho externo separado para o Investidor10.
 - As trocas de páginas deslizam lateralmente conforme a direção da navegação. Modais, menus, sugestões, seletor de carteiras e painéis internos usam entradas curtas e leves; a animação não espera o carregamento dos dados e respeita a preferência do sistema por movimento reduzido.
 - Em telas mobile, o cabeçalho mostra somente o ícone da carteira. O botão de menu agrupa privacidade, tema claro/escuro, Favoritos, Configurações, novo lançamento e saída; a mesma interação funciona em retrato e em paisagem em celulares com tela sensível ao toque.
-- Na página Lançamentos, a ação **Importar tabela da B3** fica ao lado de **Editar importações da B3**, mantendo a importação no contexto de operações. A importação não aparece no menu global mobile.
 - Os painéis e indicadores passam para uma ou duas colunas conforme a largura disponível.
 
 ### Tabelas
@@ -124,7 +122,6 @@ A aplicação reúne em uma única interface:
 - posições e patrimônio por classe de ativo;
 - compras, vendas e operações agendadas;
 - proventos recebidos e eventos de pagamento anunciados;
-- importação de movimentações por planilha Excel da B3;
 - integração Open Finance com a Pluggy;
 - fontes externas de cotações, histórico e indicadores econômicos;
 - distribuição atual da carteira e percentuais-alvo;
@@ -140,7 +137,6 @@ O servidor local é a fonte central dos dados. Cada usuário entra com username 
 | **Proventos** | Recebimentos confirmados, eventos anunciados, filtros por período, classe e ativo, histórico e distribuição. |
 | **Patrimônio** | Evolução histórica e composição da carteira por classe. |
 | **Lançamentos** | Cadastro, edição, exclusão e exportação de compras e vendas. |
-| **Importação B3** | Prévia, importação e gerenciamento de lotes de planilhas `.xlsx` exportadas pela B3. |
 | **Distribuição** | Definição de percentuais-alvo e comparação com a composição atual. |
 | **Favoritos** | Consulta de ativos favoritos e calculadoras automáticas Bazin e Graham, sem formulários de cálculo manual. |
 | **Rankings** | Classificação de ativos e abas de consulta de Commodities, Moedas e Índices. |
@@ -159,10 +155,9 @@ A disponibilidade de cotação, histórico, indicadores e cálculo de saldo vari
 O aplicativo combina dados informados pelo usuário com informações fornecidas por serviços externos:
 
 1. **Lançamentos manuais:** compras e vendas registradas pelo usuário.
-2. **Planilha B3:** operações e proventos identificados em uma planilha de movimentações exportada pelo investidor.
-3. **Pluggy:** posições e movimentações de investimento retornadas pelas conexões autorizadas.
-4. **Provedores de mercado:** cotações, séries históricas, eventos anunciados e indicadores, conforme a cobertura de cada serviço.
-5. **Fontes públicas:** séries econômicas oficiais e dados abertos utilizados pelos cálculos que possuem integração implementada.
+2. **Pluggy:** posições e movimentações de investimento retornadas pelas conexões autorizadas.
+3. **Provedores de mercado:** cotações, séries históricas, eventos anunciados e indicadores, conforme a cobertura de cada serviço.
+4. **Fontes públicas:** séries econômicas oficiais e dados abertos utilizados pelos cálculos que possuem integração implementada.
 
 O aplicativo mantém cache de respostas e dados históricos para reduzir chamadas repetidas e melhorar o tempo de carregamento. Cache não transforma uma cotação antiga em cotação atual; confira a data de referência apresentada pela interface.
 
@@ -394,7 +389,7 @@ O Master e o Admin podem alterar seu próprio nome de usuário em **Configuraç�
 - Cada usuário tem no máximo três carteiras. O cofre de credenciais dos provedores de API é único por usuário; dados bancários Pluggy não são compartilhados.
 - A primeira é criada automaticamente com o nome **Padrão**. Seu nome pode ser alterado.
 - As carteiras adicionais podem ter nome próprio, por exemplo `Aposentadoria` ou `Viagem`.
-- Ao criar uma carteira, ela começa sem ativos, operações, proventos, posições, lotes B3 ou conexões bancárias Pluggy. Os tokens de API já cadastrados pelo mesmo usuário são reutilizados automaticamente; isso não compartilha os `itemId` nem os dados bancários de outra carteira.
+- Ao criar uma carteira, ela começa sem ativos, operações, proventos, posições ou conexões bancárias Pluggy. Os tokens de API já cadastrados pelo mesmo usuário são reutilizados automaticamente; isso não compartilha os `itemId` nem os dados bancários de outra carteira.
 - Cada carteira tem um banco de ativos e um cache de dashboard próprios. As credenciais de APIs de mercado ficam em um cofre compartilhado por todas as carteiras do mesmo usuário, mas isolado dos demais usuários. Os registros `pluggy_items`, contas, posições e transações ficam no banco financeiro de cada carteira.
 - Na inicialização, o servidor percorre as carteiras registradas e aplica migrações de schema de forma idempotente em cada par de bancos; carteiras interrompidas durante a criação podem ser recuperadas com bancos vazios, sem copiar dados de outra conta.
 - Ao alternar a carteira no seletor ao lado do logotipo, toda a interface passa a consultar a carteira selecionada. A seleção é lembrada no próximo login.
@@ -489,46 +484,7 @@ Para criar uma operação, use **Adicionar lançamento**, selecione compra ou ve
 
 Confira quantidade, preço, custos e data antes de salvar. Uma operação incorreta pode alterar posição, custo de aquisição, rentabilidade e projeções.
 
-### 5. Importação da B3
-
-A importação usa uma planilha de movimentações `.xlsx` exportada pelo próprio investidor na B3. Não é uma conexão autenticada automática à conta B3.
-
-#### Procedimento
-
-1. Acesse **Lançamentos**.
-2. Clique em **Importar tabela da B3**.
-3. Selecione a planilha Excel `.xlsx` exportada pela B3.
-4. Clique em **Analisar planilha**.
-5. Confira a prévia, a quantidade de novos registros e as duplicidades identificadas.
-6. Confirme a importação somente depois de revisar os dados.
-7. Consulte o resultado em Lançamentos e no histórico de proventos.
-
-#### Estrutura esperada
-
-A planilha deve conter cabeçalhos equivalentes a:
-
-- `Entrada/Saída`
-- `Data`
-- `Movimentação`
-- `Produto`
-- `Quantidade`
-- `Preço unitário`
-- `Valor da operação`
-
-A importação reconhece movimentações de compra/venda e eventos de rendimento, dividendos e JCP suportados pelo parser atual. Renda fixa não é importada por esse fluxo; cadastre títulos de renda fixa manualmente.
-
-#### Limites e proteção
-
-- Extensão aceita: `.xlsx`.
-- Tamanho máximo do upload: 16 MB.
-- Limite do parser: 200.000 linhas de dados e 64 colunas.
-- Arquivos com macros não são aceitos.
-- O conteúdo do XLSX é validado antes de ser processado.
-- Duplicidades são verificadas por identificadores do arquivo e critérios semânticos.
-
-O botão **Editar importações da B3** permite consultar lotes e excluir lotes recentes quando há vínculo seguro com os registros criados por eles. Importações legadas sem vínculo individual suficiente podem aparecer sem opção de exclusão. Isso evita apagar lançamentos manuais ou registros de outras importações por engano.
-
-### 6. Distribuição da carteira
+### 5. Distribuição da carteira
 
 Na página **Distribuição**, defina o percentual ideal para cada classe. O aplicativo compara a composição atual com os percentuais-alvo e apresenta diferenças de alocação.
 
@@ -537,13 +493,13 @@ Na página **Distribuição**, defina o percentual ideal para cada classe. O apl
 - Salve as alterações para persistir a alocação planejada.
 - Alterar percentuais-alvo não compra, vende ou movimenta ativos.
 
-### 7. Rankings e mercado
+### 6. Rankings e mercado
 
 A página **Rankings** reúne quatro abas, nesta ordem: **Rankings**, **Commodities**, **Moedas** e **Índices**. As três últimas mantêm seus painéis de consulta de mercado e seus controles de ordenação dentro da mesma página.
 
 Os filtros e seletores **Ordenar por** utilizam o mesmo padrão visual do projeto nos temas claro e escuro. As opções disponíveis continuam vinculadas aos dados e à fonte de cada painel.
 
-### 8. Configurações e APIs
+### 7. Configurações e APIs
 
 O botão de engrenagem no cabeçalho abre a página **Configurações**. A primeira seção é **Integrações e APIs**, que contém a Pluggy e os provedores de mercado/indicadores. Os controles da conta, PIN e gerenciamento de usuários aparecem abaixo, conforme as permissões do usuário.
 
@@ -559,7 +515,7 @@ Para provedores que exigem credencial:
 
 Não informe senha da corretora, senha bancária, código de autenticação ou código temporário nesta página. A Pluggy utiliza Client ID e Client Secret de API, não a senha do banco.
 
-### 9. Segurança
+### 8. Segurança
 
 Na página **Configurações**, abaixo da seção Integrações e APIs, ficam os controles de segurança e conta. Nessa área é possível:
 
@@ -623,23 +579,15 @@ A cada verificação, o servidor consulta os investimentos e as movimentações 
 
 Confira se o lançamento possui emissor, tipo de título, indexador, taxa/percentual, forma de remuneração e vencimento quando aplicáveis. A ausência de dados contratuais ou de uma série histórica compatível pode impedir o cálculo. Não invente indexador ou taxa para preencher um campo obrigatório.
 
-### 9. Importação B3 recusada
-
-- Use a planilha `.xlsx` exportada pela B3.
-- Confira os cabeçalhos e se a planilha ativa contém as colunas exigidas.
-- Remova macros e salve novamente como `.xlsx`.
-- Confira o limite de 16 MB, 200.000 linhas e 64 colunas.
-- Analise a prévia antes de confirmar.
-
-### 10. Credenciais deixaram de funcionar depois de restaurar um backup
+### 9. Credenciais deixaram de funcionar depois de restaurar um backup
 
 A causa possível é incompatibilidade entre um ou mais cofres `tokens.db` e `.api-credentials.key`. Restaure o diretório de dados completo do mesmo backup ou recadastre as credenciais no cofre do usuário correspondente. Não gere manualmente uma nova chave com bancos antigos e espere que os segredos sejam decifrados.
 
-### 11. Uma carteira está vazia ou não mostra conexões Pluggy
+### 10. Uma carteira está vazia ou não mostra conexões Pluggy
 
 Confira o username no menu ao lado do logotipo e o nome da carteira selecionada. Os ativos e os bancos conectados via Pluggy são exclusivos de cada carteira. Uma carteira recém-criada começa sem operações, ativos ou conexões bancárias; é necessário cadastrar/importar dados e adicionar seus próprios `itemId` do MeuPluggy. Os tokens de API são reaproveitados automaticamente entre carteiras do mesmo usuário, mas os `itemId`, contas e movimentações Pluggy não são copiados.
 
-### 12. Outro usuário não enxerga os dados da carteira
+### 11. Outro usuário não enxerga os dados da carteira
 
 Isso é o comportamento esperado. Cada usuário acessa apenas suas próprias carteiras. O administrador pode criar contas adicionais em **Configurações → Adicionar usuário**; entregue à pessoa o username e o PIN inicial que foram cadastrados. Não compartilhe o mesmo login quando a intenção for manter dados separados.
 
@@ -665,9 +613,6 @@ O frontend utiliza endpoints HTTP do próprio Flask. Os endpoints abaixo são re
 | `/api/operacoes` | GET, POST | Consultar e cadastrar operações. |
 | `/api/operacoes/<id>` | PUT, DELETE | Editar ou excluir operação. |
 | `/api/operacoes/exportar` | GET | Exportar lançamentos. |
-| `/api/importar-b3` | POST | Analisar/importar planilha B3. |
-| `/api/importar-b3/lotes` | GET | Listar lotes de importação. |
-| `/api/importar-b3/lotes/<lote_id>` | DELETE | Excluir lote com vínculo seguro. |
 | `/api/proventos` | GET | Consultar o histórico de proventos registrado por importações e integrações. |
 | `/api/proventos/sincronizar` | POST | Solicitar atualização de eventos de proventos. |
 | `/api/proventos/sincronizar/status` | GET | Consultar status da sincronização em segundo plano. |
@@ -731,8 +676,7 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 - Gunicorn 27.0.1 com worker `gthread`.
 - SQLite.
 - Requests para serviços HTTP.
-- OpenPyXL para leitura/escrita de planilhas.
-- `defusedxml` para proteção do processamento XML de arquivos XLSX.
+- OpenPyXL para exportação de planilhas `.xlsx`.
 - `cryptography`/Fernet para credenciais criptografadas.
 - HTML, CSS e JavaScript no frontend.
 
@@ -852,7 +796,6 @@ Para verificar o YAML, utilize um validador compatível com Docker Compose ou ex
 
 - Cotações e eventos dependem de provedores de terceiros, cobertura por ticker, consentimento, plano, limite de requisições e disponibilidade externa.
 - A Pluggy não garante que toda instituição disponibilize todos os investimentos ou movimentações.
-- A planilha B3 depende do formato exportado e dos cabeçalhos reconhecidos pelo parser da versão.
 - O Yahoo Finance é consultado por endpoints não oficiais e pode mudar sem aviso.
 - O renderer alternativo de gráficos é simplificado em relação ao Chart.js. Consulte `/api/health` para saber qual motor está ativo.
 - Cálculos de renda fixa dependem dos detalhes do título e de séries históricas disponíveis.
@@ -878,7 +821,7 @@ Para verificar o YAML, utilize um validador compatível com Docker Compose ou ex
 6. Proteja backups, principalmente quando incluírem `.api-credentials.key` e `.lonely-wallet-session.key`.
 7. Não envie logs, bancos, tokens ou chaves a terceiros sem remover informações sensíveis.
 8. Não compartilhe `Client Secret`, tokens de API, `itemId` ou arquivos de credenciais.
-9. Antes de excluir operações, lotes B3 ou dados Pluggy, faça backup e confira o escopo da exclusão.
+9. Antes de excluir operações ou dados Pluggy, faça backup e confira o escopo da exclusão.
 
 O volume `/data` contém informações financeiras e segredos. Trate-o como dado sensível.
 

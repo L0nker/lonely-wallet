@@ -34,7 +34,7 @@ def test_market_hub_contains_market_panels_in_requested_order():
     assert "const legacyMarketPageTabs={commodities:'commodities',moedas:'moedas',indices:'indices'}" in HTML
 
 
-def test_mobile_and_desktop_settings_shortcuts_and_b3_placement():
+def test_mobile_and_desktop_settings_shortcuts_and_removed_b3_import_controls():
     header = block_after(HTML, '<header class="top">', '</header>')
     assert 'id="settingsShortcut"' in header
     assert 'data-app-tooltip="Configurações"' in header
@@ -42,10 +42,10 @@ def test_mobile_and_desktop_settings_shortcuts_and_b3_placement():
     assert 'mobile-menu-only-b3-import' not in header
     assert '.topright #settingsShortcut{grid-column:2!important;grid-row:3!important}' in HTML
     launchings = block_after(HTML, '<section id="page-lancamentos"', '<section id="page-favoritos"')
-    assert 'onclick="openB3Import()">⇧ Importar tabela da B3</button>' in launchings
-    assert launchings.index('onclick="openB3Import()">⇧ Importar tabela da B3</button>') < launchings.index('onclick="openB3ImportsManager()">▤ Editar importações da B3</button>')
-
-
+    assert 'onclick="exportOperations()"' in launchings
+    for removed in ('openB3Import()', 'openB3ImportsManager()',
+                    'Importar tabela da B3', 'Editar importações da B3'):
+        assert removed not in launchings
 def test_automatic_only_calculators_have_no_manual_form_ids_or_functions():
     page = block_after(HTML, '<div id="favoritesCalculatorSection"', '<section id="page-seguranca"')
     assert 'id="bazinAutoPanel"' in page and 'id="grahamAutoPanel"' in page

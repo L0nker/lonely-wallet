@@ -31,12 +31,6 @@ def test_events_hidden_for_unheld_tickers_and_shown_when_held():
             con.commit()
 
 
-def test_b3_import_has_progress_bar():
-    from pathlib import Path
-    html = (Path(m.__file__).parent / 'templates' / 'index.html').read_text(encoding='utf-8')
-    assert 'id="b3Progress"' in html and 'xhr.upload.onprogress' in html
-
-
 def test_ignored_events_are_not_listed():
     with m.app.test_request_context('/'):
         m.init_db()

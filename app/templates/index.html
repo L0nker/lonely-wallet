@@ -2004,7 +2004,63 @@ body.light-theme .lw-select-option{color:#202633}
 body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.active,body.light-theme .lw-select-option[aria-selected="true"]{background:#9ecbff;color:#172033}
 
 
-.operation-manager-filters{margin:8px 0 14px}.operation-manager-filters .field select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:11px}.operationManagerBack .modal{overflow:hidden}#operationManagerBack .utility-modal{max-height:calc(100vh - 36px);display:flex;flex-direction:column}#operationManagerBack #operationManagerRows{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:9px}.utility-modal#operationManagerBack .modalactions{flex:none}.modalactions button.danger{background:rgba(239,83,103,.12);border:1px solid rgba(239,83,103,.38);color:var(--red);border-radius:8px;padding:9px 12px;font-weight:600}.modalactions button.danger:hover{background:rgba(239,83,103,.2)}#appConfirmBack{z-index:120}#appConfirmBack .modal{border-color:var(--line);background:var(--panel)}#appConfirmMessage{white-space:pre-line}
+#operationManagerBack{padding:clamp(16px,2.4vw,32px)}
+#operationManagerBack>.operation-manager-modal{
+ width:min(1240px,calc(100vw - 64px))!important;max-width:1240px;
+ max-height:calc(100dvh - 64px);min-height:min(560px,calc(100dvh - 64px));
+ box-sizing:border-box;padding:0;overflow:hidden;display:flex;flex-direction:column;
+}
+#operationManagerBack .operation-manager-modal>.modalhead{
+ flex:0 0 auto;margin:0;padding:20px 26px 17px;
+ border-bottom:1px solid var(--line);
+}
+.operation-manager-content{
+ flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:12px;
+ padding:19px 26px 16px;overflow:hidden;box-sizing:border-box;
+}
+.operation-manager-filters{
+ flex:0 0 auto;grid-template-columns:repeat(2,minmax(0,1fr));
+ gap:16px;margin:0;
+}
+.operation-manager-filters .field{min-width:0}
+.operation-manager-filters .field select{
+ width:100%;min-width:0;background:var(--panel2);color:var(--text);
+ border:1px solid var(--line);border-radius:8px;padding:11px;
+}
+.operation-manager-summary{flex:0 0 auto;margin:0;padding:0 2px}
+#operationManagerBack #operationManagerRows{
+ flex:1 1 auto;min-height:220px;max-height:none;min-width:0;
+ overflow:auto;border:1px solid var(--line);border-radius:9px;
+}
+#operationManagerRows>.data{min-width:900px}
+.operation-manager-actions{
+ flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;
+ flex-wrap:wrap;gap:12px;margin:0;padding:14px 26px 19px;
+ border-top:1px solid var(--line);
+}
+.operation-manager-actions>.toolbar{gap:8px;flex-wrap:wrap}
+.operation-manager-actions>.toolbar button{white-space:nowrap}
+.modalactions button.danger{background:rgba(239,83,103,.12);border:1px solid rgba(239,83,103,.38);color:var(--red);border-radius:8px;padding:9px 12px;font-weight:600}
+.modalactions button.danger:hover{background:rgba(239,83,103,.2)}
+@media(max-width:760px){
+ #operationManagerBack{padding:8px}
+ #operationManagerBack>.operation-manager-modal{
+  width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px);
+  min-height:0;border-radius:14px;
+ }
+ #operationManagerBack .operation-manager-modal>.modalhead{padding:15px 15px 13px}
+ .operation-manager-content{padding:13px 14px 12px;overflow-y:auto;gap:11px}
+ .operation-manager-filters{grid-template-columns:minmax(0,1fr);gap:10px}
+ #operationManagerBack #operationManagerRows{flex:0 0 auto;min-height:190px;max-height:46vh}
+ .operation-manager-actions{padding:12px 14px 14px;align-items:stretch;flex-direction:column}
+ .operation-manager-actions>.toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+ .operation-manager-actions>.toolbar button{min-width:0;white-space:normal}
+ .operation-manager-actions>button{width:100%}
+}
+@media(max-width:420px){
+ .operation-manager-actions>.toolbar{grid-template-columns:minmax(0,1fr)}
+}
+#appConfirmBack{z-index:120}#appConfirmBack .modal{border-color:var(--line);background:var(--panel)}#appConfirmMessage{white-space:pre-line}
 
  .summary-assets-pagination,.operation-group-pagination,.my-prov-pagination,.opportunity-pagination,.modal-pagination{display:flex;justify-content:center;align-items:center;gap:4px;flex-wrap:wrap}
 .summary-assets-pagination{margin:16px 0 4px}
@@ -4702,7 +4758,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 
 </div></section>
 <section id="page-lancamentos" class="page hidden">
-<div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
+<div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div><div id="launchConsolidationPagination" class="my-prov-pagination" aria-label="Paginação da consolidação mensal"></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela e seu próprio filtro de ativos.</span></div><div id="operationGroups" class="operation-groups"></div></div>
@@ -4801,9 +4857,39 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 </div>
 </main>
 <div class="modalback" id="launchDistributionBack" onclick="if(event.target===this)closeLaunchDistribution()"><div class="modal" style="width:min(900px,100%)"><div class="modalhead"><div><h2 id="launchDistributionTitle">Distribuição de aportes</h2><div class="sub" id="launchDistributionSubtitle">Operações do período selecionado.</div></div><button class="close" type="button" onclick="closeLaunchDistribution()">×</button></div><div class="launch-distribution-switch segmented"><button type="button" id="launchDistAssetTab" class="active" onclick="setLaunchDistributionMode('ativo')">◉ Por Ativo</button><button type="button" id="launchDistTypeTab" onclick="setLaunchDistributionMode('tipo')">◉ Por Tipo</button><span class="launch-dist-switch-spacer"></span><button type="button" id="launchDistBuyTab" class="active" onclick="setLaunchDistributionSide('compra')">Compra</button><button type="button" id="launchDistSellTab" onclick="setLaunchDistributionSide('venda')">Venda</button></div><div class="launch-distribution-layout"><div class="launch-distribution-chart"><canvas id="launchDistributionChart"></canvas></div><div class="launch-distribution-legend"><div class="launch-distribution-total"><b>Total</b><strong id="launchDistributionTotal"></strong></div><div id="launchDistributionRows"></div></div></div><div class="modalactions"><button class="ghost" type="button" onclick="closeLaunchDistribution()">Fechar</button></div></div></div>
-<div class="modalback" id="b3ImportsManagerBack" onclick="if(event.target===this)closeB3ImportsManager()"><div class="modal" style="width:min(860px,100%)"><div class="modalhead"><div><h2>Importações da B3</h2><div class="sub">Histórico das planilhas importadas. Você pode excluir uma importação recente e os registros criados exclusivamente por ela.</div></div><button class="close" onclick="closeB3ImportsManager()">×</button></div><div id="b3ImportsList" class="section mini">Carregando importações…</div><div class="modalactions"><button class="ghost" type="button" onclick="closeB3ImportsManager()">Fechar</button></div></div></div><div class="modalback utility-modal-back" id="operationManagerBack" onclick="if(event.target===this)closeOperationManager()"><div class="modal utility-modal" style="width:min(1100px,100%)"><div class="modalhead"><div><h2>Gerenciar lançamentos de ativos</h2><div class="sub">Filtre por classe e ativo para revisar ou excluir operações. A exclusão em massa é permanente.</div></div><button class="close" onclick="closeOperationManager()">×</button></div><div class="formgrid operation-manager-filters"><div class="field"><label for="operationManagerType">Classe do ativo</label><select id="operationManagerType" onchange="onOperationManagerTypeChange()"><option value="">Todas as classes</option></select></div><div class="field"><label for="operationManagerTicker">Ativo</label><select id="operationManagerTicker" onchange="renderOperationManagerRows()"><option value="">Todos os ativos</option></select></div></div><div id="operationManagerSummary" class="mini" style="margin:12px 0">Carregando lançamentos…</div><div id="operationManagerRows" class="tablewrap"></div><div class="modalactions" style="justify-content:space-between;flex-wrap:wrap"><div class="toolbar"><button class="danger" type="button" onclick="confirmDeleteManaged('ativo')">Excluir todos deste ativo</button><button class="danger" type="button" onclick="confirmDeleteManaged('todas')">Excluir todos os lançamentos</button></div><button class="ghost" type="button" onclick="closeOperationManager()">Fechar</button></div></div></div>
+<div class="modalback utility-modal-back" id="operationManagerBack" onclick="if(event.target===this)closeOperationManager()">
+ <div class="modal utility-modal operation-manager-modal">
+  <div class="modalhead">
+   <div>
+    <h2>Gerenciar lançamentos de ativos</h2>
+    <div class="sub">Filtre por classe e ativo para revisar ou excluir operações. A exclusão em massa é permanente.</div>
+   </div>
+   <button class="close" type="button" aria-label="Fechar" onclick="closeOperationManager()">×</button>
+  </div>
+  <div class="operation-manager-content">
+   <div class="formgrid operation-manager-filters">
+    <div class="field">
+     <label for="operationManagerType">Classe do ativo</label>
+     <select id="operationManagerType" onchange="onOperationManagerTypeChange()"><option value="">Todas as classes</option></select>
+    </div>
+    <div class="field">
+     <label for="operationManagerTicker">Ativo</label>
+     <select id="operationManagerTicker" onchange="renderOperationManagerRows()"><option value="">Todos os ativos</option></select>
+    </div>
+   </div>
+   <div id="operationManagerSummary" class="mini operation-manager-summary">Carregando lançamentos…</div>
+   <div id="operationManagerRows" class="tablewrap"></div>
+  </div>
+  <div class="modalactions operation-manager-actions">
+   <div class="toolbar">
+    <button class="danger" type="button" onclick="confirmDeleteManaged('ativo')">Excluir todos deste ativo</button>
+    <button class="danger" type="button" onclick="confirmDeleteManaged('todas')">Excluir todos os lançamentos</button>
+   </div>
+   <button class="ghost" type="button" onclick="closeOperationManager()">Fechar</button>
+  </div>
+ </div>
+</div>
 <div class="modalback app-dialog-back" id="appConfirmBack" onclick="if(event.target===this)resolveAppConfirm(false)"><div class="modal app-dialog-modal" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle"><div class="modalhead"><h2 id="appConfirmTitle">Confirmar ação</h2><button class="close" type="button" aria-label="Fechar" onclick="resolveAppConfirm(false)">×</button></div><p id="appConfirmMessage" class="mini app-dialog-message"></p><div class="field app-dialog-input-wrap" id="appConfirmInputWrap" hidden><label id="appConfirmInputLabel" for="appConfirmInput">Confirmação</label><input id="appConfirmInput" type="text" autocomplete="off" spellcheck="false"></div><div class="modalactions"><button class="ghost" id="appConfirmCancel" type="button" onclick="resolveAppConfirm(false)">Cancelar</button><button class="danger" id="appConfirmAccept" type="button" onclick="resolveAppConfirm(true)">Confirmar exclusão</button></div></div></div>
-<div class="modalback" id="b3ImportBack" onclick="if(event.target===this)closeB3Import()"><div class="modal" style="width:min(760px,100%)"><div class="modalhead"><div><h2>Importar movimentações da B3</h2><div class="sub">Selecione o arquivo Excel exportado pela B3. Confira a prévia antes de gravar.</div></div><button class="close" onclick="closeB3Import()">×</button></div><div class="notice b3-fixed-income-notice"><b>Atenção:</b> ativos de renda fixa não são importados pela B3. Cadastre esses investimentos manualmente pela opção <b>Adicionar lançamento</b>.</div><div class="field"><label>Planilha de movimentações (.xlsx)</label><input id="b3File" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></div><div id="b3Progress" class="pluggy-connection-progress section" role="status" aria-live="polite" hidden><div class="pluggy-connection-progress-meta"><span id="b3ProgressLabel">Enviando planilha</span><strong id="b3ProgressPercent">0%</strong></div><div id="b3ProgressTrack" class="pluggy-connection-progress-track" role="progressbar" aria-label="Progresso da importação B3" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="b3ProgressFill" class="pluggy-connection-progress-fill"></span></div></div><div id="b3Preview" class="section mini">Nenhum arquivo selecionado.</div><div class="modalactions"><button class="ghost" type="button" onclick="closeB3Import()">Cancelar</button><button class="primary" id="b3PreviewButton" type="button" onclick="previewB3File()">Analisar planilha</button><button class="primary hidden" id="b3ConfirmButton" type="button" onclick="confirmB3Import()">Confirmar importação</button></div></div></div>
 <div class="modalback" id="provDistributionBack" onclick="if(event.target===this)closeProvDistributionModal()"><div class="modal prov-distribution-modal"><div class="modalhead"><h2 id="provDistributionTitle">Distribuição de proventos em 12 meses</h2><button class="close" onclick="closeProvDistributionModal()">×</button></div><div class="prov-distribution-content"><div><div class="prov-distribution-switch segmented"><button type="button" id="provDistAssetTab" class="active" onclick="setProvDistributionMode('ativo')">◉ Por Ativo</button><button type="button" id="provDistTypeTab" onclick="setProvDistributionMode('tipo')">◉ Por Tipo</button></div><div class="prov-distribution-chart"><canvas id="provDistributionDetailChart"></canvas></div></div><div class="prov-distribution-side"><div class="prov-distribution-total"><span>Total</span><strong id="provDistributionTotal" class="green">R$ 0,00</strong></div><div id="provDistributionDetailList" class="prov-distribution-list"></div></div></div></div></div>
 <div class="modalback" id="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><h2 id="modalTitle">Novo lançamento</h2><button class="close" onclick="closeModal()">×</button></div><form id="opForm" class="formgrid operation-form">
  <div class="operation-switch full">
@@ -8529,7 +8615,7 @@ async function clearPluggyImportedData(){
  const connections=all?removedConnections:removedConnections.filter(item=>item.item_id===itemId);
  if(!connections.length){toast('Não há conexões desativadas ou removidas com dados pendentes de limpeza.');return;}
  const label=all?'todas as conexões desativadas ou removidas':(select.options[select.selectedIndex]?.text||'conexão desativada ou removida');
- if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. Os registros removidos e as credenciais serão preservados. Todos os lançamentos manuais e todos os lançamentos editados pelo usuário serão preservados, assim como os importados da planilha B3 (que se excluem em Lançamentos > Editar importações da B3); os editados serão convertidos em origem Manual e perderão apenas os metadados de vínculo com a Pluggy. Os demais lançamentos importados serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
+ if(!await appConfirm('Limpar dados importados da Pluggy','Os dados sincronizados de '+label+' serão apagados: investimentos, movimentações e lançamentos/proventos criados por essas conexões. Os registros removidos e as credenciais serão preservados. Todos os lançamentos manuais, os lançamentos editados pelo usuário e as operações históricas da antiga planilha B3 serão preservados; os editados serão convertidos em origem Manual e perderão apenas os metadados de vínculo com a Pluggy. Os demais lançamentos importados serão apagados. Esta ação não pode ser desfeita.','Limpar dados'))return;
  try{
   let operations=0,dividends=0;
   for(const connection of connections){
@@ -10270,95 +10356,6 @@ async function confirmDeleteManaged(scope){
  if(!await appConfirm(title,message,scope==='todas'?'Excluir tudo':'Excluir lançamentos'))return;
  try{const result=await api('/api/operacoes/gerenciar',{method:'DELETE',body:JSON.stringify(scope==='todas'?{escopo:'todas',confirmar:true}:{escopo:'ativo',tipo,ticker,confirmar:true}),skipAutoRefresh:true});await refresh();await loadOperationManager();toast(`${result.excluidos||0} lançamento(s) excluído(s).`);}catch(e){toast(e.message||'Não foi possível excluir os lançamentos.');}
 }
-
-let b3PreviewReady=false;
-async function openB3ImportsManager(){
- const back=document.getElementById('b3ImportsManagerBack');back.style.display='flex';
- await loadB3Imports();
-}
-function closeB3ImportsManager(){document.getElementById('b3ImportsManagerBack').style.display='none';}
-async function loadB3Imports(){
- const host=document.getElementById('b3ImportsList');host.textContent='Carregando importações…';
- try{
-  const data=await api('/api/importar-b3/lotes',{skipAutoRefresh:true});
-  const batches=data.lotes||[],legacy=data.legados||[];
-  if(!batches.length&&!legacy.length){host.innerHTML='<div class="empty">Nenhuma planilha B3 importada foi registrada.</div>';return;}
-  const fmtDate=v=>{const d=new Date(v);return isNaN(d)?escapeHTML(v||''):d.toLocaleString('pt-BR');};
-  host.innerHTML=`${batches.map(b=>`<div class="pluggy-item-row"><div><strong>${escapeHTML(b.arquivo||'Planilha B3')}</strong><div class="mini">${fmtDate(b.importado_em)} · ${Number(b.operacoes||0)} lançamentos · ${Number(b.proventos||0)} proventos · ${Number(b.registros||0)} registros rastreados</div></div><button class="ghost" type="button" onclick='deleteB3ImportBatch(${jsArg(b.id)})' >Excluir importação</button></div>`).join('')}${legacy.length?`<div class="section"><strong>Importações anteriores</strong><p class="mini">Estas importações foram feitas antes do histórico por arquivo. O banco não guardou o nome original nem o vínculo seguro de cada registro, por isso aparecem na lista, mas não podem ser apagadas individualmente por esta tela.</p>${legacy.map(b=>`<div class="pluggy-item-row"><div><strong>Planilha B3 antiga</strong><div class="mini">${fmtDate(b.importado_em)} · ${Number(b.operacoes||0)} lançamentos · ${Number(b.proventos||0)} proventos · ${Number(b.registros||0)} registros</div></div><span class="api-status-pill warning">Exclusão indisponível</span></div>`).join('')}</div>`:''}`;
- }catch(e){host.textContent=e.message||'Não foi possível carregar o histórico.';}
-}
-async function deleteB3ImportBatch(id){
- if(!await appConfirm('Excluir importação da B3','Esta ação excluirá a importação e os lançamentos/proventos criados exclusivamente por ela. Não pode ser desfeita.','Excluir importação'))return;
- try{const r=await api(`/api/importar-b3/lotes/${encodeURIComponent(id)}`,{method:'DELETE',skipAutoRefresh:true});await refresh();await loadB3Imports();toast(`Importação excluída: ${r.operacoes||0} lançamentos e ${r.proventos||0} proventos.`);}catch(e){toast(e.message||'Não foi possível excluir a importação.');}
-}
-function openB3Import(){
- const back=document.getElementById('b3ImportBack');back.style.display='flex';
- document.getElementById('b3File').value='';document.getElementById('b3Preview').textContent='Nenhum arquivo selecionado.';{const pg=document.getElementById('b3Progress');if(pg)pg.hidden=true;}
- document.getElementById('b3ConfirmButton').classList.add('hidden');document.getElementById('b3PreviewButton').classList.remove('hidden');b3PreviewReady=false;
-}
-function closeB3Import(){document.getElementById('b3ImportBack').style.display='none';}
-function setB3Progress(percent,label,failed){
- const root=document.getElementById('b3Progress');if(!root)return;
- const value=Math.max(0,Math.min(100,Math.round(Number(percent)||0)));
- root.hidden=false;root.classList.toggle('is-error',Boolean(failed));
- document.getElementById('b3ProgressFill').style.width=value+'%';
- document.getElementById('b3ProgressTrack').setAttribute('aria-valuenow',String(value));
- document.getElementById('b3ProgressLabel').textContent=label;
- document.getElementById('b3ProgressPercent').textContent=value+'%';
-}
-function hideB3Progress(delay){setTimeout(()=>{const r=document.getElementById('b3Progress');if(r)r.hidden=true;},delay||0);}
-function sendB3File(mode){
- const file=document.getElementById('b3File').files[0];if(!file)return Promise.reject(new Error('Selecione uma planilha .xlsx da B3.'));
- const form=new FormData();form.append('arquivo',file);form.append('modo',mode);
- const importing=mode==='importar';
- const phases=importing
-  ?[[40,'Lendo movimentações'],[60,'Verificando duplicidades'],[80,'Gravando lançamentos e proventos'],[95,'Finalizando importação']]
-  :[[40,'Lendo movimentações'],[65,'Verificando duplicidades'],[90,'Montando prévia']];
- return new Promise((resolve,reject)=>{
-  const xhr=new XMLHttpRequest();let timer=null,phase=0;
-  const stop=()=>{if(timer)clearInterval(timer);timer=null;};
-  setB3Progress(2,'Enviando planilha');
-  xhr.upload.onprogress=e=>{if(e.lengthComputable)setB3Progress(Math.min(35,(e.loaded/e.total)*35),'Enviando planilha');};
-  xhr.upload.onload=()=>{
-   setB3Progress(phases[0][0],phases[0][1]);
-   timer=setInterval(()=>{phase=Math.min(phase+1,phases.length-1);setB3Progress(phases[phase][0],phases[phase][1]);},1200);
-  };
-  xhr.onerror=()=>{stop();setB3Progress(100,'Falha de conexão',true);reject(new Error('Falha de conexão ao enviar a planilha.'));};
-  xhr.onload=()=>{
-   stop();let data={};try{data=JSON.parse(xhr.responseText||'{}');}catch(_){}
-   if(xhr.status<200||xhr.status>=300||data.ok===false){
-    const msg=data.erro||data.error||data.mensagem||'Falha ao processar a planilha.';
-    setB3Progress(100,msg,true);reject(new Error(msg));return;
-   }
-   setB3Progress(100,importing?'Importação concluída':'Análise concluída');hideB3Progress(1500);resolve(data);
-  };
-  xhr.open('POST','/api/importar-b3');xhr.send(form);
- });
-}
-async function previewB3File(){
- const button=document.getElementById('b3PreviewButton');button.disabled=true;button.textContent='Analisando…';
- try{
-  const r=await sendB3File('preview');
-  document.getElementById('b3Preview').innerHTML=`<div class="grid stats"><div class="panel"><strong>${r.total}</strong><div class="mini">Movimentações reconhecidas</div></div><div class="panel"><strong>${r.operacoes}</strong><div class="mini">Lançamentos novos</div></div><div class="panel"><strong>${r.proventos}</strong><div class="mini">Proventos novos</div></div><div class="panel"><strong>${r.duplicados}</strong><div class="mini">Duplicados</div></div></div><p class="mini">Compras e vendas serão adicionadas em Lançamentos. Dividendos, JCP e rendimentos serão adicionados em Proventos. Eventos sem valor negociado ou sem classificação segura serão ignorados.</p>`;
-  b3PreviewReady=r.novos>0;document.getElementById('b3ConfirmButton').classList.toggle('hidden',!b3PreviewReady);
-  toast(r.novos?'Prévia pronta. Confira os números antes de importar.':'Nenhuma movimentação nova para importar.');
- }catch(e){toast(e.message);document.getElementById('b3Preview').textContent=e.message;}
- finally{button.disabled=false;button.textContent='Analisar planilha';}
-}
-async function confirmB3Import(){
- if(!b3PreviewReady)return;
- if(!await appConfirm('Confirmar importação da B3','Os lançamentos e proventos identificados na prévia serão gravados na carteira. Duplicidades reconhecidas serão ignoradas.','Importar dados'))return;
- const button=document.getElementById('b3ConfirmButton');button.disabled=true;button.textContent='Importando…';
- try{
-  const r=await sendB3File('importar');
-  document.getElementById('b3Preview').innerHTML=`<strong>Importação concluída!</strong><p>${r.operacoes} lançamentos e ${r.proventos} proventos adicionados. ${r.duplicados} duplicados ignorados. Atualizando a carteira…</p>`;
-  button.classList.add('hidden');b3PreviewReady=false;toast('Planilha B3 importada com sucesso.');
-  // O recálculo do Resumo é pesado: roda depois de mostrar o resultado.
-  refresh().then(()=>{const p=document.getElementById('b3Preview');if(p)p.innerHTML=p.innerHTML.replace(' Atualizando a carteira…','');}).catch(()=>{});
- }catch(e){toast(e.message);}
- finally{button.disabled=false;button.textContent='Confirmar importação';}
-}
-
 
 /* v2.0.62 — dropdowns customizados para todos os filtros do projeto */
 (function(){
