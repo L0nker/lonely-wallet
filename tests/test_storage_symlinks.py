@@ -133,3 +133,68 @@ def test_legacy_json_cache_read_write_paths_are_validated_before_file_io():
     assert "open(QUOTE_HISTORY_PATH" not in functions["_save_last_valid_quote"]
     assert "open(SGS_CACHE_PATH" not in functions["_load_sgs_cache_from_disk"]
     assert "os.replace(tmp_path, SGS_CACHE_PATH)" not in functions["_persist_sgs_cache"]
+
+def test_quote_worker_lease_rejects_identity_database_symlink(tmp_path):
+    root = tmp_path / "data"
+    outside = tmp_path / "outside-users.db"
+    root.mkdir()
+    outside.write_bytes(b"identity database")
+    linked = root / "users.db"
+    linked.symlink_to(outside)
+
+    worker_start = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_start_quote_worker"
+    )
+    namespace = {
+        "Path": Path,
+        "os": os,
+        "DATA_ROOT": root,
+        "USER_DB_PATH": str(linked),
+        "QUOTE_WORKER": None,
+        "QUOTE_WORKER_TICK": lambda: None,
+        "QuoteWorker": lambda *args, **kwargs: pytest.fail("worker não deveria ser criado"),
+        "_storage_path_without_symlinks": _validator(root),
+        "app": type("App", (), {"debug": False, "logger": object()})(),
+    }
+    exec(compile(ast.Module(body=[worker_start], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["_start_quote_worker"]()
+    assert outside.read_bytes() == b"identity database"
+
+
+def test_quote_worker_lease_receives_validated_identity_database_path(tmp_path):
+    root = tmp_path / "data"
+    root.mkdir()
+    identity = root / "users.db"
+    identity.touch()
+    created = {}
+
+    class FakeWorker:
+        def __init__(self, path, callback, **kwargs):
+            created["path"] = path
+        def start(self):
+            return True
+
+    worker_start = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_start_quote_worker"
+    )
+    namespace = {
+        "Path": Path,
+        "os": os,
+        "DATA_ROOT": root,
+        "USER_DB_PATH": str(identity),
+        "QUOTE_WORKER": None,
+        "_quote_worker_tick": lambda: None,
+        "QuoteWorker": FakeWorker,
+        "_storage_path_without_symlinks": _validator(root),
+        "app": type("App", (), {"debug": False, "logger": object()})(),
+    }
+    exec(compile(ast.Module(body=[worker_start], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    with __import__("unittest").mock.patch.dict(os.environ, {"LONELY_WALLET_ENABLE_QUOTE_WORKER": "1"}):
+        assert namespace["_start_quote_worker"]() is True
+    assert created["path"] == str(identity)
+

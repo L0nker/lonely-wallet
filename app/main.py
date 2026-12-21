@@ -21525,8 +21525,11 @@ def _start_quote_worker():
     if app.debug and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
         return False
     if QUOTE_WORKER is None:
+        lease_database_path = _storage_path_without_symlinks(
+            USER_DB_PATH, 'banco de identidade do worker de cotações'
+        )
         QUOTE_WORKER = QuoteWorker(
-            USER_DB_PATH,
+            lease_database_path,
             _quote_worker_tick,
             poll_interval_seconds=15,
             retry_interval_seconds=10,
