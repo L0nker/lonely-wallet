@@ -12279,6 +12279,8 @@ def cleanup_pluggy_asset_refs(scope, tipo='', ticker='', operation_ids=None, inv
 def rotate_predelete_backups(backup_root=None, keep=10):
     """Keep the newest complete backups; tolerate concurrent removal of old folders."""
     root = Path(backup_root or os.environ.get('BACKUP_DIR', '/data/backups'))
+    root = Path(_storage_path_without_symlinks(root, 'diretório de backups preventivos'))
+    root = _ensure_private_data_directory(root)
     keep = max(1, int(keep))
     candidates = []
     try:
@@ -12316,13 +12318,18 @@ def rotate_predelete_backups(backup_root=None, keep=10):
 def create_predelete_backup():
     """Cria cópias SQLite consistentes antes de exclusões em massa."""
     backup_root = Path(os.environ.get('BACKUP_DIR', '/data/backups'))
-    backup_root.mkdir(parents=True, exist_ok=True)
+    backup_root = Path(_storage_path_without_symlinks(
+        backup_root, 'diretório de backups preventivos'
+    ))
+    backup_root = _ensure_private_data_directory(backup_root)
     stamp = datetime.now(TZ).strftime('%Y%m%d-%H%M%S-%f')
-    folder = backup_root / f'pre-exclusao-{stamp}'
-    folder.mkdir(mode=0o700)
+    folder = backup_root / f'pre-exclusao-{stamp}-{uuid.uuid4().hex[:8]}'
+    folder = _ensure_private_data_directory(folder)
     try:
         for source, connection in ((Path(active_db_path()), db()), (Path(active_token_db_path()), token_db())):
-            target = folder / source.name
+            target = Path(_storage_path_without_symlinks(
+                folder / source.name, 'arquivo de backup preventivo'
+            ))
             dest = sqlite3.connect(str(target), timeout=30)
             try:
                 connection.backup(dest)

@@ -70,6 +70,53 @@ def test_pending_deletion_recovery_rejects_symlink_manifest_before_reading(tmp_p
     )
 
 
+
+def test_predelete_backup_refuses_symlinked_backup_root_before_opening_databases(tmp_path):
+    import logging
+    import shutil
+    from types import SimpleNamespace
+
+    root = tmp_path / "data"
+    outside = root / "another-users-data"
+    root.mkdir()
+    outside.mkdir()
+    (root / "backups").symlink_to(outside, target_is_directory=True)
+
+    nodes = [
+        next(item for item in TREE.body if isinstance(item, ast.FunctionDef) and item.name == name)
+        for name in (
+            "_storage_path_without_symlinks",
+            "_ensure_private_data_directory",
+            "create_predelete_backup",
+        )
+    ]
+    namespace = {
+        "Path": Path,
+        "os": os,
+        "uuid": __import__("uuid"),
+        "tempfile": tempfile,
+        "sqlite3": __import__("sqlite3"),
+        "shutil": shutil,
+        "datetime": __import__("datetime").datetime,
+        "TZ": __import__("zoneinfo").ZoneInfo("America/Sao_Paulo"),
+        "DATA_ROOT": root,
+        "db": lambda: pytest.fail("banco financeiro não deveria ser aberto"),
+        "token_db": lambda: pytest.fail("cofre de tokens não deveria ser aberto"),
+        "active_db_path": lambda: str(root / "ativos.db"),
+        "active_token_db_path": lambda: str(root / "tokens.db"),
+        "rotate_predelete_backups": lambda *_args, **_kwargs: [],
+        "app": SimpleNamespace(logger=logging.getLogger("predelete-backup-test")),
+    }
+    exec(
+        compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"),
+        namespace,
+    )
+
+    with patch.dict(os.environ, {"BACKUP_DIR": str(root / "backups")}):
+        with pytest.raises(RuntimeError, match="link simbólico"):
+            namespace["create_predelete_backup"]()
+    assert list(outside.iterdir()) == []
+
 def test_quote_schema_migration_backup_refuses_symlinked_backup_directory(tmp_path):
     import logging
     import re
