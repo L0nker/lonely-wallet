@@ -35,6 +35,29 @@ LEGACY_DB_PATH = os.environ.get('DB_PATH', '/data/carteira.db')
 TOKEN_DB_PATH = os.environ.get('TOKEN_DB_PATH', '/data/tokens.db')
 USER_DB_PATH = os.environ.get('USER_DB_PATH', str(Path(DB_PATH).parent / 'users.db'))
 DATA_ROOT = Path(os.environ.get('DATA_DIR') or Path(DB_PATH).parent).expanduser().resolve()
+
+
+def _storage_path_without_symlinks(path, description='arquivo de dados'):
+    """Reject symbolic links in managed storage paths before opening files."""
+    lexical = Path(os.path.abspath(str(Path(path).expanduser())))
+    root = Path(DATA_ROOT).expanduser().resolve()
+    try:
+        relative = lexical.relative_to(root)
+    except ValueError:
+        # Explicit external paths remain supported, but a file link itself is
+        # never accepted as an application database/key target.
+        if lexical.is_symlink():
+            raise RuntimeError(f'O {description} não pode ser um link simbólico.')
+        return str(lexical)
+
+    current = root
+    for part in relative.parts:
+        current = current / part
+        if current.is_symlink():
+            raise RuntimeError(
+                f'O caminho do {description} contém link simbólico: {current.name}.'
+            )
+    return str(lexical)
 ACTIVE_WALLET_CONTEXT = contextvars.ContextVar('lonely_wallet_active_context', default=None)
 
 # Instância do worker criada na inicialização somente quando a opção estiver habilitada.
@@ -74,21 +97,21 @@ def active_db_path():
     context = _active_wallet_context()
     if context:
         _assert_wallet_context_not_deleting(context)
-    return str(context['assets_db_path']) if context and context.get('assets_db_path') else DB_PATH
+    return _storage_path_without_symlinks(str(context['assets_db_path']) if context and context.get('assets_db_path') else DB_PATH, 'banco financeiro')
 
 
 def active_token_db_path():
     context = _active_wallet_context()
     if context:
         _assert_wallet_context_not_deleting(context)
-    return str(context['token_db_path']) if context and context.get('token_db_path') else TOKEN_DB_PATH
+    return _storage_path_without_symlinks(str(context['token_db_path']) if context and context.get('token_db_path') else TOKEN_DB_PATH, 'banco de credenciais')
 
 
 def active_dashboard_cache_path():
     context = _active_wallet_context()
     if context:
         _assert_wallet_context_not_deleting(context)
-    return str(context['dashboard_cache_path']) if context and context.get('dashboard_cache_path') else DASHBOARD_CACHE_PATH
+    return _storage_path_without_symlinks(str(context['dashboard_cache_path']) if context and context.get('dashboard_cache_path') else DASHBOARD_CACHE_PATH, 'cache do dashboard')
 
 
 def _marker_matches_current_process(path):
@@ -3062,14 +3085,18 @@ remove_retired_api_credentials()
 # Persist the Flask signing key in the mounted data directory so container recreation
 # does not invalidate the PIN setup or expose a predictable development secret.
 def load_session_secret():
-    path = os.environ.get('SESSION_SECRET_FILE', '/data/.lonely-wallet-session.key')
+    path = _storage_path_without_symlinks(
+        os.environ.get('SESSION_SECRET_FILE', '/data/.lonely-wallet-session.key'),
+        'chave de sessão'
+    )
     parent = os.path.dirname(path) or '.'
     os.makedirs(parent, exist_ok=True)
 
     # Multiple app processes may start against the same persistent volume.
     # Lock generation so every process reads the same durable signing key.
-    lock_path = path + '.lock'
-    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    lock_path = _storage_path_without_symlinks(path + '.lock', 'bloqueio da chave de sessão')
+    lock_flags = os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0)
+    lock_fd = os.open(lock_path, lock_flags, 0o600)
     try:
         os.fchmod(lock_fd, 0o600)
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
@@ -3131,10 +3158,11 @@ IDLE_TIMEOUT_SECONDS = 30 * 60
 
 
 def identity_connection():
-    os.makedirs(os.path.dirname(USER_DB_PATH) or '.', exist_ok=True)
-    con = sqlite3.connect(USER_DB_PATH, timeout=15)
+    identity_path = _storage_path_without_symlinks(USER_DB_PATH, 'banco de identidade')
+    os.makedirs(os.path.dirname(identity_path) or '.', exist_ok=True)
+    con = sqlite3.connect(identity_path, timeout=15)
     try:
-        os.chmod(USER_DB_PATH, 0o600)
+        os.chmod(identity_path, 0o600)
     except OSError:
         app.logger.warning('Não foi possível restringir as permissões do registro de usuários.')
     con.row_factory = sqlite3.Row
@@ -5092,7 +5120,7 @@ API_PROVIDERS = {
 
 
 def _api_fernet():
-    key_path = API_KEY_FILE
+    key_path = _storage_path_without_symlinks(API_KEY_FILE, 'chave de criptografia das APIs')
     os.makedirs(os.path.dirname(key_path) or '.', exist_ok=True)
     if not os.path.exists(key_path):
         key = Fernet.generate_key()

@@ -19,14 +19,21 @@ NODE = next(
 
 
 def _loader():
+    path_validator = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_storage_path_without_symlinks"
+    )
     namespace = {
         "os": os,
         "fcntl": fcntl,
         "secrets": secrets,
         "tempfile": tempfile,
+        "Path": Path,
+        "DATA_ROOT": Path("/srv/lonely-wallet-test-data"),
         "app": SimpleNamespace(logger=SimpleNamespace(warning=lambda *_: None)),
     }
-    exec(compile(ast.Module(body=[NODE], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+    module = ast.Module(body=[path_validator, NODE], type_ignores=[])
+    exec(compile(module, str(ROOT / "app" / "main.py"), "exec"), namespace)
     return namespace["load_session_secret"]
 
 
