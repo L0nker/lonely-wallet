@@ -112,5 +112,25 @@ class HealthcheckStrictModeTests(unittest.TestCase):
         self.assertIn('unhealthy', output.getvalue())
 
 
+    def test_docker_health_script_rejects_valid_json_that_is_not_an_object(self):
+        module_path = ROOT / 'scripts' / 'healthcheck.py'
+        spec = importlib.util.spec_from_file_location('lonely_healthcheck_non_object', module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+
+        class Response(io.BytesIO):
+            status = 200
+
+        for value in ([], None, 'healthy', 42, True):
+            response = Response(json.dumps(value).encode('utf-8'))
+            output = io.StringIO()
+            errors = io.StringIO()
+            with patch.object(module, 'urlopen', return_value=response), \\
+                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+                self.assertEqual(module.main(), 1)
+            self.assertIn('resposta inválida', errors.getvalue())
+            self.assertNotIn('Traceback', errors.getvalue())
+
+
 if __name__ == '__main__':
     unittest.main()

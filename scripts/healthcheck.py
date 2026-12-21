@@ -39,6 +39,10 @@ def main() -> int:
         print(f'Lonely Wallet healthcheck: resposta inválida (HTTP {status_code}).', file=sys.stderr)
         return 1
 
+    if not isinstance(payload, dict):
+        print(f'Lonely Wallet healthcheck: resposta inválida (HTTP {status_code}; JSON não é um objeto).', file=sys.stderr)
+        return 1
+
     state = str(payload.get('status') or 'unhealthy')
     charts = payload.get('charts') if isinstance(payload.get('charts'), dict) else {}
     engine = str(charts.get('engine') or 'unknown')
