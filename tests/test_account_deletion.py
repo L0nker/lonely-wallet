@@ -28,6 +28,8 @@ def node(name):
 
 
 def load(*names, **values):
+    nodes = [node("_storage_path_without_symlinks")]
+    nodes.extend(node(name) for name in names)
     scope = {
         "Path": Path,
         "os": os,
@@ -42,7 +44,7 @@ def load(*names, **values):
         "app": SimpleNamespace(logger=logging.getLogger("account-deletion-tests")),
     }
     scope.update(values)
-    module = ast.Module(body=[node(name) for name in names], type_ignores=[])
+    module = ast.Module(body=nodes, type_ignores=[])
     ast.fix_missing_locations(module)
     exec(compile(module, str(MAIN), "exec"), scope)
     return scope
@@ -158,6 +160,67 @@ class AccountDeletionFilesystemTests(unittest.TestCase):
             scope["_restore_staged_account_storage"](stage)
             self.assertTrue((root / "ativos.db").is_file())
             self.assertEqual(identity.read_bytes(), b"identity database")
+
+
+    def test_in_volume_symlink_parent_cannot_redirect_account_deletion_to_another_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "data"
+            real_users = root / "real-users"
+            victim = real_users / "alice" / "wallets" / "wallet-1"
+            victim.mkdir(parents=True)
+            (victim / "ativos.db").write_bytes(b"another user's portfolio")
+            root.mkdir(exist_ok=True)
+            (root / "users").symlink_to(real_users, target_is_directory=True)
+            (root / "cache" / "alice").mkdir(parents=True)
+            (root / "users.db").write_bytes(b"identity registry")
+
+            scope = load("_deletion_stage_root", "_stage_account_storage", DATA_ROOT=root,
+                         USER_DB_PATH=str(root / "users.db"))
+            with self.assertRaisesRegex(RuntimeError, "link simbólico"):
+                scope["_stage_account_storage"]("alice", reset_installation=False)
+            self.assertEqual((victim / "ativos.db").read_bytes(), b"another user's portfolio")
+            self.assertTrue((root / "users").is_symlink())
+
+    def test_in_volume_symlink_parent_cannot_redirect_wallet_deletion_to_another_user(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "data"
+            victim = root / "users" / "bob" / "wallets" / "wallet-2"
+            victim.mkdir(parents=True)
+            (victim / "ativos.db").write_bytes(b"bob portfolio")
+            (victim.parent.parent / "tokens.db").write_bytes(b"bob tokens")
+            (root / "users" / "alice").symlink_to(root / "users" / "bob", target_is_directory=True)
+            (root / "cache" / "alice" / "wallet-1").mkdir(parents=True)
+
+            context = {
+                "storage_key": "wallet-1", "wallet_id": "wallet-1", "user_id": "alice",
+                "wallet_dir": str(root / "users" / "alice" / "wallets" / "wallet-1"),
+                "dashboard_cache_path": str(root / "cache" / "alice" / "wallet-1" / "dashboard.json"),
+            }
+            scope = load("_deletion_stage_root", "_stage_wallet_storage", DATA_ROOT=root)
+            with self.assertRaisesRegex(RuntimeError, "link simbólico"):
+                scope["_stage_wallet_storage"](context)
+            self.assertEqual((victim / "ativos.db").read_bytes(), b"bob portfolio")
+            self.assertEqual((victim.parent.parent / "tokens.db").read_bytes(), b"bob tokens")
+
+    def test_restore_rejects_in_volume_symlink_parent_instead_of_restoring_into_other_user(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "data"
+            stage = root / ".deletion-staging" / "operation-1"
+            payload = stage / "payload" / "users" / "alice" / "wallets" / "wallet-1"
+            payload.mkdir(parents=True)
+            (payload / "ativos.db").write_bytes(b"alice data")
+            (stage / "manifest.json").write_text(json.dumps({
+                "items": ["users/alice/wallets/wallet-1/ativos.db"]
+            }), encoding="utf-8")
+            other = root / "other-users"
+            other.mkdir(parents=True)
+            (root / "users").symlink_to(other, target_is_directory=True)
+
+            scope = load("_restore_staged_account_storage", DATA_ROOT=root)
+            with self.assertRaisesRegex(RuntimeError, "link simbólico"):
+                scope["_restore_staged_account_storage"](stage)
+            self.assertTrue((payload / "ativos.db").is_file())
+            self.assertFalse((other / "alice" / "wallets" / "wallet-1" / "ativos.db").exists())
 
     def test_symlink_parent_cannot_redirect_user_database_deletion_outside_data_root(self):
         with tempfile.TemporaryDirectory() as tmp:

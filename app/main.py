@@ -3280,13 +3280,12 @@ def _stage_account_storage(user_id, reset_installation=False, include_legacy_dat
             raise RuntimeError('A exclusão tentou alcançar dados fora do volume do Lonely Wallet.') from exc
         if not relative.parts or relative.parts[0] == '.deletion-staging':
             raise RuntimeError('Caminho de dados protegido; exclusão cancelada.')
-        # A parent directory must not redirect the move outside the mounted data
-        # volume. A source that is itself a symlink is staged as a link, never followed.
-        if not source.is_symlink():
-            try:
-                source.resolve(strict=False).relative_to(data_root)
-            except ValueError as exc:
-                raise RuntimeError('O caminho de dados contém um link simbólico externo; exclusão cancelada.') from exc
+        # Reject every symlink component, even when its target is another user's
+        # directory still located inside DATA_ROOT.
+        try:
+            _storage_path_without_symlinks(source, 'origem da exclusão de conta')
+        except RuntimeError as exc:
+            raise RuntimeError('O caminho de dados contém link simbólico; exclusão cancelada.') from exc
         existing.append((source, relative))
 
     stage_root = _deletion_stage_root() / uuid.uuid4().hex
@@ -3348,11 +3347,10 @@ def _stage_wallet_storage(context):
             raise RuntimeError('Caminho protegido; exclusão de carteira cancelada.')
         if not (source.exists() or source.is_symlink()):
             continue
-        if not source.is_symlink():
-            try:
-                source.resolve(strict=False).relative_to(data_root)
-            except ValueError as exc:
-                raise RuntimeError('O caminho da carteira contém um link simbólico externo; exclusão cancelada.') from exc
+        try:
+            _storage_path_without_symlinks(source, 'origem da exclusão de carteira')
+        except RuntimeError as exc:
+            raise RuntimeError('O caminho da carteira contém link simbólico; exclusão cancelada.') from exc
         existing.append((source, relative))
 
     stage_root = _deletion_stage_root() / uuid.uuid4().hex
@@ -3390,30 +3388,27 @@ def _stage_wallet_storage(context):
 def _restore_staged_account_storage(stage_root):
     """Restore quarantined data after a failed identity transaction."""
     stage_root = Path(stage_root)
-    manifest_path = stage_root / 'manifest.json'
+    manifest_path = Path(_storage_path_without_symlinks(
+        stage_root / 'manifest.json', 'manifesto da exclusão segura'
+    ))
     if not manifest_path.is_file():
         raise RuntimeError('Manifesto da exclusão segura não encontrado.')
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     data_root = DATA_ROOT.resolve()
     for relative_text in manifest.get('items', []):
         relative = Path(str(relative_text))
-        if relative.is_absolute() or '..' in relative.parts or not relative.parts:
+        if relative.is_absolute() or '..' in relative.parts or not relative.parts or relative.parts[0] == '.deletion-staging':
             raise RuntimeError('Manifesto de exclusão contém caminho inválido.')
         source = stage_root / 'payload' / relative
         destination = DATA_ROOT / relative
         if source.exists() or source.is_symlink():
-            destination_abs = Path(os.path.abspath(str(destination)))
-            destination_abs.relative_to(data_root)
-            try:
-                if not destination.parent.is_symlink():
-                    destination.parent.resolve(strict=False).relative_to(data_root)
-                else:
-                    raise ValueError('parent is symlink')
-            except ValueError as exc:
-                raise RuntimeError(f'Não foi possível restaurar {relative_text}: diretório pai inseguro.') from exc
+            _storage_path_without_symlinks(source.parent, 'origem da restauração')
+            destination_parent = Path(_storage_path_without_symlinks(
+                destination.parent, 'destino da restauração'
+            ))
             if destination.exists() or destination.is_symlink():
                 raise RuntimeError(f'Não foi possível restaurar {relative_text}: o destino já existe.')
-            destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+            destination_parent.mkdir(parents=True, exist_ok=True, mode=0o700)
             os.replace(source, destination)
     shutil.rmtree(stage_root, ignore_errors=True)
 
