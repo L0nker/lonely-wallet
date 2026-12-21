@@ -12059,6 +12059,15 @@ def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, excl
     return False
 
 
+def _operation_datetime_in_sao_paulo(value, fallback_date):
+    """Parse a manual operation timestamp in the wallet's local market timezone."""
+    raw = str(value or (str(fallback_date)[:10] + 'T10:00')).strip()
+    parsed = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=TZ)
+    return parsed.astimezone(TZ)
+
+
 def valid_operation(data):
     try:
         ticker=str(data.get('ticker','')).strip().upper(); tipo=str(data.get('tipo','acao')).lower(); lado=str(data.get('lado','compra')).lower()
@@ -12079,9 +12088,7 @@ def valid_operation(data):
             existing_type=asset_type_for_ticker(ticker, dt)
             if not existing_type or existing_type!=tipo:
                 return None,'O ativo selecionado não pertence à categoria informada. Escolha o ativo dentro da categoria correta.'
-        raw=str(data.get('data_hora') or (dt+'T10:00'))
-        requested=datetime.fromisoformat(raw)
-        if requested.tzinfo is None: requested=requested.replace(tzinfo=TZ)
+        requested=_operation_datetime_in_sao_paulo(data.get('data_hora'), dt)
         now=datetime.now(TZ); now_minute=now.replace(second=0,microsecond=0)
         # Datas anteriores são lançamentos históricos; não devem ser empurradas para o próximo pregão.
         if requested.date()<now.date():
@@ -12609,9 +12616,7 @@ def delete_operacao(op_id):
                 existing_type=asset_type_for_ticker(ticker, dt)
                 if not existing_type or existing_type!=tipo:
                     return json_error('O ativo selecionado não pertence à categoria informada. Escolha o ativo dentro da categoria correta.')
-            raw=str(j.get('data_hora') or (dt+'T10:00'))
-            requested=datetime.fromisoformat(raw)
-            if requested.tzinfo is None: requested=requested.replace(tzinfo=TZ)
+            requested=_operation_datetime_in_sao_paulo(j.get('data_hora'), dt)
             now=datetime.now(TZ); now_minute=now.replace(second=0,microsecond=0)
             if requested.date()<now.date():
                 execution=requested; status='executada'
