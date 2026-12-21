@@ -32,7 +32,6 @@ const context = {
   document: {getElementById: id => elements[id] || null},
   localISODate: () => '2026-12-21',
   brl: value => 'R$ ' + Number(value || 0).toFixed(2),
-  monthBR: value => String(value || ''),
   dateBR: value => String(value || ''),
   escapeHTML: value => String(value ?? '').replace(/[&<>"']/g, char => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
