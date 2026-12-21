@@ -21,7 +21,8 @@ def test_mobile_header_has_three_dot_list_menu_and_six_actions_without_global_b3
     launch_start = HTML.index('<section id="page-lancamentos"')
     launch_end = HTML.index('</section>', launch_start)
     launch = HTML[launch_start:launch_end]
-    assert launch.index('openB3Import()') < launch.index('openB3ImportsManager()')
+    assert 'openB3Import()' not in launch
+    assert 'openB3ImportsManager()' not in launch
 
 
 def test_mobile_menu_starts_hidden_and_opens_as_grid():

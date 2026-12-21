@@ -27,17 +27,17 @@ def test_mobile_header_uses_compact_icon_menu_and_settings_shortcut():
     assert '.topright #settingsShortcut{grid-column:2!important;grid-row:3!important}' in HTML
 
 
-def test_b3_import_remains_on_launchings_page_before_import_manager_only():
+def test_launchings_page_no_longer_exposes_the_removed_b3_spreadsheet_importer():
     page_start = HTML.index('id="page-lancamentos"')
     page_end = HTML.index('id="page-favoritos"', page_start)
     page = HTML[page_start:page_end]
-    import_button = 'onclick="openB3Import()">⇧ Importar tabela da B3</button>'
-    edit_button = 'onclick="openB3ImportsManager()">▤ Editar importações da B3</button>'
-    assert import_button in page and edit_button in page
-    assert page.index(import_button) < page.index(edit_button)
-    assert 'mobile-menu-only-b3-import' not in HTML
-
-
+    for removed in (
+        'openB3Import()', 'openB3ImportsManager()',
+        'Importar tabela da B3', 'Editar importações da B3',
+        'b3ImportBack', 'b3ImportsManagerBack'
+    ):
+        assert removed not in page
+    assert 'onclick="exportOperations()"' in page
 def test_positions_bar_is_a_two_color_gradient_with_no_third_segment():
     assert 'linear-gradient(90deg,#20bd82 0%,#20bd82 ${positivePct}%,#f17898 ${positivePct}%,#f17898 100%)' in HTML
     assert 'class="insight-bar-fill"' in HTML

@@ -108,7 +108,6 @@ def _route_harness(con, break_sales=False):
         "next_b3_session": lambda value: value,
         "json_error": lambda message, status=400: (jsonify(ok=False, error=message), status),
         "sale_breaks_future_position": validate_sale,
-        "cleanup_b3_operation_refs": lambda _ids: None,
         "clear_seed_snapshot_when_empty": lambda: None,
         "_invalidate_operation_dashboard_snapshot": lambda *_args, **_kwargs: None,
         "CACHE": {},
