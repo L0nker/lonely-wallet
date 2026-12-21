@@ -4118,14 +4118,41 @@ _DUMMY_AUTH_HASH = pin_digest('000000', _DUMMY_AUTH_SALT)
 
 
 def _origin_is_same_host():
-    origin = request.headers.get('Origin')
-    if not origin:
-        return True
     from urllib.parse import urlparse
-    try:
-        return urlparse(origin).netloc.lower() == request.host.lower()
-    except Exception:
-        return False
+
+    expected_host = str(request.host or '').lower()
+
+    def same_http_origin(value, allow_path=False):
+        try:
+            parsed = urlparse(str(value or '').strip())
+            if parsed.scheme.lower() not in ('http', 'https'):
+                return False
+            if not parsed.netloc or parsed.netloc.lower() != expected_host:
+                return False
+            if not allow_path and (parsed.path not in ('', '/') or parsed.params or parsed.query or parsed.fragment):
+                return False
+            return True
+        except (TypeError, ValueError):
+            return False
+
+    origin = request.headers.get('Origin')
+    if origin:
+        return same_http_origin(origin)
+
+    # Some clients omit Origin on unsafe requests. A present Referer must still
+    # be same-host; modern browsers also send Fetch Metadata even when Referer
+    # is suppressed by their referrer policy.
+    referer = request.headers.get('Referer')
+    if referer:
+        return same_http_origin(referer, allow_path=True)
+
+    fetch_site = str(request.headers.get('Sec-Fetch-Site') or '').strip().lower()
+    if fetch_site:
+        return fetch_site in ('same-origin', 'none')
+
+    # Preserve support for native/API clients that do not implement browser
+    # Origin, Referer or Fetch Metadata headers.
+    return True
 
 
 def _legacy_pin_is_valid(pin):
