@@ -4137,11 +4137,14 @@ def _origin_is_same_host():
     from urllib.parse import urlparse
 
     expected_host = str(request.host or '').lower()
+    expected_scheme = str(request.scheme or '').lower()
 
     def same_http_origin(value, allow_path=False):
         try:
             parsed = urlparse(str(value or '').strip())
             if parsed.scheme.lower() not in ('http', 'https'):
+                return False
+            if parsed.scheme.lower() != expected_scheme:
                 return False
             if not parsed.netloc or parsed.netloc.lower() != expected_host:
                 return False
