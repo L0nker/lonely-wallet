@@ -58,7 +58,7 @@ class RegressionTests(unittest.TestCase):
             # Each test starts with clean financial source tables. This prevents
             # imported opening balances from leaking into IRPF/position tests.
             for table in (
-                'b3_importados', 'b3_import_lotes', 'proventos_api', 'proventos',
+                'proventos_api', 'proventos',
                 'pluggy_imported_events', 'pluggy_investment_transactions',
                 'operacoes', 'saldos_importados', 'irpf_lancamentos',
                 'api_response_cache', 'api_request_log', 'api_cache_stats', 'api_provider_state'
