@@ -168,7 +168,7 @@ def test_b3_rotation_cycles_brapi_hg_yahoo_every_15_minutes(monkeypatch):
     calls = []
     _fake_quote_worker_common(monkeypatch, assets)
     wallet._QUOTE_ROTATION_STATE.clear()
-    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["brapi", "hgbrasil", "yahoo"], 900))
+    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["yahoo", "brapi", "hgbrasil"], 900))
     monkeypatch.setattr(wallet, "_quote_worker_window_due", lambda *args, **kwargs: True)
     monkeypatch.setattr(wallet, "_quote_worker_download_yahoo_batch",
                         lambda selected: calls.append("yahoo") or {})
@@ -183,7 +183,7 @@ def test_b3_rotation_cycles_brapi_hg_yahoo_every_15_minutes(monkeypatch):
         clock["t"] += 600          # 10 min: ainda não é hora
         assert wallet._quote_worker_process_active_wallet() is False
         clock["t"] += 300          # completa 15 min
-    assert calls == ["brapi", "hgbrasil", "yahoo", "brapi"]
+    assert calls == ["yahoo", "brapi", "hgbrasil", "yahoo"]
 
 
 def test_yahoo_quotes_refresh_outside_market_sessions_and_on_weekends(monkeypatch):
@@ -317,3 +317,24 @@ def test_us_market_window_is_independent_from_b3_session():
     result = wallet.us_market_session_window()
     assert isinstance(result, dict)
     assert {"is_session", "is_open", "open", "close"} <= set(result)
+
+
+
+def test_real_rotation_is_yahoo_first_and_keeps_configured_alternatives(monkeypatch):
+    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured")
+    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "hg-token" if provider == "hgbrasil" else "")
+    cycle, interval = wallet._quote_rotation_cycle()
+    assert cycle == ["yahoo", "brapi", "hgbrasil"]
+    assert interval == 900
+
+
+def test_rotation_restores_next_provider_from_persisted_sqlite_snapshot(monkeypatch):
+    wallet._QUOTE_ROTATION_STATE.clear()
+    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["yahoo", "brapi", "hgbrasil"], 900))
+    completed = datetime(2026, 12, 21, 10, 0, 0, tzinfo=TZ)
+    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {
+        "payload": {"provider": "brapi", "completed_at": completed.isoformat()}
+    })
+    epoch = completed.timestamp()
+    assert wallet._quote_rotation_next(now=epoch + 899)[0] is None
+    assert wallet._quote_rotation_next(now=epoch + 900)[0] == "hgbrasil"

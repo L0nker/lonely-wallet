@@ -469,3 +469,170 @@ def test_sync_preserves_edited_matched_existing_operation_too():
         "WHERE transaction_id='tx-1'"
     ).fetchone()[:] == ("matched_existing", 1)
     con.close()
+
+
+
+def test_pluggy_results_reads_more_than_one_hundred_pages():
+    calls = []
+    def fake_request(method, path, params=None):
+        calls.append(params["page"])
+        return {"results": [{"page": params["page"]}], "totalPages": 101}
+    node = _function("_pluggy_results")
+    namespace = {"_pluggy_request": fake_request, "PLUGGY_MAX_RESULT_PAGES": 1000}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    rows = namespace["_pluggy_results"]("/investments")
+    assert len(rows) == 101
+    assert calls == list(range(1, 102))
+
+
+def test_pluggy_results_rejects_unsafe_page_count_instead_of_silent_partial_import():
+    import pytest
+    node = _function("_pluggy_results")
+    calls = []
+    def fake_request(method, path, params=None):
+        calls.append(params["page"])
+        return {"results": [{"id": 1}], "totalPages": 1001}
+    namespace = {"_pluggy_request": fake_request, "PLUGGY_MAX_RESULT_PAGES": 1000}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    with pytest.raises(RuntimeError, match="limite seguro"):
+        namespace["_pluggy_results"]("/investments")
+    assert calls == [1]
+
+
+def test_sync_does_not_skip_seen_transaction_ids_before_processing_refreshed_values():
+    start = SOURCE.index("for movement in inv_transactions:")
+    end = SOURCE.index("UPDATE pluggy_sync_runs SET last_investment_id", start)
+    movement_loop = SOURCE[start:end]
+    assert "_pluggy_import_investment_transaction(item_id, investment, movement, now_text)" in movement_loop
+    assert "if prior and prior['import_state'] in" not in movement_loop
+
+
+def test_corrected_pluggy_buy_updates_existing_owned_operation_without_duplicate():
+    con = _database()
+    _add_pluggy_operation(con, quantity=10, price=20, costs=0.5)
+    node = _function("_pluggy_import_investment_transaction")
+    namespace = {
+        "json": json,
+        "math": math,
+        "db": lambda: con,
+        "_pluggy_date": lambda value: str(value or "")[:10],
+        "_refine_pluggy_asset_type": lambda investment: "acao",
+        "_pluggy_ticker": lambda investment: "PETR4",
+        "_pluggy_trade_values": lambda movement: (
+            float(movement.get("quantity") or 0),
+            float(movement.get("value") or 0),
+            float(movement.get("amount") or 0),
+        ),
+        "_pluggy_trade_import_reason": lambda *args: "",
+        "_pluggy_expenses_total": lambda movement: float(movement.get("expenses") or 0),
+        "_pluggy_reconcile_variable_manual_operation": lambda *args, **kwargs: None,
+        "_PLUGGY_VARIABLE_ASSET_TYPES": {"acao"},
+        "_pluggy_trade_positive_value": lambda value: abs(float(value or 0)),
+        "_is_pluggy_income_movement": lambda *args: False,
+        "_normalize_provento_category": lambda *args: "",
+        "_pluggy_amount_candidates": lambda *args, **kwargs: [],
+        "_pluggy_income_receipt_amount": lambda *args, **kwargs: 0,
+        "_mark_matching_api_forecast_paid": lambda *args, **kwargs: None,
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    result = namespace["_pluggy_import_investment_transaction"](
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "tx-1", "type": "BUY", "tradeDate": "2026-12-05",
+         "quantity": 12, "value": 22, "amount": 264, "expenses": 1.2},
+        "2026-12-21T12:00:00-03:00",
+    )
+    assert result == "imported_operation"
+    operations = con.execute(
+        "SELECT id,quantidade,preco,custos,data FROM operacoes ORDER BY id"
+    ).fetchall()
+    assert len(operations) == 1
+    assert tuple(operations[0]) == (1, 12, 22, 1.2, "2026-12-05")
+    transaction = con.execute(
+        "SELECT quantity,unit_value,amount,imported_operation_id,import_state "
+        "FROM pluggy_investment_transactions WHERE transaction_id='tx-1'"
+    ).fetchone()
+    assert tuple(transaction) == (12, 22, 264, 1, "imported_operation")
+    con.close()
+
+
+
+def test_corrected_pluggy_income_updates_its_own_provento_but_keeps_same_target():
+    con = _database()
+    con.executescript("""
+        CREATE TABLE proventos(id INTEGER PRIMARY KEY,ticker TEXT,valor_total REAL,data TEXT);
+        CREATE TABLE pluggy_imported_events(
+            external_id TEXT PRIMARY KEY,event_type TEXT,ticker TEXT,event_date TEXT,
+            amount REAL,target_id INTEGER,import_state TEXT,created_at TEXT
+        );
+    """)
+    con.execute("INSERT INTO proventos VALUES(10,'PETR4',10,'2026-12-04')")
+    con.execute(
+        """INSERT INTO pluggy_investment_transactions
+           (transaction_id,item_id,investment_id,ticker,transaction_date,description,movement_type,
+            quantity,unit_value,amount,import_state,imported_operation_id,import_reason,raw_json,updated_at)
+           VALUES('income-1','item-1','investment-1','PETR4','2026-12-04','Dividendo',
+                  'INTEREST',0,0,10,'imported_provento',NULL,'','{}','2026-12-04T10:00:00-03:00')"""
+    )
+    con.execute(
+        "INSERT INTO pluggy_imported_events VALUES('income-1','provento','PETR4','2026-12-04',10,10,'imported','2026-12-04')"
+    )
+    con.commit()
+    node = _function("_pluggy_import_investment_transaction")
+    namespace = {
+        "json": json,
+        "math": math,
+        "db": lambda: con,
+        "_pluggy_date": lambda value: str(value or "")[:10],
+        "_refine_pluggy_asset_type": lambda investment: "acao",
+        "_pluggy_ticker": lambda investment: "PETR4",
+        "_pluggy_trade_values": lambda movement: (0, 0, float(movement.get("amount") or 0)),
+        "_pluggy_trade_import_reason": lambda *args: "",
+        "_pluggy_expenses_total": lambda movement: 0,
+        "_pluggy_reconcile_variable_manual_operation": lambda *args, **kwargs: None,
+        "_PLUGGY_VARIABLE_ASSET_TYPES": {"acao"},
+        "_pluggy_trade_positive_value": lambda value: abs(float(value or 0)),
+        "_is_pluggy_income_movement": lambda *args: True,
+        "_normalize_provento_category": lambda *args: "DIVIDENDO",
+        "_pluggy_amount_candidates": lambda *args, **kwargs: [12],
+        "_pluggy_income_receipt_amount": lambda *args, **kwargs: 12,
+        "_mark_matching_api_forecast_paid": lambda *args, **kwargs: None,
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    result = namespace["_pluggy_import_investment_transaction"](
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "income-1", "type": "INTEREST", "description": "Dividendos",
+         "tradeDate": "2026-12-05", "amount": 12},
+        "2026-12-21T12:00:00-03:00",
+    )
+    assert result == "imported_provento"
+    assert tuple(con.execute("SELECT id,ticker,valor_total,data FROM proventos").fetchone()) == (
+        10, "PETR4", 12, "2026-12-05"
+    )
+    assert con.execute("SELECT COUNT(*) FROM proventos").fetchone()[0] == 1
+    assert tuple(con.execute(
+        "SELECT target_id,amount FROM pluggy_imported_events WHERE external_id='income-1'"
+    ).fetchone()) == (10, 12)
+    con.close()
+
+
+
+def test_legacy_ignored_duplicate_provento_stays_ignored_on_replay():
+    con = _database()
+    con.execute(
+        """INSERT INTO pluggy_investment_transactions
+           (transaction_id,import_state,raw_json,updated_at)
+           VALUES('legacy-div-dup','provento_duplicado_ignorado','{}','2026-12-20T10:00:00-03:00')"""
+    )
+    con.commit()
+    result = _importer(con)(
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "legacy-div-dup", "type": "INTEREST", "description": "Dividendo",
+         "tradeDate": "2026-12-20", "amount": 10},
+        "2026-12-21T10:00:00-03:00",
+    )
+    assert result == "provento_duplicado_ignorado"
+    assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
+    con.close()

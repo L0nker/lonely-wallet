@@ -70,7 +70,9 @@ class PluggyLocalPollingTests(unittest.TestCase):
     def test_importer_keeps_external_transaction_id_deduplication(self):
         self.assertIn("transaction_id TEXT PRIMARY KEY", SOURCE)
         self.assertIn("ON CONFLICT(transaction_id) DO UPDATE", SOURCE)
-        self.assertIn("'imported_operation','imported_provento','matched_existing','provento_duplicado_ignorado'", SOURCE)
+        self.assertIn("import_state IN ('imported_operation','imported_provento','matched_existing')", SOURCE)
+        self.assertIn("prior_owned_operation", SOURCE)
+        self.assertIn("UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,data=?", SOURCE)
         self.assertIn("WHERE transaction_id=?", SOURCE)
 
     def test_no_public_webhook_or_signing_secret_is_required_anywhere(self):

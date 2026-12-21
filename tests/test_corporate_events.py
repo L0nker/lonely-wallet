@@ -340,7 +340,10 @@ def test_pluggy_duplicate_needs_user_confirmation_then_skips_second_buy():
     con=_db();_add_old_holding(con);_insert_event(con)
     con.execute(
         "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) "
-        "VALUES('PCIP11','fii','compra',97,68,'2026-12-03',0,'executada','2026-12-03T10:00:00-03:00','2026-12-03T10:00:00-03:00','{\"origem\":\"Pluggy\",\"pluggy_transaction_id\":\"p-tx\"}')"
+        "VALUES(?,?,?,?,?,'2026-12-02',0,'executada','2026-12-02T10:00:00-03:00','2026-12-02T10:00:00-03:00',?)",
+        ("PCIP11", "fii", "compra", 97, 68,
+         json.dumps({"origem": "Pluggy", "pluggy_transaction_id": "p-tx",
+                     "event_key": "rbrr11_pcip11_test"})),
     )
     con.commit()
     app,ns,_wallet=_route_harness(con)
@@ -363,7 +366,11 @@ def test_snapshot_with_incomplete_cost_does_not_suppress_the_manual_conversion_b
     assert baseline(event, {
         "quantity": 97, "amount_original": 9000, "cost_quantity": 97,
         "snapshot_at": "2026-12-03T10:00:00-03:00"
-    })
+    }, expected_quantity=97)
+    assert not baseline(event, {
+        "quantity": 120, "amount_original": 9000, "cost_quantity": 120,
+        "snapshot_at": "2026-12-03T10:00:00-03:00"
+    }, expected_quantity=97)
     assert not baseline(event, {
         "quantity": 97, "amount_original": 4500, "cost_quantity": 48,
         "snapshot_at": "2026-12-03T10:00:00-03:00"
@@ -434,3 +441,24 @@ def test_api_routes_share_authenticated_origin_guard_and_event_operations_are_re
     assert "metadata.origem==='Pluggy'" in HTML and "Origem · Pluggy · " in HTML
     totals=HTML[HTML.index("function operationGroupTotals(rows){"):HTML.index("function renderOperationsByType(allOps){")]
     assert "eventocorporativo" in totals.lower()
+
+
+
+def test_pluggy_purchase_after_effective_date_without_conversion_marker_is_not_treated_as_duplicate():
+    con = _db()
+    _insert_event(con)
+    con.execute(
+        "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,detalhes) "
+        "VALUES(?,?,?,?,?,'2026-12-02',0,'executada',?)",
+        ("PCIP11", "fii", "compra", 97, 68,
+         json.dumps({"origem": "Pluggy", "pluggy_transaction_id": "ordinary-buy"})),
+    )
+    con.commit()
+    namespace = {
+        "db": lambda: con, "json": json,
+    }
+    helper = next(node for node in TREE.body if isinstance(node, ast.FunctionDef)
+                  and node.name == "_corporate_event_pluggy_duplicate")
+    exec(compile(ast.Module(body=[helper], type_ignores=[]), "app/main.py", "exec"), namespace)
+    assert namespace["_corporate_event_pluggy_duplicate"](_event(), 97) is None
+    con.close()

@@ -37,7 +37,10 @@ class PluggyPortfolioHistoryTests(unittest.TestCase):
     def test_pluggy_transaction_replay_is_idempotent_by_external_id(self):
         self.assertIn('transaction_id TEXT PRIMARY KEY', SOURCE)
         self.assertIn('ON CONFLICT(transaction_id) DO UPDATE', SOURCE)
-        self.assertIn("'imported_operation','imported_provento','matched_existing','provento_duplicado_ignorado'", SOURCE)
+        self.assertIn("prior_owned_operation", SOURCE)
+        self.assertIn("linked_details.get('editado_pelo_usuario') is not True", SOURCE)
+        self.assertIn("UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,data=?", SOURCE)
+        self.assertIn("import_state='removed_by_user'", SOURCE)
 
     def test_dashboard_queues_historical_quotes_in_background(self):
         dashboard = SOURCE[SOURCE.index("@app.route('/api/dashboard')"):SOURCE.index("@app.route('/api/ativos/busca')")]

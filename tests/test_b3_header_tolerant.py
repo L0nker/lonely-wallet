@@ -1,7 +1,10 @@
 import io
+from pathlib import Path
 from openpyxl import Workbook
 from werkzeug.datastructures import FileStorage
 import app.main as m
+
+SOURCE = Path(m.__file__).read_text(encoding='utf-8')
 
 HDR = ['Entrada/Saída', 'Data', 'Movimentação', 'Produto', 'Instituição', 'Quantidade', 'Preço unitário', 'Valor da Operação']
 
@@ -112,3 +115,62 @@ def test_duplicate_matching_consumes_each_existing_record_once():
         assert m._b3_semantic_duplicate(item, used)
         assert not m._b3_semantic_duplicate(item, used)   # segunda execução igual é nova
         con.execute("DELETE FROM operacoes WHERE ticker='ZZZZ3'"); con.commit()
+
+
+
+def test_b3_ambiguous_11_ticker_is_not_guessed_as_etf(monkeypatch):
+    monkeypatch.setattr(m, "_brapi_asset_type_for_ticker", lambda ticker: "")
+    assert m._b3_asset("ABCD11 - INSTRUMENTO SEM CLASSE")[1] == "outros"
+    assert m._b3_asset("ABCD11 - FUNDO IMOBILIARIO FII")[1] == "fii"
+    assert m._b3_asset("ABCD11 - ETF DE INDICE")[1] == "etf"
+
+
+def test_deleting_b3_batch_releases_pluggy_operation_and_provento_links():
+    import ast
+    import json
+    import sqlite3
+    from flask import Flask, jsonify
+
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+        CREATE TABLE b3_import_lotes(id TEXT PRIMARY KEY,arquivo TEXT,importado_em TEXT,operacoes INTEGER,proventos INTEGER);
+        CREATE TABLE b3_importados(id INTEGER PRIMARY KEY,lote_id TEXT,categoria TEXT,registro_id INTEGER);
+        CREATE TABLE operacoes(id INTEGER PRIMARY KEY,detalhes TEXT);
+        CREATE TABLE proventos(id INTEGER PRIMARY KEY,ticker TEXT,valor_total REAL,data TEXT);
+        CREATE TABLE pluggy_investment_transactions(
+            transaction_id TEXT PRIMARY KEY,import_state TEXT,imported_operation_id INTEGER,import_reason TEXT
+        );
+        CREATE TABLE pluggy_imported_events(
+            external_id TEXT PRIMARY KEY,event_type TEXT,target_id INTEGER,import_state TEXT
+        );
+    """)
+    con.execute("INSERT INTO b3_import_lotes VALUES('batch-1','b3.xlsx','2026-12-19',1,1)")
+    con.execute("INSERT INTO operacoes VALUES(10,?)", ('{"origem":"Importação B3"}',))
+    con.execute("INSERT INTO proventos VALUES(20,'PETR4',10,'2026-12-19')")
+    con.execute("INSERT INTO b3_importados(lote_id,categoria,registro_id) VALUES('batch-1','operacao',10)")
+    con.execute("INSERT INTO b3_importados(lote_id,categoria,registro_id) VALUES('batch-1','provento',20)")
+    con.execute("INSERT INTO pluggy_investment_transactions VALUES('tx-op','matched_existing',10,'')")
+    con.execute("INSERT INTO pluggy_investment_transactions VALUES('tx-div','imported_provento',NULL,'')")
+    con.execute("INSERT INTO pluggy_imported_events VALUES('tx-div','provento',20,'imported')")
+    con.commit()
+
+    app = Flask("b3-batch-delete-test")
+    namespace = {"app": app, "db": lambda: con, "jsonify": jsonify}
+    node = next(item for item in ast.parse(SOURCE).body
+                if isinstance(item, ast.FunctionDef) and item.name == "excluir_lote_b3")
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    with app.test_request_context("/api/importar-b3/lotes/batch-1", method="DELETE"):
+        response = namespace["excluir_lote_b3"]("batch-1")
+    body = response.get_json()
+    assert body["ok"] is True and body["operacoes"] == 1 and body["proventos"] == 1
+    assert tuple(con.execute(
+        "SELECT import_state,imported_operation_id FROM pluggy_investment_transactions WHERE transaction_id='tx-op'"
+    ).fetchone()) == ("imported_only", None)
+    assert tuple(con.execute(
+        "SELECT import_state,imported_operation_id FROM pluggy_investment_transactions WHERE transaction_id='tx-div'"
+    ).fetchone()) == ("imported_only", None)
+    assert tuple(con.execute(
+        "SELECT target_id,import_state FROM pluggy_imported_events WHERE external_id='tx-div'"
+    ).fetchone()) == (None, "pending")
+    con.close()
