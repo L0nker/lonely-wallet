@@ -280,3 +280,14 @@ def test_operations_page_and_new_manual_launch_use_canonical_classification():
     assert "_normalize_operation_asset_types()" not in asset_map
     assert "_brapi_asset_type_catalog" not in asset_map
     assert "_brapi_asset_type_for_ticker" not in asset_map
+
+
+def test_position_category_labels_and_keys_are_escaped_before_html_attributes():
+    source = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+    start = source.index("function renderPositionGroups(")
+    end = source.index("\\nfunction alignCategoryMoveControls(", start)
+    renderer = source[start:end]
+    assert "const safeCategoryName=escapeHTML(cat.name)" in renderer
+    assert 'data-tip="Mover ${safeCategoryName} para cima"' in renderer
+    assert 'aria-label="Mover ${safeCategoryName} para baixo"' in renderer
+    assert 'data-category-key="${safeCategoryKey}"' in renderer
