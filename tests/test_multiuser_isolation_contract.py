@@ -26,11 +26,15 @@ def _function_node(name):
 
 
 def _load_functions(*names, extra=None):
-    nodes = [_function_node(name) for name in names]
+    # Path resolvers are part of active database access and are needed by
+    # compiled helpers that exercise the multi-wallet storage boundaries.
+    nodes = [_function_node("_storage_path_without_symlinks")]
+    nodes.extend(_function_node(name) for name in names)
     module = ast.Module(body=nodes, type_ignores=[])
     ast.fix_missing_locations(module)
     scope = {
         "Path": Path,
+        "os": __import__("os"),
         "DATA_ROOT": Path("/srv/lonely-data"),
         "DB_PATH": "/srv/lonely-data/ativos.db",
         "TOKEN_DB_PATH": "/srv/lonely-data/tokens.db",
