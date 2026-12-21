@@ -74,6 +74,12 @@ def test_readme_does_not_include_version_changelog_or_release_highlights():
     assert "Versão 7.0.3" not in readme
 
 
+
+def test_pluggy_settings_keep_heading_but_remove_explanatory_legend():
+    assert "Open Finance · Pluggy" in HTML
+    assert "Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações." not in HTML
+
+
 def test_api_settings_remove_security_and_scheduler_status_legends_but_keep_provider_statuses():
     assert '<div class="api-security-note"><b>Segurança:</b>' not in HTML
     assert "apiQuoteRotationSummary" not in HTML
