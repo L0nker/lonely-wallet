@@ -32,6 +32,28 @@ class PermissionMigrationTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     entrypoint.migrate_permissions(root, 10001, 10001)
 
+
+    def test_valid_marker_is_accepted_only_with_expected_contents(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker = root / ".marker"
+            marker.write_text("permissions-migrated-v1\\n", encoding="utf-8")
+            with patch.object(entrypoint, "MARKER", marker):
+                self.assertTrue(entrypoint._permissions_migrated())
+                marker.write_text("corrupted", encoding="utf-8")
+                self.assertFalse(entrypoint._permissions_migrated())
+
+    def test_symlink_marker_is_not_accepted_and_external_target_is_untouched(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            outside = root / "outside-marker"
+            outside.write_text("permissions-migrated-v1\\n", encoding="utf-8")
+            marker = root / ".marker"
+            marker.symlink_to(outside)
+            with patch.object(entrypoint, "MARKER", marker):
+                self.assertFalse(entrypoint._permissions_migrated())
+            self.assertEqual(outside.read_text(encoding="utf-8"), "permissions-migrated-v1\\n")
+
     def test_marker_is_not_left_when_marker_write_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

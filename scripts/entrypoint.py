@@ -29,6 +29,20 @@ def migrate_permissions(data_dir: Path, uid: int, gid: int) -> None:
                 raise RuntimeError(f'Não foi possível ajustar permissões de {path.name}: {exc.__class__.__name__}') from exc
 
 
+def _permissions_migrated() -> bool:
+    """Trust only a regular marker containing the exact migration version."""
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
+    try:
+        fd = os.open(str(MARKER), flags)
+    except OSError:
+        return False
+    try:
+        with os.fdopen(fd, 'r', encoding='utf-8') as handle:
+            return handle.read(128).strip() == 'permissions-migrated-v1'
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
 def _write_marker(uid: int, gid: int) -> None:
     """Write marker atomically, and only after it already has correct ownership."""
     DATA.mkdir(parents=True, exist_ok=True)
@@ -65,7 +79,7 @@ def main():
         DATA.mkdir(parents=True, exist_ok=True)
         uid = pwd.getpwnam(USER).pw_uid
         gid = grp.getgrnam(GROUP).gr_gid
-        if not MARKER.exists():
+        if not _permissions_migrated():
             migrate_permissions(DATA, uid, gid)
             _write_marker(uid, gid)
         os.setgroups([])
