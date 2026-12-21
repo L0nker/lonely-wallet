@@ -8,7 +8,13 @@ import tempfile
 import stat
 from pathlib import Path
 
-DATA = Path(os.environ.get('DATA_DIR', '/data')).expanduser()
+def _configured_data_root(value=None) -> Path:
+    """Resolve DATA_DIR consistently before deriving marker and storage paths."""
+    configured = os.environ.get('DATA_DIR', '/data') if value is None else value
+    return Path(configured).expanduser()
+
+
+DATA = _configured_data_root()
 USER = 'app'
 GROUP = 'app'
 MARKER = DATA / '.lonely-wallet-permissions-v1'
