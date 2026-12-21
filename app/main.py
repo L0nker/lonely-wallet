@@ -8141,8 +8141,10 @@ def api_integrations_save(provider):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True})
     payload = request.get_json(silent=True) or {}
+    if 'enabled' in payload and not isinstance(payload.get('enabled'), bool):
+        return jsonify({'error':'O campo enabled deve ser verdadeiro ou falso.'}), 400
     if 'enabled' in payload and not any(k in payload for k in ('token','client_id','client_secret')):
-        enabled = 1 if bool(payload.get('enabled')) else 0
+        enabled = 1 if payload.get('enabled') is True else 0
         token_db().execute('UPDATE api_credentials SET enabled=?,updated_at=? WHERE provider=?',
                      (enabled, datetime.now(TZ).isoformat(timespec='seconds'), provider))
         token_db().commit()
@@ -8158,12 +8160,13 @@ def api_integrations_save(provider):
             return jsonify({'error':'Informe Client ID e Client Secret.'}), 400
         packed = json.dumps({'client_id':client_id,'client_secret':client_secret}, separators=(',',':'))
         encrypted = _api_fernet().encrypt(packed.encode()).decode()
-        token_db().execute('INSERT INTO api_credentials(provider,token_encrypted,enabled,updated_at) VALUES(?,?,?,?) ON CONFLICT(provider) DO UPDATE SET token_encrypted=excluded.token_encrypted,enabled=excluded.enabled,updated_at=excluded.updated_at', ('pluggy',encrypted,1,datetime.now(TZ).isoformat(timespec='seconds')))
+        enabled = 1 if payload.get('enabled', True) is True else 0
+        token_db().execute('INSERT INTO api_credentials(provider,token_encrypted,enabled,updated_at) VALUES(?,?,?,?) ON CONFLICT(provider) DO UPDATE SET token_encrypted=excluded.token_encrypted,enabled=excluded.enabled,updated_at=excluded.updated_at', ('pluggy',encrypted,enabled,datetime.now(TZ).isoformat(timespec='seconds')))
         token_db().commit()
         _pluggy_auth_cache().update(api_key='', expires_at=0)
         return jsonify({'ok':True,'configured':True})
     token = str(payload.get('token') or '').strip()
-    enabled = bool(payload.get('enabled', True))
+    enabled = payload.get('enabled', True)
     if token:
         encrypted = _api_fernet().encrypt(token.encode()).decode()
         token_db().execute('INSERT INTO api_credentials(provider,token_encrypted,enabled,updated_at) VALUES(?,?,?,?) ON CONFLICT(provider) DO UPDATE SET token_encrypted=excluded.token_encrypted,enabled=excluded.enabled,updated_at=excluded.updated_at', (provider,encrypted,1 if enabled else 0,datetime.now(TZ).isoformat(timespec='seconds')))
@@ -11633,7 +11636,9 @@ def corporate_events_collection():
         effective_date = _corporate_event_parse_date(payload.get('data_efetiva'), allow_empty=True)
         if effective_date is None:
             return jsonify(ok=False, error='Data efetiva inválida. Use AAAA-MM-DD.'), 400
-        confirmed = bool(payload.get('confirmado')) and bool(effective_date)
+        if 'confirmado' in payload and not isinstance(payload.get('confirmado'), bool):
+            return jsonify(ok=False, error='O campo confirmado deve ser verdadeiro ou falso.'), 400
+        confirmed = payload.get('confirmado') is True and bool(effective_date)
         now_text = datetime.now(TZ).isoformat(timespec='seconds')
         try:
             con.execute(
@@ -11823,6 +11828,9 @@ def corporate_event_reactivate(event_key):
 @app.route('/api/corporate-events/<event_key>/apply', methods=['POST'])
 def corporate_event_apply(event_key):
     payload = request.get_json(silent=True) or {}
+    duplicate_confirmation = payload.get('confirmar_sem_compra', False)
+    if not isinstance(duplicate_confirmation, bool):
+        return jsonify(ok=False, error='O campo confirmar_sem_compra deve ser verdadeiro ou falso.'), 400
     con = db()
     con.execute('BEGIN IMMEDIATE')
     try:
@@ -11891,7 +11899,7 @@ def corporate_event_apply(event_key):
             con.rollback()
             return jsonify(ok=False, error='O cálculo resultaria em preço zero ou inválido. A conversão não foi gravada.'), 409
         duplicate = _corporate_event_pluggy_duplicate(event, preview['qtd_nova_inteira'])
-        duplicate_confirmed = bool(payload.get('confirmar_sem_compra'))
+        duplicate_confirmed = duplicate_confirmation is True
         if duplicate and not duplicate_confirmed:
             con.rollback()
             return jsonify(
