@@ -139,7 +139,7 @@ def test_market_pages_auto_refresh_without_claiming_tick_by_tick_streaming():
     assert 'function marketOverviewSortValue(item,kind)' in HTML
     assert "ticker==='IPCA'?(variations[1]??variations[0])" in HTML
     assert "raw.match(/[+-]?\\d[\\d.,]*/)" in HTML
-    assert 'setInterval(()=>{if(!document.getElementById(\'page-\'+kind)?.classList.contains(\'hidden\'))loadMarketOverviewPage(kind,false);},60*1000)' in HTML
+    assert 'setInterval(()=>{if(!document.getElementById(\'page-\'+kind)?.classList.contains(\'hidden\'))loadMarketOverviewPage(kind);},60*1000)' in HTML
     assert 'não significa transmissão tick a tick' in HTML
     assert 'sem garantir transmissão tick a tick' in HTML
     assert 'Último dado salvo' in HTML
