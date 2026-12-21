@@ -5,6 +5,7 @@ import pwd
 import grp
 import sys
 import tempfile
+import stat
 from pathlib import Path
 
 DATA = Path(os.environ.get('DATA_DIR', '/data'))
@@ -30,17 +31,24 @@ def migrate_permissions(data_dir: Path, uid: int, gid: int) -> None:
 
 
 def _permissions_migrated() -> bool:
-    """Trust only a regular marker containing the exact migration version."""
-    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0)
+    """Trust only a regular, non-symlink marker containing the exact version."""
+    flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0)
+    fd = None
     try:
         fd = os.open(str(MARKER), flags)
-    except OSError:
-        return False
-    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            return False
         with os.fdopen(fd, 'r', encoding='utf-8') as handle:
+            fd = None
             return handle.read(128).strip() == 'permissions-migrated-v1'
     except (OSError, UnicodeDecodeError):
         return False
+    finally:
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
 
 
 def _write_marker(uid: int, gid: int) -> None:

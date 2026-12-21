@@ -54,6 +54,20 @@ class PermissionMigrationTests(unittest.TestCase):
                 self.assertFalse(entrypoint._permissions_migrated())
             self.assertEqual(outside.read_text(encoding="utf-8"), "permissions-migrated-v1")
 
+
+    def test_directory_and_fifo_markers_are_not_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            marker = root / ".marker"
+            with patch.object(entrypoint, "MARKER", marker):
+                marker.mkdir()
+                self.assertFalse(entrypoint._permissions_migrated())
+                marker.rmdir()
+                if hasattr(entrypoint.os, "mkfifo"):
+                    entrypoint.os.mkfifo(marker)
+                    self.assertFalse(entrypoint._permissions_migrated())
+                    marker.unlink()
+
     def test_marker_is_not_left_when_marker_write_fails(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
