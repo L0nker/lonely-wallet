@@ -3280,12 +3280,14 @@ def _stage_account_storage(user_id, reset_installation=False, include_legacy_dat
             raise RuntimeError('A exclusão tentou alcançar dados fora do volume do Lonely Wallet.') from exc
         if not relative.parts or relative.parts[0] == '.deletion-staging':
             raise RuntimeError('Caminho de dados protegido; exclusão cancelada.')
-        # Reject every symlink component, even when its target is another user's
-        # directory still located inside DATA_ROOT.
+        # Validate all path components before checking existence. A symlinked
+        # parent must be rejected even when its final child does not yet exist.
         try:
             _storage_path_without_symlinks(source, 'origem da exclusão de conta')
         except RuntimeError as exc:
             raise RuntimeError('O caminho de dados contém link simbólico; exclusão cancelada.') from exc
+        if not (source.exists() or source.is_symlink()):
+            continue
         existing.append((source, relative))
 
     stage_root = _deletion_stage_root() / uuid.uuid4().hex
@@ -3345,12 +3347,12 @@ def _stage_wallet_storage(context):
             raise RuntimeError('A exclusão tentou alcançar dados fora do volume do Lonely Wallet.') from exc
         if not relative.parts or relative.parts[0] == '.deletion-staging':
             raise RuntimeError('Caminho protegido; exclusão de carteira cancelada.')
-        if not (source.exists() or source.is_symlink()):
-            continue
         try:
             _storage_path_without_symlinks(source, 'origem da exclusão de carteira')
         except RuntimeError as exc:
             raise RuntimeError('O caminho da carteira contém link simbólico; exclusão cancelada.') from exc
+        if not (source.exists() or source.is_symlink()):
+            continue
         existing.append((source, relative))
 
     stage_root = _deletion_stage_root() / uuid.uuid4().hex

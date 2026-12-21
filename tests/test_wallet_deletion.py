@@ -74,6 +74,9 @@ class WalletDeletionContractTests(unittest.TestCase):
                 "_deletion_stage_root": load_function(
                     "_deletion_stage_root", DATA_ROOT=root, Path=Path, os=os
                 ),
+                "_storage_path_without_symlinks": load_function(
+                    "_storage_path_without_symlinks", DATA_ROOT=root, Path=Path, os=os
+                ),
             }
             scope["_stage_wallet_storage"] = load_function("_stage_wallet_storage", **scope)
             scope["_restore_staged_account_storage"] = load_function(
