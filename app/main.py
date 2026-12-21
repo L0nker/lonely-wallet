@@ -1,4 +1,4 @@
-import os, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, contextvars, calendar, logging
+import os, fcntl, sqlite3, time, json, threading, hashlib, io, re, unicodedata, uuid, shutil, secrets, hmac, math, tempfile, contextvars, calendar, logging
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from collections import Counter
@@ -3063,22 +3063,64 @@ remove_retired_api_credentials()
 # does not invalidate the PIN setup or expose a predictable development secret.
 def load_session_secret():
     path = os.environ.get('SESSION_SECRET_FILE', '/data/.lonely-wallet-session.key')
-    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
-    if not os.path.exists(path):
-        tmp = path + '.tmp'
-        with open(tmp, 'w', encoding='ascii') as f:
-            f.write(secrets.token_urlsafe(48))
-        os.chmod(tmp, 0o600)
+    parent = os.path.dirname(path) or '.'
+    os.makedirs(parent, exist_ok=True)
+
+    # Multiple app processes may start against the same persistent volume.
+    # Lock generation so every process reads the same durable signing key.
+    lock_path = path + '.lock'
+    lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        os.fchmod(lock_fd, 0o600)
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+
+        secret = ''
         try:
-            os.replace(tmp, path)
+            with open(path, 'r', encoding='ascii') as handle:
+                secret = handle.read().strip()
         except FileNotFoundError:
             pass
-    try:
-        os.chmod(path, 0o600)
-    except OSError:
-        app.logger.warning('Não foi possível restringir as permissões da chave de sessão.')
-    with open(path, 'r', encoding='ascii') as f:
-        return f.read().strip()
+
+        # A zero-byte/whitespace key is not a valid signing secret. Replace it
+        # atomically so Flask never starts with a predictable empty SECRET_KEY.
+        if not secret:
+            fd, temporary_path = tempfile.mkstemp(
+                prefix=os.path.basename(path) + '.', suffix='.tmp', dir=parent
+            )
+            try:
+                with os.fdopen(fd, 'w', encoding='ascii') as handle:
+                    os.fchmod(handle.fileno(), 0o600)
+                    handle.write(secrets.token_urlsafe(48))
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(temporary_path, path)
+                directory_fd = None
+                try:
+                    directory_fd = os.open(parent, os.O_RDONLY)
+                    os.fsync(directory_fd)
+                except OSError:
+                    pass
+                finally:
+                    if directory_fd is not None:
+                        os.close(directory_fd)
+            finally:
+                try:
+                    os.unlink(temporary_path)
+                except FileNotFoundError:
+                    pass
+            with open(path, 'r', encoding='ascii') as handle:
+                secret = handle.read().strip()
+
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            app.logger.warning('Não foi possível restringir as permissões da chave de sessão.')
+        if not secret:
+            raise RuntimeError('A chave de assinatura da sessão ficou vazia após a criação segura.')
+        return secret
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
 
 app.secret_key = load_session_secret()
 
