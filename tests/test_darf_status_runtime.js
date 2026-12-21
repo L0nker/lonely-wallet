@@ -7,9 +7,9 @@ const start = html.indexOf('function renderDARFs(){');
 const end = html.indexOf('\nfunction editDARF(', start);
 if (start < 0 || end < 0) throw new Error('Não foi possível localizar renderDARFs.');
 const monthStart = html.indexOf('function monthBR(');
-const monthEnd = html.indexOf('\\nfunction csvSafeCell(', monthStart);
+const monthEnd = html.indexOf('\nfunction csvSafeCell(', monthStart);
 if (monthStart < 0 || monthEnd < 0) throw new Error('Não foi possível localizar monthBR.');
-const source = html.slice(monthStart, monthEnd) + '\\n' + html.slice(start, end);
+const source = html.slice(monthStart, monthEnd) + '\n' + html.slice(start, end);
 
 const maliciousStatus = 'pendente" onmouseover="globalThis.__xss = true';
 const maliciousCompetencia = '<img src=x onerror=globalThis.__xss=true>';
