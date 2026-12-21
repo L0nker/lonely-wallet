@@ -9231,9 +9231,28 @@ function playLwEntryMotion(element,className,duration=260){
   element.__lwMotionCleanup=null;
  },duration);
 }
+function dismissPageTooltips(){
+  if(typeof window.__lonelyWalletHideThemedTooltip==='function')window.__lonelyWalletHideThemedTooltip();
+  if(typeof lwChartFloatingTooltip!=='undefined'&&lwChartFloatingTooltip)lwChartFloatingTooltip.hidden=true;
+  if(typeof charts==='undefined'||!charts)return;
+  Object.values(charts).forEach(chartInstance=>{
+    if(!chartInstance)return;
+    const activeElements=typeof chartInstance.getActiveElements==='function'?chartInstance.getActiveElements():[];
+    const tooltipVisible=Number(chartInstance.tooltip?.opacity)>0;
+    if(!activeElements.length&&!tooltipVisible)return;
+    try{
+      if(typeof chartInstance.setActiveElements==='function')chartInstance.setActiveElements([]);
+      if(typeof chartInstance.tooltip?.setActiveElements==='function')chartInstance.tooltip.setActiveElements([],{x:0,y:0});
+      if(typeof chartInstance.update==='function')chartInstance.update('none');
+    }catch(error){
+      if(typeof lwChartFloatingTooltip!=='undefined'&&lwChartFloatingTooltip)lwChartFloatingTooltip.hidden=true;
+    }
+  });
+}
 let activeMarketHubTab='rankings';
 function selectMarketHubTab(tab,historyMode='push'){
  const allowed=['rankings','commodities','moedas','indices'];if(!allowed.includes(tab))tab='rankings';
+ if(tab!==activeMarketHubTab)dismissPageTooltips();
  const previousTab=activeMarketHubTab;
  activeMarketHubTab=tab;
  document.querySelectorAll('#page-rankings [data-market-hub-tab]').forEach(button=>{const active=button.dataset.marketHubTab===tab;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
@@ -9261,6 +9280,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  if(legacyMarketPageTabs[name]){requestedMarketTab=legacyMarketPageTabs[name];name='rankings';}
  if(!document.getElementById('page-'+name))name='resumo';
  if(name==='rankings'&&!requestedMarketTab)requestedMarketTab='rankings';
+ dismissPageTooltips();
  const previousPage=document.querySelector('main > .page:not(.hidden)');
  const targetPage=document.getElementById('page-'+name);
  let pageMotion='forward';
@@ -14158,6 +14178,8 @@ body.light-theme .app-native-theme-tooltip {
     tooltip.classList.remove('is-visible');
     tooltip.hidden = true;
   }
+
+  window.__lonelyWalletHideThemedTooltip = () => hideTooltip();
 
   document.addEventListener('pointerover', event => {
     const target = getTooltipTarget(event.target);
