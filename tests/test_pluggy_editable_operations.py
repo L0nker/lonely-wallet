@@ -501,7 +501,7 @@ def test_pluggy_results_rejects_unsafe_page_count_instead_of_silent_partial_impo
 
 def test_sync_does_not_skip_seen_transaction_ids_before_processing_refreshed_values():
     start = SOURCE.index("for movement in inv_transactions:")
-    end = SOURCE.index("db().execute(\"UPDATE pluggy_sync_runs", start)
+    end = SOURCE.index("UPDATE pluggy_sync_runs SET last_investment_id", start)
     movement_loop = SOURCE[start:end]
     assert "_pluggy_import_investment_transaction(item_id, investment, movement, now_text)" in movement_loop
     assert "if prior and prior['import_state'] in" not in movement_loop
