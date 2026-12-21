@@ -677,7 +677,6 @@ Para obter o contrato exato de parâmetros e respostas, consulte as funções de
 - SQLite.
 - Requests para serviços HTTP.
 - OpenPyXL para exportação de planilhas `.xlsx`.
-- `defusedxml` para proteção do processamento XML de arquivos XLSX.
 - `cryptography`/Fernet para credenciais criptografadas.
 - HTML, CSS e JavaScript no frontend.
 
