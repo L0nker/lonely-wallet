@@ -922,7 +922,7 @@ EXTERNAL_HTTP_REQUEST_LOCK = threading.RLock()
 DASHBOARD_FULL_REFRESH_LOCK = threading.Lock()
 # Impede que várias requisições de Lançamentos migrem os mesmos tipos em paralelo.
 ASSET_TYPE_NORMALIZATION_LOCK = threading.Lock()
-_PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'bolsai', 'yahoo', 'bcb', 'ibge', 'fred', 'coingecko')}
+_PROVIDER_REQUEST_LOCKS = {name: threading.RLock() for name in ('brapi', 'hgbrasil', 'dadosb3', 'bolsai', 'yahoo', 'bcb', 'ibge', 'coingecko')}
 _PROVIDER_REQUEST_LOCKS['brapi'] = BRAPI_REQUEST_LOCK
 QUOTE_HTTP_PROVIDERS = frozenset({'brapi', 'hgbrasil', 'dadosb3', 'bolsai', 'yahoo', 'coingecko'})
 
@@ -3024,17 +3024,8 @@ def init_db():
         if name not in columns:
             con.execute(f'ALTER TABLE operacoes ADD COLUMN {name} {definition}')
     con.execute("UPDATE operacoes SET data_registro=COALESCE(data_registro,data), data_execucao=COALESCE(data_execucao,data||'T10:00:00-03:00') WHERE data_registro IS NULL OR data_execucao IS NULL")
-    count = con.execute('SELECT COUNT(*) FROM distribuicao_alvo').fetchone()[0]
-    wallet_context = _active_wallet_context()
-    # Allocation targets are seeded only for the original installation. A new
-    # user or portfolio must remain genuinely empty, including its target plan.
-    seed_legacy_targets = not wallet_context or wallet_context.get('storage_key') == 'legacy'
-    if count == 0 and seed_legacy_targets:
-        defaults = [
-            ('Renda Fixa', 40, 1), ('Ações', 20, 2), ('FIIs', 20, 3),
-            ('ETFs', 10, 4), ('ETFs Internacionais', 10, 5)
-        ]
-        con.executemany('INSERT INTO distribuicao_alvo(nome,percentual,ordem) VALUES(?,?,?)', defaults)
+    # Classes e percentuais são definidos pelo usuário no primeiro acesso.
+    # Instalações novas começam vazias; metas já salvas são preservadas.
 
     # Preserve lifecycle handling for legacy user-imported snapshots already
     # stored in the database. No personal holdings or financial values are
@@ -3097,6 +3088,8 @@ def init_db():
     if 'endpoint' not in request_columns:
         con.execute("ALTER TABLE api_request_log ADD COLUMN endpoint TEXT NOT NULL DEFAULT ''")
     _seed_quotes_from_legacy_snapshots(con)
+    for table in ('api_response_cache', 'api_request_log', 'api_cache_stats', 'api_provider_state'):
+        con.execute(f"DELETE FROM {table} WHERE provider='fred'")
     con.commit(); con.close()
 
 
@@ -3110,7 +3103,7 @@ def remove_retired_api_credentials():
     con = sqlite3.connect(active_token_db_path(), timeout=15)
     try:
         con.execute('PRAGMA busy_timeout=15000')
-        con.execute("DELETE FROM api_credentials WHERE provider IN ('twelvedata','alphavantage')")
+        con.execute("DELETE FROM api_credentials WHERE provider IN ('twelvedata','alphavantage','fred')")
         con.commit()
     finally:
         con.close()
@@ -4233,7 +4226,7 @@ def prepare_registered_wallet_databases():
             migrate_api_credentials()
             secrets_con = sqlite3.connect(str(token_path), timeout=15)
             try:
-                secrets_con.execute("DELETE FROM api_credentials WHERE provider IN ('twelvedata','alphavantage')")
+                secrets_con.execute("DELETE FROM api_credentials WHERE provider IN ('twelvedata','alphavantage','fred')")
                 secrets_con.commit()
                 integrity = secrets_con.execute('PRAGMA integrity_check').fetchone()
                 if not integrity or str(integrity[0]).lower() != 'ok':
@@ -4843,12 +4836,8 @@ API_PROVIDERS = {
     'pluggy': {'name':'Pluggy', 'category':'Open Finance · contas e investimentos', 'description':'Integração principal para conectar bancos e corretoras via Open Finance. Contas, posições e transações dependem dos produtos e dados disponibilizados por cada instituição.', 'auth':True, 'credential_type':'client_id_secret', 'url':'https://dashboard.pluggy.ai/', 'docs':'https://docs.pluggy.ai/'},
     'brapi': {'name':'brapi', 'category':'Brasil · cotações e histórico', 'description':'Ações, FIIs, BDRs, ETFs, índices cobertos, dividendos, fundos, Tesouro Direto e séries macroeconômicas. A cobertura e os limites dependem do plano.', 'auth':True, 'url':'https://brapi.dev/dashboard', 'docs':'https://brapi.dev/docs'},
     'hgbrasil': {'name':'HG Brasil', 'category':'Brasil · mercado e indicadores', 'description':'Cotações B3, índices, moedas, juros e dados históricos. Recursos históricos e cotações por ativo dependem do plano contratado.', 'auth':True, 'url':'https://console.hgbrasil.com/', 'docs':'https://console.hgbrasil.com/documentation/finance'},
-    'fred': {'name':'FRED', 'category':'Macroeconomia internacional', 'description':'Séries macroeconômicas e indicadores econômicos internacionais. Não substitui dados de preços de ativos da B3.', 'auth':True, 'url':'https://fred.stlouisfed.org/docs/api/api_key.html', 'docs':'https://fred.stlouisfed.org/docs/api/fred/'},
     'bcb': {'name':'Banco Central · SGS', 'category':'Brasil · fonte oficial', 'description':'Séries oficiais como CDI, Selic, IPCA e outros indicadores. API pública sem token.', 'auth':False, 'url':'https://www.bcb.gov.br/estabilidadefinanceira/seriestemporais', 'docs':'https://www.bcb.gov.br/gestao_site/webservices.asp'},
     'ibge': {'name':'IBGE · SIDRA', 'category':'Brasil · estatísticas e inflação', 'description':'Séries estatísticas oficiais, indicadores de preços e atividade econômica. API pública sem token; não fornece cotação de ativos.', 'auth':False, 'url':'https://servicodados.ibge.gov.br/api/docs/agregados?versao=3', 'docs':'https://apisidra.ibge.gov.br/'},
-    'tesouro': {'name':'Tesouro Transparente', 'category':'Brasil · títulos públicos', 'description':'Dados abertos de taxas e preços diários de títulos do Tesouro Direto, além de relatórios e séries da dívida pública. Sem token.', 'auth':False, 'url':'https://www.tesourotransparente.gov.br/temas/divida-publica-federal/tesouro-direto', 'docs':'https://www.tesourotransparente.gov.br/ckan/dataset'},
-    'cvm': {'name':'CVM Dados Abertos', 'category':'Brasil · fundos e demonstrações', 'description':'Dados públicos de fundos, informes e demonstrações financeiras. Não é uma API de cotação em tempo real; acesso aos conjuntos públicos não exige token.', 'auth':False, 'url':'https://dados.cvm.gov.br/', 'docs':'https://dados.cvm.gov.br/'},
-    'b3': {'name':'B3 · APIs oficiais', 'category':'Brasil · dados oficiais de mercado e investidor', 'description':'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença e autorização do investidor; a B3 informa que as APIs do catálogo são voltadas a clientes B2B.', 'auth':False, 'url':'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/', 'docs':'https://developers.b3.com.br/apis'},
     'yahoo': {'name':'Yahoo Finance', 'category':'Global · fonte complementar', 'description':'Histórico e cotações usados como fonte complementar por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença para uso comercial.', 'auth':False, 'url':'https://finance.yahoo.com/', 'docs':'https://finance.yahoo.com/'},
     'coingecko': {'name':'CoinGecko', 'category':'Global · dados de criptomoedas', 'description':'Fonte complementar para preço, capitalização de mercado, volume, oferta circulante, classificação, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica dependem do plano.', 'auth':True, 'url':'https://www.coingecko.com/en/api', 'docs':'https://docs.coingecko.com/reference/introduction'},
     'dadosb3': {'name':'Dados B3', 'category':'Brasil · fechamentos diários e fundamentos', 'description':'Fechamento diário de ações, FIIs e ETFs, índices históricos e dados fundamentalistas. Fonte complementar de preço de fim de dia, não intradiária. Chave grátis: 200 consultas/dia.', 'auth':True, 'url':'https://dadosb3.com/chave-gratis?de=api', 'docs':'https://dadosb3.com/api'},
@@ -7774,7 +7763,7 @@ def api_integrations_save(provider):
     if request.method == 'DELETE':
         token_db().execute('DELETE FROM api_credentials WHERE provider=?', (provider,)); token_db().commit()
         if provider == 'pluggy': _pluggy_auth_cache().update(api_key='', expires_at=0)
-        if provider in ('brapi','hgbrasil','dadosb3','bolsai','fred','coingecko'):
+        if provider in ('brapi','hgbrasil','dadosb3','bolsai','coingecko'):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True})
     payload = request.get_json(silent=True) or {}
@@ -7787,7 +7776,7 @@ def api_integrations_save(provider):
         token_db().commit()
         if provider == 'pluggy' and not enabled:
             _pluggy_auth_cache().update(api_key='', expires_at=0)
-        if provider in ('brapi','hgbrasil','dadosb3','bolsai','fred','coingecko'):
+        if provider in ('brapi','hgbrasil','dadosb3','bolsai','coingecko'):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True,'enabled':bool(enabled),'configured':bool(token_db().execute('SELECT 1 FROM api_credentials WHERE provider=?',(provider,)).fetchone())})
     if provider == 'pluggy':
@@ -7810,7 +7799,7 @@ def api_integrations_save(provider):
     else:
         token_db().execute('UPDATE api_credentials SET enabled=?,updated_at=? WHERE provider=?', (1 if enabled else 0,datetime.now(TZ).isoformat(timespec='seconds'),provider))
     token_db().commit()
-    if provider in ('brapi','hgbrasil','dadosb3','bolsai','fred','coingecko'):
+    if provider in ('brapi','hgbrasil','dadosb3','bolsai','coingecko'):
         CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
     return jsonify({'ok':True,'configured':bool(_get_api_token(provider))})
 
@@ -7826,7 +7815,7 @@ def api_integrations_usage():
 def api_integrations_test(provider):
     if provider not in API_PROVIDERS:
         return jsonify({'ok':False,'message':'Provedor desconhecido.'}), 404
-    if provider in ('bcb','ibge','tesouro','cvm','b3','yahoo'):
+    if provider in ('bcb','ibge','yahoo'):
         return jsonify({'ok':False,'message':'Esta fonte não usa token cadastrado. A disponibilidade e os requisitos estão descritos no catálogo.'}), 400
     if provider == 'pluggy':
         credentials = _get_pluggy_credentials()
@@ -7851,8 +7840,6 @@ def api_integrations_test(provider):
                 params={'key':token, 'tickers':'B3:PETR4'},
                 timeout=15, cache_ttl=0, stale_ttl=15 * 60
             )
-        elif provider == 'fred':
-            response = _provider_get('fred', 'https://api.stlouisfed.org/fred/series', params={'series_id':'GDP','api_key':token,'file_type':'json'}, timeout=15, cache_ttl=15 * 60, stale_ttl=15 * 60)
         elif provider == 'dadosb3':
             response = _provider_get(
                 'dadosb3', 'https://dadosb3.com/empresas/WEGE3/veredito',
