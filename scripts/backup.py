@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Create consistent, private backups of every Lonely Wallet user and portfolio database."""
 import argparse
+import errno
 import json
 import os
 import shutil

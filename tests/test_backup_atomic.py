@@ -149,11 +149,6 @@ class BackupAtomicTests(unittest.TestCase):
         self.assertEqual(list(self.out.glob('.lonely-wallet-staging-*')), [])
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
-
     def test_backup_rejects_symlink_data_root_instead_of_following_external_directory(self):
         external = self.root / "external-data"
         external.mkdir()
@@ -174,4 +169,49 @@ if __name__ == '__main__':
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("DATA_DIR não pode ser um link simbólico", result.stderr)
         self.assertEqual(list(self.out.glob("lonely-wallet-*")) if self.out.exists() else [], [])
-        self.assertEqual(database.exists(), True)
+        self.assertTrue(database.exists())
+
+
+    def test_json_cache_backup_copies_the_same_bytes_it_validated(self):
+        from scripts import backup as backup_module
+        from unittest.mock import patch
+
+        source = self.data / "quotes_last_valid.json"
+        target = self.out / "quotes_last_valid.json"
+        original = '{"PETR4":{"price":10,"source":"Yahoo"}}'
+        source.write_text(original, encoding="utf-8")
+        real_loads = backup_module.json.loads
+
+        def loads_then_mutate(value):
+            parsed = real_loads(value)
+            source.write_text('{"partial":', encoding="utf-8")
+            return parsed
+
+        with patch.object(backup_module.json, "loads", side_effect=loads_then_mutate):
+            self.assertTrue(backup_module.copy_json_cache(source, target))
+
+        self.assertEqual(target.read_text(encoding="utf-8"), original)
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["PETR4"]["price"], 10)
+
+    def test_cache_and_private_key_copy_reject_symbolic_link_sources(self):
+        from scripts import backup as backup_module
+
+        outside = self.root / "outside-secret"
+        outside.write_text('{"secret":"must not be copied"}', encoding="utf-8")
+        cache_link = self.data / "quotes_last_valid.json"
+        cache_link.unlink(missing_ok=True)
+        cache_link.symlink_to(outside)
+        with self.assertRaisesRegex(RuntimeError, "link simbólico"):
+            backup_module.copy_json_cache(cache_link, self.out / "cache.json")
+
+        key_link = self.data / ".api-credentials.key"
+        key_link.unlink(missing_ok=True)
+        key_link.symlink_to(outside)
+        with self.assertRaisesRegex(RuntimeError, "link simbólico"):
+            backup_module.copy_private_file(key_link, self.out / "key")
+        self.assertFalse((self.out / "cache.json").exists())
+        self.assertFalse((self.out / "key").exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
