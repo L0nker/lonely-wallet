@@ -2137,8 +2137,8 @@ def close_db(_):
 
 def migrate_legacy_database(source_path, destination_path):
     """Copy a legacy SQLite database consistently, validate it, then publish atomically."""
-    source = Path(source_path)
-    destination = Path(destination_path)
+    source = Path(_storage_path_without_symlinks(source_path, 'banco legado'))
+    destination = Path(_storage_path_without_symlinks(destination_path, 'banco financeiro'))
     if source.resolve() == destination.resolve() or destination.exists() or not source.exists():
         return False
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -4125,8 +4125,8 @@ def _merge_legacy_wallet_tokens(source_path, shared_path):
     by older wallet-local copies. Pluggy connection records are not in this DB;
     they remain isolated in each wallet's financial database.
     """
-    source = Path(source_path)
-    target = Path(shared_path)
+    source = Path(_storage_path_without_symlinks(source_path, 'banco legado de credenciais'))
+    target = Path(_storage_path_without_symlinks(shared_path, 'banco de credenciais'))
     if not source.is_file() or source.resolve() == target.resolve():
         return 0
     target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)

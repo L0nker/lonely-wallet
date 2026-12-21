@@ -60,3 +60,55 @@ def test_storage_path_allows_normal_files_and_explicit_external_paths(tmp_path):
 
     assert validate(normal, "banco financeiro") == str(normal)
     assert validate(external, "banco de credenciais") == str(external)
+
+def test_legacy_database_migration_rejects_symlink_source_before_reading(tmp_path):
+    root = tmp_path / "data"
+    outside = tmp_path / "legacy.db"
+    root.mkdir()
+    outside.write_bytes(b"outside database")
+    link = root / "carteira.db"
+    link.symlink_to(outside)
+    validate = _validator(root)
+
+    migration = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "migrate_legacy_database"
+    )
+    namespace = {
+        "Path": Path,
+        "_storage_path_without_symlinks": validate,
+        "os": os,
+    }
+    exec(compile(ast.Module(body=[migration], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    import pytest
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["migrate_legacy_database"](link, root / "ativos.db")
+    assert outside.read_bytes() == b"outside database"
+
+
+def test_legacy_token_merge_rejects_symlink_source_before_reading(tmp_path):
+    root = tmp_path / "data"
+    outside = tmp_path / "legacy-tokens.db"
+    root.mkdir()
+    outside.write_bytes(b"outside credentials")
+    link = root / "users" / "user-a" / "tokens.db"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(outside)
+    validate = _validator(root)
+
+    merge = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_merge_legacy_wallet_tokens"
+    )
+    namespace = {
+        "Path": Path,
+        "_storage_path_without_symlinks": validate,
+        "os": os,
+    }
+    exec(compile(ast.Module(body=[merge], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    import pytest
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["_merge_legacy_wallet_tokens"](link, root / "users" / "user-a" / "tokens.db")
+    assert outside.read_bytes() == b"outside credentials"
