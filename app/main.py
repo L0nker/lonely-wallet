@@ -5325,20 +5325,34 @@ def _pluggy_request(method, path, params=None, force_auth=False):
     return response.json() if response.content else {}
 
 
+PLUGGY_MAX_RESULT_PAGES = 1000
+
+
 def _pluggy_results(path, params=None):
     params = dict(params or {})
     params.setdefault('pageSize', 500)
     page = 1
     output = []
-    while page <= 100:
+    while True:
         current = dict(params)
         current['page'] = page
         data = _pluggy_request('GET', path, params=current)
         rows = data.get('results') or []
         output.extend(rows)
-        total_pages = int(data.get('totalPages') or 1)
+        try:
+            total_pages = max(1, int(data.get('totalPages') or 1))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise RuntimeError('A Pluggy retornou uma paginação inválida.') from exc
+        if total_pages > PLUGGY_MAX_RESULT_PAGES:
+            raise RuntimeError(
+                f'A Pluggy informou {total_pages} páginas; o limite seguro é '
+                f'{PLUGGY_MAX_RESULT_PAGES}. A sincronização foi interrompida para evitar '
+                'importação parcial silenciosa.'
+            )
         if page >= total_pages or not rows:
             break
+        if page >= PLUGGY_MAX_RESULT_PAGES:
+            raise RuntimeError('A paginação da Pluggy excedeu o limite seguro configurado.')
         page += 1
     return output
 
@@ -6083,62 +6097,119 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
 
     # Só importa quando Data, Ativo, Operação, Quantidade, Preço unitário
     # e Total forem positivos/estimáveis. Balance nunca é custo de aquisição.
+    prior_owned_operation = None
+    prior_state = str(prior_tx['import_state'] or '').strip() if prior_tx else ''
+    if prior_tx and prior_state == 'imported_operation' and prior_tx['imported_operation_id']:
+        linked_operation = db().execute(
+            'SELECT id,detalhes FROM operacoes WHERE id=?',
+            (int(prior_tx['imported_operation_id']),)
+        ).fetchone()
+        if linked_operation:
+            try:
+                linked_details = json.loads(linked_operation['detalhes'] or '{}')
+            except (TypeError, ValueError):
+                linked_details = {}
+            if (isinstance(linked_details, dict)
+                    and str(linked_details.get('pluggy_transaction_id') or '') == external_id
+                    and str(linked_details.get('origem') or '').strip().casefold() == 'pluggy'
+                    and linked_details.get('editado_pelo_usuario') is not True):
+                prior_owned_operation = linked_operation
+
+    state = 'imported_only'
+    imported_operation_id = None
+    import_reason = ''
+
+    # Só importa quando Data, Ativo, Operação, Quantidade, Preço unitário
+    # e Total forem positivos/estimáveis. Balance nunca é custo de aquisição.
     if movement_type in ('BUY', 'SELL'):
         import_reason = _pluggy_trade_import_reason(ticker, trade_date, movement_type, qty, unit_value, amount)
+    if prior_owned_operation and (movement_type not in ('BUY', 'SELL') or import_reason):
+        # Uma correção incompleta da instituição não deve apagar nem degradar
+        # o último lançamento financeiro confirmado.
+        return prior_state
+
     if movement_type in ('BUY', 'SELL') and not import_reason:
         side = 'compra' if movement_type == 'BUY' else 'venda'
         price = unit_value if unit_value > 0 else (amount / qty if qty else 0)
         asset_type = _refine_pluggy_asset_type(investment)
         costs = _pluggy_expenses_total(movement)
         amount_for_match = amount
-        manual_match_id = _pluggy_reconcile_variable_manual_operation(
-            item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
-            costs, amount_for_match, movement, description, now_text,
-            str(investment.get('id') or '')
-        )
-        existing = None
-        if manual_match_id is None:
-            # The new manual reconciliation is exact-day and variable-income
-            # only. Preserve the legacy tolerance for B3 imports and other asset
-            # classes, but never auto-match a variable-income manual row from a
-            # different day.
-            legacy_sql = """SELECT id FROM operacoes
-               WHERE UPPER(ticker)=? AND lower(lado)=?
-                 AND date(data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
-                 AND ABS(quantidade-?)<=?
-                 AND (ABS(preco-?)<=0.03 OR ABS((quantidade*preco)-?)<=MAX(1.00,?*0.01))"""
-            legacy_params = [ticker, side, trade_date, trade_date, qty, max(0.00001, qty * 0.001),
-                             price, amount_for_match, amount_for_match]
-            if asset_type in _PLUGGY_VARIABLE_ASSET_TYPES:
-                legacy_sql += " AND detalhes LIKE '%Importação B3%'"
-            legacy_sql += ' ORDER BY ABS(julianday(data)-julianday(?)), id LIMIT 1'
-            legacy_params.append(trade_date)
-            existing = db().execute(legacy_sql, legacy_params).fetchone()
-        if manual_match_id is not None:
-            imported_operation_id = int(manual_match_id)
-            state = 'matched_existing'
-        elif existing:
-            imported_operation_id = int(existing['id'])
-            state = 'matched_existing'
-        else:
-            # Importa o histórico completo, inclusive anterior ao saldo-base.
-            # A posição atual permanece autoritativa no snapshot da Pluggy.
-            cursor = db().execute(
-                """INSERT INTO operacoes
-                   (ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes)
-                   VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-                (ticker, asset_type, side, qty, price, trade_date, costs, 'executada',
+        if prior_owned_operation:
+            try:
+                operation_details = json.loads(prior_owned_operation['detalhes'] or '{}')
+            except (TypeError, ValueError):
+                operation_details = {}
+            if not isinstance(operation_details, dict):
+                operation_details = {}
+            operation_details.update({
+                'origem': 'Pluggy',
+                'pluggy_transaction_id': external_id,
+                'pluggy_trade_date': trade_date,
+                'pluggy_trade_timestamp': str(movement.get('tradeDate') or movement.get('date') or trade_date),
+                'item_id': str(item_id),
+                'investment_id': str(investment.get('id') or ''),
+                'descricao': description,
+                'valor_bruto': amount,
+                'valor_liquido': _pluggy_trade_positive_value(movement.get('netAmount')) or amount,
+                'corretagem_despesas': costs,
+                'numero_nota': movement.get('brokerageNumber'),
+            })
+            imported_operation_id = int(prior_owned_operation['id'])
+            db().execute(
+                """UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,data=?,
+                   custos=?,data_registro=?,data_execucao=?,detalhes=? WHERE id=?""",
+                (ticker, asset_type, side, qty, price, trade_date, costs,
                  trade_date, trade_date + 'T10:00:00-03:00',
-                 json.dumps({'origem':'Pluggy','pluggy_transaction_id':external_id,
-                              'pluggy_trade_date':trade_date,
-                              'pluggy_trade_timestamp':str(movement.get('tradeDate') or movement.get('date') or trade_date),
-                              'item_id':item_id,'investment_id':str(investment.get('id') or ''),
-                             'descricao':description,'valor_bruto':amount,
-                             'valor_liquido':float(movement.get('netAmount') or amount),
-                             'corretagem_despesas':costs,'numero_nota':movement.get('brokerageNumber')}, ensure_ascii=False))
+                 json.dumps(operation_details, ensure_ascii=False), imported_operation_id)
             )
-            imported_operation_id = int(cursor.lastrowid)
             state = 'imported_operation'
+        else:
+            manual_match_id = _pluggy_reconcile_variable_manual_operation(
+                item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
+                costs, amount_for_match, movement, description, now_text,
+                str(investment.get('id') or '')
+            )
+            existing = None
+            if manual_match_id is None:
+                # A busca aproximada fica restrita às operações explicitamente importadas da B3.
+                legacy_sql = """SELECT id FROM operacoes
+                   WHERE UPPER(ticker)=? AND lower(lado)=?
+                     AND date(data) BETWEEN date(?,'-3 day') AND date(?,'+3 day')
+                     AND ABS(quantidade-?)<=?
+                     AND (ABS(preco-?)<=0.03 OR ABS((quantidade*preco)-?)<=MAX(1.00,?*0.01))"""
+                legacy_params = [ticker, side, trade_date, trade_date, qty, max(0.00001, qty * 0.001),
+                                 price, amount_for_match, amount_for_match]
+                if asset_type in _PLUGGY_VARIABLE_ASSET_TYPES:
+                    legacy_sql += " AND detalhes LIKE '%Importação B3%'"
+                legacy_sql += ' ORDER BY ABS(julianday(data)-julianday(?)), id LIMIT 1'
+                legacy_params.append(trade_date)
+                existing = db().execute(legacy_sql, legacy_params).fetchone()
+            if manual_match_id is not None:
+                imported_operation_id = int(manual_match_id)
+                state = 'matched_existing'
+            elif existing:
+                imported_operation_id = int(existing['id'])
+                state = 'matched_existing'
+            else:
+                # Importa o histórico completo, inclusive anterior ao saldo-base.
+                # A posição atual permanece autoritativa no snapshot da Pluggy.
+                cursor = db().execute(
+                    """INSERT INTO operacoes
+                       (ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes)
+                       VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                    (ticker, asset_type, side, qty, price, trade_date, costs, 'executada',
+                     trade_date, trade_date + 'T10:00:00-03:00',
+                     json.dumps({'origem':'Pluggy','pluggy_transaction_id':external_id,
+                                  'pluggy_trade_date':trade_date,
+                                  'pluggy_trade_timestamp':str(movement.get('tradeDate') or movement.get('date') or trade_date),
+                                  'item_id':item_id,'investment_id':str(investment.get('id') or ''),
+                                  'descricao':description,'valor_bruto':amount,
+                                  'valor_liquido':_pluggy_trade_positive_value(movement.get('netAmount')) or amount,
+                                  'corretagem_despesas':costs,'numero_nota':movement.get('brokerageNumber')},
+                                 ensure_ascii=False))
+                )
+                imported_operation_id = int(cursor.lastrowid)
+                state = 'imported_operation'
 
     # Income is only imported as a provento when the investment transaction
     # explicitly identifies a dividend/JCP/rendimento event.
@@ -7304,27 +7375,6 @@ def _pluggy_sync_impl():
                         item_has_new_data = True
                     if asset_type == 'renda_fixa':
                         _pluggy_import_investment_transaction(item_id,investment,movement,now_text)
-                        continue
-                    prior = db().execute(
-                        'SELECT import_state,imported_operation_id,raw_json FROM pluggy_investment_transactions WHERE transaction_id=?',
-                        (external_id,)
-                    ).fetchone() if external_id else None
-                    if prior and prior['import_state'] in ('imported_operation','imported_provento','matched_existing','provento_duplicado_ignorado'):
-                        if prior['imported_operation_id']:
-                            if prior['import_state'] == 'imported_operation':
-                                try: old_movement = json.loads(prior['raw_json'] or '{}')
-                                except (TypeError, ValueError): old_movement = {}
-                                old_qty = abs(float(old_movement.get('quantity') or 0))
-                                old_price = abs(float(old_movement.get('value') or 0))
-                                if old_price <= 0 and old_qty > 0:
-                                    old_price = abs(float(old_movement.get('amount') or 0)) / old_qty
-                                db().execute('UPDATE operacoes SET tipo=?,preco=?,custos=? WHERE id=?',
-                                    (_refine_pluggy_asset_type(investment), old_price,
-                                     _pluggy_expenses_total(old_movement), int(prior['imported_operation_id'])))
-                            else:
-                                db().execute('UPDATE operacoes SET tipo=? WHERE id=?',
-                                    (_refine_pluggy_asset_type(investment), int(prior['imported_operation_id'])))
-                        summary['duplicates_ignored'] += 1
                         continue
                     state = _pluggy_import_investment_transaction(item_id, investment, movement, now_text)
                     if state == 'imported_operation': summary['operations_imported'] += 1
@@ -11118,42 +11168,52 @@ def corporate_event_calculate_preview(event, quantity, known_cost, cost_mode='pr
     }
 
 
-def _corporate_event_new_snapshot_baseline(event, snapshot):
-    """Whether a costed Pluggy snapshot already contains the new ticker after the event."""
+def _corporate_event_new_snapshot_baseline(event, snapshot, expected_quantity=None):
+    """Only trust a post-event snapshot whose full cost basis and quantity match the conversion."""
     if not snapshot:
         return False
     try:
         quantity = float(snapshot.get('quantity') or 0)
         amount = float(snapshot.get('amount_original') or 0)
-    except (TypeError, ValueError, OverflowError):
-        return False
-    try:
         cost_quantity = float(snapshot.get('cost_quantity') or 0)
     except (TypeError, ValueError, OverflowError):
-        cost_quantity = 0.0
+        return False
     snapshot_date = str(snapshot.get('snapshot_at') or '')[:10]
     effective_date = str(event.get('data_efetiva') or '')[:10]
-    return bool(
-        quantity > 1e-8 and amount > 1e-8
-        and cost_quantity + max(1e-6, quantity * 1e-6) >= quantity
-        and snapshot_date and effective_date and snapshot_date >= effective_date
-    )
+    if not (quantity > 1e-8 and amount > 1e-8 and cost_quantity > 1e-8
+            and snapshot_date and effective_date and snapshot_date >= effective_date):
+        return False
+    tolerance = max(0.01, quantity * 0.002)
+    if abs(cost_quantity - quantity) > tolerance:
+        return False
+    if expected_quantity is not None:
+        try:
+            expected = float(expected_quantity)
+        except (TypeError, ValueError, OverflowError):
+            return False
+        if expected <= 0 or abs(quantity - expected) > max(0.01, expected * 0.002):
+            return False
+    return True
 
 
 def _corporate_event_pluggy_duplicate(event, new_quantity):
-    """Find a Pluggy-imported new-ticker BUY that already represents this conversion."""
+    """Only identify a Pluggy transaction explicitly marked as this corporate conversion."""
     ticker = str(event.get('ticker_novo') or '').strip().upper()
+    old_ticker = str(event.get('ticker_antigo') or '').strip().upper()
+    event_key = str(event.get('event_key') or '').strip()
     effective_date = str(event.get('data_efetiva') or '')[:10]
-    if not ticker or not effective_date or new_quantity <= 0:
+    if not ticker or not old_ticker or not event_key or not effective_date or new_quantity <= 0:
         return None
     rows = db().execute(
         """SELECT id,ticker,lado,quantidade,data,detalhes
            FROM operacoes
            WHERE UPPER(ticker)=? AND lower(lado)='compra' AND status='executada'
-             AND date(data)>=date(?) AND ABS(quantidade-?)<=1.0
-           ORDER BY date(data),id""",
-        (ticker, effective_date, float(new_quantity))
+             AND date(data)=date(?) AND ABS(quantidade-?)<=?
+           ORDER BY id""",
+        (ticker, effective_date, float(new_quantity), max(0.000001, float(new_quantity) * 0.000001))
     ).fetchall()
+    conversion_terms = ('conversao', 'conversão', 'incorporacao', 'incorporação',
+                        'substituicao', 'substituição', 'troca de ticker')
     for row in rows:
         try:
             details = json.loads(row['detalhes'] or '{}')
@@ -11161,13 +11221,22 @@ def _corporate_event_pluggy_duplicate(event, new_quantity):
                 details = {}
         except (TypeError, ValueError):
             details = {}
-        origin = str(details.get('origem') or '').strip().casefold()
-        if origin == 'pluggy' or details.get('pluggy_transaction_id') or 'pluggy' in str(row['detalhes'] or '').casefold():
-            return {
-                'id': int(row['id']),
-                'quantidade': float(row['quantidade'] or 0),
-                'data': str(row['data'] or ''),
-            }
+        if str(details.get('origem') or '').strip().casefold() != 'pluggy':
+            continue
+        description = str(details.get('descricao') or details.get('description') or '').casefold()
+        linked_event = str(details.get('event_key') or details.get('corporate_event_key') or '').strip()
+        explicit_conversion = (
+            linked_event == event_key
+            or (old_ticker.casefold() in description
+                and any(term in description for term in conversion_terms))
+        )
+        if not explicit_conversion:
+            continue
+        return {
+            'id': int(row['id']),
+            'quantidade': float(row['quantidade'] or 0),
+            'data': str(row['data'] or ''),
+        }
     return None
 
 
@@ -11492,7 +11561,9 @@ def corporate_event_apply(event_key):
                        + 'Confirme que deseja aplicar somente a baixa do ticker antigo.')
             ), 409
         new_snapshot = _corporate_event_snapshot_info(event['ticker_novo'])
-        snapshot_baseline = _corporate_event_new_snapshot_baseline(event, new_snapshot)
+        snapshot_baseline = _corporate_event_new_snapshot_baseline(
+            event, new_snapshot, preview['qtd_nova_inteira']
+        )
         skip_new_buy = bool(duplicate or snapshot_baseline)
         skip_reason = (
             'Compra da Pluggy já registrada; baixa do ticker antigo confirmada pelo usuário.'
@@ -12336,7 +12407,14 @@ def _b3_asset(product):
     if suffix in explicit_types:
         return ticker[:80], explicit_types[suffix]
     if re.fullmatch(r'[A-Z]{4}11', ticker):
-        return ticker, 'fii' if ('fii' in _b3_normalize(name) or 'imob' in _b3_normalize(name)) else 'etf'
+        normalized_name = _b3_normalize(name)
+        if 'fii' in normalized_name or 'imob' in normalized_name or 'fundo imobiliario' in normalized_name:
+            return ticker, 'fii'
+        if ' etf' in (' ' + normalized_name) or 'indice' in normalized_name:
+            return ticker, 'etf'
+        # O sufixo 11 também identifica units e outros instrumentos.
+        # Sem catálogo ou descrição explícita, não presumir que seja FII/ETF.
+        return ticker, 'outros'
     if re.fullmatch(r'[A-Z]{4}(3[0-9]|[4-9][0-9])', ticker):
         return ticker, 'bdr'
     if re.fullmatch(r'[A-Z]{4}[0-9]{1,2}', ticker):
@@ -12541,17 +12619,51 @@ def excluir_lote_b3(lote_id):
     lote = con.execute('SELECT * FROM b3_import_lotes WHERE id=?', (lote_id,)).fetchone()
     if not lote:
         return jsonify(error='Importação não encontrada ou sem vínculo seguro.'), 404
-    rows = con.execute('SELECT categoria,registro_id FROM b3_importados WHERE lote_id=?', (lote_id,)).fetchall()
-    deleted_ops = deleted_provs = 0
     try:
+        con.execute('BEGIN IMMEDIATE')
+        rows = con.execute(
+            'SELECT categoria,registro_id FROM b3_importados WHERE lote_id=?', (lote_id,)
+        ).fetchall()
+        deleted_ops = deleted_provs = 0
         for row in rows:
             if not row['registro_id']:
                 continue
+            record_id = int(row['registro_id'])
             if row['categoria'] == 'operacao':
-                cur = con.execute("DELETE FROM operacoes WHERE id=? AND detalhes LIKE '%Importação B3%'", (row['registro_id'],))
+                # Solta o vínculo Pluggy que apontava para uma operação B3 removida.
+                con.execute(
+                    """UPDATE pluggy_investment_transactions
+                       SET import_state='imported_only', imported_operation_id=NULL,
+                           import_reason='Vínculo B3 removido; aguardando reconciliação Pluggy.'
+                       WHERE imported_operation_id=? AND import_state='matched_existing'""",
+                    (record_id,)
+                )
+                cur = con.execute(
+                    "DELETE FROM operacoes WHERE id=? AND detalhes LIKE '%Importação B3%'",
+                    (record_id,)
+                )
                 deleted_ops += cur.rowcount
             elif row['categoria'] == 'provento':
-                cur = con.execute('DELETE FROM proventos WHERE id=?', (row['registro_id'],))
+                # Solta os vínculos dos recibos Pluggy antes de remover o alvo B3.
+                event_rows = con.execute(
+                    """SELECT external_id FROM pluggy_imported_events
+                       WHERE event_type='provento' AND target_id=?""",
+                    (record_id,)
+                ).fetchall()
+                for event_row in event_rows:
+                    con.execute(
+                        """UPDATE pluggy_investment_transactions
+                           SET import_state='imported_only', imported_operation_id=NULL,
+                               import_reason='Provento B3 vinculado removido; aguardando reconciliação Pluggy.'
+                           WHERE transaction_id=? AND import_state IN ('imported_provento','matched_existing')""",
+                        (str(event_row['external_id']),)
+                    )
+                con.execute(
+                    """UPDATE pluggy_imported_events SET target_id=NULL,import_state='pending'
+                       WHERE event_type='provento' AND target_id=?""",
+                    (record_id,)
+                )
+                cur = con.execute('DELETE FROM proventos WHERE id=?', (record_id,))
                 deleted_provs += cur.rowcount
         con.execute('DELETE FROM b3_importados WHERE lote_id=?', (lote_id,))
         con.execute('DELETE FROM b3_import_lotes WHERE id=?', (lote_id,))
@@ -21432,24 +21544,20 @@ _QUOTE_ROTATION_STATE = {}
 
 
 def _quote_rotation_cycle():
-    """Provedores do rodízio de cotações B3, na ordem BRAPI → HG Brasil → Yahoo.
-
-    O Yahoo não exige token e sempre participa. Sem BRAPI nem HG configurados,
-    o rodízio vira apenas Yahoo, a cada 35 minutos."""
-    cycle = []
+    """Yahoo Finance é a fonte primária; BRAPI e HG Brasil são alternativas."""
+    alternatives = []
     try:
         if _brapi_token():
-            cycle.append('brapi')
+            alternatives.append('brapi')
     except Exception:
         pass
     try:
         if _get_api_token('hgbrasil'):
-            cycle.append('hgbrasil')
+            alternatives.append('hgbrasil')
     except Exception:
         pass
-    interval = QUOTE_ROTATION_INTERVAL_SECONDS if cycle else QUOTE_YAHOO_ONLY_INTERVAL_SECONDS
-    cycle.append('yahoo')
-    return cycle, interval
+    interval = QUOTE_ROTATION_INTERVAL_SECONDS if alternatives else QUOTE_YAHOO_ONLY_INTERVAL_SECONDS
+    return ['yahoo', *alternatives], interval
 
 
 def _quote_rotation_key():
@@ -21458,11 +21566,36 @@ def _quote_rotation_key():
 
 
 def _quote_rotation_next(now=None):
-    """Retorna (provedor, intervalo) se há uma consulta B3 devida; senão (None, intervalo).
-
-    O estado vive em memória: ao reiniciar o container o rodízio recomeça pelo primeiro provedor."""
+    """Retorna o próximo provedor devido, recuperando o estado persistido após reinícios."""
     cycle, interval = _quote_rotation_cycle()
-    state = _QUOTE_ROTATION_STATE.get(_quote_rotation_key()) or {}
+    key = _quote_rotation_key()
+    state = _QUOTE_ROTATION_STATE.get(key)
+    if not state:
+        try:
+            persisted = _wallet_snapshot_get('quote-worker-schedule:v1') or {}
+        except Exception:
+            persisted = {}
+        payload = persisted.get('payload') or {}
+        last_provider = str(payload.get('provider') or '')
+        completed_at = str(payload.get('completed_at') or '')
+        last_at = None
+        if completed_at:
+            try:
+                parsed = datetime.fromisoformat(completed_at.replace('Z', '+00:00'))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=TZ)
+                last_at = parsed.timestamp()
+            except (TypeError, ValueError, OverflowError):
+                last_at = None
+        if last_at is not None and last_provider in cycle:
+            state = {
+                'index': (cycle.index(last_provider) + 1) % len(cycle),
+                'last_at': last_at,
+                'last_provider': last_provider,
+            }
+            _QUOTE_ROTATION_STATE[key] = state
+        else:
+            state = {}
     current = float(now if now is not None else time.time())
     last_at = state.get('last_at')
     if last_at is not None and current - float(last_at) < interval:

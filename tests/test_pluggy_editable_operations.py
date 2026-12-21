@@ -469,3 +469,88 @@ def test_sync_preserves_edited_matched_existing_operation_too():
         "WHERE transaction_id='tx-1'"
     ).fetchone()[:] == ("matched_existing", 1)
     con.close()
+
+
+
+def test_pluggy_results_reads_more_than_one_hundred_pages():
+    calls = []
+    def fake_request(method, path, params=None):
+        calls.append(params["page"])
+        return {"results": [{"page": params["page"]}], "totalPages": 101}
+    node = _function("_pluggy_results")
+    namespace = {"_pluggy_request": fake_request, "PLUGGY_MAX_RESULT_PAGES": 1000}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    rows = namespace["_pluggy_results"]("/investments")
+    assert len(rows) == 101
+    assert calls == list(range(1, 102))
+
+
+def test_pluggy_results_rejects_unsafe_page_count_instead_of_silent_partial_import():
+    import pytest
+    node = _function("_pluggy_results")
+    calls = []
+    def fake_request(method, path, params=None):
+        calls.append(params["page"])
+        return {"results": [{"id": 1}], "totalPages": 1001}
+    namespace = {"_pluggy_request": fake_request, "PLUGGY_MAX_RESULT_PAGES": 1000}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    with pytest.raises(RuntimeError, match="limite seguro"):
+        namespace["_pluggy_results"]("/investments")
+    assert calls == [1]
+
+
+def test_sync_does_not_skip_seen_transaction_ids_before_processing_refreshed_values():
+    start = SOURCE.index("for movement in inv_transactions:")
+    end = SOURCE.index("db().execute(\"UPDATE pluggy_sync_runs", start)
+    movement_loop = SOURCE[start:end]
+    assert "_pluggy_import_investment_transaction(item_id, investment, movement, now_text)" in movement_loop
+    assert "if prior and prior['import_state'] in" not in movement_loop
+
+
+def test_corrected_pluggy_buy_updates_existing_owned_operation_without_duplicate():
+    con = _database()
+    _add_pluggy_operation(con, quantity=10, price=20, costs=0.5)
+    node = _function("_pluggy_import_investment_transaction")
+    namespace = {
+        "json": json,
+        "math": math,
+        "db": lambda: con,
+        "_pluggy_date": lambda value: str(value or "")[:10],
+        "_refine_pluggy_asset_type": lambda investment: "acao",
+        "_pluggy_ticker": lambda investment: "PETR4",
+        "_pluggy_trade_values": lambda movement: (
+            float(movement.get("quantity") or 0),
+            float(movement.get("value") or 0),
+            float(movement.get("amount") or 0),
+        ),
+        "_pluggy_trade_import_reason": lambda *args: "",
+        "_pluggy_expenses_total": lambda movement: float(movement.get("expenses") or 0),
+        "_pluggy_reconcile_variable_manual_operation": lambda *args, **kwargs: None,
+        "_PLUGGY_VARIABLE_ASSET_TYPES": {"acao"},
+        "_pluggy_trade_positive_value": lambda value: abs(float(value or 0)),
+        "_is_pluggy_income_movement": lambda *args: False,
+        "_normalize_provento_category": lambda *args: "",
+        "_pluggy_amount_candidates": lambda *args, **kwargs: [],
+        "_pluggy_income_receipt_amount": lambda *args, **kwargs: 0,
+        "_mark_matching_api_forecast_paid": lambda *args, **kwargs: None,
+    }
+    exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    result = namespace["_pluggy_import_investment_transaction"](
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "tx-1", "type": "BUY", "tradeDate": "2026-12-05",
+         "quantity": 12, "value": 22, "amount": 264, "expenses": 1.2},
+        "2026-12-21T12:00:00-03:00",
+    )
+    assert result == "imported_operation"
+    operations = con.execute(
+        "SELECT id,quantidade,preco,custos,data FROM operacoes ORDER BY id"
+    ).fetchall()
+    assert len(operations) == 1
+    assert tuple(operations[0]) == (1, 12, 22, 1.2, "2026-12-05")
+    transaction = con.execute(
+        "SELECT quantity,unit_value,amount,imported_operation_id,import_state "
+        "FROM pluggy_investment_transactions WHERE transaction_id='tx-1'"
+    ).fetchone()
+    assert tuple(transaction) == (12, 22, 264, 1, "imported_operation")
+    con.close()
