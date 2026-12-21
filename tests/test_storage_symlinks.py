@@ -162,8 +162,9 @@ def test_quote_worker_lease_rejects_identity_database_symlink(tmp_path):
     }
     exec(compile(ast.Module(body=[worker_start], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
 
-    with pytest.raises(RuntimeError, match="link simbólico"):
-        namespace["_start_quote_worker"]()
+    with patch.dict(os.environ, {"LONELY_WALLET_ENABLE_QUOTE_WORKER": "1"}):
+        with pytest.raises(RuntimeError, match="link simbólico"):
+            namespace["_start_quote_worker"]()
     assert outside.read_bytes() == b"identity database"
 
 
