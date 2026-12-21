@@ -37,12 +37,12 @@ def test_market_hub_tabs_keep_requested_order_and_legacy_routes():
     assert "name==='apis'" in HTML and "name='seguranca'" in HTML
 
 
-def test_market_pages_have_refresh_status_sort_and_equal_width_grid():
+def test_market_pages_have_status_sort_and_equal_width_grid():
     next_page = {'commodities': 'moedas', 'moedas': 'indices', 'indices': 'favoritos'}
     for kind in ('commodities', 'moedas', 'indices'):
         end_marker = f'<div id="page-{next_page[kind]}"' if next_page[kind] != 'favoritos' else '<section id="page-favoritos"'
         page = block_after(HTML, f'<div id="page-{kind}"', end_marker)
-        assert f'id="{kind}RefreshButton"' in page
+        assert f'id="{kind}RefreshButton"' not in page
         assert f'id="{kind}Status"' in page
         assert f'id="{kind}Sort"' in page
         assert f'id="{kind}Cards"' in page

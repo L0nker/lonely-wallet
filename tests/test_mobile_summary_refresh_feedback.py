@@ -91,3 +91,17 @@ def test_mobile_pull_down_at_page_top_reloads_only_after_release_threshold():
     assert "hasNestedVerticalScroller(target)" in gesture
     assert "document.addEventListener('touchmove',handleTouchMove,{passive:false,capture:true});" in gesture
     assert "label.textContent=distance>=RELOAD_THRESHOLD?'Solte para atualizar':'Puxe para atualizar';" in gesture
+
+
+
+def test_refresh_error_overlay_has_no_manual_retry_and_accepts_pull_to_refresh():
+    assert 'id="dashboardDataWaitRetry"' not in HTML
+    assert "dashboardDataWaitRetry" not in HTML
+    assert "Tentar novamente</button>" not in HTML
+    guard = block_after(
+        HTML,
+        "function shouldIgnorePullRefresh(target){",
+        "function moveIndicator(distance){",
+    )
+    assert "dashboard-wait-lock" not in guard
+    assert "if(document.body.classList.contains('lw-main-modal-open'))return true;" in guard

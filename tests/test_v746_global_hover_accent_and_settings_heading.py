@@ -43,10 +43,10 @@ def test_blue_hover_accent_covers_filters_and_popups():
     assert "select:hover:not(:disabled)" in css
 
 
-def test_settings_page_keeps_title_and_refresh_button_without_old_subtitle():
+def test_settings_page_keeps_title_without_manual_refresh_button_or_old_subtitle():
     section = HTML.split('<section id="page-seguranca"', 1)[1].split(
         '<section id="page-lancamentos"', 1
     )[0]
     assert "<h1>Configurações</h1>" in section
-    assert 'id="settingsRefreshButton"' in section
+    assert 'id="settingsRefreshButton"' not in section
     assert "Gerencie sua conta, PIN, permissões e usuários conforme seu papel." not in section

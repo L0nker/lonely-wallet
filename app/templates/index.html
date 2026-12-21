@@ -43,7 +43,7 @@ html.dashboard-wait-lock,body.dashboard-wait-lock{overflow:hidden!important;heig
 .dashboard-data-wait-card strong{font-size:15px}
 .dashboard-data-wait-card span:not(.dashboard-data-wait-spinner){font-size:12px;color:var(--muted);line-height:1.5}
 .dashboard-data-wait-spinner{width:28px;height:28px;border:3px solid #394252;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
-#dashboardDataWaitRetry{border:1px solid var(--line);background:var(--blue);color:#fff;padding:8px 16px;border-radius:8px;cursor:pointer}
+
 @media(max-width:700px){.dashboard-data-wait{padding:16px}.dashboard-data-wait-card{padding:22px 18px}}
 
 main{max-width:1500px;margin:26px auto;padding:0 4.5%}.pagehead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.pagehead h1{font-size:22px;margin:0}.sub{color:var(--muted);font-size:12px;margin-top:5px}.grid{display:grid;gap:14px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}.card,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}.stat{padding:17px 18px;min-height:104px}.statlabel{color:var(--muted);font-size:12px}.statvalue{font-size:23px;font-weight:700;margin:9px 0 4px;letter-spacing:-.5px}.statvalue-inline{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}.statvalue-inline small{font-size:13px;font-weight:700}.muted{color:var(--muted)}.green{color:var(--green)}.red{color:var(--red)}.blue{color:var(--blue)}.charts{grid-template-columns:1.45fr 1fr;margin-bottom:16px}.panel{padding:17px}.panelhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.panelhead h2{font-size:15px;margin:0}.chartbox{height:260px;position:relative}.chartbox.small{height:245px}.chart-footnote{margin-top:8px;color:var(--muted);font-size:10px;line-height:1.45}
@@ -4643,7 +4643,6 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
   <span class="dashboard-data-wait-spinner" aria-hidden="true"></span>
   <strong id="dashboardDataWaitTitle">Carregando os dados da carteira…</strong>
   <span id="dashboardDataWaitMessage">Estamos carregando posições, lançamentos e indicadores. A página será exibida quando os dados estiverem prontos.</span>
-  <button id="dashboardDataWaitRetry" type="button" onclick="refresh()" style="display:none">Tentar novamente</button>
  </div>
 </div>
 <main>
@@ -4727,7 +4726,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
   <button type="button" class="market-hub-tab" role="tab" aria-selected="false" data-market-hub-tab="indices" onclick="selectMarketHubTab('indices')"><svg class="market-hub-tab-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h4v4M13 3 7 9M11 9v4H3V5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Índices</button>
  </div>
 <div id="marketHubPanel-rankings" class="market-hub-panel" data-market-hub-panel="rankings">
- <div class="pagehead"><div><h1>Rankings de ativos</h1><div class="sub">Consulte os rankings públicos do Investidor10 por classe de ativo, com os critérios e valores apresentados pela própria fonte.</div></div><button class="ghost" id="assetRankingsRefresh" type="button" onclick="loadAssetRankingsPage(true)">↻ Atualizar rankings</button></div>
+ <div class="pagehead"><div><h1>Rankings de ativos</h1><div class="sub">Consulte os rankings públicos do Investidor10 por classe de ativo, com os critérios e valores apresentados pela própria fonte.</div></div></div>
  <div class="panel market-overview-note asset-rankings-note"><h2>Sobre os rankings</h2><p>Os critérios, as posições e os valores são obtidos da página pública do Investidor10. Cada painel apresenta até cinco ativos, conforme a disponibilidade publicada pela fonte.</p><p class="mini">Os rankings podem mudar a qualquer momento. A data da consulta e eventuais dados em cache são informados acima; campos ausentes não são estimados pelo Lonely Wallet.</p></div>
  <div class="asset-rankings-toolbar" role="tablist" aria-label="Classe de ativos">
   <button type="button" class="active" role="tab" aria-selected="true" data-ranking-type="acao" onclick="selectAssetRankingType('acao')">Ações</button>
@@ -4739,19 +4738,19 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  <div class="asset-rankings-grid" id="assetRankingsGrid"><div class="panel mini">Carregando rankings…</div></div>
 
 </div><div id="page-commodities" class="market-hub-panel hidden" data-market-hub-panel="commodities">
-<div class="pagehead"><div><h1>Commodities</h1><div class="sub">Acompanhe preços e variações de matérias-primas agrícolas, energéticas e metálicas. A interface verifica atualizações a cada 60 segundos; consultas externas respeitam cache de 5 minutos e os limites da fonte.</div></div><button class="ghost" id="commoditiesRefreshButton" type="button" onclick="loadMarketOverviewPage('commodities',true)">↻ Atualizar commodities</button></div>
+<div class="pagehead"><div><h1>Commodities</h1><div class="sub">Acompanhe preços e variações de matérias-primas agrícolas, energéticas e metálicas. A interface verifica atualizações a cada 60 segundos; consultas externas respeitam cache de 5 minutos e os limites da fonte.</div></div></div>
 <div class="panel market-overview-note"><h2>Mercado de Commodities</h2><p>Commodities são produtos básicos padronizados, negociados em mercados globais. Entre os principais grupos estão produtos agrícolas, energéticos e metais.</p><p class="mini">Preços e variações são informativos e podem sofrer atrasos. A interface verifica o cache a cada 60 segundos; a consulta externa respeita uma janela de 5 minutos, sem garantir transmissão tick a tick. O último dado conhecido permanece visível quando uma atualização não estiver disponível.</p></div>
 <div class="market-overview-toolbar"><span class="mini" id="commoditiesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><select id="commoditiesSort" onchange="renderMarketOverviewPage('commodities')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="commoditiesCards"><div class="panel mini">Carregando commodities…</div></div>
 
 </div><div id="page-moedas" class="market-hub-panel hidden" data-market-hub-panel="moedas">
-<div class="pagehead"><div><h1>Moedas</h1><div class="sub">Acompanhe cotações de moedas internacionais em relação ao real e suas variações acumuladas nos últimos 12 meses.</div></div><button class="ghost" id="moedasRefreshButton" type="button" onclick="loadMarketOverviewPage('moedas',true)">↻ Atualizar moedas</button></div>
+<div class="pagehead"><div><h1>Moedas</h1><div class="sub">Acompanhe cotações de moedas internacionais em relação ao real e suas variações acumuladas nos últimos 12 meses.</div></div></div>
 <div class="panel market-overview-note"><h2>Cotações de moedas</h2><p>A página apresenta referências cambiais de moedas internacionais em relação ao real brasileiro. A moeda Real Brasileiro é exibida em sentido inverso, com sua equivalência em dólar, conforme a referência da fonte.</p><p class="mini">A interface verifica atualizações a cada 60 segundos; a consulta externa respeita cache de 5 minutos e a disponibilidade da fonte. Isso não representa transmissão tick a tick. Quando a fonte estiver indisponível, o último snapshot conhecido permanece visível com indicação de contingência.</p></div>
 <div class="market-overview-toolbar"><span class="mini" id="moedasStatus" role="status" aria-live="polite">Carregando cotações cambiais…</span><select id="moedasSort" onchange="renderMarketOverviewPage('moedas')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="moedasCards"><div class="panel mini">Carregando moedas…</div></div>
 
 </div><div id="page-indices" class="market-hub-panel hidden" data-market-hub-panel="indices">
-<div class="pagehead"><div><h1>Índices</h1><div class="sub">Acompanhe índices de mercado e indicadores econômicos. A interface verifica atualizações a cada 60 segundos; consultas externas respeitam cache de 5 minutos e os limites da fonte.</div></div><button class="ghost" id="indicesRefreshButton" type="button" onclick="loadMarketOverviewPage('indices',true)">↻ Atualizar índices</button></div>
+<div class="pagehead"><div><h1>Índices</h1><div class="sub">Acompanhe índices de mercado e indicadores econômicos. A interface verifica atualizações a cada 60 segundos; consultas externas respeitam cache de 5 minutos e os limites da fonte.</div></div></div>
 <div class="panel market-overview-note"><h2>Índices financeiros</h2><p>Índices e indicadores econômicos ajudam a acompanhar o desempenho dos mercados, a inflação, os juros e diferentes segmentos da bolsa. As informações exibidas dependem das fontes públicas consultadas.</p><p class="mini">A interface verifica o cache a cada 60 segundos; a consulta externa respeita uma janela de 5 minutos, sem garantir transmissão tick a tick. O intervalo de consulta não significa transmissão tick a tick. Quando a fonte estiver indisponível, o Lonely Wallet mantém o último snapshot disponível e identifica sua referência.</p></div>
 <div class="market-overview-toolbar"><span class="mini" id="indicesStatus" role="status" aria-live="polite">Carregando dados de mercado…</span><select id="indicesSort" onchange="renderMarketOverviewPage('indices')"><option value="source">Ordem da fonte</option><option value="name">Nome</option><option value="variation">Variação 12M</option></select></div>
 <div class="market-overview-grid" id="indicesCards"><div class="panel mini">Carregando índices…</div></div>
@@ -4763,7 +4762,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div><div id="launchConsolidationPagination" class="my-prov-pagination" aria-label="Paginação da consolidação mensal"></div></div>
 <div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela e seu próprio filtro de ativos.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 <div class="panel section corporate-events-settings" id="corporateEventsSettings">
- <div class="panelhead"><div><h2>Eventos corporativos</h2><div class="mini">Revise conversões e trocas de ticker. Nenhum evento é aplicado sem sua confirmação.</div></div><button class="ghost" type="button" onclick="loadCorporateEvents()">Atualizar</button></div>
+ <div class="panelhead"><div><h2>Eventos corporativos</h2><div class="mini">Revise conversões e trocas de ticker. Nenhum evento é aplicado sem sua confirmação.</div></div></div>
  <div id="corporateEventSettingsMessage" class="corporate-event-message" role="status" aria-live="polite"></div>
  <div id="corporateEventSettingsList" class="corporate-event-settings-list mini">Carregando eventos corporativos…</div><div id="corporateEventPagination" class="corporate-event-pagination" hidden></div>
  <div class="corporate-event-form-wrap"><h3>Cadastrar evento manual</h3>
@@ -4787,7 +4786,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 
 
 <section id="page-favoritos" class="page hidden">
-<div class="pagehead"><div><h1>Favoritos</h1><div class="sub">Acompanhe ativos de renda variável que você deseja observar, sem adicioná-los à sua carteira.</div></div><button class="ghost" id="favoriteRefreshQuotes" type="button" onclick="loadFavoritesPage(true)">↻ Atualizar cotações</button></div>
+<div class="pagehead"><div><h1>Favoritos</h1><div class="sub">Acompanhe ativos de renda variável que você deseja observar, sem adicioná-los à sua carteira.</div></div></div>
 <div class="panel favorites-search-panel">
  <div class="panelhead"><div><h2>Buscar ativos</h2><div class="mini">Pesquise por ticker ou nome e adicione à sua lista de acompanhamento.</div></div></div>
  <div class="favorites-search-grid">
@@ -4840,8 +4839,8 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 </div>
 </section>
 
-<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1></div><button class="ghost settings-refresh-button" id="settingsRefreshButton" type="button" onclick="refreshSettingsPage()">↻ Atualizar</button></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
-<div id="securityUsersPanel" class="security-users-panel" hidden><div class="security-divider"></div><div class="panelhead"><div><h2>Gerenciar usuários</h2></div><button class="ghost" type="button" onclick="loadManagedUsers()">↻ Atualizar</button></div><div id="securityUsersList" class="security-users-list"><div class="mini">Carregando usuários…</div></div><div id="securityUsersMessage" class="mini" role="status" aria-live="polite"></div></div>
+<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1></div></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div></div><div class="api-security-note"><b>Segurança:</b> os tokens cadastrados são enviados somente ao servidor e armazenados criptografados no volume local do aplicativo. Eles nunca são devolvidos à interface em texto aberto. Não informe senha de corretora, código de autenticação ou credenciais bancárias nesta página. O acesso exige usuário e PIN. Tokens de APIs de mercado e credenciais Client ID/Secret da Pluggy são compartilhados entre as carteiras do mesmo usuário; conexões bancárias Pluggy (itemId, contas e transações) são exclusivas da carteira selecionada. Usuários diferentes não compartilham credenciais. Para acesso remoto, utilize HTTPS ou VPN; não exponha a porta diretamente à internet.</div><h2 class="api-section-title">Open Finance · Pluggy</h2><div class="mini" style="margin:-3px 0 10px">Integração bancária e de investimentos. Gerencie as credenciais e conexões independentemente das fontes de cotações.</div><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Cada usuário possui seus dados e até três carteiras independentes. Os tokens de APIs são compartilhados entre as carteiras da mesma pessoa; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div>{% if current_user_role in ['master','admin'] %}<div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div>{% endif %}{% if current_user_role in ['master','admin'] %}<div class="security-add-user" id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden><div class="security-divider"></div><div class="panelhead"><h2>Adicionar usuário</h2><span class="badge">Conta independente</span></div>{% if current_user_role == 'master' %}<p class="mini">Crie usuários comuns ou Admins. Somente o Master pode escolher o papel inicial Admin e promover/rebaixar contas existentes. Cada conta recebe uma carteira Padrão vazia.</p>{% else %}<p class="mini">Admins podem criar somente usuários comuns, redefinir o PIN e excluir essas contas. Cada usuário recebe uma carteira Padrão vazia. Você não pode criar nem gerenciar contas Admin.</p>{% endif %}<div class="formgrid security-user-grid"><div class="field"><label for="securityAddUsername">Novo nome de usuário</label><input id="securityAddUsername" type="text" minlength="3" maxlength="24" autocomplete="off" autocapitalize="none" placeholder="Novo usuário"></div>{% if current_user_role == 'master' %}<div class="field"><label for="securityAddRole">Permissão inicial</label><select id="securityAddRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div>{% else %}<input type="hidden" id="securityAddRole" value="user">{% endif %}<div class="field"><label for="securityAddPin">PIN inicial (6 a 12 números)</label><input id="securityAddPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="PIN inicial"></div><div class="field"><label for="securityAddPinConfirm">Confirmar PIN inicial</label><input id="securityAddPinConfirm" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password" placeholder="Repita o PIN"></div><div class="field"><label for="securityAddCurrentPin">Seu PIN atual (autorização)</label><input id="securityAddCurrentPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" placeholder="Seu PIN atual"></div><div class="toolbar full"><button class="primary" type="button" onclick="addSecurityUser()">＋ Criar usuário</button></div></div><div id="securityAddUserMessage" class="mini" role="status" style="margin-top:10px"></div></div>
+<div id="securityUsersPanel" class="security-users-panel" hidden><div class="security-divider"></div><div class="panelhead"><div><h2>Gerenciar usuários</h2></div></div><div id="securityUsersList" class="security-users-list"><div class="mini">Carregando usuários…</div></div><div id="securityUsersMessage" class="mini" role="status" aria-live="polite"></div></div>
 {% endif %}<div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2><span id="securityPinStatus" class="badge ok">Obrigatório</span></div><p class="mini" id="securityPinDescription">O PIN é obrigatório para entrar na sua conta.</p><div id="securityPinActions" class="formgrid" style="max-width:720px"><div class="field"><label for="securityCurrentPin">PIN atual</label><input id="securityCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="Digite seu PIN atual"></div><div class="field"><label for="securityNewPin">Novo PIN (6 a 12 números)</label><input id="securityNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Novo PIN"></div><div class="field"><label for="securityConfirmPin">Confirmar novo PIN</label><input id="securityConfirmPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Repita o novo PIN"></div><div class="toolbar full"><button class="primary" type="button" id="securitySavePin" onclick="saveSecurityPin()">Alterar PIN</button></div></div><div id="securityPinMessage" class="mini" role="status" style="margin-top:12px"></div><div class="notice" style="margin-top:18px"><b>Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN. A sessão é encerrada após 30 minutos sem atividade. Ao reiniciar o Docker, os acessos anteriores são invalidados e será necessário entrar novamente.</div><div class="security-delete-zone" id="securityDeleteAccountPanel"><div class="security-divider"></div><div class="panelhead"><h2 id="securityDeleteAccountTitle">{% if current_user_role == 'master' %}Excluir instalação{% else %}Excluir minha conta{% endif %}</h2><span class="badge danger-badge" id="securityDeleteAccountBadge">{% if current_user_role == 'master' %}Master · Ação irreversível{% else %}Sua conta · Ação irreversível{% endif %}</span></div><p class="mini" id="securityDeleteAccountDescription">{% if current_user_role == 'master' %}Você pode apagar sua própria conta a qualquer momento. Se houver outras contas, a conta mais antiga restante será promovida automaticamente a Master; somente seus dados serão removidos. Se você for o único usuário, a instalação será reiniciada para o primeiro acesso. Backups antigos não são alterados automaticamente.{% else %}Você pode apagar sua própria conta a qualquer momento. Isso exclui somente seu usuário, todas as suas carteiras, dados financeiros, conexões bancárias Pluggy, tokens de API compartilhados entre suas carteiras e caches. Todos os outros usuários e seus dados permanecem preservados. Backups antigos não são alterados automaticamente.{% endif %}</p><button class="danger" type="button" id="securityDeleteAccountButton" onclick="deleteOwnAccount()">Excluir minha conta</button><div class="mini" id="securityDeleteAccountMessage" role="status" aria-live="polite" style="margin-top:10px"></div></div></div></div></section>
 {% if current_user_role in ['master','admin'] %}<div class="modalback" id="managedUserEditorBack" onclick="if(event.target===this)closeManagedUserEditor()"><div class="modal managed-user-modal"><div class="modalhead"><div><h2 id="managedUserEditorTitle">Editar usuário</h2><div class="mini">Confirme sua senha PIN atual para autorizar a alteração.</div></div><button class="close" type="button" onclick="closeManagedUserEditor()">×</button></div><form id="managedUserEditorForm"><input id="managedUserId" type="hidden"><div class="formgrid"><div class="field"><label for="managedUserName">Nome de usuário</label><input id="managedUserName" type="text" minlength="3" maxlength="24" required></div><div class="field" id="managedUserRoleField"><label for="managedUserRole">Permissão</label><select id="managedUserRole"><option value="user">Usuário comum</option><option value="admin">Administrador</option></select></div><div class="field"><label for="managedUserNewPin">Novo PIN (opcional)</label><input id="managedUserNewPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password"></div><div class="field"><label for="managedUserConfirmPin">Confirmar novo PIN</label><input id="managedUserConfirmPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="new-password"></div><div class="field" style="grid-column:1/-1"><label for="managedUserActorPin">Seu PIN atual</label><input id="managedUserActorPin" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="current-password" required></div></div><div id="managedUserEditorMessage" class="mini" role="status" style="margin-top:10px"></div><div class="modalactions"><button class="ghost" type="button" onclick="closeManagedUserEditor()">Cancelar</button><button class="primary" id="managedUserEditorSave" type="submit">Salvar alterações</button></div></form></div></div>{% endif %}
 
@@ -5089,9 +5088,7 @@ function setDashboardDataWait(message,force=false){
  if(messageNode)messageNode.textContent=message||'Estamos confirmando as cotações e os saldos da carteira.';
  const titleNode=document.getElementById('dashboardDataWaitTitle');
  if(titleNode)titleNode.textContent='Carregando os dados da carteira…';
- const retry=document.getElementById('dashboardDataWaitRetry');
- if(retry)retry.style.display='none';
- overlay.classList.add('active');
+  overlay.classList.add('active');
 }
 function hideDashboardDataWait(){
  if(dashboardCacheWaitTimer){clearTimeout(dashboardCacheWaitTimer);dashboardCacheWaitTimer=null;}
@@ -5179,7 +5176,7 @@ function releaseInitialDashboardLoadingForRecovery(){
  const loader=document.getElementById('loadingScreen');
  if(loader)loader.classList.add('done');
 }
-function showDashboardDataError(message){const overlay=document.getElementById('dashboardDataWait');if(!overlay)return;document.documentElement.classList.add('dashboard-wait-lock');document.body.classList.add('dashboard-wait-lock');const title=document.getElementById('dashboardDataWaitTitle');if(title)title.textContent='Não foi possível carregar os dados da carteira.';const body=document.getElementById('dashboardDataWaitMessage');if(body)body.textContent=message||'A consulta falhou. Verifique a conexão e tente novamente.';const retry=document.getElementById('dashboardDataWaitRetry');if(retry){retry.style.display='inline-flex';retry.textContent='Tentar novamente';retry.onclick=()=>{dashboardInitialRetryAttempt=0;dashboardFullRetryAttempt=0;refresh();};}overlay.classList.add('active');releaseInitialDashboardLoadingForRecovery();}
+function showDashboardDataError(message){const overlay=document.getElementById('dashboardDataWait');if(!overlay)return;document.documentElement.classList.add('dashboard-wait-lock');document.body.classList.add('dashboard-wait-lock');const title=document.getElementById('dashboardDataWaitTitle');if(title)title.textContent='Não foi possível carregar os dados da carteira.';const body=document.getElementById('dashboardDataWaitMessage');if(body)body.textContent=message||'A consulta falhou. Verifique a conexão e puxe a página para baixo para tentar novamente.';overlay.classList.add('active');releaseInitialDashboardLoadingForRecovery();}
 function chart(id,type,data,options={}){if(!document.getElementById(id))return;clearChartEmptyState(id);if(charts[id])charts[id].destroy();const finalOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#b8c1ce',boxWidth:9,font:{size:11}}}},scales:type==='bar'?{x:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}},y:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}}}:{},...options};if(type==='doughnut'||type==='pie'){finalOptions.plugins={...(finalOptions.plugins||{}),tooltip:{...(finalOptions.plugins?.tooltip||{}),enabled:false,external:renderFloatingDoughnutTooltip}};}charts[id]=new Chart(document.getElementById(id),{type,data,options:finalOptions});applyChartTheme(charts[id]);}
 function stat(label,value,sub='',color=''){return `<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div><div class="mini">${sub}</div></div>`}
 function rowEmpty(cols,msg='Nenhum registro encontrado.'){return `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`}
@@ -8160,7 +8157,7 @@ async function loadAPIUsage(){
   const otherUsage=Object.entries(item.providers||{}).filter(([name])=>name!=='brapi').map(([name,stats])=>`${escapeHTML(labels[name]||name)}: ${Number(stats.requests_last_30_days||0).toLocaleString('pt-BR')}`).join(' · ');
   const budgetEnabled = item.budget_enabled === true;
   const budgetMetric = budgetEnabled ? `<div><span class="mini">Orçamento interno</span><strong>Ativo</strong></div>` : '';
-  host.innerHTML=`<div class="panelhead"><div><h3 style="margin:0">Consumo das APIs</h3><div class="mini">Estatísticas de chamadas e cache desta instalação. Sem cotas artificiais locais.</div></div><button class="ghost" type="button" onclick="loadAPIUsage()">↻ Atualizar</button></div><div class="api-usage-grid${budgetEnabled?' has-budget':''}"><div><span class="mini">brapi · chamadas / 30 dias</span><strong>${used.toLocaleString('pt-BR')}</strong></div>${budgetMetric}<div><span class="mini">Cache brapi reutilizado</span><strong>${Number(item.cache_hits||0).toLocaleString('pt-BR')} <small>· antigo ${Number(item.stale_cache_hits||0).toLocaleString('pt-BR')}</small></strong></div></div><div class="mini">Última chamada brapi: ${escapeHTML(last)}. ${escapeHTML(item.note||'')}</div>${otherUsage?`<div class="mini" style="margin-top:7px"><b>Outras fontes · chamadas nos últimos 30 dias:</b> ${otherUsage}</div>`:''}`;
+  host.innerHTML=`<div class="panelhead"><div><h3 style="margin:0">Consumo das APIs</h3><div class="mini">Estatísticas de chamadas e cache desta instalação. Sem cotas artificiais locais.</div></div></div><div class="api-usage-grid${budgetEnabled?' has-budget':''}"><div><span class="mini">brapi · chamadas / 30 dias</span><strong>${used.toLocaleString('pt-BR')}</strong></div>${budgetMetric}<div><span class="mini">Cache brapi reutilizado</span><strong>${Number(item.cache_hits||0).toLocaleString('pt-BR')} <small>· antigo ${Number(item.stale_cache_hits||0).toLocaleString('pt-BR')}</small></strong></div></div><div class="mini">Última chamada brapi: ${escapeHTML(last)}. ${escapeHTML(item.note||'')}</div>${otherUsage?`<div class="mini" style="margin-top:7px"><b>Outras fontes · chamadas nos últimos 30 dias:</b> ${otherUsage}</div>`:''}`;
  }catch(error){host.innerHTML=`<div class="mini">Não foi possível carregar o consumo local: ${escapeHTML(error.message||'erro desconhecido')}</div>`;}
 }
 const API_PROVIDER_BRAND_ASSETS={
@@ -8863,9 +8860,7 @@ async function loadFavoritesPage(forceQuotes=false){
  if(favoritePageState.loading)return;
  favoritePageState.loading=true;
  const host=document.getElementById('favoriteAssetGroups');
- const refreshButton=document.getElementById('favoriteRefreshQuotes');
  if(host&&!favoritePageState.items.length)host.innerHTML='<div class="panel mini">Carregando sua lista de favoritos…</div>';
- if(refreshButton){refreshButton.disabled=true;refreshButton.textContent='↻ Atualizando…'}
  try{
   const saved=await api('/api/favoritos',{skipAutoRefresh:true});
   const loadedItems=Array.isArray(saved.itens)?saved.itens:[];
@@ -8881,7 +8876,6 @@ async function loadFavoritesPage(forceQuotes=false){
   if(host)host.innerHTML=`<div class="panel favorite-empty">${escapeHTML(error.message||'Não foi possível carregar os favoritos.')}</div>`;
  }finally{
   favoritePageState.loading=false;
-  if(refreshButton){refreshButton.disabled=false;refreshButton.textContent='↻ Atualizar cotações'}
  }
 }
 async function searchFavoriteAssets(){
@@ -8981,22 +8975,21 @@ function renderMarketOverviewPage(kind){
  }).join('');
  const status=document.getElementById(kind+'Status');if(status){const stamp=state.updatedAt?favoriteQuoteDate(state.updatedAt):'';status.textContent=[state.source||'Fonte de mercado',stamp?`Referência: ${stamp}`:'',state.stale?'Dados em cache/contingência':'Atualizado pela consulta'].filter(Boolean).join(' · ')+(state.error?` · ${state.error}`:'');}
 }
-async function loadMarketOverviewPage(kind,force=false){
+async function loadMarketOverviewPage(kind){
  const state=marketOverviewState[kind];if(!state)return;if(state.loading)return;state.loading=true;
- const button=document.getElementById(kind+'RefreshButton');if(button){button.disabled=true;button.textContent='↻ Atualizando…';}
  const status=document.getElementById(kind+'Status');if(status&&!state.items.length)status.textContent='Consultando fonte e preparando dados de contingência…';
  if(state.items.length)renderMarketOverviewPage(kind);
  try{
   if(!state.items.length){
    try{const fallback=await api(`/api/mercado/${kind}?fallback=1`,{skipAutoRefresh:true,timeoutMs:8000});if(Array.isArray(fallback.itens)&&fallback.itens.length){state.items=fallback.itens;state.updatedAt=fallback.atualizado_em||'';state.source=fallback.fonte||'Último snapshot salvo';state.stale=Boolean(fallback.desatualizada);state.error=fallback.mensagem||'';renderMarketOverviewPage(kind);}}catch(fallbackError){}
   }
-  const result=await api(`/api/mercado/${kind}${force?'?atualizar=1':''}`,{skipAutoRefresh:true,timeoutMs:30000});
+  const result=await api(`/api/mercado/${kind}`,{skipAutoRefresh:true,timeoutMs:30000});
   if(Array.isArray(result.itens)&&result.itens.length){state.items=result.itens;state.updatedAt=result.atualizado_em||'';state.source=result.fonte||'';state.stale=Boolean(result.desatualizada);state.error=result.mensagem||'';renderMarketOverviewPage(kind);}
   else if(!state.items.length){state.error=result.mensagem||'Sem dados retornados pela fonte.';renderMarketOverviewPage(kind);}
  }catch(error){state.error=error.message||'Falha ao atualizar a fonte.';renderMarketOverviewPage(kind);}
  finally{
-  state.loading=false;if(button){button.disabled=false;button.textContent=kind==='indices'?'↻ Atualizar índices':kind==='moedas'?'↻ Atualizar moedas':'↻ Atualizar commodities';}
-  if(!state.refreshTimer)state.refreshTimer=setInterval(()=>{if(!document.getElementById('page-'+kind)?.classList.contains('hidden'))loadMarketOverviewPage(kind,false);},60*1000);
+   state.loading=false;
+  if(!state.refreshTimer)state.refreshTimer=setInterval(()=>{if(!document.getElementById('page-'+kind)?.classList.contains('hidden'))loadMarketOverviewPage(kind);},60*1000);
  }
 }
 
@@ -9061,20 +9054,19 @@ function renderAssetRankingsPage(){
 function selectAssetRankingType(type){
  if(!Object.prototype.hasOwnProperty.call(assetRankingTypeLabels,type))return;
  assetRankingsState.selected=type;renderAssetRankingsPage();
- if(!assetRankingsState.byType[type]&&!assetRankingsState.loading[type])loadAssetRankingsPage(false,type);
+ if(!assetRankingsState.byType[type]&&!assetRankingsState.loading[type])loadAssetRankingsPage(type);
 }
-async function loadAssetRankingsPage(force=false,type=assetRankingsState.selected){
+async function loadAssetRankingsPage(type=assetRankingsState.selected){
  if(!Object.prototype.hasOwnProperty.call(assetRankingTypeLabels,type))return;
  if(assetRankingsState.loading[type])return;
- if(!force&&assetRankingsState.byType[type]){if(type===assetRankingsState.selected)renderAssetRankingsPage();return;}
+ if(assetRankingsState.byType[type]){if(type===assetRankingsState.selected)renderAssetRankingsPage();return;}
  assetRankingsState.loading[type]=true;
- const button=document.getElementById('assetRankingsRefresh');if(type===assetRankingsState.selected&&button){button.disabled=true;button.textContent='↻ Atualizando…';}
  const status=document.getElementById('assetRankingsStatus');if(type===assetRankingsState.selected&&status&&!assetRankingsState.byType[type])status.textContent='Consultando rankings públicos do Investidor10…';
  try{
   if(!assetRankingsState.byType[type]){
    try{const cached=await api(`/api/rankings/ativos?tipo=${encodeURIComponent(type)}&fallback=1`,{skipAutoRefresh:true,timeoutMs:9000});if(cached.ok&&Array.isArray(cached.rankings)&&cached.rankings.length){assetRankingsState.byType[type]=cached;if(type===assetRankingsState.selected)renderAssetRankingsPage();}}catch(cacheError){}
   }
-  const result=await api(`/api/rankings/ativos?tipo=${encodeURIComponent(type)}${force?'&atualizar=1':''}`,{skipAutoRefresh:true,timeoutMs:35000});
+  const result=await api(`/api/rankings/ativos?tipo=${encodeURIComponent(type)}`,{skipAutoRefresh:true,timeoutMs:35000});
   if(result.ok&&Array.isArray(result.rankings)&&result.rankings.length){assetRankingsState.byType[type]=result;delete assetRankingsState.errors[type];}
   else throw new Error(result.mensagem||result.erro||'A fonte não retornou rankings para esta classe.');
   if(type===assetRankingsState.selected)renderAssetRankingsPage();
@@ -9083,7 +9075,6 @@ async function loadAssetRankingsPage(force=false,type=assetRankingsState.selecte
   if(type===assetRankingsState.selected){renderAssetRankingsPage();if(status&&!assetRankingsState.byType[type])status.textContent=assetRankingsState.errors[type];}
  }finally{
   assetRankingsState.loading[type]=false;
-  if(type===assetRankingsState.selected&&button){button.disabled=false;button.textContent='↻ Atualizar rankings';}
  }
 }
 
@@ -9258,7 +9249,7 @@ function selectMarketHubTab(tab,historyMode='push'){
   if(window.location.pathname+window.location.search!==url)window.history.pushState({page:'rankings',tab},'',url);
  }
  clearMarketOverviewRefreshTimer();
- if(tab==='rankings')loadAssetRankingsPage(false);else loadMarketOverviewPage(tab);
+ if(tab==='rankings')loadAssetRankingsPage();else loadMarketOverviewPage(tab);
  window.setTimeout(()=>document.querySelectorAll('#marketHubPanel-'+tab+' select').forEach(select=>select.__lwSyncCustom?.()),0);
 }
 function resetPageFilterDefaults(page){const root=document.getElementById('page-'+page);if(!root)return;const filters=root.querySelectorAll('.toolbar select,.panelhead select,.filter-row select,.filters select,.filter-bar select,.market-overview-toolbar select,.asset-rankings-toolbar select');filters.forEach(select=>{if(!select.options?.length)return;const initial=Array.from(select.options).find(option=>option.defaultSelected)||select.options[0];if(!initial)return;const changed=select.value!==initial.value;select.value=initial.value;select.__lwSyncCustom?.();if(changed)select.dispatchEvent(new Event('change',{bubbles:true}));});}
@@ -9418,8 +9409,7 @@ window.addEventListener('popstate',event=>{if(window.handleLonelyWalletMobilePop
  }
  function shouldIgnorePullRefresh(target){
   if(!(target instanceof Element)||target.closest(ignoredSelector))return true;
-  if(document.body.classList.contains('lw-main-modal-open')||
-     document.body.classList.contains('dashboard-wait-lock'))return true;
+  if(document.body.classList.contains('lw-main-modal-open'))return true;
   if(hasNestedVerticalScroller(target))return true;
   return false;
  }
@@ -10549,16 +10539,6 @@ document.addEventListener('click',function(event){
   throw new Error(data.error||fallbackMessage+suffix);
  }
  return data;
-}
-async function refreshSettingsPage(){
- const button=document.getElementById('settingsRefreshButton');
- const original=button?.textContent||'↻ Atualizar';
- if(button){button.disabled=true;button.textContent='Atualizando…';}
- try{
-  await Promise.allSettled([loadSecuritySettings(),loadAPIProviders()]);
- }finally{
-  if(button&&button.isConnected){button.disabled=false;button.textContent=original;}
- }
 }
 async function loadSecuritySettings(){
  const status=document.getElementById('securityPinStatus'),desc=document.getElementById('securityPinDescription'),save=document.getElementById('securitySavePin'),message=document.getElementById('securityPinMessage');

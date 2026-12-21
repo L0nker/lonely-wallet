@@ -14,7 +14,8 @@ def test_long_role_explanation_is_removed_from_settings_users_panel():
     assert "Master: cria usuários comuns e Admins" not in panel_header
     assert "Usuário comum: pode somente redefinir o próprio PIN" not in panel_header
     assert '<h2>Gerenciar usuários</h2>' in panel_header
-    assert 'onclick="loadManagedUsers()"' in panel_header
+    assert 'onclick="loadManagedUsers()"' not in panel_header
+    assert "if(d.can_manage_users===true)await loadManagedUsers();" in HTML
 
 
 def test_mobile_hides_only_duplicate_summary_add_operation_button():
