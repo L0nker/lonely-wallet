@@ -282,7 +282,7 @@ class BackupAtomicTests(unittest.TestCase):
         connection.commit()
         connection.close()
 
-        users_link = self.data / "users"
+        users_link = self.data / "external-wallets"
         users_link.symlink_to(outside, target_is_directory=True)
 
         result = self.run_backup()
