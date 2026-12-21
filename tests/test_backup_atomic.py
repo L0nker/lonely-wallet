@@ -213,5 +213,20 @@ class BackupAtomicTests(unittest.TestCase):
         self.assertFalse((self.out / "key").exists())
 
 
+    def test_backup_rejects_fifo_cache_without_blocking(self):
+        from scripts import backup as backup_module
+
+        if not hasattr(os, "mkfifo"):
+            self.skipTest("FIFO não é suportado nesta plataforma")
+        source = self.data / "quotes_last_valid.json"
+        os.mkfifo(source)
+        target = self.out / "cache.json"
+
+        with self.assertRaisesRegex(RuntimeError, "arquivo regular"):
+            backup_module.copy_json_cache(source, target)
+
+        self.assertFalse(target.exists())
+
+
 if __name__ == '__main__':
     unittest.main()

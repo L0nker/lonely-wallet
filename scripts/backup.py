@@ -19,7 +19,7 @@ KEY_FILES = (".api-credentials.key", ".lonely-wallet-session.key")
 def _read_regular_file(source: Path, *, missing_ok: bool = False) -> bytes | None:
     """Read a regular file without following a symlink or reopening it."""
     source = Path(source)
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    flags = (os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0))
     try:
         fd = os.open(source, flags)
     except FileNotFoundError:
