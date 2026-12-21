@@ -6680,11 +6680,17 @@ def _pluggy_generated_operation_ids(item_id, connection=None):
             operation_ids.add(operation_id)
 
     operation_ids.difference_update(matched_existing_ids)
+    # Lançamentos da importação da planilha B3 nunca são "dados da API": a limpeza da
+    # Pluggy os preserva (a exclusão deles é feita em Lançamentos > Editar importações da B3).
+    b3_ids = {int(r['id']) for r in con.execute(
+        "SELECT id FROM operacoes WHERE detalhes LIKE '%Importação B3%'").fetchall()}
+    operation_ids.difference_update(b3_ids)
     registered_items = con.execute(
         'SELECT item_id FROM pluggy_items'
     ).fetchall()
     if len(registered_items) == 1 and str(registered_items[0]['item_id'] or '') == symbol:
         operation_ids.update(_pluggy_orphaned_generated_operation_ids(con))
+        operation_ids.difference_update(b3_ids)
     return sorted(operation_ids)
 
 
@@ -11360,6 +11366,8 @@ def corporate_events_collection():
         application = applications.get(str(event['event_key']))
         output = dict(event)
         output['status'] = _corporate_event_status(output, application)
+        if output['status'] == 'ignorado':
+            continue
         output['aplicacao'] = application
         if output['status'] == 'pendente':
             output['posicao_antiga'] = positions.get(str(event['ticker_antigo']).upper(), {})
@@ -12303,9 +12311,13 @@ def _b3_date(value):
 
 def _b3_asset(product):
     name = str(product or '').strip()
-    parts = name.rsplit(' - ', 1)
+    # O código vem antes do primeiro " - ". Nomes de fundos também têm " - " (ex.:
+    # "MXRF11 - MAXI RENDA FDO INV IMOB - FII"); o sufixo de classe é o último trecho.
+    parts = name.split(' - ')
     ticker = parts[0].strip().upper()
-    suffix = _b3_normalize(parts[1]) if len(parts) == 2 else ''
+    suffix = _b3_normalize(parts[-1]) if len(parts) >= 2 else ''
+    if re.fullmatch(r'[A-Z]{4}(1[2-9]|[12])', ticker):  # direito/recibo de subscrição
+        return '', 'outros'
     explicit_types = {
         'acao':'acao','acoes':'acao','fii':'fii','etf':'etf','bdr':'bdr',
         'internacional':'internacional','stocks':'stocks','reit':'reit',
@@ -12447,6 +12459,7 @@ def _parse_b3_workbook(file_storage):
         ws, headers, header_row_number = header_info
         rows = ws.iter_rows(min_row=header_row_number + 1, values_only=True)
         parsed = []
+        occurrences = {}
         for row_number, row in enumerate(rows, start=header_row_number + 1):
             if row_number > MAX_B3_XLSX_ROWS + header_row_number:
                 raise ValueError('A planilha ultrapassa o limite de 200.000 linhas.')
@@ -12485,9 +12498,16 @@ def _parse_b3_workbook(file_storage):
             else:
                 # Eventos sem valor negociado não viram compra/venda ou provento.
                 continue
-            fingerprint = hashlib.sha256(json.dumps(
-                [row_number, category, entry, dt, movement_norm, product, qty, price, amount],
-                ensure_ascii=False, separators=(',', ':')).encode()).hexdigest()
+            # Sem o número da linha: uma planilha nova (outra data de exportação) com
+            # as mesmas movimentações gera as mesmas impressões digitais. Linhas
+            # idênticas no mesmo arquivo são distinguidas pela ordem de ocorrência.
+            content_key = json.dumps(
+                [category, entry, dt, movement_norm, ticker, qty, price, amount],
+                ensure_ascii=False, separators=(',', ':'))
+            occurrence = occurrences.get(content_key, 0)
+            occurrences[content_key] = occurrence + 1
+            fingerprint = hashlib.sha256(
+                (content_key + '|' + str(occurrence)).encode()).hexdigest()
             parsed.append({'fingerprint': fingerprint, 'categoria': category, 'registro': record})
         return parsed
     finally:
@@ -12539,40 +12559,60 @@ def excluir_lote_b3(lote_id):
     return jsonify(ok=True, operacoes=deleted_ops, proventos=deleted_provs)
 
 
-def _b3_semantic_duplicate(item):
-    """Detecta duplicatas apenas contra registros já persistidos, na mesma data.
+def _b3_semantic_duplicate(item, consumed=None):
+    """Procura, na carteira atual, o registro já existente equivalente à linha da B3.
 
-    Não aproxima datas em uma janela de dias: execuções parciais e aportes iguais
-    em dias diferentes são operações legítimas. A deduplicação do mesmo arquivo
-    continua sendo feita pelo fingerprint exato da linha B3.
-    """
-    rec=item['registro']
-    if item['categoria']=='operacao':
-        row=db().execute(
-            """SELECT id FROM operacoes WHERE upper(ticker)=? AND lower(tipo)=? AND lower(lado)=?
-               AND date(data)=date(?)
-               AND ABS(quantidade-?)<=0.00000001
-               AND ABS(preco-?)<=0.00000001 LIMIT 1""",
-            (str(rec['ticker']).upper(),str(rec['tipo']).lower(),str(rec['lado']).lower(),
-             rec['data'],float(rec['quantidade']),float(rec['preco']))
-        ).fetchone()
-        if row:
-            return row['id']
-        # Lançamentos vindos da Pluggy podem ter preço/data ligeiramente diferentes
-        # da nota B3; mesmo ativo, lado, dia e quantidade já representam a operação.
-        row=db().execute(
+    Cada registro existente só "absorve" uma linha da planilha (``consumed``): duas
+    execuções iguais no mesmo dia continuam sendo duas operações quando só uma existe.
+    Operações: mesmo ativo, lado, dia, quantidade e preço; ou, contra lançamentos da
+    Pluggy, mesmo ativo, lado e quantidade com até 1 dia de diferença (a Pluggy e a
+    B3 divergem de data/preço). Proventos: mesmo ativo, dia e valor (±R$0,01), ou
+    crédito já importado pela Pluggy."""
+    consumed = consumed if consumed is not None else set()
+    rec = item['registro']
+    ticker = str(rec['ticker']).upper()
+
+    def first_free(rows):
+        for row in rows:
+            key = (item['categoria'], row['id'])
+            if key not in consumed:
+                consumed.add(key)
+                return row['id']
+        return None
+
+    if item['categoria'] == 'operacao':
+        lado = str(rec['lado']).lower()
+        found = first_free(db().execute(
             """SELECT id FROM operacoes WHERE upper(ticker)=? AND lower(lado)=?
                AND date(data)=date(?) AND ABS(quantidade-?)<=0.00000001
-               AND detalhes LIKE '%Pluggy%' LIMIT 1""",
-            (str(rec['ticker']).upper(),str(rec['lado']).lower(),rec['data'],float(rec['quantidade']))
-        ).fetchone()
-        return row['id'] if row else None
-    row=db().execute(
+               AND ABS(preco-?)<=0.00000001 ORDER BY id""",
+            (ticker, lado, rec['data'], float(rec['quantidade']), float(rec['preco']))
+        ).fetchall())
+        if found:
+            return found
+        return first_free(db().execute(
+            """SELECT id FROM operacoes WHERE upper(ticker)=? AND lower(lado)=?
+               AND date(data) BETWEEN date(?,'-1 day') AND date(?,'+1 day')
+               AND ABS(quantidade-?)<=0.00000001 AND detalhes LIKE '%Pluggy%'
+               ORDER BY ABS(julianday(data)-julianday(?)),id""",
+            (ticker, lado, rec['data'], rec['data'], float(rec['quantidade']), rec['data'])
+        ).fetchall())
+    found = first_free(db().execute(
         """SELECT id FROM proventos WHERE upper(ticker)=? AND date(data)=date(?)
-           AND ABS(valor_total-?)<=0.00000001 LIMIT 1""",
-        (str(rec['ticker']).upper(),rec['data'],float(rec['valor_total']))
-    ).fetchone()
-    return row['id'] if row else None
+           AND ABS(valor_total-?)<=0.01 ORDER BY id""",
+        (ticker, rec['data'], float(rec['valor_total']))
+    ).fetchall())
+    if found:
+        return found
+    try:
+        if _pluggy_confirmed_provento_exists(ticker, rec['data'], float(rec['valor_total']),
+                                             event_type=rec.get('tipo_evento')):
+            return -1
+    except Exception:
+        pass
+    return None
+
+
 @app.route('/api/importar-b3', methods=['POST'])
 def importar_b3():
     try:
@@ -12584,8 +12624,9 @@ def importar_b3():
         new_rows=[]; semantic_duplicates=0
         # A fotografia de duplicatas é tomada antes de inserir qualquer linha do lote.
         # Assim, duas execuções legítimas e iguais no mesmo arquivo não se eliminam.
+        consumed=set()
         for item in parsed:
-            if item['fingerprint'] in existing or _b3_semantic_duplicate(item):
+            if item['fingerprint'] in existing or _b3_semantic_duplicate(item, consumed):
                 semantic_duplicates+=1
             else:
                 new_rows.append(item)
@@ -14727,9 +14768,23 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
                         # smaller JCP quantity caused by withholding tax.
                         remarks = (remarks + ' Quantidade preservada pelo histórico de posição; o crédito líquido da Pluggy não representa o valor bruto do provento.').strip()
 
-    if quantity is None and record_date:
+    # Fallback quando a Pluggy/Investidor10 não informam a data-com: rendimentos de FIIs
+    # costumam ter data-com no último pregão do mês anterior ao pagamento. É uma estimativa
+    # e fica registrada nas observações do provento.
+    fallback_reference_date = ''
+    if not record_date:
         try:
-            reconstructed, method = position_quantity_on_date_details(symbol, record_date)
+            paid_on = date.fromisoformat(payment_day[:10])
+            if str(event_type or '').upper() == 'RENDIMENTO':
+                record_date = previous_b3_session(paid_on.replace(day=1)).isoformat()
+                remarks = (remarks + ' Data-com estimada: último pregão do mês anterior ao pagamento (padrão dos FIIs).').strip()
+            else:
+                fallback_reference_date = previous_b3_session(paid_on).isoformat()
+        except (TypeError, ValueError):
+            pass
+    if quantity is None and (record_date or fallback_reference_date):
+        try:
+            reconstructed, method = position_quantity_on_date_details(symbol, record_date or fallback_reference_date)
         except Exception:
             reconstructed, method = 0.0, ''
         if math.isfinite(float(reconstructed or 0)) and float(reconstructed or 0) > 0:

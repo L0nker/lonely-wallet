@@ -35,3 +35,32 @@ def test_b3_import_has_progress_bar():
     from pathlib import Path
     html = (Path(m.__file__).parent / 'templates' / 'index.html').read_text(encoding='utf-8')
     assert 'id="b3Progress"' in html and 'xhr.upload.onprogress' in html
+
+
+def test_ignored_events_are_not_listed():
+    with m.app.test_request_context('/'):
+        m.init_db()
+        con = m.db()
+        con.execute("INSERT INTO operacoes (ticker,tipo,lado,quantidade,preco,data,custos,status,detalhes) "
+                    "VALUES ('VCJR11','fii','compra',3,70,'2026-01-10',0,'executada','{}')")
+        con.execute("UPDATE corporate_events SET ignorado_em='2026-12-20T10:00:00-03:00' WHERE ticker_antigo='VCJR11'")
+        con.commit()
+    try:
+        assert 'VCJR11' not in {e['ticker_antigo'] for e in _events()}
+    finally:
+        with m.app.test_request_context('/'):
+            con = m.db()
+            con.execute("DELETE FROM operacoes WHERE ticker='VCJR11'")
+            con.execute("UPDATE corporate_events SET ignorado_em='' WHERE ticker_antigo='VCJR11'")
+            con.commit()
+
+
+def test_corporate_events_card_lives_in_lancamentos_with_pagination():
+    from pathlib import Path
+    html = (Path(m.__file__).parent / 'templates' / 'index.html').read_text(encoding='utf-8')
+    lanc = html[html.index('id="page-lancamentos"'):html.index('id="page-seguranca"')] if html.index('id="page-lancamentos"') < html.index('id="page-seguranca"') else ''
+    seg_start = html.index('id="page-seguranca"')
+    assert 'id="corporateEventsSettings"' in html
+    pos = html.index('id="corporateEventsSettings"')
+    assert html.index('<h2>Consolidação mensal</h2>') < pos < html.index('Lançamentos por tipo')
+    assert 'CORPORATE_EVENT_PAGE_SIZE=5' in html and 'id="corporateEventPagination"' in html
