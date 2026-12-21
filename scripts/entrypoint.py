@@ -15,10 +15,17 @@ MARKER = DATA / '.lonely-wallet-permissions-v1'
 
 
 def _validate_data_root(data_dir: Path) -> Path:
-    """Require DATA_DIR itself to be a real directory, never a symlink."""
-    root = Path(data_dir)
-    if root.is_symlink():
-        raise RuntimeError('DATA_DIR não pode ser um link simbólico.')
+    """Require DATA_DIR and every parent component to be real directories."""
+    root = Path(os.path.abspath(str(Path(data_dir).expanduser())))
+    current = root
+    while True:
+        if current.is_symlink():
+            raise RuntimeError(
+                f'DATA_DIR não pode ser um link simbólico (componente: {current}).'
+            )
+        if current.parent == current:
+            break
+        current = current.parent
     if root.exists() and not root.is_dir():
         raise RuntimeError('DATA_DIR precisa ser um diretório.')
     return root

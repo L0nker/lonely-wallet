@@ -109,5 +109,24 @@ class PermissionMigrationTests(unittest.TestCase):
                 self.assertFalse((root / ".marker.tmp").exists())
 
 
+    def test_symlinked_ancestor_of_data_root_is_rejected_before_chown(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            external = root / "external-volume"
+            external.mkdir()
+            (external / "important.db").write_text("external data", encoding="utf-8")
+            link = root / "mounted"
+            link.symlink_to(external, target_is_directory=True)
+            data_dir = link / "lonely-wallet" / "data"
+            visited = []
+            with patch.object(entrypoint.os, "chown",
+                              side_effect=lambda *args, **kwargs: visited.append(args[0])):
+                with self.assertRaisesRegex(RuntimeError, "DATA_DIR não pode ser um link simbólico"):
+                    entrypoint.migrate_permissions(data_dir, 10001, 10001)
+            self.assertEqual(visited, [])
+            self.assertEqual((external / "important.db").read_text(encoding="utf-8"), "external data")
+            self.assertFalse((external / "lonely-wallet").exists())
+
+
 if __name__ == "__main__":
     unittest.main()
