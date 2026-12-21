@@ -76,7 +76,10 @@ class QuoteWorker:
         stop_heartbeat: threading.Event,
         lease_lost: threading.Event,
     ) -> None:
-        while not self._stop.is_set() and not stop_heartbeat.wait(
+        # The worker stop flag only prevents starting another cycle. The current
+        # cycle may still be performing network/database work, so its lease must
+        # remain alive until _run_as_owner finishes and signals stop_heartbeat.
+        while not lease_lost.is_set() and not stop_heartbeat.wait(
             self.heartbeat_interval_seconds
         ):
             try:
