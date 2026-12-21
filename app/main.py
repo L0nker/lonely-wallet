@@ -12700,7 +12700,12 @@ def excluir_lote_b3(lote_id):
                 deleted_provs += cur.rowcount
         con.execute('DELETE FROM b3_importados WHERE lote_id=?', (lote_id,))
         con.execute('DELETE FROM b3_import_lotes WHERE id=?', (lote_id,))
+        if deleted_ops:
+            clear_seed_snapshot_when_empty()
         con.commit()
+        # A tela usa o último snapshot processado; invalida todas as projeções
+        # derivadas de operações/proventos antes de responder à exclusão.
+        _invalidate_operation_dashboard_snapshot(con)
     except Exception:
         con.rollback()
         raise
@@ -12816,6 +12821,9 @@ def importar_b3():
                         (item['fingerprint'],item['categoria'],imported_at,lote_id,record_id))
         con.execute('UPDATE b3_import_lotes SET operacoes=?,proventos=? WHERE id=?',(inserted_ops,inserted_provs,lote_id))
         con.commit()
+        # A importação altera a carteira; não deixe o dashboard reaproveitar
+        # um snapshot anterior às operações recém-criadas pela B3.
+        _invalidate_operation_dashboard_snapshot(con)
         # A importação altera a carteira: verifica eventos de proventos dos ativos que permaneceram em posição.
         # Em segundo plano: calcular a carteira e enfileirar a busca de proventos pode
         # levar bastante e não deve atrasar a resposta da importação.

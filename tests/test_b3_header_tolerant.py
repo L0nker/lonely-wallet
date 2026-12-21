@@ -156,7 +156,14 @@ def test_deleting_b3_batch_releases_pluggy_operation_and_provento_links():
     con.commit()
 
     app = Flask("b3-batch-delete-test")
-    namespace = {"app": app, "db": lambda: con, "jsonify": jsonify}
+    invalidations = []
+    namespace = {
+        "app": app,
+        "db": lambda: con,
+        "jsonify": jsonify,
+        "clear_seed_snapshot_when_empty": lambda: None,
+        "_invalidate_operation_dashboard_snapshot": lambda _con=None: invalidations.append(True),
+    }
     node = next(item for item in ast.parse(SOURCE).body
                 if isinstance(item, ast.FunctionDef) and item.name == "excluir_lote_b3")
     exec(compile(ast.Module(body=[node], type_ignores=[]), "app/main.py", "exec"), namespace)
@@ -164,6 +171,7 @@ def test_deleting_b3_batch_releases_pluggy_operation_and_provento_links():
         response = namespace["excluir_lote_b3"]("batch-1")
     body = response.get_json()
     assert body["ok"] is True and body["operacoes"] == 1 and body["proventos"] == 1
+    assert invalidations == [True]
     assert tuple(con.execute(
         "SELECT import_state,imported_operation_id FROM pluggy_investment_transactions WHERE transaction_id='tx-op'"
     ).fetchone()) == ("imported_only", None)
