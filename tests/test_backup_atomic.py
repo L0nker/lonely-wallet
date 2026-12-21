@@ -231,3 +231,29 @@ class BackupAtomicTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+    def test_backup_rejects_symlinked_ancestor_of_data_root(self):
+        external = self.root / "external-volume"
+        external.mkdir()
+        external_data = external / "wallet-data"
+        external_data.mkdir()
+        database = external_data / "private.db"
+        connection = sqlite3.connect(database)
+        connection.execute("CREATE TABLE sample(value TEXT)")
+        connection.execute("INSERT INTO sample VALUES('external data')")
+        connection.commit()
+        connection.close()
+
+        mounted = self.root / "mounted-volume"
+        mounted.symlink_to(external, target_is_directory=True)
+        linked_data = mounted / "wallet-data"
+        linked_env = dict(self.env, DATA_DIR=str(linked_data))
+        result = subprocess.run(
+            ["python", str(SCRIPT), "--destination", str(self.out)],
+            env=linked_env, capture_output=True, text=True
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DATA_DIR não pode ser um link simbólico", result.stderr)
+        self.assertEqual(list(self.out.glob("lonely-wallet-*")) if self.out.exists() else [], [])
+        self.assertTrue(database.exists())

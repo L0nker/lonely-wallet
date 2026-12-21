@@ -119,11 +119,18 @@ def main() -> int:
     args = parser.parse_args()
 
     configured_data_dir = Path(os.environ.get("DATA_DIR", "/data")).expanduser()
-    # Do not resolve away a symlink before checking it: backups must read only
-    # the real application volume, not silently follow DATA_DIR elsewhere.
-    if configured_data_dir.is_symlink():
-        raise RuntimeError("DATA_DIR não pode ser um link simbólico.")
-    data_dir = configured_data_dir.resolve()
+    # Validate every lexical component before normalizing the configured path.
+    # Checking only the leaf would still follow a symlinked parent directory.
+    data_dir = Path(os.path.abspath(str(configured_data_dir)))
+    current = data_dir
+    while True:
+        if current.is_symlink():
+            raise RuntimeError(
+                f"DATA_DIR não pode ser um link simbólico (componente: {current})."
+            )
+        if current.parent == current:
+            break
+        current = current.parent
     if not data_dir.is_dir():
         raise FileNotFoundError(f"Diretório de dados não encontrado: {data_dir}")
 
