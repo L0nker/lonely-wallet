@@ -18,7 +18,7 @@ assert.equal(context.csvSafeCell('=HYPERLINK("https://attacker.example","click")
   'formula-like text must be prefixed with an apostrophe and CSV quotes escaped');
 assert.equal(context.csvSafeCell('  =1+1'), `"'  =1+1"`,
   'leading whitespace must not bypass formula detection');
-assert.equal(context.csvSafeCell('\\t@SUM(1,2)'), `"'\\t@SUM(1,2)"`,
+assert.equal(context.csvSafeCell('\t@SUM(1,2)'), `"'\t@SUM(1,2)"`,
   'leading control whitespace must not bypass formula detection');
 assert.equal(context.csvSafeCell('+cmd|/C calc!A0'), `"'+cmd|/C calc!A0"`);
 assert.equal(context.csvSafeCell('-2+3'), `"'-2+3"`,
