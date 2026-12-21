@@ -42,7 +42,7 @@ viewport.innerWidth=1200;
 assert.equal(context.isCompact(),false,'desktop width should not use compact header');
 assert.match(html, /id="mobileHeaderMenuToggle"[^>]*aria-controls="topActions"/);
 assert.doesNotMatch(html.slice(html.indexOf('<header class=\"top\">'), html.indexOf('</header>', html.indexOf('<header class=\"top\">'))), /openB3Import/);
-assert.match(html, /onclick="openB3Import\(\)"/);
+assert.doesNotMatch(html, /openB3Import|openB3ImportsManager/);
 const topActions = html.slice(html.indexOf('<div class="topright" id="topActions">'), html.indexOf('</header>', html.indexOf('<header class="top">')));
 assert.match(topActions, /onclick="openModal\('op'\)"/);
 assert.doesNotMatch(topActions, /closeMobileHeaderMenu\(\);openModal/);
