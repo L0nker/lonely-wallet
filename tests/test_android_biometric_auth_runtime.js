@@ -11,7 +11,7 @@ assert.match(auth, /id="saveAccessWrap"[^>]*hidden/);
 assert.match(auth, /Salvar acesso neste aparelho e permitir entrada com biometria/);
 assert.match(auth, /id="biometricLoginButton"[^>]*hidden/);
 assert.match(auth, /window.LonelyWallet.isBiometricAvailable()/);
-assert.match(auth, /window.LonelyWallet.saveCredentials(username,value)/);
+assert.match(auth, /window\\.LonelyWallet\\.saveCredentials\\(username,value\\)/);
 assert.match(auth, /window.LonelyWallet.authenticateWithBiometrics()/);
 assert.match(auth, /onLonelyWalletBiometricLogin=/);
 assert.match(auth, /clearSavedCredentials()/);
