@@ -201,3 +201,45 @@ def test_quote_worker_lease_receives_validated_identity_database_path(tmp_path):
         assert namespace["_start_quote_worker"]() is True
     assert created["path"] == str(identity)
 
+
+def test_sgs_json_cache_symlink_is_blocked_without_breaking_sqlite_snapshot(tmp_path):
+    import json
+    import math
+    import threading
+    import time
+
+    root = tmp_path / "data"
+    outside = tmp_path / "outside-sgs.json"
+    root.mkdir()
+    outside.write_text('{"external":"must remain untouched"}', encoding="utf-8")
+    link = root / "sgs_cache.json"
+    link.symlink_to(outside)
+    stored = []
+
+    persist = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_persist_sgs_cache"
+    )
+    namespace = {
+        "SGS_CACHE_LOCK": threading.RLock(),
+        "SGS_CACHE": {},
+        "time": time,
+        "math": math,
+        "json": json,
+        "os": os,
+        "tempfile": tempfile,
+        "threading": threading,
+        "SGS_CACHE_PATH": str(link),
+        "DATA_ROOT": root,
+        "Path": Path,
+        "_storage_path_without_symlinks": _validator(root),
+        "_wallet_snapshot_store": lambda *args, **kwargs: stored.append(args[0]) or True,
+        "app": type("App", (), {"logger": type("Logger", (), {"warning": lambda *args: None})()})(),
+    }
+    exec(compile(ast.Module(body=[persist], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    namespace["_persist_sgs_cache"]()
+    assert stored == ["macro:sgs"]
+    assert outside.read_text(encoding="utf-8") == '{"external":"must remain untouched"}'
+    assert list(root.glob("sgs_cache.json.*.tmp")) == []
+

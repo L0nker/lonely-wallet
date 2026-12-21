@@ -9304,14 +9304,17 @@ def _persist_sgs_cache():
         if callable(snapshot_store):
             snapshot_store('macro:sgs', snapshot_payload, source='Banco Central do Brasil · SGS')
         payload = json.dumps(snapshot_payload, ensure_ascii=False, separators=(',', ':'))
-        sgs_cache_path = _storage_path_without_symlinks(SGS_CACHE_PATH, 'cache SGS')
-        directory = os.path.dirname(sgs_cache_path) or '.'
-        os.makedirs(directory, exist_ok=True)
-        tmp_fd, tmp_path = tempfile.mkstemp(
-            prefix=os.path.basename(sgs_cache_path) + '.', suffix='.tmp', dir=directory
-        )
+        tmp_fd = None
+        tmp_path = None
         try:
+            sgs_cache_path = _storage_path_without_symlinks(SGS_CACHE_PATH, 'cache SGS')
+            directory = os.path.dirname(sgs_cache_path) or '.'
+            os.makedirs(directory, exist_ok=True)
+            tmp_fd, tmp_path = tempfile.mkstemp(
+                prefix=os.path.basename(sgs_cache_path) + '.', suffix='.tmp', dir=directory
+            )
             with os.fdopen(tmp_fd, 'w', encoding='utf-8') as handle:
+                tmp_fd = None
                 os.fchmod(handle.fileno(), 0o600)
                 handle.write(payload)
                 handle.flush()
@@ -9320,10 +9323,16 @@ def _persist_sgs_cache():
         except (OSError, RuntimeError) as exc:
             app.logger.warning('Não foi possível persistir o cache SGS: %s', type(exc).__name__)
         finally:
-            try:
-                os.unlink(tmp_path)
-            except FileNotFoundError:
-                pass
+            if tmp_fd is not None:
+                try:
+                    os.close(tmp_fd)
+                except OSError:
+                    pass
+            if tmp_path is not None:
+                try:
+                    os.unlink(tmp_path)
+                except FileNotFoundError:
+                    pass
 
 
 def _sgs_series(series_id, start_date, end_date):
