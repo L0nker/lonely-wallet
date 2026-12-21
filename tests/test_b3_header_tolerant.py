@@ -224,7 +224,7 @@ def test_reconcile_existing_pluggy_b3_duplicates_accepts_unit_price_match(monkey
     pluggy_details = json.dumps({
         'origem': 'Pluggy', 'pluggy_transaction_id': 'tx-1', 'item_id': 'item-1'
     })
-    b3_details = json.dumps({'origem': 'Importação B3'})
+    b3_details = json.dumps({'origem': 'Importação B3'}, ensure_ascii=False)
     con.execute(
         "INSERT INTO operacoes VALUES(1,'ZZZZ3','acao','compra',1000.2,0.50,'2026-12-19',0,'executada','2026-12-19','2026-12-19T10:00:00-03:00',?)",
         (pluggy_details,)
