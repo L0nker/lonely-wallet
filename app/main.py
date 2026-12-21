@@ -5140,18 +5140,73 @@ API_PROVIDERS = {
 
 def _api_fernet():
     key_path = _storage_path_without_symlinks(API_KEY_FILE, 'chave de criptografia das APIs')
-    os.makedirs(os.path.dirname(key_path) or '.', exist_ok=True)
-    if not os.path.exists(key_path):
-        key = Fernet.generate_key()
-        fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, 'wb') as handle:
-            handle.write(key)
+    parent = os.path.dirname(key_path) or '.'
+    os.makedirs(parent, exist_ok=True)
+
+    # More than one request can need the cipher during startup. Serialize key
+    # creation across threads and worker processes, just like the session key.
+    lock_path = _storage_path_without_symlinks(
+        key_path + '.lock', 'bloqueio da chave de criptografia das APIs'
+    )
+    lock_flags = os.O_CREAT | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0)
+    lock_fd = os.open(lock_path, lock_flags, 0o600)
     try:
-        os.chmod(key_path, 0o600)
-    except OSError:
-        app.logger.warning('Não foi possível restringir as permissões da chave de criptografia das APIs.')
-    with open(key_path, 'rb') as handle:
-        return Fernet(handle.read().strip())
+        os.fchmod(lock_fd, 0o600)
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+
+        try:
+            key_fd = os.open(key_path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+        except FileNotFoundError:
+            key_fd, temporary_path = tempfile.mkstemp(
+                prefix=os.path.basename(key_path) + '.', suffix='.tmp', dir=parent
+            )
+            try:
+                with os.fdopen(key_fd, 'wb') as handle:
+                    os.fchmod(handle.fileno(), 0o600)
+                    handle.write(Fernet.generate_key())
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.replace(temporary_path, key_path)
+                directory_fd = None
+                try:
+                    directory_fd = os.open(parent, os.O_RDONLY)
+                    os.fsync(directory_fd)
+                except OSError:
+                    pass
+                finally:
+                    if directory_fd is not None:
+                        os.close(directory_fd)
+            finally:
+                try:
+                    os.unlink(temporary_path)
+                except FileNotFoundError:
+                    pass
+            key_fd = os.open(key_path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
+
+        try:
+            with os.fdopen(key_fd, 'rb') as handle:
+                key = handle.read().strip()
+        except Exception:
+            os.close(key_fd)
+            raise
+
+        try:
+            os.chmod(key_path, 0o600)
+        except OSError:
+            app.logger.warning('Não foi possível restringir as permissões da chave de criptografia das APIs.')
+        if not key:
+            raise RuntimeError(
+                'A chave de criptografia das APIs está vazia; não será substituída para preservar credenciais existentes.'
+            )
+        try:
+            return Fernet(key)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError(
+                'A chave de criptografia das APIs é inválida; restaure a chave original para acessar credenciais salvas.'
+            ) from exc
+    finally:
+        fcntl.flock(lock_fd, fcntl.LOCK_UN)
+        os.close(lock_fd)
 
 
 def _get_api_token(provider):
