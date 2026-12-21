@@ -69,6 +69,67 @@ def test_pending_deletion_recovery_rejects_symlink_manifest_before_reading(tmp_p
         {"items": [], "user_id": "external-user"}
     )
 
+
+def test_quote_schema_migration_backup_refuses_symlinked_backup_directory(tmp_path):
+    import logging
+    import re
+    import uuid
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    root = tmp_path / "data"
+    root.mkdir()
+    outside = root / "other-backups"
+    outside.mkdir()
+    (root / "backups").symlink_to(outside, target_is_directory=True)
+
+    class _Result:
+        def __init__(self, value):
+            self.value = value
+        def fetchone(self):
+            return self.value
+
+    class _Connection:
+        def execute(self, sql):
+            if "name='quotes'" in sql:
+                return _Result(None)
+            if "COUNT(*)" in sql:
+                return _Result((1,))
+            raise AssertionError(f"SQL inesperado: {sql}")
+        def backup(self, *_args, **_kwargs):
+            pytest.fail("backup SQLite não deve iniciar com diretório inseguro")
+
+    def no_connect(*_args, **_kwargs):
+        pytest.fail("SQLite não deve abrir arquivo fora do caminho validado")
+
+    nodes = [
+        next(item for item in TREE.body if isinstance(item, ast.FunctionDef) and item.name == name)
+        for name in (
+            "_storage_path_without_symlinks",
+            "_ensure_private_data_directory",
+            "_backup_quote_table_migration_if_needed",
+        )
+    ]
+    namespace = {
+        "Path": Path,
+        "os": os,
+        "re": re,
+        "uuid": uuid,
+        "tempfile": tempfile,
+        "sqlite3": SimpleNamespace(connect=no_connect, Error=Exception),
+        "datetime": datetime,
+        "timezone": timezone,
+        "DATA_ROOT": root,
+        "active_scope_key": lambda: "user-a:wallet-a",
+        "_storage_path_without_symlinks": None,
+        "app": SimpleNamespace(logger=logging.getLogger("quote-backup-symlink-test")),
+    }
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["_backup_quote_table_migration_if_needed"](_Connection(), root / "users" / "user-a" / "ativos.db")
+    assert list(outside.iterdir()) == []
+
 def test_storage_path_rejects_database_file_symlink(tmp_path):
     root = tmp_path / "data"
     root.mkdir()

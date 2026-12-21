@@ -2503,16 +2503,22 @@ def _backup_quote_table_migration_if_needed(connection, database_path):
 
     scope = re.sub(r'[^A-Za-z0-9_.-]+', '_', str(active_scope_key() or 'legacy-default'))[:100]
     backup_dir = DATA_ROOT / 'backups' / 'quotes-schema-migration' / scope
-    backup_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        os.chmod(backup_dir, 0o700)
-    except OSError:
-        app.logger.warning('Não foi possível restringir as permissões do diretório de backup das cotações.')
+    backup_dir = _ensure_private_data_directory(backup_dir)
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    backup_path = backup_dir / f'{Path(database_path).stem}-before-quotes-{stamp}-{os.getpid()}.db'
-    temporary_path = backup_path.with_suffix('.db.tmp')
+    backup_path = backup_dir / (
+        f'{Path(database_path).stem}-before-quotes-{stamp}-{os.getpid()}-{uuid.uuid4().hex[:8]}.db'
+    )
+    backup_path = Path(_storage_path_without_symlinks(backup_path, 'backup pré-migração das cotações'))
+    temp_fd, temporary_name = tempfile.mkstemp(
+        prefix=backup_path.name + '.', suffix='.tmp', dir=str(backup_dir)
+    )
+    os.close(temp_fd)
+    temporary_path = Path(temporary_name)
     destination = None
     try:
+        temporary_path = Path(_storage_path_without_symlinks(
+            temporary_path, 'arquivo temporário do backup pré-migração'
+        ))
         destination = sqlite3.connect(str(temporary_path), timeout=30)
         connection.backup(destination, pages=256, sleep=0.05)
         check = destination.execute('PRAGMA integrity_check').fetchone()
