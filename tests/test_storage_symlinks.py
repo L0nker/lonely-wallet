@@ -177,6 +177,40 @@ def test_quote_schema_migration_backup_refuses_symlinked_backup_directory(tmp_pa
         namespace["_backup_quote_table_migration_if_needed"](_Connection(), root / "users" / "user-a" / "ativos.db")
     assert list(outside.iterdir()) == []
 
+
+def test_legacy_auth_record_rejects_symlinked_token_database_before_reading(tmp_path):
+    root = tmp_path / "data"
+    outside = tmp_path / "outside-tokens.db"
+    root.mkdir()
+    outside.write_bytes(b"external credentials")
+    linked = root / "tokens.db"
+    linked.symlink_to(outside)
+
+    helper = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_storage_path_without_symlinks"
+    )
+    function = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_legacy_auth_record"
+    )
+    namespace = {
+        "Path": Path,
+        "os": os,
+        "DATA_ROOT": root,
+        "TOKEN_DB_PATH": str(linked),
+        "sqlite3": type("SQLite", (), {
+            "connect": staticmethod(lambda *_args, **_kwargs: pytest.fail("não deve ler tokens externos")),
+            "Row": object,
+        })(),
+        "_storage_path_without_symlinks": None,
+    }
+    exec(compile(ast.Module(body=[helper, function], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"), namespace)
+
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["_legacy_auth_record"]()
+    assert outside.read_bytes() == b"external credentials"
+
 def test_storage_path_rejects_database_file_symlink(tmp_path):
     root = tmp_path / "data"
     root.mkdir()

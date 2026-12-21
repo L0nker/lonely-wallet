@@ -3734,7 +3734,9 @@ def init_user_registry():
 
 
 def _legacy_auth_record():
-    path = TOKEN_DB_PATH
+    path = _storage_path_without_symlinks(
+        TOKEN_DB_PATH, 'banco legado de credenciais'
+    )
     if not os.path.exists(path):
         return None
     con = sqlite3.connect(path, timeout=15)
