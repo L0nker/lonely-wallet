@@ -651,9 +651,11 @@ def test_ignored_corporate_events_remain_in_settings_and_have_reactivate_action(
         "@app.route('/api/corporate-events/<event_key>/confirm'", 1
     )[0]
     assert "if output['status'] == 'ignorado':" in route
+    assert "if include_ignored_events:" in route
     assert "event_payload.append(output)" in route
     assert "status==='ignorado'?" in HTML
     assert "onclick=\"reactivateCorporateEvent(this.dataset.eventKey)\"" in HTML
+    assert "api('/api/corporate-events?incluir_ignorados=1'" in HTML
 
 
 def test_reactivation_is_serialized_and_cannot_mutate_an_applied_event():

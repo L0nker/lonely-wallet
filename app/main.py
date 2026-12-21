@@ -11688,6 +11688,9 @@ def corporate_events_collection():
                 return True
         return False
 
+    include_ignored_events = str(
+        request.args.get('incluir_ignorados') or ''
+    ).strip().lower() in ('1', 'true', 'yes')
     event_payload = []
     for event in events:
         if not _event_is_relevant(event):
@@ -11697,9 +11700,10 @@ def corporate_events_collection():
         output['status'] = _corporate_event_status(output, application)
         output['aplicacao'] = application
         if output['status'] == 'ignorado':
-            # Retain dismissed events in settings so an accidental ignore can be reversed.
-            # Suggestions stay filtered by corporate_event_suggestions above.
-            event_payload.append(output)
+            # Dismissed events remain hidden from the default API response.
+            # Settings can request them explicitly to reverse an accidental ignore.
+            if include_ignored_events:
+                event_payload.append(output)
             continue
         if output['status'] == 'pendente':
             output['posicao_antiga'] = positions.get(str(event['ticker_antigo']).upper(), {})

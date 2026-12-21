@@ -2,8 +2,8 @@ import json
 import app.main as m
 
 
-def _events():
-    with m.app.test_request_context('/api/corporate-events'):
+def _events(path='/api/corporate-events'):
+    with m.app.test_request_context(path):
         m.init_db()
         resp = m.corporate_events_collection()
         return json.loads(resp.get_data(as_text=True))['events']
@@ -58,3 +58,30 @@ def test_corporate_events_card_lives_in_lancamentos_with_pagination():
     pos = html.index('id="corporateEventsSettings"')
     assert html.index('id="operationGroups"') < pos < html.index('id="page-favoritos"')
     assert 'CORPORATE_EVENT_PAGE_SIZE=5' in html and 'id="corporateEventPagination"' in html
+
+
+
+def test_ignored_events_are_hidden_by_default_but_available_when_settings_requests_them():
+    with m.app.test_request_context('/'):
+        m.init_db()
+        con = m.db()
+        con.execute(
+            "INSERT INTO operacoes (ticker,tipo,lado,quantidade,preco,data,custos,status,detalhes) "
+            "VALUES ('VCJR11','fii','compra',3,70,'2026-01-10',0,'executada','{}')"
+        )
+        con.execute(
+            "UPDATE corporate_events SET ignorado_em='2026-12-20T10:00:00-03:00' WHERE ticker_antigo='VCJR11'"
+        )
+        con.commit()
+    try:
+        assert 'VCJR11' not in {e['ticker_antigo'] for e in _events()}
+        settings_events = _events('/api/corporate-events?incluir_ignorados=1')
+        assert 'VCJR11' in {e['ticker_antigo'] for e in settings_events}
+        ignored = next(e for e in settings_events if e['ticker_antigo'] == 'VCJR11')
+        assert ignored['status'] == 'ignorado'
+    finally:
+        with m.app.test_request_context('/'):
+            con = m.db()
+            con.execute("DELETE FROM operacoes WHERE ticker='VCJR11'")
+            con.execute("UPDATE corporate_events SET ignorado_em='' WHERE ticker_antigo='VCJR11'")
+            con.commit()

@@ -8377,7 +8377,7 @@ function renderCorporateEventSettings(){
 }
 async function loadCorporateEvents(){
  if(corporateEventLoading)return;corporateEventLoading=true;
- try{const d=await api('/api/corporate-events',{skipAutoRefresh:true});corporateEventState={events:Array.isArray(d.events)?d.events:[],suggestions:Array.isArray(d.suggestions)?d.suggestions:[]};renderCorporateEventNotice();renderCorporateEventSettings();}
+ try{const d=await api('/api/corporate-events?incluir_ignorados=1',{skipAutoRefresh:true});corporateEventState={events:Array.isArray(d.events)?d.events:[],suggestions:Array.isArray(d.suggestions)?d.suggestions:[]};renderCorporateEventNotice();renderCorporateEventSettings();}
  catch(error){const node=document.getElementById('corporateEventSettingsMessage');if(node)node.textContent=error.message||'Não foi possível carregar os eventos corporativos.';}
  finally{corporateEventLoading=false;}
 }
