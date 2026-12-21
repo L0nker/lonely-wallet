@@ -47,10 +47,11 @@ def test_provider_icons_use_only_active_api_provider_brands():
     start = HTML.index("const API_PROVIDER_BRAND_ASSETS={")
     end = HTML.index("\n};", start)
     brand_assets = HTML[start:end]
+    brand_keys = {line.strip().split(":", 1)[0] for line in brand_assets.splitlines()[1:] if ":" in line}
     for provider in active:
-        assert f"{provider}:" in brand_assets
+        assert provider in brand_keys
     for provider in retired:
-        assert f"{provider}:" not in brand_assets
+        assert provider not in brand_keys
     assert "'/static/api-providers/pluggy.png'" in HTML
     assert 'class="api-provider-logo"' in HTML
     assert "api-provider-icon" not in HTML
