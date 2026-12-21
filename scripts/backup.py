@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -13,6 +14,61 @@ from pathlib import Path
 
 EXCLUDED_DIRS = {"backups", "cache", "__pycache__", ".git", ".deletion-staging", ".deleting-users"}
 KEY_FILES = (".api-credentials.key", ".lonely-wallet-session.key")
+
+
+def _read_regular_file(source: Path, *, missing_ok: bool = False) -> bytes | None:
+    """Read a regular file without following a symlink or reopening it."""
+    source = Path(source)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    try:
+        fd = os.open(source, flags)
+    except FileNotFoundError:
+        if missing_ok:
+            return None
+        raise
+    except OSError as exc:
+        if getattr(exc, "errno", None) == errno.ELOOP or source.is_symlink():
+            raise RuntimeError(f"Arquivo de backup não pode ser link simbólico: {source.name}") from exc
+        raise
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise RuntimeError(f"Arquivo de backup precisa ser um arquivo regular: {source.name}")
+        with os.fdopen(fd, "rb") as handle:
+            fd = -1
+            return handle.read()
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+def copy_json_cache(source: Path, target: Path) -> bool:
+    """Copy the exact bytes parsed and validated, never reopening a changing cache."""
+    content = _read_regular_file(source, missing_ok=True)
+    if content is None:
+        return False
+    try:
+        payload = json.loads(content.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Cache inválido: JSON malformado em {Path(source).name}.") from exc
+    if not isinstance(payload, dict):
+        raise RuntimeError(f"Cache inválido: esperado um objeto JSON em {Path(source).name}.")
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    target.write_bytes(content)
+    os.chmod(target, 0o600)
+    return True
+
+
+def copy_private_file(source: Path, target: Path) -> bool:
+    """Copy an optional private key from one already-opened regular-file snapshot."""
+    content = _read_regular_file(source, missing_ok=True)
+    if content is None:
+        return False
+    target = Path(target)
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    target.write_bytes(content)
+    os.chmod(target, 0o600)
+    return True
 
 
 def backup_database(source: Path, target: Path) -> None:
@@ -90,14 +146,8 @@ def main() -> int:
 
         for cache_name in ("quotes_last_valid.json", "sgs_cache.json"):
             source = data_dir / cache_name
-            if source.is_file() and not source.is_symlink():
-                with source.open("r", encoding="utf-8") as handle:
-                    cache_payload = json.load(handle)
-                if not isinstance(cache_payload, dict):
-                    raise RuntimeError(f"Cache inválido: esperado um objeto JSON em {cache_name}.")
-                target = staging / cache_name
-                shutil.copy2(source, target)
-                os.chmod(target, 0o600)
+            target = staging / cache_name
+            if copy_json_cache(source, target):
                 copied.append(cache_name)
 
         if args.include_keys:
@@ -105,10 +155,8 @@ def main() -> int:
             secret_dir.mkdir(mode=0o700)
             for name in KEY_FILES:
                 source = data_dir / name
-                if source.is_file() and not source.is_symlink():
-                    target = secret_dir / name
-                    shutil.copy2(source, target)
-                    os.chmod(target, 0o600)
+                target = secret_dir / name
+                if copy_private_file(source, target):
                     copied.append(f"secrets/{name}")
 
         if not copied:
