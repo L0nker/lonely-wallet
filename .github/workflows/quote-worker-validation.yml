@@ -38,15 +38,15 @@ jobs:
       BRAPI_SANDBOX_REQUEST_GAP_SECONDS: "0"
       COINGECKO_PUBLIC_REQUEST_GAP_SECONDS: "0"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: requirements.txt
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: "20"
+          node-version: "24"
       - name: Instalar dependências
         run: |
           python -m pip install --upgrade pip
@@ -81,9 +81,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: docker/setup-buildx-action@v4.4.1
+      - uses: docker/build-push-action@v7.4.0
         with:
           context: .
           push: false
@@ -94,10 +94,10 @@ jobs:
     needs: [tests, docker-build]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
       - name: Criar ZIP completo do projeto
         run: git archive --format=zip --prefix=lonely-wallet-v7.0.44/ HEAD -o lonely-wallet-v7.0.44-source.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: lonely-wallet-v7.0.44-source
           path: lonely-wallet-v7.0.44-source.zip
