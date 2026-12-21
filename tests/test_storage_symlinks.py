@@ -178,6 +178,71 @@ def test_quote_schema_migration_backup_refuses_symlinked_backup_directory(tmp_pa
     assert list(outside.iterdir()) == []
 
 
+
+def test_creation_rollback_refuses_in_volume_symlink_to_another_users_tree(tmp_path):
+    root = tmp_path / "data"
+    users = root / "users"
+    victim = users / "bob"
+    (victim / "wallets" / "wallet-2").mkdir(parents=True)
+    (victim / "wallets" / "wallet-2" / "ativos.db").write_bytes(b"bob portfolio")
+    (users / "alice").symlink_to(victim, target_is_directory=True)
+
+    helper = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_remove_created_storage_tree"
+    )
+    path_validator = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_storage_path_without_symlinks"
+    )
+    namespace = {
+        "Path": Path,
+        "os": os,
+        "shutil": __import__("shutil"),
+        "DATA_ROOT": root,
+        "_storage_path_without_symlinks": None,
+    }
+    exec(
+        compile(ast.Module(body=[path_validator, helper], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"),
+        namespace,
+    )
+
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["_remove_created_storage_tree"](users / "alice")
+    assert (victim / "wallets" / "wallet-2" / "ativos.db").read_bytes() == b"bob portfolio"
+
+
+def test_creation_rollback_refuses_paths_outside_data_root(tmp_path):
+    root = tmp_path / "data"
+    root.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.db").write_bytes(b"external")
+
+    helper = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_remove_created_storage_tree"
+    )
+    path_validator = next(
+        item for item in TREE.body
+        if isinstance(item, ast.FunctionDef) and item.name == "_storage_path_without_symlinks"
+    )
+    namespace = {
+        "Path": Path,
+        "os": os,
+        "shutil": __import__("shutil"),
+        "DATA_ROOT": root,
+        "_storage_path_without_symlinks": None,
+    }
+    exec(
+        compile(ast.Module(body=[path_validator, helper], type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"),
+        namespace,
+    )
+
+    with pytest.raises(RuntimeError, match="saiu do volume"):
+        namespace["_remove_created_storage_tree"](outside)
+    assert (outside / "keep.db").read_bytes() == b"external"
+
 def test_legacy_auth_record_rejects_symlinked_token_database_before_reading(tmp_path):
     root = tmp_path / "data"
     outside = tmp_path / "outside-tokens.db"

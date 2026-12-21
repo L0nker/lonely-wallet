@@ -3934,6 +3934,23 @@ def _create_wallet_record(con, user_id, name, storage_key=None, is_default=False
     return wallet_id
 
 
+def _remove_created_storage_tree(path):
+    """Rollback only a newly-created users/cache tree without following links."""
+    lexical = Path(os.path.abspath(str(Path(path).expanduser())))
+    root = Path(DATA_ROOT).expanduser().resolve()
+    try:
+        relative = lexical.relative_to(root)
+    except ValueError as exc:
+        raise RuntimeError('A limpeza compensatória saiu do volume de dados.') from exc
+    if not relative.parts or relative.parts[0] not in ('users', 'cache'):
+        raise RuntimeError('A limpeza compensatória só pode remover pastas novas de usuários ou cache.')
+    safe_path = Path(_storage_path_without_symlinks(
+        lexical, 'diretório criado durante inicialização'
+    ))
+    if safe_path.exists() and safe_path.is_dir():
+        shutil.rmtree(safe_path, ignore_errors=True)
+
+
 def _ensure_private_data_directory(path):
     """Create private directories without following links out of the data volume."""
     requested = Path(path).expanduser()
@@ -4486,8 +4503,8 @@ def auth_register():
             # A new user's token vault is shared at /data/users/<user_id>/tokens.db,
             # outside the wallet directory. Remove the entire user data tree on
             # failed first-wallet initialization; no existing user's data is touched.
-            shutil.rmtree(DATA_ROOT / 'users' / user_id, ignore_errors=True)
-            shutil.rmtree(DATA_ROOT / 'cache' / user_id, ignore_errors=True)
+            _remove_created_storage_tree(DATA_ROOT / 'users' / user_id)
+            _remove_created_storage_tree(DATA_ROOT / 'cache' / user_id)
         return jsonify(ok=False, error='Não foi possível preparar os dados do novo usuário.'), 500
     return jsonify(ok=True, username=username, role=requested_role, wallet_id=wallet_id,
                    message='Usuário criado com uma carteira Padrão vazia. Tokens de APIs são próprios do usuário; conexões bancárias Pluggy não são compartilhadas.')
@@ -5034,7 +5051,7 @@ def wallets_collection():
         finally:
             con.close()
         if context:
-            shutil.rmtree(context['wallet_dir'], ignore_errors=True)
+            _remove_created_storage_tree(context['wallet_dir'])
         return jsonify(ok=False, error='Não foi possível inicializar a carteira. Nenhum dado foi alterado na carteira atual.'), 500
     session['wallet_id'] = wallet_id
     return jsonify(ok=True, wallet={'id':wallet_id,'name':name}, active_wallet_id=wallet_id)
