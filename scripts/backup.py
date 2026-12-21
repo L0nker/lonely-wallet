@@ -149,7 +149,17 @@ def main() -> int:
     if not data_dir.is_dir():
         raise FileNotFoundError(f"Diretório de dados não encontrado: {data_dir}")
 
-    backup_root = Path(args.destination).expanduser().resolve()
+    configured_backup_root = Path(args.destination).expanduser()
+    backup_root = Path(os.path.abspath(str(configured_backup_root)))
+    current = backup_root
+    while True:
+        if current.is_symlink():
+            raise RuntimeError(
+                f"Diretório de destino do backup não pode conter link simbólico: {current}."
+            )
+        if current.parent == current:
+            break
+        current = current.parent
     backup_root.mkdir(parents=True, exist_ok=True, mode=0o700)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     final_dir = backup_root / f"lonely-wallet-{stamp}"

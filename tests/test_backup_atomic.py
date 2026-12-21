@@ -292,5 +292,20 @@ class BackupAtomicTests(unittest.TestCase):
         self.assertTrue(database.exists())
 
 
+    def test_backup_rejects_symlinked_destination_without_writing_outside(self):
+        external = self.root / "external-backups"
+        external.mkdir()
+        linked_destination = self.root / "backup-link"
+        linked_destination.symlink_to(external, target_is_directory=True)
+        linked_env = dict(self.env)
+        result = subprocess.run(
+            ["python", str(SCRIPT), "--destination", str(linked_destination)],
+            env=linked_env, capture_output=True, text=True
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Diretório de destino do backup não pode conter link simbólico", result.stderr)
+        self.assertEqual(list(external.iterdir()), [])
+
+
 if __name__ == '__main__':
     unittest.main()
