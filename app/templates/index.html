@@ -9900,7 +9900,7 @@ function setupTaxYearFilters(){
  });
 }
 function dateBR(value){const raw=String(value||'').slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(raw))return '—';const [y,m,d]=raw.split('-');return `${d}/${m}/${y}`}
-function monthBR(value){const [y,m]=String(value||'').split('-');return m&&y?`${m}/${y}`:'—'}
+function monthBR(value){const match=/^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(value||''));return match?`${match[2]}/${match[1]}`:'—'}
 function csvSafeCell(value){
  let text=String(value??'');
  // CSV quoting alone does not stop spreadsheet formula evaluation. Prefix
