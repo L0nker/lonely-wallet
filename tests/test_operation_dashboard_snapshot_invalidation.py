@@ -123,8 +123,8 @@ def test_sale_create_rechecks_future_position_under_sqlite_write_reservation():
     lock = route.index("con.execute('BEGIN IMMEDIATE')")
     check = route.index("sale_breaks_future_position(payload[0], payload[5], -float(payload[3]))")
     insert = route.index("INSERT INTO operacoes")
-    assert lock < check < insert
-    assert "con.commit()" in route[lock:insert]
+    commit = route.index("con.commit()", insert)
+    assert lock < check < insert < commit
 
 
 def test_single_operation_edit_and_delete_are_serialized_with_future_sale_validation():
