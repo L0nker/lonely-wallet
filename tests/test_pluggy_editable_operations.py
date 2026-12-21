@@ -615,3 +615,24 @@ def test_corrected_pluggy_income_updates_its_own_provento_but_keeps_same_target(
         "SELECT target_id,amount FROM pluggy_imported_events WHERE external_id='income-1'"
     ).fetchone()) == (10, 12)
     con.close()
+
+
+
+def test_legacy_ignored_duplicate_provento_stays_ignored_on_replay():
+    con = _database()
+    con.execute(
+        """INSERT INTO pluggy_investment_transactions
+           (transaction_id,import_state,raw_json,updated_at)
+           VALUES('legacy-div-dup','provento_duplicado_ignorado','{}','2026-12-20T10:00:00-03:00')"""
+    )
+    con.commit()
+    result = _importer(con)(
+        "item-1",
+        {"id": "investment-1", "code": "PETR4", "type": "EQUITY"},
+        {"id": "legacy-div-dup", "type": "INTEREST", "description": "Dividendo",
+         "tradeDate": "2026-12-20", "amount": 10},
+        "2026-12-21T10:00:00-03:00",
+    )
+    assert result == "provento_duplicado_ignorado"
+    assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 0
+    con.close()

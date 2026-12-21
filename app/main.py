@@ -6007,6 +6007,10 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
         prior_state = str(prior_tx['import_state'] or '').strip()
         if prior_state == 'removed_by_user':
             return 'removed_by_user'
+        if prior_state == 'provento_duplicado_ignorado':
+            # Estado legado terminal: não ressuscitar um recibo já descartado
+            # como duplicado ao reprocessar IDs durante a sincronização.
+            return prior_state
 
         # Verifica primeiro o vínculo relacional e depois eventuais partes
         # adicionais da mesma movimentação (conciliação de quantidade parcial).
