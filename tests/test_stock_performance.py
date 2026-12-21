@@ -148,5 +148,22 @@ class AssetPerformanceTests(unittest.TestCase):
         self.assertIn("BLS CPI-U", result["inflation_source"])
 
 
+    def test_invalid_inflation_month_keys_are_ignored(self):
+        history = [
+            {"date": "2026-10-27", "close": 50.0, "raw_close": 50.0},
+            {"date": "2026-11-27", "close": 60.0, "raw_close": 60.0},
+        ]
+        result = calculate_asset_performance(
+            history,
+            {"202610": 0.2, "202613": 9.9, "202600": 8.8},
+            currency="BRL",
+            end_date="2026-11-27",
+            current_price=60.0,
+            inflation_source="IBGE/SIDRA · IPCA",
+        )
+        self.assertEqual(result["inflation_reference"], "202610")
+        self.assertIsNotNone(result["periods"][0]["real"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -340,5 +340,10 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertGreater(normalized["history"][0]["close"], 0)
 
 
+    def test_fii_reports_ignore_non_object_rows_without_raising(self):
+        self.assertEqual(normalize_fii_reports({"reports": [None, "invalid", 7]}, "HGLG11"), [])
+        self.assertEqual(normalize_fii_reports({"reports": [{"reports": [None, 7]}]}, "HGLG11"), [])
+
+
 if __name__ == "__main__":
     unittest.main()

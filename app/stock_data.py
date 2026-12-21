@@ -300,7 +300,7 @@ def normalize_fii_properties(payload, symbol=''):
 
 def normalize_fii_reports(payload, symbol=''):
     rows = _first_list(payload, 'reports', 'fiis', 'results', 'data', 'items')
-    if len(rows) == 1 and isinstance(rows[0].get('reports'), list):
+    if len(rows) == 1 and isinstance(rows[0], dict) and isinstance(rows[0].get('reports'), list):
         rows = rows[0].get('reports') or []
     wanted = str(symbol or '').strip().upper()
     valid_rows = [dict(item) for item in rows if isinstance(item, dict)]

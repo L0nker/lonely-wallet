@@ -96,9 +96,12 @@ def calculate_asset_performance(history, ipca_rates, currency="BRL", end_date=No
     currency = str(currency or "BRL").upper()
     uses_inflation_index = currency in ("BRL", "R$") or bool(inflation_source)
     inflation_rates = ipca_rates if isinstance(ipca_rates, dict) else {}
-    valid_months = sorted(key for key, value in inflation_rates.items()
-                          if isinstance(key, str) and len(key) == 6 and key.isdigit()
-                          and finite_number(value) is not None)
+    valid_months = sorted(
+        key for key, value in inflation_rates.items()
+        if isinstance(key, str) and len(key) == 6 and key.isdigit()
+        and 1 <= int(key[4:6]) <= 12
+        and finite_number(value) is not None
+    )
     latest_inflation_month = valid_months[-1] if valid_months else ""
 
     periods = []
