@@ -79,9 +79,10 @@ def test_retired_providers_are_not_shown_in_client_catalog_or_logos():
     brand_start = HTML.index("const API_PROVIDER_BRAND_ASSETS={")
     brand_end = HTML.index("\n};", brand_start)
     brand_assets = HTML[brand_start:brand_end]
+    brand_keys = {line.strip().split(":", 1)[0] for line in brand_assets.splitlines()[1:] if ":" in line}
     for provider in RETIRED_PROVIDERS:
         assert "{id:'" + provider + "'" not in fallback
-        assert provider + ":" not in brand_assets
+        assert provider not in brand_keys
 
 
 def test_first_run_tutorial_redirects_to_distribution_without_replaying_redirect():
