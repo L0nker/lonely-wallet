@@ -12078,6 +12078,18 @@ def health():
 def index(): return render_template('index.html')
 
 
+def _append_excel_export_row(worksheet, values, text_columns=(4, 6)):
+    """Force user-controlled labels into XLSX string cells, never formulas."""
+    worksheet.append(values)
+    row_number = worksheet.max_row
+    for column_number in text_columns:
+        cell = worksheet.cell(row=row_number, column=column_number)
+        if isinstance(cell.value, str):
+            # openpyxl detects strings beginning with '=' as formulas. These
+            # columns are identifiers/labels, so persist them as explicit text.
+            cell.data_type = 's'
+
+
 @app.route('/api/operacoes/exportar', methods=['GET'])
 def exportar_operacoes_b3():
     con = db()
@@ -12091,13 +12103,13 @@ def exportar_operacoes_b3():
         product = f"{op['ticker']} - {op['tipo']}"
         qty = float(op['quantidade'] or 0)
         price = float(op['preco'] or 0)
-        ws.append(['Débito' if side == 'venda' else 'Crédito', date.fromisoformat(str(op['data'])[:10]),
-                   'Compra / Venda', product, 'Lonely Wallet', op['ticker'], qty, price, qty * price])
+        _append_excel_export_row(ws, ['Débito' if side == 'venda' else 'Crédito', date.fromisoformat(str(op['data'])[:10]),
+                                  'Compra / Venda', product, 'Lonely Wallet', op['ticker'], qty, price, qty * price])
     dividends = con.execute("SELECT ticker,valor_total,data FROM proventos ORDER BY date(data)").fetchall()
     for item in dividends:
-        ws.append(['Crédito', date.fromisoformat(str(item['data'])[:10]), 'Rendimento',
-                   f"{item['ticker']} - provento", 'Lonely Wallet', item['ticker'], 0, 0,
-                   float(item['valor_total'] or 0)])
+        _append_excel_export_row(ws, ['Crédito', date.fromisoformat(str(item['data'])[:10]), 'Rendimento',
+                                  f"{item['ticker']} - provento", 'Lonely Wallet', item['ticker'], 0, 0,
+                                  float(item['valor_total'] or 0)])
     for col,width in {'A':16,'B':14,'C':22,'D':38,'E':22,'F':22,'G':16,'H':18,'I':20}.items():
         ws.column_dimensions[col].width=width
     ws.freeze_panes='A2'

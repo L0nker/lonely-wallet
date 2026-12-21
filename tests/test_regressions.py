@@ -73,6 +73,40 @@ class RegressionTests(unittest.TestCase):
         })
         self.assertEqual(authenticated.status_code, 200, authenticated.get_data(as_text=True))
 
+    def test_xlsx_export_writes_user_controlled_tickers_as_text_not_formulas(self):
+        from openpyxl import load_workbook
+
+        operation_ticker = '=HYPERLINK("https://attacker.example","abrir")'
+        dividend_ticker = '=1+1'
+        with wallet.app.app_context():
+            con = wallet.db()
+            con.execute(
+                "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) "
+                "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                (operation_ticker, "acao", "compra", 1, 10, "2026-12-01", 0,
+                 "executada", "2026-12-01", "2026-12-01T10:00:00-03:00", "{}")
+            )
+            con.execute(
+                "INSERT INTO proventos(ticker,valor_total,data) VALUES(?,?,?)",
+                (dividend_ticker, 1.0, "2026-12-02")
+            )
+            con.commit()
+
+        response = self.client.get("/api/operacoes/exportar")
+        self.assertEqual(response.status_code, 200)
+        workbook = load_workbook(io.BytesIO(response.data), data_only=False)
+        sheet = workbook.active
+
+        self.assertEqual(sheet["D2"].value, operation_ticker + " - acao")
+        self.assertEqual(sheet["D2"].data_type, "s")
+        self.assertEqual(sheet["F2"].value, operation_ticker)
+        self.assertEqual(sheet["F2"].data_type, "s")
+        self.assertEqual(sheet["D3"].value, dividend_ticker + " - provento")
+        self.assertEqual(sheet["D3"].data_type, "s")
+        self.assertEqual(sheet["F3"].value, dividend_ticker)
+        self.assertEqual(sheet["F3"].data_type, "s")
+        workbook.close()
+
     def test_00_setup_fixture_leaves_a_balance_for_next_test_to_check(self):
         with wallet.app.app_context():
             con = wallet.db()
