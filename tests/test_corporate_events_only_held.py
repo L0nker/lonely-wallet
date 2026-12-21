@@ -62,5 +62,5 @@ def test_corporate_events_card_lives_in_lancamentos_with_pagination():
     seg_start = html.index('id="page-seguranca"')
     assert 'id="corporateEventsSettings"' in html
     pos = html.index('id="corporateEventsSettings"')
-    assert html.index('<h2>Consolidação mensal</h2>') < pos < html.index('Lançamentos por tipo')
+    assert html.index('id="operationGroups"') < pos < html.index('id="page-favoritos"')
     assert 'CORPORATE_EVENT_PAGE_SIZE=5' in html and 'id="corporateEventPagination"' in html

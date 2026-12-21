@@ -4705,6 +4705,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="openB3Import()">⇧ Importar tabela da B3</button><button class="ghost" type="button" onclick="openB3ImportsManager()">▤ Editar importações da B3</button><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos de ativos</button></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação mensal</h2><span id="launchConsolidationTotal" class="mini"></span></div><div class="tablewrap"><table class="data"><thead><tr><th>Período</th><th>Compras</th><th>Vendas</th><th>Aportes líquidos</th></tr></thead><tbody id="launchConsolidationRows"></tbody></table></div><div id="launchConsolidationPagination" class="my-prov-pagination" aria-label="Paginação da consolidação mensal"></div></div>
+<div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela e seu próprio filtro de ativos.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 <div class="panel section corporate-events-settings" id="corporateEventsSettings">
  <div class="panelhead"><div><h2>Eventos corporativos</h2><div class="mini">Revise conversões e trocas de ticker. Nenhum evento é aplicado sem sua confirmação.</div></div><button class="ghost" type="button" onclick="loadCorporateEvents()">Atualizar</button></div>
  <div id="corporateEventSettingsMessage" class="corporate-event-message" role="status" aria-live="polite"></div>
@@ -4725,7 +4726,6 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
   </form>
  </div>
 </div>
-<div class="panel section"><div class="panelhead"><h2>Lançamentos por tipo de ativo</h2><span class="mini">Cada classe tem sua própria tabela e seu próprio filtro de ativos.</span></div><div id="operationGroups" class="operation-groups"></div></div>
 </section>
 
 
