@@ -2,7 +2,9 @@
 import ast
 import json
 import math
+import re
 import sqlite3
+import uuid
 from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
@@ -128,6 +130,7 @@ def _route_harness(con, position=None, wallet_db=None, wallet_context=None, sale
         "app": app, "db": active_db, "request": request, "jsonify": jsonify,
         "json": json, "math": math, "date": datetime.fromisoformat("2026-12-19").date().__class__,
         "datetime": datetime, "TZ": ZoneInfo("America/Sao_Paulo"),
+        "sqlite3": sqlite3, "re": re, "uuid": uuid,
         "_corporate_event_position_info": position_info,
         "sale_breaks_future_position": sale_guard or (lambda *_args, **_kwargs: False),
     }
@@ -135,8 +138,8 @@ def _route_harness(con, position=None, wallet_db=None, wallet_context=None, sale
         "corporate_event_calculate_preview", "_corporate_event_snapshot_info",
         "_corporate_event_new_snapshot_baseline", "_corporate_event_pluggy_duplicate",
         "_corporate_event_parse_date", "_corporate_event_insert_operation",
-        "corporate_event_confirm", "corporate_event_ignore", "corporate_event_reactivate",
-        "corporate_event_apply", "corporate_event_undo",
+        "corporate_events_collection", "corporate_event_confirm", "corporate_event_ignore",
+        "corporate_event_reactivate", "corporate_event_apply", "corporate_event_undo",
     )
     exec(compile(ast.Module(body=_nodes(*names), type_ignores=[]), "app/main.py", "exec"), namespace)
     return app, namespace, wallet_context
@@ -665,3 +668,94 @@ def test_reactivation_is_serialized_and_cannot_mutate_an_applied_event():
     assert "BEGIN IMMEDIATE" in source
     assert "corporate_event_applications" in source
     assert "ignorado_em=''" in source
+
+def test_corporate_event_creation_rejects_string_boolean_and_accepts_json_boolean():
+    con = _db()
+    app, ns, _wallet = _route_harness(con)
+    payload = {
+        "event_key": "manual_boolean_test",
+        "ticker_antigo": "RBRR11",
+        "ticker_novo": "PCIP11",
+        "fator": 1.0,
+        "dinheiro_por_cota": 0,
+        "preco_ref_novo": 68.6,
+        "data_efetiva": "2026-12-03",
+        "confirmado": "false",
+    }
+
+    result, status = _call(app, ns["corporate_events_collection"], "/api/corporate-events", payload)
+    assert status == 400
+    assert "confirmado" in result["error"].lower()
+    assert con.execute(
+        "SELECT COUNT(*) FROM corporate_events WHERE event_key='manual_boolean_test'"
+    ).fetchone()[0] == 0
+
+    payload["confirmado"] = False
+    result, status = _call(app, ns["corporate_events_collection"], "/api/corporate-events", payload)
+    assert status == 201 and result["ok"] is True
+    assert con.execute(
+        "SELECT confirmado FROM corporate_events WHERE event_key='manual_boolean_test'"
+    ).fetchone()[0] == 0
+    con.close()
+
+
+def test_corporate_event_apply_does_not_accept_truthy_string_as_duplicate_confirmation():
+    con = _db()
+    _add_old_holding(con)
+    _insert_event(con)
+    app, ns, _wallet = _route_harness(con)
+    ns["_corporate_event_pluggy_duplicate"] = lambda _event, _quantity: {
+        "ticker": "PCIP11", "data": "2026-12-02"
+    }
+
+    result, status = _call(
+        app, ns["corporate_event_apply"], "/apply",
+        {"custo_modo": "integral", "confirmar_sem_compra": "false"},
+        "rbrr11_pcip11_test"
+    )
+    assert status == 400
+    assert "confirmar_sem_compra" in result["error"].lower()
+    assert con.execute("SELECT COUNT(*) FROM corporate_event_applications").fetchone()[0] == 0
+
+    result, status = _call(
+        app, ns["corporate_event_apply"], "/apply",
+        {"custo_modo": "integral", "confirmar_sem_compra": False},
+        "rbrr11_pcip11_test"
+    )
+    assert status == 409 and result["requires_confirmation"] is True
+    assert con.execute("SELECT COUNT(*) FROM corporate_event_applications").fetchone()[0] == 0
+    con.close()
+
+
+def test_api_provider_enabled_flag_rejects_non_boolean_json_values():
+    api_node = next(
+        node for node in TREE.body
+        if isinstance(node, ast.FunctionDef) and node.name == "api_integrations_save"
+    )
+    app = Flask("api-enabled-boolean-tests")
+    namespace = {
+        "app": app,
+        "request": request,
+        "jsonify": jsonify,
+        "API_PROVIDERS": {"brapi": {"auth": True}},
+    }
+    exec(compile(ast.Module(body=[api_node], type_ignores=[]), "app/main.py", "exec"), namespace)
+    invalid_values = ("false", "true", 0, 1, None, [], {})
+    for value in invalid_values:
+        with app.test_request_context(
+            "/api/integracoes/brapi",
+            method="POST",
+            json={"enabled": value},
+        ):
+            response, status = namespace["api_integrations_save"]("brapi")
+            assert status == 400, f"enabled={value!r} should be rejected"
+            assert "enabled" in response.get_json()["error"].lower()
+
+    with app.test_request_context(
+        "/api/integracoes/brapi",
+        method="POST",
+        json={"token": "secret", "enabled": "false"},
+    ):
+        response, status = namespace["api_integrations_save"]("brapi")
+        assert status == 400
+        assert "enabled" in response.get_json()["error"].lower()

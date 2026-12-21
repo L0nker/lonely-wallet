@@ -8141,8 +8141,10 @@ def api_integrations_save(provider):
             CACHE.clear(); _portfolio_history_cache().clear(); BENCHMARK_CACHE.clear(); _proventos_sync_cache().update(time=0, result=None, signature=None)
         return jsonify({'ok':True})
     payload = request.get_json(silent=True) or {}
+    if 'enabled' in payload and not isinstance(payload.get('enabled'), bool):
+        return jsonify({'error':'O campo enabled deve ser verdadeiro ou falso.'}), 400
     if 'enabled' in payload and not any(k in payload for k in ('token','client_id','client_secret')):
-        enabled = 1 if bool(payload.get('enabled')) else 0
+        enabled = 1 if payload.get('enabled') is True else 0
         token_db().execute('UPDATE api_credentials SET enabled=?,updated_at=? WHERE provider=?',
                      (enabled, datetime.now(TZ).isoformat(timespec='seconds'), provider))
         token_db().commit()
@@ -8158,12 +8160,13 @@ def api_integrations_save(provider):
             return jsonify({'error':'Informe Client ID e Client Secret.'}), 400
         packed = json.dumps({'client_id':client_id,'client_secret':client_secret}, separators=(',',':'))
         encrypted = _api_fernet().encrypt(packed.encode()).decode()
-        token_db().execute('INSERT INTO api_credentials(provider,token_encrypted,enabled,updated_at) VALUES(?,?,?,?) ON CONFLICT(provider) DO UPDATE SET token_encrypted=excluded.token_encrypted,enabled=excluded.enabled,updated_at=excluded.updated_at', ('pluggy',encrypted,1,datetime.now(TZ).isoformat(timespec='seconds')))
+        enabled = 1 if payload.get('enabled', True) is True else 0
+        token_db().execute('INSERT INTO api_credentials(provider,token_encrypted,enabled,updated_at) VALUES(?,?,?,?) ON CONFLICT(provider) DO UPDATE SET token_encrypted=excluded.token_encrypted,enabled=excluded.enabled,updated_at=excluded.updated_at', ('pluggy',encrypted,enabled,datetime.now(TZ).isoformat(timespec='seconds')))
         token_db().commit()
         _pluggy_auth_cache().update(api_key='', expires_at=0)
         return jsonify({'ok':True,'configured':True})
     token = str(payload.get('token') or '').strip()
-    enabled = bool(payload.get('enabled', True))
+    enabled = payload.get('enabled', True)
     if token:
         encrypted = _api_fernet().encrypt(token.encode()).decode()
         token_db().execute('INSERT INTO api_credentials(provider,token_encrypted,enabled,updated_at) VALUES(?,?,?,?) ON CONFLICT(provider) DO UPDATE SET token_encrypted=excluded.token_encrypted,enabled=excluded.enabled,updated_at=excluded.updated_at', (provider,encrypted,1 if enabled else 0,datetime.now(TZ).isoformat(timespec='seconds')))
@@ -11633,7 +11636,9 @@ def corporate_events_collection():
         effective_date = _corporate_event_parse_date(payload.get('data_efetiva'), allow_empty=True)
         if effective_date is None:
             return jsonify(ok=False, error='Data efetiva inválida. Use AAAA-MM-DD.'), 400
-        confirmed = bool(payload.get('confirmado')) and bool(effective_date)
+        if 'confirmado' in payload and not isinstance(payload.get('confirmado'), bool):
+            return jsonify(ok=False, error='O campo confirmado deve ser verdadeiro ou falso.'), 400
+        confirmed = payload.get('confirmado') is True and bool(effective_date)
         now_text = datetime.now(TZ).isoformat(timespec='seconds')
         try:
             con.execute(
@@ -11823,6 +11828,9 @@ def corporate_event_reactivate(event_key):
 @app.route('/api/corporate-events/<event_key>/apply', methods=['POST'])
 def corporate_event_apply(event_key):
     payload = request.get_json(silent=True) or {}
+    duplicate_confirmation = payload.get('confirmar_sem_compra', False)
+    if not isinstance(duplicate_confirmation, bool):
+        return jsonify(ok=False, error='O campo confirmar_sem_compra deve ser verdadeiro ou falso.'), 400
     con = db()
     con.execute('BEGIN IMMEDIATE')
     try:
@@ -11891,7 +11899,7 @@ def corporate_event_apply(event_key):
             con.rollback()
             return jsonify(ok=False, error='O cálculo resultaria em preço zero ou inválido. A conversão não foi gravada.'), 409
         duplicate = _corporate_event_pluggy_duplicate(event, preview['qtd_nova_inteira'])
-        duplicate_confirmed = bool(payload.get('confirmar_sem_compra'))
+        duplicate_confirmed = duplicate_confirmation is True
         if duplicate and not duplicate_confirmed:
             con.rollback()
             return jsonify(
@@ -16267,22 +16275,30 @@ def _benchmark_monthly_ibge_ipca(start_date, end_date):
 
 
 def _benchmark_monthly_prices(points):
-    """Converte fechamentos diários em fechamento mensal e retorno acumulado."""
+    """Converte fechamentos diários no último fechamento de cada mês."""
     by_month = {}
     for point_date, close in points:
         try:
-            if not isinstance(point_date, date):
+            if isinstance(point_date, datetime):
+                point_date = point_date.date()
+            elif not isinstance(point_date, date):
                 point_date = date.fromisoformat(str(point_date)[:10])
             price = float(close)
-            if price > 0:
-                by_month[point_date.strftime('%Y-%m')] = price
-        except (TypeError, ValueError):
+            if not math.isfinite(price) or price <= 0:
+                continue
+            month = point_date.strftime('%Y-%m')
+            previous = by_month.get(month)
+            # Provider responses may arrive newest-first or oldest-first.
+            # Always keep the latest dated close, independent of response order.
+            if previous is None or point_date >= previous[0]:
+                by_month[month] = (point_date, price)
+        except (TypeError, ValueError, OverflowError):
             continue
-    ordered = sorted(by_month.items())
+    ordered = [(month, value[1]) for month, value in sorted(by_month.items())]
     if len(ordered) < 2:
         return None
     base = ordered[0][1]
-    if base <= 0:
+    if not math.isfinite(base) or base <= 0:
         return None
     return [{'mes': key, 'valor': round((value / base - 1) * 100, 4)} for key, value in ordered]
 
