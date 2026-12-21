@@ -63,8 +63,10 @@ def test_existing_valid_session_key_is_preserved(tmp_path):
 
 def test_concurrent_session_key_initialization_returns_one_shared_secret(tmp_path):
     path = tmp_path / ".session.key"
-    with ThreadPoolExecutor(max_workers=8) as executor:
-        values = list(executor.map(lambda _: _load(path), range(8)))
+    loader = _loader()
+    with patch.dict(os.environ, {"SESSION_SECRET_FILE": str(path)}):
+        with ThreadPoolExecutor(max_workers=8) as executor:
+            values = list(executor.map(lambda _: loader(), range(8)))
     assert len(set(values)) == 1
     assert path.read_text(encoding="ascii") == values[0]
     assert list(tmp_path.glob(".session.key.*.tmp")) == []
