@@ -141,51 +141,6 @@ def test_yahoo_unavailable_advances_one_ticker_through_ordered_fallback(monkeypa
     assert calls == ["hgbrasil"]
 
 
-def test_rotation_slot_yahoo_does_not_call_other_apis_for_missing_tickers(monkeypatch):
-    assets = [
-        {"ticker": "PETR4", "tipo": "acao", "currency": "BRL"},
-        {"ticker": "VALE3", "tipo": "acao", "currency": "BRL"},
-    ]
-    fallback_calls = []
-    _fake_quote_worker_common(monkeypatch, assets)
-    wallet._QUOTE_ROTATION_STATE.clear()
-    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["yahoo"], 35 * 60))
-    monkeypatch.setattr(wallet, "_quote_worker_window_due", lambda *args, **kwargs: True)
-    monkeypatch.setattr(wallet, "_quote_worker_download_yahoo_batch",
-                        lambda selected: {"PETR4": _candidate("PETR4")})
-    monkeypatch.setattr(wallet, "_quote_worker_store_candidate", lambda candidate, provider: True)
-    monkeypatch.setattr(wallet, "_quote_worker_refresh_one_fallback",
-                        lambda *a, **k: fallback_calls.append(a) or {"updated": True})
-    monkeypatch.setattr(wallet, "_run_background_cache_refresh_task", lambda task: {"cached": True})
-    assert wallet._quote_worker_process_active_wallet() is True
-    assert fallback_calls == []
-    # janela de 35 min ainda não venceu: nova rodada não consulta B3
-    assert wallet._quote_rotation_next()[0] is None
-
-
-def test_b3_rotation_cycles_brapi_hg_yahoo_every_15_minutes(monkeypatch):
-    assets = [{"ticker": "PETR4", "tipo": "acao", "currency": "BRL"}]
-    calls = []
-    _fake_quote_worker_common(monkeypatch, assets)
-    wallet._QUOTE_ROTATION_STATE.clear()
-    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["yahoo", "brapi", "hgbrasil"], 900))
-    monkeypatch.setattr(wallet, "_quote_worker_window_due", lambda *args, **kwargs: True)
-    monkeypatch.setattr(wallet, "_quote_worker_download_yahoo_batch",
-                        lambda selected: calls.append("yahoo") or {})
-    monkeypatch.setattr(wallet, "_quote_worker_refresh_one_fallback",
-                        lambda ticker, providers=(): calls.append(providers[0]) or {
-                            "ticker": ticker, "updated": True, "provider_metrics": {}})
-    monkeypatch.setattr(wallet, "_run_background_cache_refresh_task", lambda task: {"cached": True})
-    clock = {"t": 10_000.0}
-    monkeypatch.setattr(wallet.time, "time", lambda: clock["t"])
-    for _ in range(4):
-        wallet._quote_worker_process_active_wallet()
-        clock["t"] += 600          # 10 min: ainda não é hora
-        assert wallet._quote_worker_process_active_wallet() is False
-        clock["t"] += 300          # completa 15 min
-    assert calls == ["yahoo", "brapi", "hgbrasil", "yahoo"]
-
-
 def test_yahoo_quotes_refresh_outside_market_sessions_and_on_weekends(monkeypatch):
     assets = [
         {"ticker": "PETR4", "tipo": "acao", "currency": "BRL"},
@@ -196,8 +151,6 @@ def test_yahoo_quotes_refresh_outside_market_sessions_and_on_weekends(monkeypatc
     crypto_batches = []
     market_checks = []
     _fake_quote_worker_common(monkeypatch, assets)
-    wallet._QUOTE_ROTATION_STATE.clear()
-    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["yahoo"], 35 * 60))
     monkeypatch.setattr(wallet, "b3_session_window", lambda *args, **kwargs: market_checks.append("b3"))
     monkeypatch.setattr(wallet, "us_market_session_window", lambda *args, **kwargs: market_checks.append("us"))
     monkeypatch.setattr(wallet, "_quote_worker_window_due", lambda *args, **kwargs: True)
@@ -320,21 +273,21 @@ def test_us_market_window_is_independent_from_b3_session():
 
 
 
-def test_real_rotation_is_yahoo_first_and_keeps_configured_alternatives(monkeypatch):
-    monkeypatch.setattr(wallet, "_brapi_token", lambda: "configured")
-    monkeypatch.setattr(wallet, "_get_api_token", lambda provider: "hg-token" if provider == "hgbrasil" else "")
-    cycle, interval = wallet._quote_rotation_cycle()
-    assert cycle == ["yahoo", "brapi", "hgbrasil"]
-    assert interval == 900
-
-
-def test_rotation_restores_next_provider_from_persisted_sqlite_snapshot(monkeypatch):
-    wallet._QUOTE_ROTATION_STATE.clear()
-    monkeypatch.setattr(wallet, "_quote_rotation_cycle", lambda: (["yahoo", "brapi", "hgbrasil"], 900))
-    completed = datetime(2026, 12, 21, 10, 0, 0, tzinfo=TZ)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: {
-        "payload": {"provider": "brapi", "completed_at": completed.isoformat()}
-    })
-    epoch = completed.timestamp()
-    assert wallet._quote_rotation_next(now=epoch + 899)[0] is None
-    assert wallet._quote_rotation_next(now=epoch + 900)[0] == "hgbrasil"
+def test_quote_worker_has_no_rotation_and_keeps_yahoo_primary_schedule():
+    source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+    obsolete = (
+        "QUOTE_" + "ROTATION_INTERVAL_SECONDS",
+        "QUOTE_" + "YAHOO_ONLY_INTERVAL_SECONDS",
+        "def _quote_" + "rotation_cycle(",
+        "def _quote_" + "rotation_next(",
+        "def _quote_" + "rotation_advance(",
+        "def _quote_schedule_status_for_api(",
+        "quote_" + "rotation",
+        "b3_provider_" + "rotation",
+    )
+    for fragment in obsolete:
+        assert fragment not in source
+    assert "B3_QUOTE_REFRESH_INTERVAL_SECONDS = _bounded_int_setting('B3_QUOTE_REFRESH_INTERVAL_SECONDS', 600, 60, 3600)" in source
+    worker = source[source.index("def _quote_worker_process_active_wallet("):source.index("def _quote_worker_tick(")]
+    assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in worker
+    assert "fallback_tickers = sorted(b3_symbols - yahoo_valid_tickers)" in worker
