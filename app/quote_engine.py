@@ -451,8 +451,11 @@ class SQLiteLease:
     def release(self):
         connection = self._connect()
         try:
+            # Clear the owner as well as the expiry. A heartbeat already waiting
+            # on SQLite must not be able to renew a lease after release completes.
             connection.execute(
-                "UPDATE quote_worker_lease SET lease_until=0 WHERE id=1 AND owner=?",
+                "UPDATE quote_worker_lease SET owner='',lease_until=0,heartbeat_at=0 "
+                "WHERE id=1 AND owner=?",
                 (self.owner,),
             )
             connection.commit()

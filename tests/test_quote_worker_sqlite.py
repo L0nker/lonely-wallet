@@ -156,3 +156,24 @@ def test_browser_dashboard_refresh_does_not_launch_a_background_quote_request():
     assert "_quote_page_refresh_due" not in main
     assert "full_refresh = not cached_snapshot" in main
 
+
+
+
+def test_released_lease_cannot_be_renewed_by_previous_owner(tmp_path):
+    database = tmp_path / "lease-release.db"
+    first = SQLiteLease(database, lease_seconds=90, owner="old-owner")
+    second = SQLiteLease(database, lease_seconds=90, owner="new-owner")
+
+    assert first.acquire(now=10_000)
+    first.release()
+
+    connection = sqlite3.connect(database, timeout=15)
+    owner, lease_until = connection.execute(
+        "SELECT owner,lease_until FROM quote_worker_lease WHERE id=1"
+    ).fetchone()
+    connection.close()
+    assert owner == ""
+    assert lease_until == 0
+    assert not first.renew(now=10_001)
+    assert second.acquire(now=10_001)
+    second.release()
