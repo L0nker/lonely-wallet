@@ -115,6 +115,7 @@ def _route_harness(con, break_sales=False):
         "create_predelete_backup": lambda: "backup-test",
     }
     nodes = [
+        _function("_operation_datetime_in_sao_paulo"),
         _function("_operation_effective_date"),
         _function("is_pluggy_operation"),
         _function("_pluggy_mark_transaction_removed"),

@@ -11695,9 +11695,12 @@ def corporate_events_collection():
         application = applications.get(str(event['event_key']))
         output = dict(event)
         output['status'] = _corporate_event_status(output, application)
-        if output['status'] == 'ignorado':
-            continue
         output['aplicacao'] = application
+        if output['status'] == 'ignorado':
+            # Retain dismissed events in settings so an accidental ignore can be reversed.
+            # Suggestions stay filtered by corporate_event_suggestions above.
+            event_payload.append(output)
+            continue
         if output['status'] == 'pendente':
             output['posicao_antiga'] = positions.get(str(event['ticker_antigo']).upper(), {})
         event_payload.append(output)
@@ -11764,6 +11767,37 @@ def corporate_event_ignore(event_key):
             )
         con.commit()
         return jsonify(ok=True, event_key=event_key)
+    except Exception:
+        con.rollback()
+        raise
+
+
+@app.route('/api/corporate-events/<event_key>/reactivate', methods=['POST'])
+def corporate_event_reactivate(event_key):
+    con = db()
+    con.execute('BEGIN IMMEDIATE')
+    try:
+        event = con.execute(
+            'SELECT event_key,ignorado_em FROM corporate_events WHERE event_key=? AND ativo=1',
+            (event_key,)
+        ).fetchone()
+        if not event:
+            con.rollback()
+            return jsonify(ok=False, error='Evento corporativo não encontrado.'), 404
+        application = con.execute(
+            'SELECT id FROM corporate_event_applications WHERE event_key=?', (event_key,)
+        ).fetchone()
+        if application:
+            con.rollback()
+            return jsonify(ok=False, error='Um evento já aplicado não pode ser reativado.'), 409
+        if str(event['ignorado_em'] or '').strip():
+            now_text = datetime.now(TZ).isoformat(timespec='seconds')
+            con.execute(
+                "UPDATE corporate_events SET ignorado_em='',atualizado_em=? WHERE event_key=?",
+                (now_text, event_key)
+            )
+        con.commit()
+        return jsonify(ok=True, event_key=event_key, reativado=True)
     except Exception:
         con.rollback()
         raise

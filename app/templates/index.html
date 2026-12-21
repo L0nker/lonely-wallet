@@ -8370,7 +8370,8 @@ function renderCorporateEventSettings(){
   const source=safeUrl?'<a href="'+escapeHTML(safeUrl)+'" target="_blank" rel="noopener noreferrer">Abrir comunicado oficial</a>':'';
   const detail=app?'<div class="mini">Aplicado em '+escapeHTML(app.aplicado_em||'')+' · '+escapeHTML(corporateEventNumber(app.qtd_antiga,6))+' '+escapeHTML(e.ticker_antigo)+' → '+escapeHTML(corporateEventNumber(app.qtd_nova_inteira,0))+' '+escapeHTML(e.ticker_novo)+(Number(app.compra_ignorada)===1?' · Compra nova não criada: snapshot/Pluggy já contabilizado.':'')+'</div>':'';
   const actions=status==='aplicado'?'<button class="ghost" type="button" data-application-id="'+escapeHTML(app?.id||'')+'" onclick="undoCorporateEventApplication(this.dataset.applicationId)">Desfazer</button>'
-   :status==='pendente'?'<button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="openCorporateEventModal(this.dataset.eventKey)">Revisar conversão</button><button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="ignoreCorporateEvent(this.dataset.eventKey)">Já tratei / ignorar</button>':'';
+   :status==='pendente'?'<button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="openCorporateEventModal(this.dataset.eventKey)">Revisar conversão</button><button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="ignoreCorporateEvent(this.dataset.eventKey)">Já tratei / ignorar</button>'
+   :status==='ignorado'?'<button class="ghost" type="button" data-event-key="'+escapeHTML(key)+'" onclick="reactivateCorporateEvent(this.dataset.eventKey)">Reativar evento</button>':'';
   return '<article class="corporate-event-setting-row"><div class="corporate-event-setting-head"><div><strong>'+escapeHTML(e.ticker_antigo)+' → '+escapeHTML(e.ticker_novo)+'</strong><div class="mini">Fator '+escapeHTML(corporateEventNumber(e.fator,8))+' · '+escapeHTML(corporateEventMoney(e.dinheiro_por_cota))+' por cota antiga · '+escapeHTML(e.origem||'')+'</div></div><span class="corporate-event-status '+escapeHTML(status)+'">'+escapeHTML(corporateEventStatusLabel(status))+'</span></div><div class="mini">Data efetiva: '+escapeHTML(e.data_efetiva||'Não informada')+' · '+(Number(e.confirmado)===1?'Confirmado':'Aguardando confirmação')+'</div>'+(e.observacao?'<div class="mini">'+escapeHTML(e.observacao)+'</div>':'')+source+detail+confirm+'<div class="corporate-event-setting-actions">'+actions+'</div></article>';
  }).join('');
 }
@@ -8440,6 +8441,16 @@ async function ignoreCorporateEvent(key){
  if(!await appConfirm('Ignorar evento corporativo','O evento deixará de aparecer nas sugestões desta carteira. Nenhuma operação será criada.','Ignorar'))return;
  try{await api('/api/corporate-events/'+encodeURIComponent(key)+'/ignore',{method:'POST',skipAutoRefresh:true});closeCorporateEventModal();await loadCorporateEvents();toast('Evento marcado como ignorado.');}
  catch(error){const msg=document.getElementById('corporateEventModalMessage')||document.getElementById('corporateEventSettingsMessage');if(msg)msg.textContent=error.message||'Não foi possível ignorar o evento.';}
+}
+async function reactivateCorporateEvent(key){
+ try{
+  await api('/api/corporate-events/'+encodeURIComponent(key)+'/reactivate',{method:'POST',skipAutoRefresh:true});
+  await loadCorporateEvents();
+  toast('Evento reativado. Ele voltou para a lista de revisões.');
+ }catch(error){
+  const msg=document.getElementById('corporateEventSettingsMessage');
+  if(msg)msg.textContent=error.message||'Não foi possível reativar o evento.';
+ }
 }
 async function undoCorporateEventApplication(id){
  if(!await appConfirm('Desfazer conversão','As operações criadas pelo evento serão removidas. Só é possível desfazer se não tiverem sido editadas.','Desfazer'))return;

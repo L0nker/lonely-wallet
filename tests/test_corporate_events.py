@@ -135,7 +135,7 @@ def _route_harness(con, position=None, wallet_db=None, wallet_context=None, sale
         "corporate_event_calculate_preview", "_corporate_event_snapshot_info",
         "_corporate_event_new_snapshot_baseline", "_corporate_event_pluggy_duplicate",
         "_corporate_event_parse_date", "_corporate_event_insert_operation",
-        "corporate_event_confirm", "corporate_event_ignore",
+        "corporate_event_confirm", "corporate_event_ignore", "corporate_event_reactivate",
         "corporate_event_apply", "corporate_event_undo",
     )
     exec(compile(ast.Module(body=_nodes(*names), type_ignores=[]), "app/main.py", "exec"), namespace)
@@ -593,3 +593,73 @@ def test_corporate_event_confirm_and_ignore_acquire_write_transactions():
                   and node.name == "corporate_event_ignore")
     assert "BEGIN IMMEDIATE" in ast.unparse(confirm)
     assert "BEGIN IMMEDIATE" in ast.unparse(ignore)
+
+
+
+def test_ignored_corporate_event_can_be_reactivated_and_confirmed_again():
+    con = _db()
+    _insert_event(con, ignorado_em="2026-12-20T10:00:00-03:00", confirmado=0, data_efetiva="")
+    app, ns, _wallet = _route_harness(con)
+
+    reactivated, status = _call(
+        app, ns["corporate_event_reactivate"], "/reactivate", {},
+        "rbrr11_pcip11_test"
+    )
+    assert status == 200 and reactivated["reativado"] is True
+    row = con.execute(
+        "SELECT ignorado_em,confirmado,data_efetiva FROM corporate_events WHERE event_key=?",
+        ("rbrr11_pcip11_test",)
+    ).fetchone()
+    assert row["ignorado_em"] == ""
+    assert row["confirmado"] == 0
+    assert row["data_efetiva"] == ""
+
+    confirmed, confirm_status = _call(
+        app, ns["corporate_event_confirm"], "/confirm",
+        {"data_efetiva": "2026-12-03"}, "rbrr11_pcip11_test"
+    )
+    assert confirm_status == 200 and confirmed["confirmado"] is True
+    con.close()
+
+
+def test_applied_corporate_event_cannot_be_reactivated():
+    con = _db()
+    _add_old_holding(con)
+    _insert_event(con)
+    app, ns, _wallet = _route_harness(con)
+    confirmed, confirm_status = _call(
+        app, ns["corporate_event_confirm"], "/confirm",
+        {"data_efetiva": "2026-12-03"}, "rbrr11_pcip11_test"
+    )
+    assert confirm_status == 200
+    applied, apply_status = _call(
+        app, ns["corporate_event_apply"], "/apply",
+        {"custo_modo": "integral"}, "rbrr11_pcip11_test"
+    )
+    assert apply_status == 200 and applied["ok"] is True
+    reactivated, status = _call(
+        app, ns["corporate_event_reactivate"], "/reactivate", {},
+        "rbrr11_pcip11_test"
+    )
+    assert status == 409
+    assert reactivated["ok"] is False
+    con.close()
+
+
+def test_ignored_corporate_events_remain_in_settings_and_have_reactivate_action():
+    route = SOURCE.split("@app.route('/api/corporate-events', methods=['GET', 'POST'])", 1)[1].split(
+        "@app.route('/api/corporate-events/<event_key>/confirm'", 1
+    )[0]
+    assert "if output['status'] == 'ignorado':" in route
+    assert "event_payload.append(output)" in route
+    assert "status==='ignorado'?" in HTML
+    assert "onclick=\"reactivateCorporateEvent(this.dataset.eventKey)\"" in HTML
+
+
+def test_reactivation_is_serialized_and_cannot_mutate_an_applied_event():
+    node = next(item for item in TREE.body if isinstance(item, ast.FunctionDef)
+                and item.name == "corporate_event_reactivate")
+    source = ast.unparse(node)
+    assert "BEGIN IMMEDIATE" in source
+    assert "corporate_event_applications" in source
+    assert "ignorado_em=''" in source
