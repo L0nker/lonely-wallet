@@ -61,7 +61,12 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    data_dir = Path(os.environ.get("DATA_DIR", "/data")).expanduser().resolve()
+    configured_data_dir = Path(os.environ.get("DATA_DIR", "/data")).expanduser()
+    # Do not resolve away a symlink before checking it: backups must read only
+    # the real application volume, not silently follow DATA_DIR elsewhere.
+    if configured_data_dir.is_symlink():
+        raise RuntimeError("DATA_DIR não pode ser um link simbólico.")
+    data_dir = configured_data_dir.resolve()
     if not data_dir.is_dir():
         raise FileNotFoundError(f"Diretório de dados não encontrado: {data_dir}")
 
