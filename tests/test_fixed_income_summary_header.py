@@ -23,8 +23,8 @@ class FixedIncomeSummaryHeaderTests(unittest.TestCase):
         self.assertNotIn('fixed-income-category-head', block)
 
     def test_category_move_tooltips_use_project_style_instead_of_native_title(self):
-        self.assertIn('data-tip="Mover ${cat.name} para cima"', HTML)
-        self.assertIn('data-tip="Mover ${cat.name} para baixo"', HTML)
+        self.assertIn('data-tip="Mover ${safeCategoryName} para cima"', HTML)
+        self.assertIn('data-tip="Mover ${safeCategoryName} para baixo"', HTML)
         self.assertIn('.position-category-arrow[data-tip]::after', HTML)
         self.assertNotIn('class="position-category-arrow" title="Mover ${cat.name}', HTML)
 

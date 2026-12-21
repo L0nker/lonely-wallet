@@ -5883,7 +5883,7 @@ function renderPositionGroups(rows,hostId='summaryGroups',summaryMode=true){
   const header=summaryMode
    ? `<div class="summary-category-head">${moveControls}<button type="button" class="asset-category-head summary-category-toggle" onclick='toggleSummaryAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`
    : `<div class="position-category-head">${moveControls}<button type="button" class="asset-category-head position-group-toggle" onclick='toggleAssetGroup(${jsArg(cat.key)})'  aria-expanded="${expanded}">${categoryMetrics}</button></div>`;
-  return `<section class="asset-category ${expanded?'':'collapsed'} ${summaryMode?'summary-draggable-category':''}" ${summaryMode?`data-category-key="${cat.key}"`:!summaryMode?`data-category-key="${cat.key}"`:``}>${header}<div class="asset-category-body">${body}${summaryMode&&expanded?summaryCategoryPagination(cat.key,categoryPages,categoryPage):''}</div></section>`;
+  return `<section class="asset-category ${expanded?'':'collapsed'} ${summaryMode?'summary-draggable-category':''}" ${summaryMode?`data-category-key="${safeCategoryKey}"`:!summaryMode?`data-category-key="${safeCategoryKey}"`:``}>${header}<div class="asset-category-body">${body}${summaryMode&&expanded?summaryCategoryPagination(cat.key,categoryPages,categoryPage):''}</div></section>`;
  }).join('');
  applyPositionColumnPrefs();
  requestAnimationFrame(()=>alignCategoryMoveControls(hostId));
