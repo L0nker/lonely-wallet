@@ -22,6 +22,53 @@ def _validator(root):
     return namespace["_storage_path_without_symlinks"]
 
 
+
+def test_pending_deletion_recovery_rejects_symlink_manifest_before_reading(tmp_path):
+    import json
+    import logging
+    import shutil
+    import uuid
+    from datetime import datetime
+    from types import SimpleNamespace
+    from zoneinfo import ZoneInfo
+
+    root = tmp_path / "data"
+    stage = root / ".deletion-staging" / "operation-1"
+    outside = tmp_path / "outside-manifest.json"
+    stage.mkdir(parents=True)
+    outside.write_text(json.dumps({"items": [], "user_id": "external-user"}), encoding="utf-8")
+    (stage / "manifest.json").symlink_to(outside)
+
+    required = [
+        "_storage_path_without_symlinks",
+        "recover_pending_account_deletions",
+    ]
+    nodes = [
+        next(item for item in TREE.body if isinstance(item, ast.FunctionDef) and item.name == name)
+        for name in required
+    ]
+    namespace = {
+        "Path": Path,
+        "os": os,
+        "json": json,
+        "DATA_ROOT": root,
+        "identity_connection": lambda: pytest.fail("manifesto inseguro não deve provocar consulta ao banco"),
+        "app": SimpleNamespace(logger=logging.getLogger("storage-symlink-test")),
+        "WalletDeletionInProgress": RuntimeError,
+        "BOOT_ID": "test-boot",
+        "_marker_matches_current_process": lambda _path: False,
+    }
+    exec(
+        compile(ast.Module(body=nodes, type_ignores=[]), str(ROOT / "app" / "main.py"), "exec"),
+        namespace,
+    )
+
+    with pytest.raises(RuntimeError, match="link simbólico"):
+        namespace["recover_pending_account_deletions"]()
+    assert outside.read_text(encoding="utf-8") == json.dumps(
+        {"items": [], "user_id": "external-user"}
+    )
+
 def test_storage_path_rejects_database_file_symlink(tmp_path):
     root = tmp_path / "data"
     root.mkdir()

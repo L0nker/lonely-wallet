@@ -3430,8 +3430,15 @@ def recover_pending_account_deletions():
     for stage_root in (root.iterdir() if root.is_dir() and not root.is_symlink() else []):
         if not stage_root.is_dir() or stage_root.is_symlink():
             continue
-        manifest_path = stage_root / 'manifest.json'
         try:
+            stage_root = Path(_storage_path_without_symlinks(
+                stage_root, 'quarentena de exclusão pendente'
+            ))
+            manifest_path = Path(_storage_path_without_symlinks(
+                stage_root / 'manifest.json', 'manifesto da exclusão pendente'
+            ))
+            if not manifest_path.is_file():
+                raise RuntimeError('Manifesto da exclusão pendente não encontrado.')
             manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
             con = identity_connection()
             try:
