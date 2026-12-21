@@ -39,7 +39,6 @@ def _fake_quote_worker_common(monkeypatch, assets):
     monkeypatch.setattr(wallet, "_quote_worker_portfolio_assets", lambda: assets)
     monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: None)
     monkeypatch.setattr(wallet, "_wallet_snapshot_store", lambda *args, **kwargs: True)
-    monkeypatch.setattr(wallet, "_wallet_snapshot_get", lambda key: None)
     monkeypatch.setattr(wallet, "_load_canonical_quote", lambda ticker: {})
     monkeypatch.setattr(wallet, "_record_quote_cycle_metrics", lambda *args, **kwargs: None)
     monkeypatch.setattr(

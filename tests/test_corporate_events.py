@@ -340,8 +340,10 @@ def test_pluggy_duplicate_needs_user_confirmation_then_skips_second_buy():
     con=_db();_add_old_holding(con);_insert_event(con)
     con.execute(
         "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes) "
-        "VALUES('PCIP11','fii','compra',97,68,'2026-12-02',0,'executada','2026-12-02T10:00:00-03:00','2026-12-02T10:00:00-03:00',"
-        "'{\\\"origem\\\":\\\"Pluggy\\\",\\\"pluggy_transaction_id\\\":\\\"p-tx\\\",\\\"event_key\\\":\\\"rbrr11_pcip11_test\\\"}')"
+        "VALUES(?,?,?,?,?,'2026-12-02',0,'executada','2026-12-02T10:00:00-03:00','2026-12-02T10:00:00-03:00',?)",
+        ("PCIP11", "fii", "compra", 97, 68,
+         json.dumps({"origem": "Pluggy", "pluggy_transaction_id": "p-tx",
+                     "event_key": "rbrr11_pcip11_test"})),
     )
     con.commit()
     app,ns,_wallet=_route_harness(con)
@@ -447,8 +449,9 @@ def test_pluggy_purchase_after_effective_date_without_conversion_marker_is_not_t
     _insert_event(con)
     con.execute(
         "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,detalhes) "
-        "VALUES('PCIP11','fii','compra',97,68,'2026-12-02',0,'executada',"
-        "'{\\"origem\\":\\"Pluggy\\",\\"pluggy_transaction_id\\":\\"ordinary-buy\\"}')"
+        "VALUES(?,?,?,?,?,'2026-12-02',0,'executada',?)",
+        ("PCIP11", "fii", "compra", 97, 68,
+         json.dumps({"origem": "Pluggy", "pluggy_transaction_id": "ordinary-buy"})),
     )
     con.commit()
     namespace = {

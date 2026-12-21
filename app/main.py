@@ -5349,8 +5349,13 @@ def _pluggy_results(path, params=None):
                 f'{PLUGGY_MAX_RESULT_PAGES}. A sincronização foi interrompida para evitar '
                 'importação parcial silenciosa.'
             )
-        if page >= total_pages or not rows:
+        if page >= total_pages:
             break
+        if not rows:
+            raise RuntimeError(
+                f'A Pluggy retornou a página {page} vazia, mas informou {total_pages} páginas. '
+                'A sincronização foi interrompida para evitar importação parcial.'
+            )
         if page >= PLUGGY_MAX_RESULT_PAGES:
             raise RuntimeError('A paginação da Pluggy excedeu o limite seguro configurado.')
         page += 1
@@ -6091,12 +6096,6 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
             )
         return 'fixed_income_ignored'
 
-    state = 'imported_only'
-    imported_operation_id = None
-    import_reason = ''
-
-    # Só importa quando Data, Ativo, Operação, Quantidade, Preço unitário
-    # e Total forem positivos/estimáveis. Balance nunca é custo de aquisição.
     prior_owned_operation = None
     prior_state = str(prior_tx['import_state'] or '').strip() if prior_tx else ''
     if prior_tx and prior_state == 'imported_operation' and prior_tx['imported_operation_id']:

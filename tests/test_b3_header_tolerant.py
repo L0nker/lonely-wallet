@@ -143,7 +143,7 @@ def test_deleting_b3_batch_releases_pluggy_operation_and_provento_links():
         );
     """)
     con.execute("INSERT INTO b3_import_lotes VALUES('batch-1','b3.xlsx','2026-12-19',1,1)")
-    con.execute("INSERT INTO operacoes VALUES(10,'{\\"origem\\":\\"Importação B3\\"}')")
+    con.execute("INSERT INTO operacoes VALUES(10,?)", ('{"origem":"Importação B3"}',))
     con.execute("INSERT INTO proventos VALUES(20,'PETR4',10,'2026-12-19')")
     con.execute("INSERT INTO b3_importados(lote_id,categoria,registro_id) VALUES('batch-1','operacao',10)")
     con.execute("INSERT INTO b3_importados(lote_id,categoria,registro_id) VALUES('batch-1','provento',20)")
