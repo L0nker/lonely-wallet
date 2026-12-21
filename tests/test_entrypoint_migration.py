@@ -55,6 +55,33 @@ class PermissionMigrationTests(unittest.TestCase):
             self.assertEqual(outside.read_text(encoding="utf-8"), "permissions-migrated-v1")
 
 
+
+    def test_symlink_data_root_is_rejected_before_walking_or_chowning(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            external = root / "external-data"
+            external.mkdir()
+            (external / "important.db").write_text("external data", encoding="utf-8")
+            link = root / "data"
+            link.symlink_to(external, target_is_directory=True)
+            visited = []
+            with patch.object(entrypoint.os, "chown",
+                              side_effect=lambda *args, **kwargs: visited.append(args[0])):
+                with self.assertRaisesRegex(RuntimeError, "DATA_DIR não pode ser um link simbólico"):
+                    entrypoint.migrate_permissions(link, 10001, 10001)
+            self.assertEqual(visited, [])
+            self.assertEqual((external / "important.db").read_text(encoding="utf-8"), "external data")
+
+    def test_bootstrap_root_validator_rejects_symlink_before_marker_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            external = root / "external-data"
+            external.mkdir()
+            link = root / "data"
+            link.symlink_to(external, target_is_directory=True)
+            with self.assertRaisesRegex(RuntimeError, "DATA_DIR não pode ser um link simbólico"):
+                entrypoint._validate_data_root(link)
+
     def test_directory_and_fifo_markers_are_not_accepted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
