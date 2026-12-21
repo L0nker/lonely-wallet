@@ -12460,6 +12460,7 @@ def _parse_b3_workbook(file_storage):
         rows = ws.iter_rows(min_row=header_row_number + 1, values_only=True)
         parsed = []
         occurrences = {}
+        asset_cache = {}
         for row_number, row in enumerate(rows, start=header_row_number + 1):
             if row_number > MAX_B3_XLSX_ROWS + header_row_number:
                 raise ValueError('A planilha ultrapassa o limite de 200.000 linhas.')
@@ -12470,7 +12471,9 @@ def _parse_b3_workbook(file_storage):
             movement_norm = _b3_normalize(movement)
             entry = _b3_normalize(get('entrada/saida'))
             product = str(get('produto') or '').strip()
-            ticker, asset_type = _b3_asset(product)
+            if product not in asset_cache:
+                asset_cache[product] = _b3_asset(product)
+            ticker, asset_type = asset_cache[product]
             if not ticker:
                 continue
             dt = _b3_date(get('data'))
@@ -12660,12 +12663,20 @@ def importar_b3():
         con.execute('UPDATE b3_import_lotes SET operacoes=?,proventos=? WHERE id=?',(inserted_ops,inserted_provs,lote_id))
         con.commit()
         # A importação altera a carteira: verifica eventos de proventos dos ativos que permaneceram em posição.
-        dividend_sync = None
-        try:
-            current_items = (carteira(use_cached_quotes=True).json or {}).get('itens', [])
-            dividend_sync = _queue_proventos_sync(force=False, quote_items=current_items, active_items=current_items)
-        except Exception as dividend_exc:
-            dividend_sync = {'ok': False, 'mensagem': safe_error_text(dividend_exc, 120)}
+        # Em segundo plano: calcular a carteira e enfileirar a busca de proventos pode
+        # levar bastante e não deve atrasar a resposta da importação.
+        def _post_import_dividend_sync():
+            try:
+                with app.app_context():
+                    items = (carteira(use_cached_quotes=True).json or {}).get('itens', [])
+                    _queue_proventos_sync(force=False, quote_items=items, active_items=items)
+            except Exception as dividend_exc:
+                app.logger.warning('Sincronização de proventos pós-importação B3 falhou: %s',
+                                   safe_error_text(dividend_exc, 120))
+        _post_context = contextvars.copy_context()
+        threading.Thread(target=lambda: _post_context.run(_post_import_dividend_sync),
+                         name='b3-post-import-sync', daemon=True).start()
+        dividend_sync = {'ok': True, 'status': 'running', 'mensagem': 'Sincronização de proventos iniciada em segundo plano.'}
         return jsonify(ok=True,importadas=inserted_ops+inserted_provs,operacoes=inserted_ops,proventos=inserted_provs,duplicados=duplicates,lote_id=lote_id, sincronizacao_proventos=dividend_sync)
     except RequestEntityTooLarge:
         return json_error('Arquivo grande demais. O limite de envio é 16 MB.', 413)

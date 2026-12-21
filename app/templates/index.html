@@ -10351,9 +10351,10 @@ async function confirmB3Import(){
  const button=document.getElementById('b3ConfirmButton');button.disabled=true;button.textContent='Importando…';
  try{
   const r=await sendB3File('importar');
-  await refresh();
-  document.getElementById('b3Preview').innerHTML=`<strong>Importação concluída!</strong><p>${r.operacoes} lançamentos e ${r.proventos} proventos adicionados. ${r.duplicados} duplicados ignorados.</p>`;
+  document.getElementById('b3Preview').innerHTML=`<strong>Importação concluída!</strong><p>${r.operacoes} lançamentos e ${r.proventos} proventos adicionados. ${r.duplicados} duplicados ignorados. Atualizando a carteira…</p>`;
   button.classList.add('hidden');b3PreviewReady=false;toast('Planilha B3 importada com sucesso.');
+  // O recálculo do Resumo é pesado: roda depois de mostrar o resultado.
+  refresh().then(()=>{const p=document.getElementById('b3Preview');if(p)p.innerHTML=p.innerHTML.replace(' Atualizando a carteira…','');}).catch(()=>{});
  }catch(e){toast(e.message);}
  finally{button.disabled=false;button.textContent='Confirmar importação';}
 }
