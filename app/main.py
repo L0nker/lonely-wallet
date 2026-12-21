@@ -16275,22 +16275,30 @@ def _benchmark_monthly_ibge_ipca(start_date, end_date):
 
 
 def _benchmark_monthly_prices(points):
-    """Converte fechamentos diários em fechamento mensal e retorno acumulado."""
+    """Converte fechamentos diários no último fechamento de cada mês."""
     by_month = {}
     for point_date, close in points:
         try:
-            if not isinstance(point_date, date):
+            if isinstance(point_date, datetime):
+                point_date = point_date.date()
+            elif not isinstance(point_date, date):
                 point_date = date.fromisoformat(str(point_date)[:10])
             price = float(close)
-            if price > 0:
-                by_month[point_date.strftime('%Y-%m')] = price
-        except (TypeError, ValueError):
+            if not math.isfinite(price) or price <= 0:
+                continue
+            month = point_date.strftime('%Y-%m')
+            previous = by_month.get(month)
+            # Provider responses may arrive newest-first or oldest-first.
+            # Always keep the latest dated close, independent of response order.
+            if previous is None or point_date >= previous[0]:
+                by_month[month] = (point_date, price)
+        except (TypeError, ValueError, OverflowError):
             continue
-    ordered = sorted(by_month.items())
+    ordered = [(month, value[1]) for month, value in sorted(by_month.items())]
     if len(ordered) < 2:
         return None
     base = ordered[0][1]
-    if base <= 0:
+    if not math.isfinite(base) or base <= 0:
         return None
     return [{'mes': key, 'valor': round((value / base - 1) * 100, 4)} for key, value in ordered]
 
