@@ -4318,10 +4318,23 @@ def prepare_registered_wallet_databases():
 prepare_registered_wallet_databases()
 
 
+def _unsafe_json_payload_is_object():
+    """Reject non-object JSON bodies before handlers that access payload.get()."""
+    if request.method not in ('POST', 'PUT', 'PATCH', 'DELETE') or not request.is_json:
+        return True
+    raw_body = request.get_data(cache=True)
+    if not raw_body or not raw_body.strip():
+        return True
+    payload = request.get_json(silent=True)
+    return isinstance(payload, dict)
+
+
 @app.before_request
 def require_user_authentication():
     if request.method in ('POST', 'PUT', 'PATCH', 'DELETE') and not _origin_is_same_host():
         return jsonify(ok=False, error='Origem da requisição não autorizada.'), 403
+    if not _unsafe_json_payload_is_object():
+        return jsonify(ok=False, error='O corpo da requisição deve ser um objeto JSON válido.'), 400
     public_endpoints = {'auth_status', 'auth_setup', 'auth_login', 'health', 'static'}
     if request.endpoint in public_endpoints or request.path.startswith('/static/'):
         # Authentication/setup and health remain readable during normal operation.
