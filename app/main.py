@@ -11711,42 +11711,62 @@ def corporate_event_confirm(event_key):
     if not effective_date:
         return jsonify(ok=False, error='Informe uma data efetiva válida no formato AAAA-MM-DD.'), 400
     con = db()
-    event = con.execute('SELECT event_key FROM corporate_events WHERE event_key=? AND ativo=1', (event_key,)).fetchone()
-    if not event:
-        return jsonify(ok=False, error='Evento corporativo não encontrado.'), 404
-    application = con.execute(
-        'SELECT id FROM corporate_event_applications WHERE event_key=?', (event_key,)
-    ).fetchone()
-    if application:
-        return jsonify(ok=False, error='Um evento já aplicado não pode ter sua data alterada.'), 409
-    now_text = datetime.now(TZ).isoformat(timespec='seconds')
-    con.execute(
-        "UPDATE corporate_events SET data_efetiva=?,confirmado=1,atualizado_em=? WHERE event_key=?",
-        (effective_date, now_text, event_key)
-    )
-    con.commit()
-    return jsonify(ok=True, event_key=event_key, data_efetiva=effective_date, confirmado=True)
+    con.execute('BEGIN IMMEDIATE')
+    try:
+        event = con.execute(
+            'SELECT event_key FROM corporate_events WHERE event_key=? AND ativo=1',
+            (event_key,)
+        ).fetchone()
+        if not event:
+            con.rollback()
+            return jsonify(ok=False, error='Evento corporativo não encontrado.'), 404
+        application = con.execute(
+            'SELECT id FROM corporate_event_applications WHERE event_key=?', (event_key,)
+        ).fetchone()
+        if application:
+            con.rollback()
+            return jsonify(ok=False, error='Um evento já aplicado não pode ter sua data alterada.'), 409
+        now_text = datetime.now(TZ).isoformat(timespec='seconds')
+        con.execute(
+            "UPDATE corporate_events SET data_efetiva=?,confirmado=1,atualizado_em=? WHERE event_key=?",
+            (effective_date, now_text, event_key)
+        )
+        con.commit()
+        return jsonify(ok=True, event_key=event_key, data_efetiva=effective_date, confirmado=True)
+    except Exception:
+        con.rollback()
+        raise
 
 
 @app.route('/api/corporate-events/<event_key>/ignore', methods=['POST'])
 def corporate_event_ignore(event_key):
     con = db()
-    event = con.execute('SELECT event_key,ignorado_em FROM corporate_events WHERE event_key=? AND ativo=1', (event_key,)).fetchone()
-    if not event:
-        return jsonify(ok=False, error='Evento corporativo não encontrado.'), 404
-    application = con.execute(
-        'SELECT id FROM corporate_event_applications WHERE event_key=?', (event_key,)
-    ).fetchone()
-    if application:
-        return jsonify(ok=False, error='Um evento aplicado não pode ser ignorado.'), 409
-    if not str(event['ignorado_em'] or '').strip():
-        now_text = datetime.now(TZ).isoformat(timespec='seconds')
-        con.execute(
-            'UPDATE corporate_events SET ignorado_em=?,atualizado_em=? WHERE event_key=?',
-            (now_text, now_text, event_key)
-        )
+    con.execute('BEGIN IMMEDIATE')
+    try:
+        event = con.execute(
+            'SELECT event_key,ignorado_em FROM corporate_events WHERE event_key=? AND ativo=1',
+            (event_key,)
+        ).fetchone()
+        if not event:
+            con.rollback()
+            return jsonify(ok=False, error='Evento corporativo não encontrado.'), 404
+        application = con.execute(
+            'SELECT id FROM corporate_event_applications WHERE event_key=?', (event_key,)
+        ).fetchone()
+        if application:
+            con.rollback()
+            return jsonify(ok=False, error='Um evento aplicado não pode ser ignorado.'), 409
+        if not str(event['ignorado_em'] or '').strip():
+            now_text = datetime.now(TZ).isoformat(timespec='seconds')
+            con.execute(
+                'UPDATE corporate_events SET ignorado_em=?,atualizado_em=? WHERE event_key=?',
+                (now_text, now_text, event_key)
+            )
         con.commit()
-    return jsonify(ok=True, event_key=event_key)
+        return jsonify(ok=True, event_key=event_key)
+    except Exception:
+        con.rollback()
+        raise
 
 
 @app.route('/api/corporate-events/<event_key>/apply', methods=['POST'])
@@ -11793,6 +11813,16 @@ def corporate_event_apply(event_key):
         if quantity <= 1e-8:
             con.rollback()
             return jsonify(ok=False, error=f'Não há quantidade positiva de {event["ticker_antigo"]} para converter.'), 409
+        # A baixa do ticker antigo também precisa respeitar vendas futuras já
+        # lançadas; caso contrário a conversão criaria uma posição negativa.
+        if sale_breaks_future_position(event['ticker_antigo'], effective_date, -quantity):
+            con.rollback()
+            return jsonify(
+                ok=False,
+                error=('A conversão deixaria uma venda posterior de '
+                       + str(event['ticker_antigo'])
+                       + ' sem quantidade suficiente. Ajuste os lançamentos futuros antes de aplicar.')
+            ), 409
         manual_cost = payload.get('custo_manual')
         known_cost = position.get('custo_total') if position.get('custo_conhecido') else None
         preview = corporate_event_calculate_preview(
@@ -11949,6 +11979,24 @@ def corporate_event_undo(application_id):
             if not expected or row != expected:
                 con.rollback()
                 return jsonify(ok=False, error='Uma operação do evento foi editada. Desfazer foi bloqueado para preservar suas alterações.'), 409
+        excluded_operation_ids = {int(operation_id) for operation_id in operation_ids}
+        for row in current_rows:
+            # Undo removes the event's purchase and restores its sale. Removing
+            # a purchase subtracts quantity, so validate every later sale before
+            # deleting the conversion ledger rows.
+            quantity = max(0.0, float(row.get('quantidade') or 0))
+            reverse_delta = quantity if str(row.get('lado') or '').lower() == 'venda' else -quantity
+            if sale_breaks_future_position(
+                row.get('ticker'), row.get('data'), reverse_delta,
+                excluded_operation_ids
+            ):
+                con.rollback()
+                return jsonify(
+                    ok=False,
+                    error=('Desfazer deixaria uma venda posterior de '
+                           + str(row.get('ticker') or 'um ativo')
+                           + ' sem quantidade suficiente. Ajuste os lançamentos futuros antes de desfazer.')
+                ), 409
         for operation_id in operation_ids:
             con.execute('DELETE FROM operacoes WHERE id=?', (int(operation_id),))
         now_text = datetime.now(TZ).isoformat(timespec='seconds')

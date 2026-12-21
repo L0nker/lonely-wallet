@@ -110,7 +110,7 @@ def _suggestion_namespace():
     return namespace
 
 
-def _route_harness(con, position=None, wallet_db=None, wallet_context=None):
+def _route_harness(con, position=None, wallet_db=None, wallet_context=None, sale_guard=None):
     app = Flask("corporate-event-tests")
     wallet_context = wallet_context or ContextVar("corporate_event_wallet", default="wallet-a")
     wallet_db = wallet_db or {"wallet-a": con}
@@ -129,11 +129,13 @@ def _route_harness(con, position=None, wallet_db=None, wallet_context=None):
         "json": json, "math": math, "date": datetime.fromisoformat("2026-12-19").date().__class__,
         "datetime": datetime, "TZ": ZoneInfo("America/Sao_Paulo"),
         "_corporate_event_position_info": position_info,
+        "sale_breaks_future_position": sale_guard or (lambda *_args, **_kwargs: False),
     }
     names = (
         "corporate_event_calculate_preview", "_corporate_event_snapshot_info",
         "_corporate_event_new_snapshot_baseline", "_corporate_event_pluggy_duplicate",
         "_corporate_event_parse_date", "_corporate_event_insert_operation",
+        "corporate_event_confirm", "corporate_event_ignore",
         "corporate_event_apply", "corporate_event_undo",
     )
     exec(compile(ast.Module(body=_nodes(*names), type_ignores=[]), "app/main.py", "exec"), namespace)
@@ -462,3 +464,132 @@ def test_pluggy_purchase_after_effective_date_without_conversion_marker_is_not_t
     exec(compile(ast.Module(body=[helper], type_ignores=[]), "app/main.py", "exec"), namespace)
     assert namespace["_corporate_event_pluggy_duplicate"](_event(), 97) is None
     con.close()
+
+
+
+def test_apply_refuses_conversion_that_would_leave_an_existing_future_sale_negative():
+    con = _db()
+    _add_old_holding(con)
+    _insert_event(con)
+    con.execute(
+        "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,"
+        "data_registro,data_execucao,detalhes) "
+        "VALUES('RBRR11','fii','venda',100,100,'2026-12-20',0,'executada',"
+        "'2026-12-20T10:00:00-03:00','2026-12-20T10:00:00-03:00','{}')"
+    )
+    con.commit()
+    calls = []
+
+    def guard(ticker, operation_date, quantity_delta=0.0, exclude_ids=None):
+        calls.append((ticker, operation_date, quantity_delta, set(exclude_ids or [])))
+        return str(ticker).upper() == "RBRR11" and float(quantity_delta) < 0
+
+    app, ns, _wallet = _route_harness(con, sale_guard=guard)
+    result, status = _call(
+        app, ns["corporate_event_apply"], "/apply",
+        {"custo_modo": "integral"}, "rbrr11_pcip11_test"
+    )
+    assert status == 409
+    assert "venda posterior" in result["error"].lower()
+    assert calls == [("RBRR11", "2026-12-02", -100.0, set())]
+    assert con.execute("SELECT COUNT(*) FROM corporate_event_applications").fetchone()[0] == 0
+    assert con.execute(
+        "SELECT COUNT(*) FROM operacoes WHERE json_extract(detalhes,'$.origem')='EventoCorporativo'"
+    ).fetchone()[0] == 0
+    con.close()
+
+
+def test_undo_refuses_to_remove_conversion_purchase_when_future_sale_depends_on_it():
+    con = _db()
+    _add_old_holding(con)
+    _insert_event(con)
+    block_new_ticker = {"enabled": False}
+    calls = []
+
+    def guard(ticker, operation_date, quantity_delta=0.0, exclude_ids=None):
+        calls.append((str(ticker).upper(), operation_date, float(quantity_delta), set(exclude_ids or [])))
+        return (
+            block_new_ticker["enabled"]
+            and str(ticker).upper() == "PCIP11"
+            and float(quantity_delta) < 0
+        )
+
+    app, ns, _wallet = _route_harness(con, sale_guard=guard)
+    applied, apply_status = _call(
+        app, ns["corporate_event_apply"], "/apply",
+        {"custo_modo": "integral"}, "rbrr11_pcip11_test"
+    )
+    assert apply_status == 200 and applied["ok"] is True
+    application = con.execute(
+        "SELECT id,operacao_ids FROM corporate_event_applications"
+    ).fetchone()
+    event_ids = json.loads(application["operacao_ids"])
+    con.execute(
+        "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,"
+        "data_registro,data_execucao,detalhes) "
+        "VALUES('PCIP11','fii','venda',97,100,'2026-12-20',0,'executada',"
+        "'2026-12-20T10:00:00-03:00','2026-12-20T10:00:00-03:00','{}')"
+    )
+    con.commit()
+    block_new_ticker["enabled"] = True
+
+    result, status = _call(
+        app, ns["corporate_event_undo"], "/undo", {}, int(application["id"])
+    )
+    assert status == 409
+    assert "venda posterior" in result["error"].lower()
+    assert con.execute(
+        "SELECT COUNT(*) FROM operacoes WHERE id IN (?,?)", event_ids
+    ).fetchone()[0] == 2
+    assert con.execute(
+        "SELECT desfeito_em FROM corporate_event_applications"
+    ).fetchone()[0] == ""
+    assert any(call[0] == "PCIP11" and call[2] == -97.0 for call in calls)
+    con.close()
+
+
+def test_corporate_event_confirm_and_ignore_are_atomic_and_reject_applied_events():
+    con = _db()
+    _add_old_holding(con)
+    _insert_event(con)
+    app, ns, _wallet = _route_harness(con)
+
+    confirmed, confirm_status = _call(
+        app, ns["corporate_event_confirm"], "/confirm",
+        {"data_efetiva": "2026-12-03"}, "rbrr11_pcip11_test"
+    )
+    assert confirm_status == 200 and confirmed["confirmado"] is True
+    assert con.execute(
+        "SELECT data_efetiva,confirmado FROM corporate_events WHERE event_key=?",
+        ("rbrr11_pcip11_test",)
+    ).fetchone()[:] == ("2026-12-03", 1)
+
+    applied, apply_status = _call(
+        app, ns["corporate_event_apply"], "/apply",
+        {"custo_modo": "integral"}, "rbrr11_pcip11_test"
+    )
+    assert apply_status == 200 and applied["ok"] is True
+
+    rejected_confirm, confirm_status = _call(
+        app, ns["corporate_event_confirm"], "/confirm",
+        {"data_efetiva": "2026-12-04"}, "rbrr11_pcip11_test"
+    )
+    rejected_ignore, ignore_status = _call(
+        app, ns["corporate_event_ignore"], "/ignore", {}, "rbrr11_pcip11_test"
+    )
+    assert confirm_status == 409 and ignore_status == 409
+    assert con.execute(
+        "SELECT data_efetiva,confirmado,ignorado_em FROM corporate_events WHERE event_key=?",
+        ("rbrr11_pcip11_test",)
+    ).fetchone()[:] == ("2026-12-03", 1, "")
+    assert rejected_confirm["ok"] is False and rejected_ignore["ok"] is False
+    con.close()
+
+
+def test_corporate_event_confirm_and_ignore_acquire_write_transactions():
+    confirm = next(node for node in TREE.body if isinstance(node, ast.FunctionDef)
+                   and node.name == "corporate_event_confirm")
+    ignore = next(node for node in TREE.body if isinstance(node, ast.FunctionDef)
+                  and node.name == "corporate_event_ignore")
+    assert "BEGIN IMMEDIATE" in ast.unparse(confirm)
+    assert "BEGIN IMMEDIATE" in ast.unparse(ignore)
