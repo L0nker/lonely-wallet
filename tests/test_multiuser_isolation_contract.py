@@ -316,10 +316,11 @@ class MultiUserRuntimeIsolationTests(unittest.TestCase):
         self.assertLess(source.index("init_user_registry()"), source.index("prepare_registered_wallet_databases()"))
         self.assertLess(source.index("\nprepare_registered_wallet_databases()\n"), source.index("@app.before_request\ndef require_user_authentication"))
 
-    def test_additional_wallets_do_not_receive_default_distribution_targets(self):
+    def test_new_empty_wallets_start_without_default_distribution_targets(self):
         init_db = ast.unparse(_function_node("init_db"))
-        self.assertIn("seed_legacy_targets = not wallet_context or wallet_context.get('storage_key') == 'legacy'", init_db)
-        self.assertIn("if count == 0 and seed_legacy_targets", init_db)
+        self.assertIn("CREATE TABLE IF NOT EXISTS distribuicao_alvo", init_db)
+        self.assertNotIn("seed_legacy_targets", init_db)
+        self.assertNotIn("INSERT INTO distribuicao_alvo(nome,percentual,ordem)", init_db)
 
     def test_login_validates_username_and_equalizes_unknown_user_hash_path(self):
         login = ast.unparse(_function_node("auth_login"))

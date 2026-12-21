@@ -1,10 +1,13 @@
 package com.lonelywallet.standalone;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
@@ -14,8 +17,15 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
+import androidx.biometric.BiometricManager;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.FragmentActivity;
+
 import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
+
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -23,8 +33,15 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyStore;
 
-public class MainActivity extends Activity {
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+
+public class MainActivity extends FragmentActivity {
     private static final int PICK_UPLOAD = 1, PICK_RESTORE = 2, SAVE_FILE = 3;
 
     // Guarda o Blob de cada URL para que "baixar arquivo" funcione dentro do WebView.
@@ -175,7 +192,210 @@ public class MainActivity extends Activity {
         else moveTaskToBack(true);
     }
 
+    private static final String CREDENTIAL_PREFS = "lw_biometric_credentials_v1";
+    private static final String CREDENTIAL_KEY_ALIAS = "lonely_wallet_biometric_login_v1";
+    private static final int STRONG_BIOMETRIC = BiometricManager.Authenticators.BIOMETRIC_STRONG;
+
+    private SharedPreferences credentialPrefs() {
+        return getSharedPreferences(CREDENTIAL_PREFS, MODE_PRIVATE);
+    }
+
+    private boolean biometricAvailable() {
+        return BiometricManager.from(this).canAuthenticate(STRONG_BIOMETRIC)
+            == BiometricManager.BIOMETRIC_SUCCESS;
+    }
+
+    private SecretKey credentialKey() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+        keyStore.load(null);
+        if (!keyStore.containsAlias(CREDENTIAL_KEY_ALIAS)) {
+            KeyGenerator generator = KeyGenerator.getInstance(
+                KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+            KeyGenParameterSpec.Builder spec = new KeyGenParameterSpec.Builder(
+                CREDENTIAL_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .setUserAuthenticationRequired(true)
+                .setInvalidatedByBiometricEnrollment(true);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                spec.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
+            } else {
+                spec.setUserAuthenticationValidityDurationSeconds(-1);
+            }
+            generator.init(spec.build());
+            generator.generateKey();
+        }
+        return (SecretKey) keyStore.getKey(CREDENTIAL_KEY_ALIAS, null);
+    }
+
+    private Cipher credentialCipher(int mode, byte[] iv) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        SecretKey key = credentialKey();
+        if (mode == Cipher.DECRYPT_MODE) {
+            cipher.init(mode, key, new GCMParameterSpec(128, iv));
+        } else {
+            cipher.init(mode, key);
+        }
+        return cipher;
+    }
+
+    private BiometricPrompt.PromptInfo biometricPromptInfo(String title) {
+        return new BiometricPrompt.PromptInfo.Builder()
+            .setTitle(title)
+            .setSubtitle("Use sua biometria cadastrada neste aparelho.")
+            .setNegativeButtonText("Cancelar")
+            .setAllowedAuthenticators(STRONG_BIOMETRIC)
+            .build();
+    }
+
+    private void clearCredentialStore() {
+        credentialPrefs().edit().clear().apply();
+        try {
+            KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+            keyStore.load(null);
+            if (keyStore.containsAlias(CREDENTIAL_KEY_ALIAS)) keyStore.deleteEntry(CREDENTIAL_KEY_ALIAS);
+        } catch (Exception ignored) {
+            // A ausência da chave é segura: os dados cifrados deixam de ser utilizáveis.
+        }
+    }
+
+    private void saveCredentialsWithBiometric(String username, String pin) {
+        if (!biometricAvailable()) {
+            toast("Cadastre uma biometria forte nas configurações do Android antes de salvar o acesso.");
+            return;
+        }
+        clearCredentialStore();
+        try {
+            Cipher cipher = credentialCipher(Cipher.ENCRYPT_MODE, null);
+            BiometricPrompt prompt = new BiometricPrompt(this,
+                ContextCompat.getMainExecutor(this),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        try {
+                            JSONObject payload = new JSONObject();
+                            payload.put("username", username);
+                            payload.put("pin", pin);
+                            Cipher authenticated = result.getCryptoObject().getCipher();
+                            byte[] encrypted = authenticated.doFinal(
+                                payload.toString().getBytes(StandardCharsets.UTF_8));
+                            credentialPrefs().edit()
+                                .putString("iv", Base64.encodeToString(authenticated.getIV(), Base64.NO_WRAP))
+                                .putString("ciphertext", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+                                .apply();
+                            toast("Acesso biométrico ativado neste aparelho.");
+                        } catch (Exception error) {
+                            clearCredentialStore();
+                            toast("Não foi possível proteger as credenciais.");
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int errorCode, CharSequence errString) {
+                        super.onAuthenticationError(errorCode, errString);
+                        if (errorCode != BiometricPrompt.ERROR_USER_CANCELED
+                            && errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                            toast("A biometria não foi concluída. Você continuará usando o PIN.");
+                        }
+                    }
+                });
+            prompt.authenticate(biometricPromptInfo("Ativar entrada biométrica"),
+                new BiometricPrompt.CryptoObject(cipher));
+        } catch (Exception error) {
+            clearCredentialStore();
+            toast("Não foi possível preparar o acesso biométrico. Confira o bloqueio de tela do aparelho.");
+        }
+    }
+
+    private void authenticateWithBiometrics() {
+        if (!biometricAvailable()) {
+            toast("A biometria não está disponível. Entre com seu usuário e PIN.");
+            return;
+        }
+        SharedPreferences prefs = credentialPrefs();
+        String ivText = prefs.getString("iv", "");
+        String ciphertextText = prefs.getString("ciphertext", "");
+        if (ivText.isEmpty() || ciphertextText.isEmpty()) {
+            toast("Nenhum acesso biométrico foi salvo neste aparelho.");
+            return;
+        }
+        try {
+            byte[] iv = Base64.decode(ivText, Base64.NO_WRAP);
+            byte[] encrypted = Base64.decode(ciphertextText, Base64.NO_WRAP);
+            Cipher cipher = credentialCipher(Cipher.DECRYPT_MODE, iv);
+            BiometricPrompt prompt = new BiometricPrompt(this,
+                ContextCompat.getMainExecutor(this),
+                new BiometricPrompt.AuthenticationCallback() {
+                    @Override
+                    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                        super.onAuthenticationSucceeded(result);
+                        try {
+                            byte[] plaintext = result.getCryptoObject().getCipher().doFinal(encrypted);
+                            JSONObject credentials = new JSONObject(new String(plaintext, StandardCharsets.UTF_8));
+                            String username = credentials.getString("username");
+                            String pin = credentials.getString("pin");
+                            if (web == null) throw new IllegalStateException("Tela de acesso indisponível.");
+                            String js = "window.onLonelyWalletBiometricLogin&&window.onLonelyWalletBiometricLogin("
+                                + JSONObject.quote(username) + "," + JSONObject.quote(pin) + ");";
+                            web.post(() -> web.evaluateJavascript(js, null));
+                        } catch (Exception error) {
+                            clearCredentialStore();
+                            toast("As credenciais salvas não puderam ser recuperadas. Entre com seu PIN.");
+                        }
+                    }
+
+                    @Override
+                    public void onAuthenticationError(int errorCode, CharSequence errString) {
+                        super.onAuthenticationError(errorCode, errString);
+                        if (errorCode != BiometricPrompt.ERROR_USER_CANCELED
+                            && errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON) {
+                            toast("Não foi possível validar sua biometria.");
+                        }
+                    }
+                });
+            prompt.authenticate(biometricPromptInfo("Entrar no Lonely Wallet"),
+                new BiometricPrompt.CryptoObject(cipher));
+        } catch (Exception error) {
+            clearCredentialStore();
+            toast("A biometria salva foi invalidada. Entre com seu usuário e PIN novamente.");
+        }
+    }
+
     private class Bridge {
+        @JavascriptInterface
+        public boolean isBiometricAvailable() {
+            return biometricAvailable();
+        }
+
+        @JavascriptInterface
+        public boolean hasSavedCredentials() {
+            return credentialPrefs().contains("ciphertext");
+        }
+
+        @JavascriptInterface
+        public void saveCredentials(String username, String pin) {
+            String safeUsername = username == null ? "" : username.trim();
+            String safePin = pin == null ? "" : pin;
+            if (safeUsername.length() < 3 || !safePin.matches("[0-9]{6,12}")) {
+                runOnUiThread(() -> toast("Credenciais inválidas. Faça login novamente."));
+                return;
+            }
+            runOnUiThread(() -> saveCredentialsWithBiometric(safeUsername, safePin));
+        }
+
+        @JavascriptInterface
+        public void clearSavedCredentials() {
+            runOnUiThread(MainActivity.this::clearCredentialStore);
+        }
+
+        @JavascriptInterface
+        public void authenticateWithBiometrics() {
+            runOnUiThread(MainActivity.this::authenticateWithBiometrics);
+        }
+
         @JavascriptInterface
         public void exportBackup() {
             new Thread(() -> {

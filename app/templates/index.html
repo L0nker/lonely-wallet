@@ -4837,7 +4837,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 </div>
 </section>
 
-<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1></div></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div></div><h2 class="api-section-title">Open Finance · Pluggy</h2><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Você pode ter até três carteiras independentes. Os tokens de APIs são compartilhados entre elas; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div><div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div><div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2><span id="securityPinStatus" class="badge ok">Obrigatório</span></div><p class="mini" id="securityPinDescription">O PIN é obrigatório para entrar na sua conta.</p><div id="securityPinActions" class="formgrid" style="max-width:720px"><div class="field"><label for="securityCurrentPin">PIN atual</label><input id="securityCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="Digite seu PIN atual"></div><div class="field"><label for="securityNewPin">Novo PIN (6 a 12 números)</label><input id="securityNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Novo PIN"></div><div class="field"><label for="securityConfirmPin">Confirmar novo PIN</label><input id="securityConfirmPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Repita o novo PIN"></div><div class="toolbar full"><button class="primary" type="button" id="securitySavePin" onclick="saveSecurityPin()">Alterar PIN</button></div></div><div id="securityPinMessage" class="mini" role="status" style="margin-top:12px"></div><div class="notice" style="margin-top:18px"><b>Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN. A sessão é encerrada após 30 minutos sem atividade. Ao fechar o app, o acesso é invalidado e será necessário entrar novamente.</div><div class="security-divider"></div><div class="panelhead"><h2>Backup</h2></div><p class="mini">Seus dados ficam só neste aparelho. O arquivo de backup contém suas chaves de API, então guarde em local seguro.</p><div class="toolbar"><button class="primary" type="button" onclick="window.LonelyWallet&&LonelyWallet.exportBackup()">Exportar backup</button><button class="ghost" type="button" onclick="window.LonelyWallet&&LonelyWallet.restoreBackup()">Restaurar backup</button></div><div class="security-delete-zone" id="securityDeleteAccountPanel"><div class="security-divider"></div><div class="panelhead"><h2>Apagar todos os dados</h2><span class="badge danger-badge">Ação irreversível</span></div><p class="mini">Apaga carteiras, conexões Pluggy, chaves de API e caches deste aparelho. Exporte um backup antes.</p><button class="danger" type="button" id="securityDeleteAccountButton" onclick="deleteOwnAccount()">Apagar todos os dados</button><div class="mini" id="securityDeleteAccountMessage" role="status" aria-live="polite" style="margin-top:10px"></div></div></div></div></section>
+<section id="page-seguranca" class="page hidden"><div class="pagehead"><div><h1>Configurações</h1></div><button class="ghost lw-onboarding-settings-button" type="button" onclick="openGettingStartedTutorial()">Ver tutorial rápido</button></div><div id="settingsApiSection" class="settings-api-section"><div class="pagehead"><div><h2>Integrações e APIs</h2><div class="sub">Gerencie fontes de cotações, séries históricas, proventos e indicadores econômicos.</div></div></div><h2 class="api-section-title">Open Finance · Pluggy</h2><div id="apiPluggyGrid" class="api-grid"><div class="panel">Carregando Pluggy…</div></div><h2 class="api-section-title">APIs de mercado e indicadores</h2><div id="apiProvidersGrid" class="api-grid"><div class="panel">Carregando provedores…</div></div></div><div class="panel security-panel"><div class="panelhead"><h2>Conta do usuário</h2><span id="securityUserStatus" class="badge ok">Conta ativa</span></div><p class="mini">Você pode ter até três carteiras independentes. Os tokens de APIs são compartilhados entre elas; conexões bancárias Pluggy, contas e movimentações permanecem exclusivas de cada carteira.</p><div class="field"><label>Usuário atual</label><input id="securityCurrentUsername" type="text" readonly></div><div class="formgrid security-user-grid" id="securityUsernameEditor"><div class="field"><label for="securityNewUsername">Novo nome de usuário</label><input id="securityNewUsername" type="text" minlength="3" maxlength="24" autocomplete="username" placeholder="Novo usuário"></div><div class="field"><label for="securityUsernamePin">Confirme com seu PIN</label><input id="securityUsernamePin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="PIN atual"></div><div class="toolbar full"><button class="primary" type="button" id="securitySaveUsername" onclick="saveSecurityUsername()">Salvar nome de usuário</button></div></div><div id="securityUsernameMessage" class="mini" role="status" aria-live="polite" style="margin-top:10px"></div><div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2><span id="securityPinStatus" class="badge ok">Obrigatório</span></div><p class="mini" id="securityPinDescription">O PIN é obrigatório para entrar na sua conta.</p><div id="securityPinActions" class="formgrid" style="max-width:720px"><div class="field"><label for="securityCurrentPin">PIN atual</label><input id="securityCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="12" placeholder="Digite seu PIN atual"></div><div class="field"><label for="securityNewPin">Novo PIN (6 a 12 números)</label><input id="securityNewPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Novo PIN"></div><div class="field"><label for="securityConfirmPin">Confirmar novo PIN</label><input id="securityConfirmPin" type="password" inputmode="numeric" autocomplete="new-password" minlength="6" maxlength="12" placeholder="Repita o novo PIN"></div><div class="toolbar full"><button class="primary" type="button" id="securitySavePin" onclick="saveSecurityPin()">Alterar PIN</button></div></div><div id="securityPinMessage" class="mini" role="status" style="margin-top:12px"></div><div class="notice" style="margin-top:18px"><b>Proteção da conta:</b> o acesso sempre exige nome de usuário e PIN. A sessão é encerrada após 30 minutos sem atividade. Ao fechar o app, o acesso é invalidado e será necessário entrar novamente.</div><div class="security-divider"></div><div class="panelhead"><h2>Backup</h2></div><p class="mini">Seus dados ficam só neste aparelho. O arquivo de backup contém suas chaves de API, então guarde em local seguro.</p><div class="toolbar"><button class="primary" type="button" onclick="window.LonelyWallet&&LonelyWallet.exportBackup()">Exportar backup</button><button class="ghost" type="button" onclick="window.LonelyWallet&&LonelyWallet.restoreBackup()">Restaurar backup</button></div><div class="security-delete-zone" id="securityDeleteAccountPanel"><div class="security-divider"></div><div class="panelhead"><h2>Apagar todos os dados</h2><span class="badge danger-badge">Ação irreversível</span></div><p class="mini">Apaga carteiras, conexões Pluggy, chaves de API e caches deste aparelho. Exporte um backup antes.</p><button class="danger" type="button" id="securityDeleteAccountButton" onclick="deleteOwnAccount()">Apagar todos os dados</button><div class="mini" id="securityDeleteAccountMessage" role="status" aria-live="polite" style="margin-top:10px"></div></div></div></div></section>
 
 
 
@@ -5203,6 +5203,7 @@ async function refresh(){
    hideDashboardDataWait();
    finishInitialDashboardLoading();
    await loadCorporateEvents();
+   if(window.maybeShowGettingStartedTutorial)window.maybeShowGettingStartedTutorial();
    const updated=document.getElementById('updated');
    if(updated)updated.textContent='';
    const irpfPage=document.getElementById('page-irpf');
@@ -8130,12 +8131,8 @@ const API_PROVIDER_FALLBACK=[
  {id:'pluggy',name:'Pluggy',connected:false,category:'Open Finance · contas e investimentos',description:'Integração principal para conectar bancos e corretoras via Open Finance. Contas, posições e transações dependem dos produtos e dados disponibilizados por cada instituição.',auth:true,credentialType:'pluggy',url:'https://dashboard.pluggy.ai/',docs:'https://docs.pluggy.ai/'},
  {id:'brapi',name:'brapi',connected:true,category:'Brasil · cotações e histórico',description:'Ações, FIIs, BDRs, ETFs, índices cobertos, dividendos, fundos, Tesouro Direto e séries macroeconômicas. Cobertura e limites variam por plano.',auth:true,url:'https://brapi.dev/dashboard',docs:'https://brapi.dev/docs'},
  {id:'hgbrasil',name:'HG Brasil',connected:true,category:'Brasil · mercado e indicadores',description:'Cotações B3, índices, moedas, juros e dados históricos. Recursos históricos e cotações por ativo dependem do plano.',auth:true,url:'https://console.hgbrasil.com/',docs:'https://console.hgbrasil.com/documentation/finance'},
- {id:'fred',name:'FRED',category:'Macroeconomia internacional',description:'Séries macroeconômicas e indicadores econômicos internacionais; não substitui preços de ativos B3.',auth:true,url:'https://fred.stlouisfed.org/docs/api/api_key.html',docs:'https://fred.stlouisfed.org/docs/api/fred/'},
  {id:'bcb',name:'Banco Central · SGS',connected:true,category:'Brasil · fonte oficial',description:'Séries oficiais como CDI, Selic, IPCA e outros indicadores. API pública sem token.',auth:false,url:'https://www.bcb.gov.br/gestao_site/webservices.asp',docs:'https://www.bcb.gov.br/estabilidadefinanceira/seriestemporais'},
  {id:'ibge',name:'IBGE · SIDRA',category:'Brasil · estatísticas e inflação',description:'Séries estatísticas oficiais, indicadores de preços e atividade econômica. API pública sem token; não fornece cotação de ativos.',auth:false,url:'https://servicodados.ibge.gov.br/api/docs/agregados?versao=3',docs:'https://apisidra.ibge.gov.br/'},
- {id:'tesouro',name:'Tesouro Transparente',category:'Brasil · títulos públicos',description:'Dados abertos de taxas e preços diários de títulos do Tesouro Direto e relatórios da dívida pública. Sem token.',auth:false,url:'https://www.tesourotransparente.gov.br/temas/divida-publica-federal/tesouro-direto',docs:'https://www.tesourotransparente.gov.br/ckan/dataset'},
- {id:'cvm',name:'CVM Dados Abertos',category:'Brasil · fundos e demonstrações',description:'Dados públicos de fundos, informes e demonstrações financeiras. Não é uma API de cotação em tempo real; não exige token.',auth:false,url:'https://dados.cvm.gov.br/',docs:'https://dados.cvm.gov.br/'},
- {id:'b3',name:'B3 · APIs oficiais',category:'Brasil · dados oficiais',description:'Posições, movimentações, eventos provisionados e negociação. Exige contratação/licença B2B e autorização do investidor.',auth:false,url:'https://www.b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/b3-for-developers/',docs:'https://developers.b3.com.br/apis'},
  {id:'yahoo',name:'Yahoo Finance',category:'Global · fonte complementar',description:'Histórico e cotações por endpoints não oficiais. Não há API pública oficial com garantia de disponibilidade ou licença comercial.',auth:false,url:'https://finance.yahoo.com/',docs:'https://finance.yahoo.com/'},
  {id:'coingecko',name:'CoinGecko',category:'Global · dados de criptomoedas',description:'Preço, capitalização de mercado, volume, oferta circulante, ranking, imagens e histórico de criptomoedas. Requer chave gratuita Demo; limites e profundidade histórica variam por plano.',auth:true,url:'https://www.coingecko.com/en/api',docs:'https://docs.coingecko.com/reference/introduction'},
  {id:'dadosb3',name:'Dados B3',connected:true,category:'Brasil · fechamentos diários e fundamentos',description:'Fechamento diário de ações, FIIs e ETFs, índices históricos e dados fundamentalistas. Fonte complementar de preço de fim de dia, não intradiária. Chave grátis: 200 consultas/dia.',auth:true,url:'https://dadosb3.com/chave-gratis?de=api',docs:'https://dadosb3.com/api'},
@@ -8149,7 +8146,7 @@ async function loadAPIUsage(){
   const payload=await api('/api/integracoes/consumo',{skipAutoRefresh:true});
   const item=payload.brapi||{},used=Number(item.requests_last_30_days||0);
   const last=item.last_request_epoch?new Date(Number(item.last_request_epoch)*1000).toLocaleString('pt-BR'):'Nenhuma chamada registrada';
-  const labels={pluggy:'Pluggy',hgbrasil:'HG Brasil',dadosb3:'Dados B3',bolsai:'Bolsai',fred:'FRED',yahoo:'Yahoo Finance',coingecko:'CoinGecko'};
+  const labels={pluggy:'Pluggy',hgbrasil:'HG Brasil',dadosb3:'Dados B3',bolsai:'Bolsai',yahoo:'Yahoo Finance',coingecko:'CoinGecko'};
   const otherUsage=Object.entries(item.providers||{}).filter(([name])=>name!=='brapi').map(([name,stats])=>`${escapeHTML(labels[name]||name)}: ${Number(stats.requests_last_30_days||0).toLocaleString('pt-BR')}`).join(' · ');
   const budgetEnabled = item.budget_enabled === true;
   const budgetMetric = budgetEnabled ? `<div><span class="mini">Orçamento interno</span><strong>Ativo</strong></div>` : '';
@@ -8160,18 +8157,14 @@ const API_PROVIDER_BRAND_ASSETS={
  pluggy:'/static/api-providers/pluggy.png',
  brapi:'https://brapi.dev/favicon.ico',
  hgbrasil:'https://hgbrasil.com/images/icons/icon-512x512.png',
- fred:'https://fred.stlouisfed.org/favicon.ico',
  bcb:'https://images.seeklogo.com/logo-png/22/1/banco-central-do-brasil-logo-png_seeklogo-224506.png',
  ibge:'https://seeklogo.com/images/I/instituto-brasileiro-de-geografia-e-estatistica-logo-99AA04B8B6-seeklogo.com.png',
- tesouro:'https://cdn.freebiesupply.com/logos/large/2x/tesouro-nacional-1-logo-png-transparent.png',
- cvm:'https://media.licdn.com/dms/image/v2/D5612AQHpIj3DX8vZEQ/article-cover_image-shrink_720_1280/article-cover_image-shrink_720_1280/0/1673310789858?e=2147483647&t=iR8BAW407zdjx6pYkLgqjKQ9dmoQwDAtexk3Xbj2N8o&v=beta',
- b3:'https://simplywall.st/cdn-cgi/image/format%3Dauto%2Cfit%3Dcover%2Cq%3D80%2Cblur%3D0%2Cmetadata%3Dnone/https%3A/images.simplywall.st/asset/logos/www.b3.com.br?size=40',
  yahoo:'https://logowik.com/content/uploads/images/yahoo-finance-horizontal2184.logowik.com.webp',
  coingecko:'https://logowik.com/content/uploads/images/coingecko7318.jpg',
  dadosb3:'https://dadosb3.com/favicon.ico',
  bolsai:'https://usebolsai.com/favicon.ico'
 };
-const API_PROVIDER_WORDMARKS={pluggy:'pluggy',brapi:'brapi',hgbrasil:'HG',fred:'FRED',bcb:'BCB',ibge:'IBGE',tesouro:'Tesouro',cvm:'CVM',b3:'B3',yahoo:'yahoo!',coingecko:'CoinGecko',dadosb3:'Dados B3',bolsai:'Bolsai'};
+const API_PROVIDER_WORDMARKS={pluggy:'pluggy',brapi:'brapi',hgbrasil:'HG',bcb:'BCB',ibge:'IBGE',yahoo:'yahoo!',coingecko:'CoinGecko',dadosb3:'Dados B3',bolsai:'Bolsai'};
 function apiProviderIconMarkup(id){
  const source=API_PROVIDER_BRAND_ASSETS[id];
  const wordmark=API_PROVIDER_WORDMARKS[id]||String(id||'API').toUpperCase();
@@ -9230,9 +9223,28 @@ function playLwEntryMotion(element,className,duration=260){
   element.__lwMotionCleanup=null;
  },duration);
 }
+function dismissPageTooltips(){
+  if(typeof window.__lonelyWalletHideThemedTooltip==='function')window.__lonelyWalletHideThemedTooltip();
+  if(typeof lwChartFloatingTooltip!=='undefined'&&lwChartFloatingTooltip)lwChartFloatingTooltip.hidden=true;
+  if(typeof charts==='undefined'||!charts)return;
+  Object.values(charts).forEach(chartInstance=>{
+    if(!chartInstance)return;
+    const activeElements=typeof chartInstance.getActiveElements==='function'?chartInstance.getActiveElements():[];
+    const tooltipVisible=Number(chartInstance.tooltip?.opacity)>0;
+    if(!activeElements.length&&!tooltipVisible)return;
+    try{
+      if(typeof chartInstance.setActiveElements==='function')chartInstance.setActiveElements([]);
+      if(typeof chartInstance.tooltip?.setActiveElements==='function')chartInstance.tooltip.setActiveElements([],{x:0,y:0});
+      if(typeof chartInstance.update==='function')chartInstance.update('none');
+    }catch(error){
+      if(typeof lwChartFloatingTooltip!=='undefined'&&lwChartFloatingTooltip)lwChartFloatingTooltip.hidden=true;
+    }
+  });
+}
 let activeMarketHubTab='rankings';
 function selectMarketHubTab(tab,historyMode='push'){
  const allowed=['rankings','commodities','moedas','indices'];if(!allowed.includes(tab))tab='rankings';
+ if(tab!==activeMarketHubTab)dismissPageTooltips();
  const previousTab=activeMarketHubTab;
  activeMarketHubTab=tab;
  document.querySelectorAll('#page-rankings [data-market-hub-tab]').forEach(button=>{const active=button.dataset.marketHubTab===tab;button.classList.toggle('active',active);button.setAttribute('aria-selected',active?'true':'false');});
@@ -9260,6 +9272,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  if(legacyMarketPageTabs[name]){requestedMarketTab=legacyMarketPageTabs[name];name='rankings';}
  if(!document.getElementById('page-'+name))name='resumo';
  if(name==='rankings'&&!requestedMarketTab)requestedMarketTab='rankings';
+ dismissPageTooltips();
  const previousPage=document.querySelector('main > .page:not(.hidden)');
  const targetPage=document.getElementById('page-'+name);
  let pageMotion='forward';
@@ -10091,8 +10104,32 @@ function addDistributionClass(){
  distributionItems.push({nome:name,percentual:0});distributionDirty=true;select.value='';renderDistribution();
 }
 function removeDistributionClass(index){
- if(distributionItems.length<=1){toast('Mantenha pelo menos uma classe de ativo.');return;}
  distributionItems.splice(index,1);distributionDirty=true;renderDistribution();
+}
+const API_SETUP_RECOMMENDATION_STORAGE_KEY='lonelyWalletApiSetupRecommendationShownV1';
+let apiSetupRecommendationShownThisSession=false;
+async function recommendApiSetupAfterFirstDistributionSave(){
+ if(apiSetupRecommendationShownThisSession)return;
+ try{
+  if(localStorage.getItem(API_SETUP_RECOMMENDATION_STORAGE_KEY)==='1'){
+   apiSetupRecommendationShownThisSession=true;return;
+  }
+ }catch(error){}
+ apiSetupRecommendationShownThisSession=true;
+ try{localStorage.setItem(API_SETUP_RECOMMENDATION_STORAGE_KEY,'1');}catch(error){}
+ const prompt=appConfirm(
+  'Configure as APIs da carteira',
+  'Sua distribuição foi salva. Configure as fontes disponíveis para melhorar as cotações, os indicadores e a atualização automática dos dados. Você pode fazer isso agora ou depois em Configurações.',
+  'Configurar APIs'
+ );
+ const cancel=document.getElementById('appConfirmCancel');
+ const accept=document.getElementById('appConfirmAccept');
+ const oldCancelText=cancel.textContent,oldAcceptClass=accept.className;
+ cancel.textContent='Agora não';
+ accept.className='primary';
+ const shouldConfigure=await prompt;
+ cancel.textContent=oldCancelText;accept.className=oldAcceptClass;
+ if(shouldConfigure)showPage('seguranca');
 }
 async function saveDistribution(){
  const total=distributionSum();
@@ -10105,6 +10142,7 @@ async function saveDistribution(){
   state.summary_distribution_targets=distributionItems.map(item=>({...item}));
   renderDistribution();syncAssetTypeOptions();renderPositionGroups(state.itens||[],'summaryGroups',true);document.getElementById('distributionStatus').textContent='Salvo com sucesso';
   toast('Distribuição salva com sucesso.');
+  await recommendApiSetupAfterFirstDistributionSave();
  }catch(e){toast(e.message);}
 }
 
@@ -13192,12 +13230,8 @@ body.light-theme #page-seguranca .security-delete-zone button.danger{background:
 .api-brand-pluggy .api-provider-logo { object-fit: contain; }
 .api-brand-brapi .api-provider-wordmark { color: #1e6b52; background: #eef8f3; font-size: 11px; }
 .api-brand-hgbrasil .api-provider-wordmark { color: #fff; background: #7f83f5; font-size: 13px; }
-.api-brand-fred .api-provider-wordmark { color: #fff; background: #102e51; font-size: 11px; }
 .api-brand-bcb .api-provider-wordmark { color: #143967; background: #f4f7fb; }
 .api-brand-ibge .api-provider-wordmark { color: #24235c; background: #e9f5fb; }
-.api-brand-tesouro .api-provider-wordmark { color: #24568e; background: #f7f8ed; }
-.api-brand-cvm .api-provider-wordmark { color: #176b4d; background: #f3f8f2; }
-.api-brand-b3 .api-provider-wordmark { color: #164b91; background: #f4f8fd; font-size: 12px; }
 .api-brand-yahoo .api-provider-wordmark { color: #5f2da8; background: #fff; font-size: 11px; }
 .api-brand-coingecko .api-provider-wordmark { color: #548c31; background: #f3f8e9; font-size: 9px; }
 .api-brand-dadosb3 .api-provider-wordmark { color: #164b91; background: #f4f8fd; font-size: 8px; }
@@ -14157,6 +14191,8 @@ body.light-theme .app-native-theme-tooltip {
     tooltip.classList.remove('is-visible');
     tooltip.hidden = true;
   }
+
+  window.__lonelyWalletHideThemedTooltip = () => hideTooltip();
 
   document.addEventListener('pointerover', event => {
     const target = getTooltipTarget(event.target);
@@ -15936,4 +15972,115 @@ body.light-theme .corporate-event-setting-row,body.light-theme .corporate-event-
 @media(max-width:760px){.corporate-event-notice-row{align-items:stretch;flex-direction:column}.corporate-event-notice-row button{width:100%}.corporate-event-form{grid-template-columns:repeat(2,minmax(0,1fr))}.corporate-event-preview-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.corporate-event-setting-head{flex-direction:column}.corporate-event-modal{width:calc(100vw - 18px);max-height:92vh;padding:14px}.corporate-event-modal-actions button{flex:1 1 130px}}
 @media(max-width:460px){.corporate-event-form{grid-template-columns:minmax(0,1fr)}.corporate-event-form-full{grid-column:1}.corporate-event-preview-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
+<style id="lw-getting-started-tutorial">
+.lw-onboarding-overlay{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:rgba(5,8,14,.78);backdrop-filter:blur(8px)}
+.lw-onboarding-overlay[hidden]{display:none!important}
+.lw-onboarding-dialog{position:relative;width:min(560px,100%);max-height:min(680px,calc(100dvh - 32px));overflow:auto;padding:clamp(22px,5vw,34px);border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--text);box-shadow:0 28px 90px #0009}
+.lw-onboarding-kicker{font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--blue);margin-bottom:14px}
+.lw-onboarding-close{position:absolute;right:14px;top:14px;width:38px;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--muted);font-size:23px;line-height:1;cursor:pointer}
+.lw-onboarding-dialog h2{font-size:clamp(22px,4vw,27px);line-height:1.2;margin:0 42px 12px 0;letter-spacing:-.4px}
+.lw-onboarding-copy{font-size:14px;line-height:1.7;color:var(--muted);min-height:90px;margin:0}
+.lw-onboarding-progress{height:5px;margin:24px 0 10px;border-radius:99px;background:var(--line);overflow:clip}
+.lw-onboarding-progress>span{display:block;width:20%;height:100%;border-radius:inherit;background:var(--blue);transition:width .2s ease}
+.lw-onboarding-step{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.lw-onboarding-actions{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:26px}
+.lw-onboarding-actions button{min-height:44px;padding:10px 16px;border-radius:10px;font-weight:700}
+.lw-onboarding-actions .lw-onboarding-skip{border:0;background:transparent;color:var(--muted);padding-left:0}
+.lw-onboarding-actions .lw-onboarding-next{min-width:118px}
+.lw-onboarding-actions .lw-onboarding-prev{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.lw-onboarding-settings-button{white-space:nowrap}
+html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
+@media(max-width:560px){
+ .lw-onboarding-overlay{align-items:end;padding:10px max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+ .lw-onboarding-dialog{width:100%;max-height:min(580px,calc(100dvh - 20px));border-radius:18px;padding:24px 20px calc(20px + env(safe-area-inset-bottom))}
+ .lw-onboarding-copy{min-height:112px;font-size:14px}
+ .lw-onboarding-actions{margin-top:20px}
+ .lw-onboarding-actions button{padding:10px 12px}
+}
+@media(prefers-reduced-motion:reduce){.lw-onboarding-progress>span{transition:none}}
+</style>
+<div id="lwGettingStarted" class="lw-onboarding-overlay" hidden aria-hidden="true">
+ <section class="lw-onboarding-dialog" role="dialog" aria-modal="true" aria-labelledby="lwGettingStartedTitle" aria-describedby="lwGettingStartedCopy" tabindex="-1">
+  <div class="lw-onboarding-kicker">Primeiros passos · Lonely Wallet</div>
+  <button class="lw-onboarding-close" id="lwGettingStartedClose" type="button" aria-label="Fechar tutorial">×</button>
+  <h2 id="lwGettingStartedTitle">Vamos começar</h2>
+  <p class="lw-onboarding-copy" id="lwGettingStartedCopy"></p>
+  <div class="lw-onboarding-progress" aria-hidden="true"><span id="lwGettingStartedProgress"></span></div>
+  <div class="lw-onboarding-step" id="lwGettingStartedStep" aria-live="polite">Etapa 1 de 5</div>
+  <div class="lw-onboarding-actions">
+   <button class="lw-onboarding-skip" id="lwGettingStartedSkip" type="button">Pular tutorial</button>
+   <div style="display:flex;gap:8px">
+    <button class="lw-onboarding-prev" id="lwGettingStartedPrevious" type="button" hidden>Voltar</button>
+    <button class="primary lw-onboarding-next" id="lwGettingStartedNext" type="button">Próximo</button>
+    <button class="primary lw-onboarding-next" id="lwGettingStartedFinish" type="button" hidden>Começar a usar</button>
+   </div>
+  </div>
+ </section>
+</div>
+<script id="lw-getting-started-tutorial-runtime">
+(function installGettingStartedTutorial(){
+ const STORAGE_KEY='lonelyWalletGettingStartedCompletedV1';
+ const steps=[
+  {title:'Conheça o Resumo',copy:'O Resumo é o painel principal da sua carteira. Aqui você acompanha o patrimônio, os resultados e seus ativos. Use os cartões e a lista “Meus ativos” para entender como sua carteira está distribuída.'},
+  {title:'Registre compras e vendas',copy:'Em Lançamentos, registre cada compra ou venda informando a classe, o ativo, a data, a quantidade e o preço. Manter esse histórico atualizado é essencial para calcular corretamente posição e preço médio.'},
+  {title:'Acompanhe seus proventos',copy:'Na página Proventos você consulta dividendos, JCP e rendimentos. Use os filtros para separar pagamentos recebidos e valores futuros, e confira o histórico por ativo ou período.'},
+  {title:'Explore patrimônio e mercado',copy:'Patrimônio mostra a evolução dos seus investimentos. Distribuição ajuda a enxergar a composição da carteira. Em Rankings, Commodities, Moedas e Índices você acompanha referências de mercado.'},
+  {title:'Conecte e proteja seus dados',copy:'Em Configurações, gerencie as APIs e conecte a Pluggy para importar informações financeiras. Faça backups regularmente e guarde-os em um local seguro. Pronto: você já pode começar.'}
+ ];
+ const byId=id=>document.getElementById(id);
+ const overlay=byId('lwGettingStarted');
+ if(!overlay||overlay.dataset.initialized==='1')return;
+ overlay.dataset.initialized='1';
+ const dialog=overlay.querySelector('.lw-onboarding-dialog');
+ const title=byId('lwGettingStartedTitle'),copy=byId('lwGettingStartedCopy');
+ const progress=byId('lwGettingStartedProgress'),stepLabel=byId('lwGettingStartedStep');
+ const previous=byId('lwGettingStartedPrevious'),next=byId('lwGettingStartedNext'),finish=byId('lwGettingStartedFinish');
+ let index=0,autoPrompted=false,dismissed=false,firstRunTutorialActive=false;
+ function completed(){try{return localStorage.getItem(STORAGE_KEY)==='1';}catch(error){return dismissed;}}
+ function rememberCompletion(){dismissed=true;try{localStorage.setItem(STORAGE_KEY,'1');}catch(error){}}
+ function render(){
+  const item=steps[index];
+  title.textContent=item.title;copy.textContent=item.copy;
+  stepLabel.textContent='Etapa '+(index+1)+' de '+steps.length;
+  progress.style.width=((index+1)/steps.length*100)+'%';
+  previous.hidden=index===0;next.hidden=index===steps.length-1;finish.hidden=index!==steps.length-1;
+ }
+ function close(markCompleted=true){
+  const goToDistribution=firstRunTutorialActive;
+  firstRunTutorialActive=false;
+  if(markCompleted)rememberCompletion();
+  overlay.hidden=true;overlay.setAttribute('aria-hidden','true');
+  document.body.classList.remove('lw-onboarding-open');
+  document.documentElement.classList.remove('lw-onboarding-open');
+  if(goToDistribution&&typeof window.showPage==='function')window.showPage('distribuicao');
+ }
+ function open(force=false){
+  if(!force&&completed())return false;
+  index=0;render();overlay.hidden=false;overlay.setAttribute('aria-hidden','false');
+  document.body.classList.add('lw-onboarding-open');
+  document.documentElement.classList.add('lw-onboarding-open');
+  if(dialog)dialog.focus({preventScroll:true});
+  return true;
+ }
+ previous.addEventListener('click',()=>{if(index>0){index--;render();}});
+ next.addEventListener('click',()=>{if(index<steps.length-1){index++;render();}});
+ finish.addEventListener('click',()=>close(true));
+ byId('lwGettingStartedSkip').addEventListener('click',()=>close(true));
+ byId('lwGettingStartedClose').addEventListener('click',()=>close(true));
+ overlay.addEventListener('click',event=>{if(event.target===overlay)close(true);});
+ document.addEventListener('keydown',event=>{
+  if(overlay.hidden)return;
+  if(event.key==='Escape'){event.preventDefault();close(true);}
+  else if(event.key==='ArrowRight'&&index<steps.length-1){index++;render();}
+  else if(event.key==='ArrowLeft'&&index>0){index--;render();}
+ });
+ window.openGettingStartedTutorial=()=>open(true);
+ window.maybeShowGettingStartedTutorial=()=>{
+  if(autoPrompted||completed())return;
+  autoPrompted=true;
+  firstRunTutorialActive=true;
+  window.setTimeout(()=>{if(!open(false))firstRunTutorialActive=false;},450);
+ };
+})();
+</script>
 </body></html>
