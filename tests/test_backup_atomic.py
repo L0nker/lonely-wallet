@@ -255,5 +255,42 @@ class BackupAtomicTests(unittest.TestCase):
         self.assertTrue(database.exists())
 
 
+    def test_backup_refuses_symlinked_database_instead_of_publishing_incomplete_manifest(self):
+        real_db = self.data / "real.db"
+        connection = sqlite3.connect(real_db)
+        connection.execute("CREATE TABLE sample(value TEXT)")
+        connection.execute("INSERT INTO sample VALUES('data')")
+        connection.commit()
+        connection.close()
+
+        linked_db = self.data / "other-user.db"
+        linked_db.symlink_to(real_db)
+
+        result = self.run_backup()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Backup incompleto: banco de dados é link simbólico", result.stderr)
+        self.assertEqual(list(self.out.glob("lonely-wallet-*")) if self.out.exists() else [], [])
+        self.assertTrue(real_db.exists())
+
+    def test_backup_refuses_symlinked_data_subdirectory_instead_of_skipping_wallets(self):
+        outside = self.root / "external-wallet-data"
+        outside.mkdir()
+        database = outside / "wallet.db"
+        connection = sqlite3.connect(database)
+        connection.execute("CREATE TABLE sample(value TEXT)")
+        connection.execute("INSERT INTO sample VALUES('data')")
+        connection.commit()
+        connection.close()
+
+        users_link = self.data / "users"
+        users_link.symlink_to(outside, target_is_directory=True)
+
+        result = self.run_backup()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Backup incompleto: diretório de dados contém link simbólico", result.stderr)
+        self.assertEqual(list(self.out.glob("lonely-wallet-*")) if self.out.exists() else [], [])
+        self.assertTrue(database.exists())
+
+
 if __name__ == '__main__':
     unittest.main()

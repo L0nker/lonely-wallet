@@ -98,13 +98,28 @@ def _database_files(data_dir: Path):
     found = []
     for root, directories, files in os.walk(data_dir, topdown=True, followlinks=False):
         current = Path(root)
-        directories[:] = [
-            name for name in directories
-            if name not in EXCLUDED_DIRS and not (current / name).is_symlink()
-        ]
+        safe_directories = []
+        for name in directories:
+            if name in EXCLUDED_DIRS:
+                continue
+            path = current / name
+            if path.is_symlink():
+                raise RuntimeError(
+                    f"Backup incompleto: diretório de dados contém link simbólico: "
+                    f"{path.relative_to(data_dir).as_posix()}."
+                )
+            safe_directories.append(name)
+        directories[:] = safe_directories
         for name in files:
             path = current / name
-            if path.suffix.lower() == ".db" and path.is_file() and not path.is_symlink():
+            if path.suffix.lower() != ".db":
+                continue
+            if path.is_symlink():
+                raise RuntimeError(
+                    f"Backup incompleto: banco de dados é link simbólico: "
+                    f"{path.relative_to(data_dir).as_posix()}."
+                )
+            if path.is_file():
                 found.append(path)
     return sorted(found, key=lambda path: path.relative_to(data_dir).as_posix())
 
