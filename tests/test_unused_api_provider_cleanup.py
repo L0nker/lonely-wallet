@@ -44,9 +44,13 @@ def test_retired_provider_credentials_are_removed_during_upgrade():
 
 def test_retired_provider_connection_tests_are_removed():
     route = ast.unparse(_top_level_function("api_integrations_test"))
-    configured_ids = set(re.findall(r"provider\\s*==\\s*'([a-z0-9_]+)'", route))
-    for group in re.findall(r"provider\\s+in\\s*\\(([^)]*)\\)", route):
-        configured_ids.update(re.findall(r"'([a-z0-9_]+)'", group))
+    configured_ids = set()
+    for line in route.splitlines():
+        if "provider == '" in line:
+            configured_ids.add(line.split("provider == '", 1)[1].split("'", 1)[0])
+        if "provider in (" in line:
+            group = line.split("provider in (", 1)[1].split(")", 1)[0]
+            configured_ids.update(re.findall(r"'([a-z0-9_]+)'", group))
     assert RETIRED_PROVIDERS.isdisjoint(configured_ids)
 
 
