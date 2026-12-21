@@ -266,6 +266,7 @@ public class MainActivity extends FragmentActivity {
             toast("Cadastre uma biometria forte nas configurações do Android antes de salvar o acesso.");
             return;
         }
+        clearCredentialStore();
         try {
             Cipher cipher = credentialCipher(Cipher.ENCRYPT_MODE, null);
             BiometricPrompt prompt = new BiometricPrompt(this,
@@ -379,7 +380,7 @@ public class MainActivity extends FragmentActivity {
             String safeUsername = username == null ? "" : username.trim();
             String safePin = pin == null ? "" : pin;
             if (safeUsername.length() < 3 || !safePin.matches("[0-9]{6,12}")) {
-                toast("Credenciais inválidas. Faça login novamente.");
+                runOnUiThread(() -> toast("Credenciais inválidas. Faça login novamente."));
                 return;
             }
             runOnUiThread(() -> saveCredentialsWithBiometric(safeUsername, safePin));
