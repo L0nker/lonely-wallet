@@ -10,16 +10,19 @@ def test_mobile_actions_menu_restores_last_open_state():
     assert "localStorage.setItem(MOBILE_HEADER_MENU_STORAGE_KEY,mobileHeaderMenuOpenPreference?'1':'0')" in HTML
 
 
-def test_mobile_actions_menu_closes_only_when_toggle_is_pressed():
+def test_mobile_actions_menu_stays_open_after_actions_and_closes_only_by_toggle():
     assert "function toggleMobileHeaderMenu(){setMobileHeaderMenuOpen(!mobileHeaderMenuOpenPreference);}" in HTML
+    assert "function keepMobileHeaderMenuOpenAfterAction(event)" in HTML
+    assert "document.addEventListener('click',keepMobileHeaderMenuOpenAfterAction)" in HTML
+    assert "window.addEventListener('pageshow',syncMobileHeaderMenuState)" in HTML
+    assert "window.addEventListener('popstate',syncMobileHeaderMenuState)" in HTML
     assert 'onclick="togglePrivacy()"' in HTML
     assert 'onclick="toggleTheme()"' in HTML
-    assert 'onclick="showPage(\'favoritos\')"' in HTML
-    assert 'onclick="showPage(\'seguranca\')"' in HTML
-    assert 'onclick="openModal(\'op\')"' in HTML
+    assert 'onclick="showPage(\\'favoritos\\')"' in HTML
+    assert 'onclick="showPage(\\'seguranca\\')"' in HTML
+    assert 'onclick="openModal(\\'op\\')"' in HTML
     assert "closeMobileHeaderMenu();togglePrivacy()" not in HTML
     assert "closeMobileHeaderMenu();toggleTheme()" not in HTML
-
 
 def test_mobile_menu_preference_survives_orientation_resize():
     assert "window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true})" in HTML

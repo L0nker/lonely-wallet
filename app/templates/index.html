@@ -4633,7 +4633,17 @@ function setMobileHeaderMenuOpen(open){
 }
 function closeMobileHeaderMenu(){setMobileHeaderMenuOpen(false);}
 function toggleMobileHeaderMenu(){setMobileHeaderMenuOpen(!mobileHeaderMenuOpenPreference);}
+// Reconcile the menu after an action is selected so SPA navigation, theme and privacy
+// changes do not unexpectedly collapse the mobile actions panel.
+function keepMobileHeaderMenuOpenAfterAction(event){
+ const action=event.target&&event.target.closest?event.target.closest('#topActions button'):null;
+ if(!action||!mobileHeaderMenuOpenPreference||!isCompactMobileHeaderViewport())return;
+ syncMobileHeaderMenuState();
+}
+document.addEventListener('click',keepMobileHeaderMenuOpenAfterAction);
 syncMobileHeaderMenuState();
+window.addEventListener('pageshow',syncMobileHeaderMenuState);
+window.addEventListener('popstate',syncMobileHeaderMenuState);
 window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 </script>
 <div id="dashboardDataWait" class="dashboard-data-wait" role="status" aria-live="polite">

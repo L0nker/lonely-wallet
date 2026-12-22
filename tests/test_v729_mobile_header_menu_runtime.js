@@ -9,6 +9,8 @@ assert.ok(start >= 0 && end > start, 'mobile header menu handlers must exist');
 const source = html.slice(start, end);
 const classes = new Set();
 const attrs = {};
+const documentHandlers = {};
+const stored = {};
 const header = { classList: {
   add(name){classes.add(name)},
   remove(name){classes.delete(name)},
@@ -24,17 +26,24 @@ const header = { classList: {
 const button = {setAttribute(name,value){attrs[name]=value}};
 const viewport = {innerWidth:390, matchMedia(query){return {matches:query.includes('orientation: landscape') && viewport.innerWidth===844};}};
 const context = {
-  document:{querySelector(){return header},getElementById(){return button}},
+  document:{querySelector(){return header},getElementById(){return button},addEventListener(name,handler){documentHandlers[name]=handler}},
   window:viewport,
-  localStorage:{getItem(){return null},setItem(){}}
+  localStorage:{getItem(key){return stored[key]??null},setItem(key,value){stored[key]=value}}
 };
 vm.runInNewContext(`${source}\nthis.toggle=toggleMobileHeaderMenu;this.close=closeMobileHeaderMenu;this.isCompact=isCompactMobileHeaderViewport;`, context);
 context.toggle();
 assert(classes.has('mobile-header-menu-open'));
 assert.equal(attrs['aria-expanded'],'true');
+assert.equal(typeof documentHandlers.click,'function','menu must reconcile after action clicks');
+documentHandlers.click({target:{closest(selector){return selector==='#topActions button'?{}:null;}}});
+assert(classes.has('mobile-header-menu-open'),'selecting an action must keep the menu open');
+assert.equal(attrs['aria-expanded'],'true');
+assert.equal(stored['lonelyWalletMobileHeaderMenuOpenV1'],'1','open state must remain persisted after action click');
 context.close();
 assert(!classes.has('mobile-header-menu-open'));
 assert.equal(attrs['aria-expanded'],'false');
+documentHandlers.click({target:{closest(){return {};}}});
+assert(!classes.has('mobile-header-menu-open'),'a closed menu must not reopen after unrelated clicks');
 assert.equal(context.isCompact(),true,'portrait phone width should use compact header');
 viewport.innerWidth=844;
 assert.equal(context.isCompact(),true,'landscape touch phone should use compact header');
