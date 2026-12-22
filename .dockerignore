@@ -1,15 +1,54 @@
-.git
+# Git and CI metadata
+.git/
+.github/
 .gitignore
-.venv
-venv
-__pycache__
-.pytest_cache
+
+# Local Python environments, caches and generated files
+.venv/
+venv/
+__pycache__/
+**/__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 *.py[cod]
+*.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local databases, secrets, logs and backups
 *.db
 *.sqlite*
 *.log
 .env
 .env.*
-backups
+backups/
+**/backups/
+
+# Python package/build artifacts
 wheelhouse/
 lonely-wallet-wheelhouse.zip
+dist/
+build/
+
+# Sources and artifacts not used by the server image
+android/
+docs/
+tests/
+
+# Android / IDE generated files
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+.externalNativeBuild/
+.cxx/
+captures/
+
+# Node and OS generated files
+node_modules/
+npm-debug.log*
+.DS_Store
+Thumbs.db
