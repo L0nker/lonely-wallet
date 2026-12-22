@@ -7489,6 +7489,33 @@ def _pluggy_finish_failed_run(sync_run_id, error):
             pass
 
 
+def _pluggy_resume_index(investments, checkpoint_id):
+    """Return how many investments are already durably processed before a retry."""
+    target = str(checkpoint_id or '').strip()
+    if not target or not isinstance(investments, list):
+        return 0
+    for index, investment in enumerate(investments):
+        if isinstance(investment, dict) and str(investment.get('id') or '').strip() == target:
+            return index + 1
+    # If the provider changed its list and the checkpoint disappeared, restart
+    # from the beginning rather than accidentally skipping new investments.
+    return 0
+
+
+def _pluggy_mark_progress_failed(item_id, error, phase='Falha na sincronização'):
+    """Never leave the UI showing a live import after a request has already failed."""
+    if not item_id:
+        return
+    try:
+        current = _pluggy_get_connection_progress(item_id)
+        _pluggy_set_connection_progress(
+            item_id, current.get('progress', 15), phase,
+            status='failed', error=safe_error_text(error, 180)
+        )
+    except Exception:
+        app.logger.debug('Não foi possível atualizar o estado visual da sincronização Pluggy.', exc_info=True)
+
+
 def _pluggy_sync_impl():
     payload = request.get_json(silent=True) or {}
     requested_item_id = str(payload.get('item_id') or '').strip()
@@ -7517,15 +7544,33 @@ def _pluggy_sync_impl():
     now_text = datetime.now(TZ).isoformat(timespec='seconds')
     sync_run_id = uuid.uuid4().hex
     try:
+        resume_after_by_item = {}
         for local_item in items:
+            item_id = str(local_item['item_id'])
+            previous_run = db().execute(
+                """SELECT last_investment_id,status FROM pluggy_sync_runs
+                   WHERE item_id=? AND status IN ('failed','running')
+                   ORDER BY started_at DESC LIMIT 1""",
+                (item_id,)
+            ).fetchone()
+            resume_after_id = str(previous_run['last_investment_id'] or '') if previous_run else ''
+            resume_after_by_item[item_id] = resume_after_id
+            if previous_run and str(previous_run['status'] or '') == 'running':
+                db().execute(
+                    """UPDATE pluggy_sync_runs SET status='failed',finished_at=?,error=?
+                       WHERE item_id=? AND status='running'""",
+                    (now_text, 'Execução anterior interrompida; retomada pelo último investimento confirmado.', item_id)
+                )
             db().execute(
-                "INSERT INTO pluggy_sync_runs(run_id,item_id,started_at,status) VALUES(?,?,?,'running')",
-                (sync_run_id + ':' + str(local_item['item_id']), str(local_item['item_id']), now_text)
+                """INSERT INTO pluggy_sync_runs(run_id,item_id,started_at,status,last_investment_id)
+                   VALUES(?,?,?,'running',?)""",
+                (sync_run_id + ':' + item_id, item_id, now_text, resume_after_id)
             )
         db().commit()
         _pluggy_api_key()
         for local_item in items:
             item_id = local_item['item_id']
+            resume_after_id = resume_after_by_item.get(str(item_id), '')
             # Reconcile only this active Item. Disabled connections remain untouched.
             summary['b3_duplicates_reconciled'] += _reconcile_existing_pluggy_b3_duplicates(item_id)
             item_has_new_data = False
@@ -7534,8 +7579,25 @@ def _pluggy_sync_impl():
             item = _pluggy_request('GET', '/items/' + item_id)
             investments = _pluggy_results('/investments', {'itemId':item_id})
             total_investments = len(investments) if isinstance(investments,list) else 0
+            resume_count = _pluggy_resume_index(investments, resume_after_id)
+            if resume_after_id and resume_count == 0:
+                # The provider changed its result list; restart rather than skip data.
+                db().execute(
+                    "UPDATE pluggy_sync_runs SET last_investment_id='' WHERE run_id=?",
+                    (sync_run_id + ':' + str(item_id),)
+                )
+                resume_after_id = ''
+            if resume_count:
+                summary['investments'] += resume_count
             if connection_progress_item_id:
-                _pluggy_set_connection_progress(item_id,25,f'Investimentos encontrados: {total_investments}')
+                if resume_count:
+                    resumed_progress = 25 + int(55 * resume_count / max(1,total_investments))
+                    _pluggy_set_connection_progress(
+                        item_id, resumed_progress,
+                        f'Retomando após {resume_count}/{total_investments} investimentos confirmados'
+                    )
+                else:
+                    _pluggy_set_connection_progress(item_id,25,f'Investimentos encontrados: {total_investments}')
             # Além das tabelas relacionais, preserva a resposta externa completa
             # para auditoria/recuperação após reinício. Respostas vazias nunca
             # substituem uma fotografia válida anterior.
@@ -7560,12 +7622,18 @@ def _pluggy_sync_impl():
                  now_text, item_id)
             )
             for investment_index, investment in enumerate(investments,start=1):
+                if investment_index <= resume_count:
+                    continue
+                investment_has_new_data = False
+                current_progress = 25 + int(55 * (investment_index - 1) / max(1,total_investments))
                 if connection_progress_item_id:
-                    current_progress=25+int(55*(investment_index-1)/max(1,total_investments))
-                    _pluggy_set_connection_progress(item_id,current_progress,
-                        f'Importando investimentos ({investment_index}/{total_investments})')
+                    _pluggy_set_connection_progress(
+                        item_id, current_progress,
+                        f'Importando investimento ({investment_index}/{total_investments})'
+                    )
                 investment_id = str(investment.get('id') or '')
-                if not investment_id: continue
+                if not investment_id:
+                    continue
                 previous_investment = db().execute(
                     """SELECT code,name,investment_type,subtype,quantity,amount_original,balance,unit_value,status
                        FROM pluggy_investments WHERE investment_id=? AND item_id=?""",
@@ -7573,6 +7641,7 @@ def _pluggy_sync_impl():
                 ).fetchone()
                 if not previous_investment:
                     item_has_new_data = True
+                    investment_has_new_data = True
                 else:
                     current_text = {
                         'code': str(investment.get('code') or ''),
@@ -7587,13 +7656,14 @@ def _pluggy_sync_impl():
                         'balance': float(investment.get('balance') or 0),
                         'unit_value': float(investment.get('value') or 0),
                     }
-                    item_has_new_data = item_has_new_data or any(
+                    investment_has_new_data = any(
                         str(previous_investment[key] or '') != value
                         for key, value in current_text.items()
                     ) or any(
                         abs(float(previous_investment[key] or 0) - value) > 1e-8
                         for key, value in current_numbers.items()
                     )
+                    item_has_new_data = item_has_new_data or investment_has_new_data
                 db().execute(
                     """INSERT INTO pluggy_investments(investment_id,item_id,code,name,investment_type,subtype,quantity,
                        amount_original,balance,unit_value,status,raw_json,updated_at)
@@ -7615,7 +7685,22 @@ def _pluggy_sync_impl():
                         'Tipo de investimento não reconhecido pela classificação automática: ' +
                         str(investment.get('name') or investment.get('type') or investment_id)[:90]
                     )
-                inv_transactions = _pluggy_results('/investments/' + investment_id + '/transactions')
+                if asset_type == 'renda_fixa':
+                    # Fixed-income movements are deliberately ignored by the importer.
+                    # Fetching one endpoint per CDB/LCI/LCA was wasting a request each.
+                    inv_transactions = []
+                    if connection_progress_item_id:
+                        _pluggy_set_connection_progress(
+                            item_id, current_progress,
+                            f'Consolidando renda fixa ({investment_index}/{total_investments})'
+                        )
+                else:
+                    if connection_progress_item_id:
+                        _pluggy_set_connection_progress(
+                            item_id, current_progress,
+                            f'Consultando movimentações ({investment_index}/{total_investments})'
+                        )
+                    inv_transactions = _pluggy_results('/investments/' + investment_id + '/transactions')
                 if isinstance(inv_transactions, list) and inv_transactions:
                     _wallet_snapshot_store(
                         'pluggy:investment-transactions:' + investment_id,
@@ -7635,8 +7720,8 @@ def _pluggy_sync_impl():
                         (external_id, item_id)
                     ).fetchone():
                         item_has_new_data = True
+                        investment_has_new_data = True
                     if asset_type == 'renda_fixa':
-                        _pluggy_import_investment_transaction(item_id,investment,movement,now_text)
                         continue
                     state = _pluggy_import_investment_transaction(item_id, investment, movement, now_text)
                     if state == 'imported_operation': summary['operations_imported'] += 1
@@ -7647,6 +7732,16 @@ def _pluggy_sync_impl():
                     "UPDATE pluggy_sync_runs SET last_investment_id=? WHERE run_id=? AND status='running'",
                     (investment_id, sync_run_id + ':' + str(item_id))
                 )
+                if investment_has_new_data:
+                    db().execute(
+                        """INSERT INTO pluggy_import_status(item_id,last_imported_at) VALUES(?,?)
+                           ON CONFLICT(item_id) DO UPDATE SET last_imported_at=excluded.last_imported_at""",
+                        (item_id, now_text)
+                    )
+                # Commit every complete investment and its external-ID checkpoint.
+                # A timeout on the next request can resume here without rolling back
+                # already imported operations or dividends.
+                db().commit()
                 if connection_progress_item_id:
                     done_progress=25+int(55*investment_index/max(1,total_investments))
                     _pluggy_set_connection_progress(item_id,done_progress,
@@ -7684,6 +7779,7 @@ def _pluggy_sync_impl():
     except ProviderCooldownError as exc:
         db().rollback()
         _pluggy_finish_failed_run(sync_run_id, exc)
+        _pluggy_mark_progress_failed(connection_progress_item_id, exc, 'Aguardando nova tentativa')
         app.logger.info(
             'Sincronização Pluggy pausada pelo controle local de intervalo; nova tentativa permitida em %ss.',
             exc.retry_after
@@ -7697,7 +7793,12 @@ def _pluggy_sync_impl():
         _pluggy_finish_failed_run(sync_run_id, exc)
         response = exc.response
         code = response.status_code if response is not None else 502
-        if code == 429 or code in (408, 425) or code >= 500:
+        retryable = code == 429 or code in (408, 425) or code >= 500
+        _pluggy_mark_progress_failed(
+            connection_progress_item_id, exc,
+            'Aguardando nova tentativa' if retryable else 'Falha na sincronização'
+        )
+        if retryable:
             default_delay = 60 if code == 429 else 30
             minimum_delay = 60 if code == 429 else 1
             retry_after = _retry_after_seconds(
@@ -7716,6 +7817,7 @@ def _pluggy_sync_impl():
     except requests.Timeout as exc:
         db().rollback()
         _pluggy_finish_failed_run(sync_run_id, exc)
+        _pluggy_mark_progress_failed(connection_progress_item_id, exc, 'Aguardando nova tentativa')
         _provider_set_cooldown('pluggy', 30, 0, 'network_timeout')
         app.logger.warning(
             'Tempo limite excedido em uma chamada Pluggy; checkpoints confirmados foram preservados e a sincronização será retomada após o intervalo de segurança.'
@@ -7727,6 +7829,7 @@ def _pluggy_sync_impl():
     except requests.RequestException as exc:
         db().rollback()
         _pluggy_finish_failed_run(sync_run_id, exc)
+        _pluggy_mark_progress_failed(connection_progress_item_id, exc, 'Aguardando nova tentativa')
         _provider_set_cooldown('pluggy', 30, 0, 'network_error')
         app.logger.warning(
             'Falha temporária de comunicação com a Pluggy; checkpoints confirmados foram preservados e a sincronização será retomada após o intervalo de segurança: %s',
@@ -7739,7 +7842,8 @@ def _pluggy_sync_impl():
     except Exception as exc:
         db().rollback()
         _pluggy_finish_failed_run(sync_run_id, exc)
-        app.logger.exception('Falha durante sincronização Pluggy; os checkpoints concluídos foram preservados e a próxima execução poderá retomar pelos IDs externos já importados.')
+        _pluggy_mark_progress_failed(connection_progress_item_id, exc)
+        app.logger.exception('Falha durante sincronização Pluggy; os checkpoints concluídos foram preservados e a próxima execução poderá retomar pelo último investimento confirmado.')
         return json_error('Falha na sincronização Pluggy: ' + safe_error_text(exc, 140), 400)
     if connection_progress_item_id:
         _pluggy_set_connection_progress(connection_progress_item_id,95,'Atualizando o Resumo')
@@ -7805,19 +7909,26 @@ def _pluggy_local_poll_cycle(now=None):
                 active_items = db().execute(
                     """SELECT item_id,last_synced_at,
                               (SELECT MAX(started_at) FROM pluggy_sync_runs r
-                               WHERE r.item_id=pluggy_items.item_id) AS last_attempt_at
+                               WHERE r.item_id=pluggy_items.item_id) AS last_attempt_at,
+                              (SELECT r.status FROM pluggy_sync_runs r
+                               WHERE r.item_id=pluggy_items.item_id
+                               ORDER BY r.started_at DESC LIMIT 1) AS last_attempt_status
                        FROM pluggy_items WHERE active=1 ORDER BY created_at"""
                 ).fetchall()
                 for local_item in active_items:
                     item_id = str(local_item['item_id'] or '').strip()
                     if not item_id:
                         continue
-                    if not _pluggy_sync_is_due(local_item['last_synced_at'], cycle_now):
-                        continue
-                    # Em uma falha, não repete o mesmo Item no minuto seguinte.
-                    # O intervalo de uma hora também vale para tentativas.
-                    if not _pluggy_sync_is_due(local_item['last_attempt_at'], cycle_now):
-                        continue
+                    last_attempt_status = str(local_item['last_attempt_status'] or '').lower()
+                    # A última execução pode ter sido interrompida pelo Android ou
+                    # pelo encerramento do processo. O lock distingue um worker vivo
+                    # de um checkpoint órfão; execuções órfãs retomam imediatamente.
+                    if last_attempt_status != 'running':
+                        if not _pluggy_sync_is_due(local_item['last_synced_at'], cycle_now):
+                            continue
+                        # Falhas concluídas continuam respeitando o intervalo horário.
+                        if not _pluggy_sync_is_due(local_item['last_attempt_at'], cycle_now):
+                            continue
                     # Manual and automatic syncs share the same lock, preventing concurrent imports.
                     if not PLUGGY_SYNC_LOCK.acquire(blocking=False):
                         app.logger.debug('Verificação Pluggy local adiada: já existe uma sincronização em andamento.')
