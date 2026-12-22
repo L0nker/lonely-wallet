@@ -7549,11 +7549,14 @@ def _pluggy_sync_impl():
             item_id = str(local_item['item_id'])
             previous_run = db().execute(
                 """SELECT last_investment_id,status FROM pluggy_sync_runs
-                   WHERE item_id=? AND status IN ('failed','running')
-                   ORDER BY started_at DESC LIMIT 1""",
+                   WHERE item_id=? ORDER BY started_at DESC LIMIT 1""",
                 (item_id,)
             ).fetchone()
-            resume_after_id = str(previous_run['last_investment_id'] or '') if previous_run else ''
+            previous_status = str(previous_run['status'] or '').lower() if previous_run else ''
+            resume_after_id = (
+                str(previous_run['last_investment_id'] or '')
+                if previous_status in ('failed', 'running') else ''
+            )
             resume_after_by_item[item_id] = resume_after_id
             if previous_run and str(previous_run['status'] or '') == 'running':
                 db().execute(
