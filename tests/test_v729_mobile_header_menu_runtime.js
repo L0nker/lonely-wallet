@@ -35,11 +35,14 @@ vm.runInNewContext(`${source}\nthis.toggle=toggleMobileHeaderMenu;this.close=clo
 context.toggle();
 assert(classes.has('mobile-header-menu-open'));
 assert.equal(attrs['aria-expanded'],'true');
-assert.equal(typeof documentHandlers.click,'function','menu must reconcile after action clicks');
+assert.equal(typeof documentHandlers.click,'function','menu must react to action clicks');
+documentHandlers.click({target:{closest(){return null;}}});
+assert(classes.has('mobile-header-menu-open'),'clicks outside the menu actions must not close it');
 documentHandlers.click({target:{closest(selector){return selector==='#topActions button'?{}:null;}}});
-assert(classes.has('mobile-header-menu-open'),'selecting an action must keep the menu open');
-assert.equal(attrs['aria-expanded'],'true');
-assert.equal(stored['lonelyWalletMobileHeaderMenuOpenV1'],'1','open state must remain persisted after action click');
+assert(!classes.has('mobile-header-menu-open'),'selecting an action must close the menu');
+assert.equal(attrs['aria-expanded'],'false');
+assert.equal(stored['lonelyWalletMobileHeaderMenuOpenV1'],'0','closed state must be persisted after action click');
+context.toggle();
 context.close();
 assert(!classes.has('mobile-header-menu-open'));
 assert.equal(attrs['aria-expanded'],'false');

@@ -10,10 +10,10 @@ def test_mobile_actions_menu_restores_last_open_state():
     assert "localStorage.setItem(MOBILE_HEADER_MENU_STORAGE_KEY,mobileHeaderMenuOpenPreference?'1':'0')" in HTML
 
 
-def test_mobile_actions_menu_stays_open_after_actions_and_closes_only_by_toggle():
+def test_mobile_actions_menu_closes_after_choosing_an_action():
     assert "function toggleMobileHeaderMenu(){setMobileHeaderMenuOpen(!mobileHeaderMenuOpenPreference);}" in HTML
-    assert "function keepMobileHeaderMenuOpenAfterAction(event)" in HTML
-    assert "document.addEventListener('click',keepMobileHeaderMenuOpenAfterAction)" in HTML
+    assert "function closeMobileHeaderMenuAfterAction(event)" in HTML
+    assert "document.addEventListener('click',closeMobileHeaderMenuAfterAction,true)" in HTML
     assert "window.addEventListener('pageshow',syncMobileHeaderMenuState)" in HTML
     assert "window.addEventListener('popstate',syncMobileHeaderMenuState)" in HTML
     assert 'onclick="togglePrivacy()"' in HTML

@@ -4633,14 +4633,14 @@ function setMobileHeaderMenuOpen(open){
 }
 function closeMobileHeaderMenu(){setMobileHeaderMenuOpen(false);}
 function toggleMobileHeaderMenu(){setMobileHeaderMenuOpen(!mobileHeaderMenuOpenPreference);}
-// Reconcile the menu after an action is selected so SPA navigation, theme and privacy
-// changes do not unexpectedly collapse the mobile actions panel.
-function keepMobileHeaderMenuOpenAfterAction(event){
+// Recolhe o menu depois que uma opção dele é escolhida. Usa a fase de captura porque
+// algumas ações redesenham o próprio ícone e o alvo do clique deixa de estar no menu.
+function closeMobileHeaderMenuAfterAction(event){
  const action=event.target&&event.target.closest?event.target.closest('#topActions button'):null;
  if(!action||!mobileHeaderMenuOpenPreference||!isCompactMobileHeaderViewport())return;
- syncMobileHeaderMenuState();
+ closeMobileHeaderMenu();
 }
-document.addEventListener('click',keepMobileHeaderMenuOpenAfterAction);
+document.addEventListener('click',closeMobileHeaderMenuAfterAction,true);
 syncMobileHeaderMenuState();
 window.addEventListener('pageshow',syncMobileHeaderMenuState);
 window.addEventListener('popstate',syncMobileHeaderMenuState);
