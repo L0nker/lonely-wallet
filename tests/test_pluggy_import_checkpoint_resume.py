@@ -68,6 +68,6 @@ def test_scheduler_resumes_orphaned_running_checkpoints_after_process_restart():
     scheduler = SOURCE[start:end]
     assert "last_attempt_status" in scheduler
     assert "if last_attempt_status != 'running':" in scheduler
-    assert "status IN ('failed','running')" in SOURCE[
+    assert "previous_status in ('failed', 'running')" in SOURCE[
         SOURCE.index("def _pluggy_sync_impl():"):SOURCE.index("# Local-only polling:")
     ]
