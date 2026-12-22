@@ -8595,6 +8595,14 @@ def _quote_source_age_seconds(quote, now=None):
         return None
 
 
+def _b3_market_session_open(now=None):
+    """Informational B3 session check; never used to gate quote refreshes."""
+    current = now or datetime.now(TZ)
+    if current.tzinfo is None:
+        current = current.replace(tzinfo=TZ)
+    return current.weekday() < 5 and MARKET_OPEN <= current.astimezone(TZ).time() <= MARKET_CLOSE
+
+
 def _quote_is_fresh_for_market(quote, now=None):
     """Only call a quote fresh during the session when its own source timestamp is <=10 minutes old."""
     if not isinstance(quote, dict) or not _first_positive_price(
