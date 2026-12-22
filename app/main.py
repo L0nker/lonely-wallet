@@ -1999,14 +1999,14 @@ def _brapi_portfolio_quote_cache_ttl(ticker=None):
 
 
 def _brapi_market_cache_ttl():
-    """Return the quote delay allowed by the authenticated BRAPI plan; history caches stay separate."""
-    now = datetime.now(TZ)
-    if now.weekday() < 5 and MARKET_OPEN <= now.time() <= MARKET_CLOSE:
-        usage_snapshot = _brapi_account_usage_snapshot()
-        usage = usage_snapshot.get('usage') if isinstance(usage_snapshot, dict) else {}
-        plan = str((usage or {}).get('planName') or 'free').strip().lower()
-        return BRAPI_PLAN_MARKET_DELAYS.get(plan, BRAPI_PLAN_MARKET_DELAYS['free'])
-    return 12 * 60 * 60
+    """Return the plan/quota cache interval without a weekday or market-hours gate."""
+    usage_snapshot = _brapi_account_usage_snapshot()
+    usage = usage_snapshot.get('usage') if isinstance(usage_snapshot, dict) else {}
+    return _brapi_quote_cache_ttl_for_usage(
+        usage,
+        asset_count=_brapi_market_asset_count(),
+        token_configured=bool(usage_snapshot.get('token_configured')),
+    )
 
 
 def _brapi_get(url, params=None, headers=None, timeout=12, cache_ttl=None, stale_ttl=None):
@@ -8595,13 +8595,6 @@ def _quote_source_age_seconds(quote, now=None):
         return None
 
 
-def _b3_market_session_open(now=None):
-    current = now or datetime.now(TZ)
-    if current.tzinfo is None:
-        current = current.replace(tzinfo=TZ)
-    return current.weekday() < 5 and MARKET_OPEN <= current.astimezone(TZ).time() <= MARKET_CLOSE
-
-
 def _quote_is_fresh_for_market(quote, now=None):
     """Only call a quote fresh during the session when its own source timestamp is <=10 minutes old."""
     if not isinstance(quote, dict) or not _first_positive_price(
@@ -8610,8 +8603,8 @@ def _quote_is_fresh_for_market(quote, now=None):
         return False
     if quote.get('quoteIsStale'):
         return False
-    if not _b3_market_session_open(now):
-        return True
+    # Freshness follows the source timestamp at every hour and on every day.
+    # Market-session state must never prevent a quote refresh or hide an old price.
     age = _quote_source_age_seconds(quote, now=now)
     return age is not None and age <= QUOTE_FRESHNESS_MAX_AGE_SECONDS
 
@@ -8710,7 +8703,7 @@ def cotacao_cacheada(ticker):
     symbol = str(ticker or '').strip().upper()
     canonical = _load_canonical_quote(symbol)
     if canonical:
-        if _b3_market_session_open() and not _quote_is_fresh_for_market(canonical):
+        if not _quote_is_fresh_for_market(canonical):
             canonical['quoteIsStale'] = True
         return canonical
     cached = CACHE.get(symbol)
@@ -8973,7 +8966,7 @@ def cotacao(ticker, force_refresh=False, quote_source=None):
                     data['quoteIsStale'] = True
             except (TypeError, ValueError, OverflowError):
                 pass
-        if _b3_market_session_open() and not _quote_is_fresh_for_market(data):
+        if not _quote_is_fresh_for_market(data):
             data['quoteIsStale'] = True
         data['quoteIsStale'] = bool(data.get('quoteIsStale'))
         _save_last_valid_quote(ticker, data)
@@ -9348,7 +9341,7 @@ def _fallback_market_quote(ticker, current_quote=None, selected_provider=None):
                 response = _provider_get(
                     'yahoo',
                     f'https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(yahoo_symbol, safe="")}',
-                    params={'range': '5d', 'interval': '1m' if _b3_market_session_open() else '1d'},
+                    params={'range': '5d', 'interval': '1m'},
                     headers=headers, timeout=10, cache_ttl=0, stale_ttl=7 * 86400
                 )
                 response.raise_for_status()

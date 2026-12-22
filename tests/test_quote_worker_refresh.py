@@ -6,7 +6,7 @@ import sqlite3
 import sys
 import tempfile
 import types
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -275,6 +275,65 @@ def test_us_market_window_is_independent_from_b3_session():
     assert isinstance(result, dict)
     assert {"is_session", "is_open", "open", "close"} <= set(result)
 
+
+
+
+
+def test_quote_freshness_has_no_weekday_or_market_hours_exemption():
+    moments = [
+        datetime(2026, 12, 21, 9, 0, tzinfo=TZ),   # Monday before 10:00
+        datetime(2026, 12, 21, 19, 0, tzinfo=TZ),  # Monday after 18:00
+        datetime(2026, 12, 26, 12, 0, tzinfo=TZ),  # Saturday
+    ]
+    for now in moments:
+        fresh_quote = {
+            "regularMarketPrice": 10.0,
+            "quoteLastUpdated": (now - timedelta(minutes=2)).isoformat(),
+            "quoteIsStale": False,
+        }
+        stale_quote = {
+            "regularMarketPrice": 10.0,
+            "quoteLastUpdated": (now - timedelta(minutes=20)).isoformat(),
+            "quoteIsStale": False,
+        }
+        assert wallet._quote_is_fresh_for_market(fresh_quote, now=now) is True
+        assert wallet._quote_is_fresh_for_market(stale_quote, now=now) is False
+
+
+def test_brapi_market_cache_ttl_has_no_weekday_or_clock_gate(monkeypatch):
+    usage_snapshot = {
+        "usage": {"planName": "free", "planLimit": 1000, "currentUsage": 0, "remainingUsage": None},
+        "token_configured": False,
+    }
+    monkeypatch.setattr(wallet, "_brapi_account_usage_snapshot", lambda: usage_snapshot)
+
+    class FrozenDateTime(datetime):
+        current = datetime(2026, 12, 21, 9, 0, tzinfo=TZ)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current.astimezone(tz) if tz else cls.current.replace(tzinfo=None)
+
+    monkeypatch.setattr(wallet, "datetime", FrozenDateTime)
+    moments = [
+        datetime(2026, 12, 21, 9, 0, tzinfo=TZ),
+        datetime(2026, 12, 21, 19, 0, tzinfo=TZ),
+        datetime(2026, 12, 26, 12, 0, tzinfo=TZ),
+    ]
+    delays = []
+    for moment in moments:
+        FrozenDateTime.current = moment
+        delays.append(wallet._brapi_market_cache_ttl())
+
+    assert delays == [wallet.BRAPI_PLAN_MARKET_DELAYS["free"]] * 3
+    assert all(delay < 12 * 60 * 60 for delay in delays)
+
+
+def test_realtime_yahoo_fallback_does_not_switch_to_daily_interval_after_market_hours():
+    source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
+    assert "def _b3_market_session_open(" not in source
+    assert "interval': '1m' if" not in source
+    assert "params={'range': '5d', 'interval': '1m'}" in source
 
 
 def test_quote_worker_has_no_rotation_and_keeps_yahoo_primary_schedule():
