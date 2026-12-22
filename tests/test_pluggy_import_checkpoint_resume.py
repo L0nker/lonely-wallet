@@ -35,7 +35,8 @@ def test_sync_persists_a_checkpoint_after_each_complete_investment():
     commit = sync.index("db().commit()", checkpoint)
     next_stage = sync.index("fixed_cleanup=", checkpoint)
     assert commit < next_stage
-    assert "status IN ('failed','running')" in sync
+    assert "ORDER BY started_at DESC LIMIT 1" in sync
+    assert "previous_status in ('failed', 'running')" in sync
     assert "resume_after_by_item" in sync
     assert "investment_index <= resume_count" in sync
     assert "last_investment_id=?" in sync
