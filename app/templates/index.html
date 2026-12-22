@@ -1987,7 +1987,7 @@ body.light-theme .prov-history-menu .native-dropdown-option:hover,body.light-the
 .lw-select-chevron::before{content:"";width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px}
 .lw-select-menu{
  position:fixed;z-index:100000;box-sizing:border-box;min-width:120px;max-width:min(300px,calc(100vw - 8px));
- overflow-y:auto;overflow-x:hidden;padding:1px;border:1px solid #465164;border-radius:0;background:#171a22;
+ overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;padding:1px;border:1px solid #465164;border-radius:0;background:#171a22;
  box-shadow:0 8px 20px #0007;color:#f3f5f8;
 }
 .lw-select-option{
@@ -10537,7 +10537,13 @@ async function confirmDeleteManaged(scope){
  document.addEventListener('click',event=>{
   if(openMenu && !openMenu.menu.contains(event.target) && !openMenu.button.contains(event.target))closeMenu();
  });
- window.addEventListener('scroll',closeMenu,true);
+ function handleSelectScroll(event){
+  if(!openMenu)return;
+  // A rolagem do próprio menu não pode fechá-lo, principalmente em WebView Android.
+  if(event.target===openMenu.menu || openMenu.menu.contains(event.target))return;
+  closeMenu();
+ }
+ window.addEventListener('scroll',handleSelectScroll,true);
  window.addEventListener('resize',closeMenu);
  document.addEventListener('keydown',event=>{
   if(event.key==='Escape' && typeof window.closeAllProventosMenus==='function')window.closeAllProventosMenus();

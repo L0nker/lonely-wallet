@@ -77,3 +77,16 @@ def test_release_metadata_matches_new_version():
     assert f'version: "{version}"' in compose
     assert compose.count(f'v={version}') == 2
     assert chart['application_version'] == version
+
+
+def test_custom_select_menu_keeps_touch_scroll_open_on_mobile_and_android():
+    menu = block_after(HTML, ".lw-select-menu{", ".lw-select-option{")
+    assert "-webkit-overflow-scrolling:touch" in menu
+    assert "overscroll-behavior:contain" in menu
+    assert "touch-action:pan-y" in menu
+    handler = block_after(HTML, "function handleSelectScroll(event){",
+                          "window.addEventListener('scroll',handleSelectScroll,true);")
+    assert "event.target===openMenu.menu" in handler
+    assert "openMenu.menu.contains(event.target)" in handler
+    assert "closeMenu();" in handler
+    assert "window.addEventListener('scroll',closeMenu,true)" not in HTML
