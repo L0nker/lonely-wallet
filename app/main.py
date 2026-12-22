@@ -7630,10 +7630,8 @@ def _pluggy_sync_impl():
                 investment_has_new_data = False
                 current_progress = 25 + int(55 * (investment_index - 1) / max(1,total_investments))
                 if connection_progress_item_id:
-                    _pluggy_set_connection_progress(
-                        item_id, current_progress,
-                        f'Importando investimento ({investment_index}/{total_investments})'
-                    )
+                    _pluggy_set_connection_progress(item_id,current_progress,
+                        f'Importando investimentos ({investment_index}/{total_investments})')
                 investment_id = str(investment.get('id') or '')
                 if not investment_id:
                     continue
