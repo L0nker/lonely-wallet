@@ -10,6 +10,7 @@ const source = html.slice(start, end);
 const classes = new Set();
 const attrs = {};
 const documentHandlers = {};
+const windowHandlers = {};
 const stored = {};
 const header = { classList: {
   add(name){classes.add(name)},
@@ -24,7 +25,7 @@ const header = { classList: {
   }
 }};
 const button = {setAttribute(name,value){attrs[name]=value}};
-const viewport = {innerWidth:390, matchMedia(query){return {matches:query.includes('orientation: landscape') && viewport.innerWidth===844};}};
+const viewport = {innerWidth:390, matchMedia(query){return {matches:query.includes('orientation: landscape') && viewport.innerWidth===844};},addEventListener(name,handler){windowHandlers[name]=handler;}};
 const context = {
   document:{querySelector(){return header},getElementById(){return button},addEventListener(name,handler){documentHandlers[name]=handler}},
   window:viewport,

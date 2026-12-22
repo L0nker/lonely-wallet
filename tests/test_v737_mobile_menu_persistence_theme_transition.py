@@ -18,9 +18,9 @@ def test_mobile_actions_menu_stays_open_after_actions_and_closes_only_by_toggle(
     assert "window.addEventListener('popstate',syncMobileHeaderMenuState)" in HTML
     assert 'onclick="togglePrivacy()"' in HTML
     assert 'onclick="toggleTheme()"' in HTML
-    assert 'onclick="showPage(\\'favoritos\\')"' in HTML
-    assert 'onclick="showPage(\\'seguranca\\')"' in HTML
-    assert 'onclick="openModal(\\'op\\')"' in HTML
+    assert "onclick=\"showPage('favoritos')\"" in HTML
+    assert "onclick=\"showPage('seguranca')\"" in HTML
+    assert "onclick=\"openModal('op')\"" in HTML
     assert "closeMobileHeaderMenu();togglePrivacy()" not in HTML
     assert "closeMobileHeaderMenu();toggleTheme()" not in HTML
 
