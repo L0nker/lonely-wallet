@@ -331,7 +331,22 @@ def test_brapi_market_cache_ttl_has_no_weekday_or_clock_gate(monkeypatch):
 
 def test_realtime_yahoo_fallback_does_not_switch_to_daily_interval_after_market_hours():
     source = (Path(__file__).resolve().parents[1] / "app" / "main.py").read_text(encoding="utf-8")
-    assert "def _b3_market_session_open(" not in source
+    freshness = source[
+        source.index("def _quote_is_fresh_for_market("):
+        source.index("def _should_use_fallback_quote(")
+    ]
+    cache_read = source[
+        source.index("def cotacao_cacheada("):
+        source.index("def _store_canonical_quote(")
+    ]
+    worker = source[
+        source.index("def _quote_worker_process_active_wallet("):
+        source.index("def _quote_worker_tick(")
+    ]
+    assert "def _b3_market_session_open(" in source
+    assert "_b3_market_session_open(" not in freshness
+    assert "_b3_market_session_open(" not in cache_read
+    assert "_b3_market_session_open(" not in worker
     assert "interval': '1m' if" not in source
     assert "params={'range': '5d', 'interval': '1m'}" in source
 
