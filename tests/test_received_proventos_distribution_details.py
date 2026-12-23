@@ -425,10 +425,10 @@ def test_dashboard_received_rows_use_distribution_details_and_keep_paid_amount_s
     assert "COALESCE(tx.unit_value,0)" not in received
     assert "COALESCE(tx.raw_json,'{}') AS movement_raw" in received
     assert "_pluggy_received_provento_details(" in received
-    assert "'data_com': distribution.get('data_com')" in received
-    assert "'quantidade': distribution.get('quantidade')" in received
-    assert "'valor_por_ativo': distribution.get('valor_por_ativo')" in received
-    assert "'fonte_detalhes': distribution.get('fonte_detalhes')" in received
+    assert "'data_com': saved['data_com']" in received
+    assert "'quantidade': saved['quantidade']" in received
+    assert "'valor_por_ativo': saved['valor_por_ativo']" in received
+    assert "'fonte_detalhes': saved['fonte_detalhes']" in received
     assert "'valor_total': round(amount, 2)" in received
 
 
@@ -437,9 +437,9 @@ def test_my_proventos_table_displays_the_classified_event_type():
     html = html_path.read_text(encoding="utf-8")
     assert "${escapeHTML(x.tipo_evento||x.tipo||'Provento')}" in html
     assert "${x.remarks?" not in html
-    assert "const isPaid=String(statusText).trim().toLowerCase()==='pago';" in html
-    assert "${isPaid?'—':(x.data_com?" in html
+    assert "isPaid" not in html
+    assert "${x.data_com?estimateMark(x.data_com_estimada)" in html
     assert "${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00')" in html
-    assert "${isPaid?'—':(x.quantidade??'—')}" in html
-    assert "${isPaid?'—':(x.valor_por_ativo!==null" in html
+    assert "estimateMark(x.valores_estimados)+Number(x.quantidade)" in html
+    assert "estimateMark(x.valores_estimados)+brl(x.valor_por_ativo)" in html
     assert 'brl(x.valor_total)' in html

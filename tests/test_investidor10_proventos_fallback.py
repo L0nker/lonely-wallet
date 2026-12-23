@@ -130,7 +130,7 @@ def test_investidor10_fallback_does_not_replace_the_confirmed_pluggy_cash_amount
     receipt_end = MAIN.index("\n\ndef _confirmed_received_proventos(", receipt_start)
     receipt = MAIN[receipt_start:receipt_end]
     assert "'valor_total': round(amount, 2)" in receipt
-    assert "distribution.get('valor_por_ativo')" in receipt
+    assert "'valor_por_ativo': saved['valor_por_ativo']" in receipt
 
 
 def test_investidor10_fallback_normalizes_all_project_asset_type_aliases():
