@@ -5,7 +5,7 @@ import ast
 import json
 import sqlite3
 import unicodedata
-from datetime import datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +23,9 @@ def _load_helper(connection):
         'db': lambda: connection,
         'json': json,
         'datetime': datetime,
-        'TZ': None,
+        'date': date,
+        'math': __import__('math'),
+        'TZ': timezone.utc,
         'unicodedata': unicodedata,
         '_PLUGGY_VARIABLE_ASSET_TYPES': frozenset({'acao', 'fii', 'etf', 'bdr', 'stocks', 'internacional', 'reit', 'cripto'}),
     }
@@ -119,9 +121,71 @@ class TestVariableManualPluggyReconciliationTests:
         assert sum(float(row['quantidade']) for row in rows) == 31
         assert all(json.loads(row['detalhes'])['origem'] == 'Pluggy' for row in rows)
 
+    def test_manual_operation_one_day_later_is_reconciled_only_with_same_quantity_and_close_price(self):
+        manual_id = self.add_manual(
+            2, price=13.06, ticker='TAEE4', day='2026-12-23'
+        )
+        matched = self.reconcile(
+            'pluggy-taee4-duplicate', 'pluggy-taee4-duplicate', 'TAEE4', 'acao',
+            'compra', '2026-12-22', 2, 13.10, 0.02, 26.22,
+            {'id': 'pluggy-taee4-duplicate', 'type': 'BUY',
+             'tradeDate': '2026-12-22T00:00:00Z', 'quantity': 2,
+             'value': 13.10, 'amount': 26.22},
+            'Buy', '2026-12-24T10:00:00-03:00', 'investment-1'
+        )
+        assert matched == manual_id
+        rows = self.con.execute('SELECT * FROM operacoes ORDER BY id').fetchall()
+        assert len(rows) == 1
+        assert rows[0]['data'] == '2026-12-22'
+        assert rows[0]['quantidade'] == 2
+        assert rows[0]['preco'] == 13.10
+        metadata = json.loads(rows[0]['detalhes'])
+        assert metadata['origem'] == 'Pluggy'
+        assert metadata['pluggy_transaction_id'] == 'pluggy-taee4-duplicate'
+
+    def test_neighboring_day_does_not_match_when_unit_price_is_different(self):
+        self.add_manual(2, price=14.00, ticker='TAEE4', day='2026-12-23')
+        matched = self.reconcile(
+            'pluggy-taee4-wrong-price', 'pluggy-taee4-wrong-price', 'TAEE4', 'acao',
+            'compra', '2026-12-22', 2, 13.10, 0.02, 26.22,
+            {'id': 'pluggy-taee4-wrong-price', 'type': 'BUY',
+             'tradeDate': '2026-12-22T00:00:00Z', 'quantity': 2,
+             'value': 13.10, 'amount': 26.22},
+            'Buy', '2026-12-24T10:00:00-03:00', 'investment-1'
+        )
+        assert matched is None
+        assert self.con.execute('SELECT COUNT(*) FROM operacoes').fetchone()[0] == 1
+
+    def test_neighboring_day_does_not_match_partial_quantity(self):
+        self.add_manual(10, price=13.10, ticker='TAEE4', day='2026-12-23')
+        matched = self.reconcile(
+            'pluggy-taee4-partial', 'pluggy-taee4-partial', 'TAEE4', 'acao',
+            'compra', '2026-12-22', 2, 13.10, 0.02, 26.22,
+            {'id': 'pluggy-taee4-partial', 'type': 'BUY',
+             'tradeDate': '2026-12-22T00:00:00Z', 'quantity': 2,
+             'value': 13.10, 'amount': 26.22},
+            'Buy', '2026-12-24T10:00:00-03:00', 'investment-1'
+        )
+        assert matched is None
+
+    def test_neighboring_day_is_not_guessed_when_both_adjacent_dates_match(self):
+        self.add_manual(2, price=13.10, ticker='TAEE4', day='2026-12-21')
+        self.add_manual(2, price=13.10, ticker='TAEE4', day='2026-12-23')
+        matched = self.reconcile(
+            'pluggy-taee4-ambiguous', 'pluggy-taee4-ambiguous', 'TAEE4', 'acao',
+            'compra', '2026-12-22', 2, 13.10, 0.02, 26.22,
+            {'id': 'pluggy-taee4-ambiguous', 'type': 'BUY',
+             'tradeDate': '2026-12-22T00:00:00Z', 'quantity': 2,
+             'value': 13.10, 'amount': 26.22},
+            'Buy', '2026-12-24T10:00:00-03:00', 'investment-1'
+        )
+        assert matched is None
+        assert self.con.execute('SELECT COUNT(*) FROM operacoes').fetchone()[0] == 2
+
+
     def test_rule_is_not_applied_to_fixed_income_other_dates_other_sides_or_scheduled_rows(self):
         fixed_id = self.add_manual(10, asset_type='renda_fixa')
-        date_id = self.add_manual(10, ticker='VALE3', day='2026-11-28')
+        date_id = self.add_manual(10, ticker='VALE3', day='2026-11-27')
         side_id = self.add_manual(10, ticker='PETR4', side='venda')
         scheduled_id = self.add_manual(10, ticker='ABEV3', status='agendada')
         self.assert_no_match(fixed_id, 'renda_fixa')
@@ -134,6 +198,18 @@ class TestVariableManualPluggyReconciliationTests:
         result = self.reconcile_one('pluggy-nomatch-' + ticker + asset_type, 10,
                                     asset_type=asset_type, ticker=ticker)
         assert result is None
+
+
+def test_pluggy_trade_date_preserves_provider_calendar_day_before_timezone_conversion():
+    tree = ast.parse(SOURCE)
+    node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_pluggy_date')
+    namespace = {'date': date, 'datetime': datetime, 'timezone': timezone,
+                 'TZ': timezone.utc}
+    exec(compile(ast.Module(body=[node], type_ignores=[]), '<pluggy-trade-date>', 'exec'), namespace)
+    parse_trade_date = namespace['_pluggy_date']
+    assert parse_trade_date('2026-12-23T00:00:00Z') == '2026-12-23'
+    assert parse_trade_date('2026-12-23T00:00:00-03:00') == '2026-12-23'
+    assert parse_trade_date('2026-12-23') == '2026-12-23'
 
 
 def test_profit_positions_uses_exact_meus_ativos_fields_and_two_color_loss_bucket():

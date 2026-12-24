@@ -5652,11 +5652,14 @@ def _pluggy_date(value):
     raw = str(value or '').strip()
     if not raw:
         return ''
+    # tradeDate representa a data da negociação, não um instante local.
+    # Converter a meia-noite UTC para America/Sao_Paulo pode retroceder um dia
+    # e fazer uma compra da corretora parecer anterior à data efetiva.
     try:
-        return datetime.fromisoformat(raw.replace('Z', '+00:00')).astimezone(TZ).date().isoformat()
+        return date.fromisoformat(raw[:10]).isoformat()
     except Exception:
         try:
-            return date.fromisoformat(raw[:10]).isoformat()
+            return datetime.fromisoformat(raw.replace('Z', '+00:00')).astimezone(TZ).date().isoformat()
         except Exception:
             return ''
 
@@ -6114,11 +6117,13 @@ def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, as
     candidates = db().execute(
         """SELECT * FROM operacoes
            WHERE UPPER(ticker)=? AND lower(tipo)=? AND lower(lado)=?
-             AND date(data)=? AND lower(COALESCE(status,''))='executada'
-           ORDER BY id""",
-        (symbol, kind, op_side, day)
+             AND date(data) BETWEEN date(?,'-1 day') AND date(?,'+1 day')
+             AND lower(COALESCE(status,''))='executada'
+           ORDER BY ABS(julianday(data)-julianday(?)), id""",
+        (symbol, kind, op_side, day, day, day)
     ).fetchall()
-    manual_rows = []
+    manual_rows_by_day = {}
+    price_tolerance = max(0.05, price * 0.005)
     for row in candidates:
         raw_details = str(row['detalhes'] or '')
         try:
@@ -6137,9 +6142,37 @@ def _pluggy_reconcile_variable_manual_operation(item_id, external_id, ticker, as
         normalized_details = unicodedata.normalize('NFKD', raw_details).encode('ascii', 'ignore').decode('ascii').lower()
         if 'importacao b3' in normalized_details or 'b3_import' in normalized_details:
             continue
+
+        row_day = str(row['data'] or '')[:10]
+        # Para datas vizinhas, a conciliação é mais restrita que no mesmo dia:
+        # preço unitário próximo e quantidade total idêntica. Isso evita
+        # converter uma compra diferente do mesmo ativo por mera coincidência.
+        if row_day != day:
+            try:
+                manual_price = float(row['preco'] or 0)
+            except (TypeError, ValueError):
+                continue
+            if (not math.isfinite(manual_price) or manual_price <= 0
+                    or abs(manual_price - price) > price_tolerance):
+                continue
         row_data = dict(row)
         row_data['_details_obj'] = details
-        manual_rows.append(row_data)
+        manual_rows_by_day.setdefault(row_day, []).append(row_data)
+
+    manual_rows = manual_rows_by_day.get(day)
+    if not manual_rows:
+        expected_tolerance = max(0.000001, quantity * 0.000001)
+        neighboring_matches = []
+        for candidate_day, rows_for_day in manual_rows_by_day.items():
+            candidate_quantity = sum(
+                max(0.0, float(row.get('quantidade') or 0)) for row in rows_for_day
+            )
+            if abs(candidate_quantity - quantity) <= expected_tolerance:
+                neighboring_matches.append((candidate_day, rows_for_day))
+        # Se houver duas datas vizinhas igualmente plausíveis, não adivinhe.
+        if len(neighboring_matches) != 1:
+            return None
+        manual_rows = neighboring_matches[0][1]
 
     if not manual_rows:
         return None
@@ -6399,7 +6432,7 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
 
     prior_owned_operation = None
     prior_state = str(prior_tx['import_state'] or '').strip() if prior_tx else ''
-    if prior_tx and prior_state == 'imported_operation' and prior_tx['imported_operation_id']:
+    if prior_tx and prior_state in ('imported_operation', 'matched_existing') and prior_tx['imported_operation_id']:
         linked_operation = db().execute(
             'SELECT id,detalhes FROM operacoes WHERE id=?',
             (int(prior_tx['imported_operation_id']),)
@@ -6435,34 +6468,55 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
         costs = _pluggy_expenses_total(movement)
         amount_for_match = amount
         if prior_owned_operation:
-            try:
-                operation_details = json.loads(prior_owned_operation['detalhes'] or '{}')
-            except (TypeError, ValueError):
-                operation_details = {}
-            if not isinstance(operation_details, dict):
-                operation_details = {}
-            operation_details.update({
-                'origem': 'Pluggy',
-                'pluggy_transaction_id': external_id,
-                'pluggy_trade_date': trade_date,
-                'pluggy_trade_timestamp': str(movement.get('tradeDate') or movement.get('date') or trade_date),
-                'item_id': str(item_id),
-                'investment_id': str(investment.get('id') or ''),
-                'descricao': description,
-                'valor_bruto': amount,
-                'valor_liquido': _pluggy_trade_positive_value(movement.get('netAmount')) or amount,
-                'corretagem_despesas': costs,
-                'numero_nota': movement.get('brokerageNumber'),
-            })
-            imported_operation_id = int(prior_owned_operation['id'])
-            db().execute(
-                """UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,data=?,
-                   custos=?,data_registro=?,data_execucao=?,detalhes=? WHERE id=?""",
-                (ticker, asset_type, side, qty, price, trade_date, costs,
-                 trade_date, trade_date + 'T10:00:00-03:00',
-                 json.dumps(operation_details, ensure_ascii=False), imported_operation_id)
+            previous_operation_id = int(prior_owned_operation['id'])
+            manual_match_id = _pluggy_reconcile_variable_manual_operation(
+                item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
+                costs, amount_for_match, movement, description, now_text,
+                str(investment.get('id') or '')
             )
-            state = 'imported_operation'
+            if manual_match_id is not None and int(manual_match_id) != previous_operation_id:
+                # Uma importação anterior pode já ter criado a linha Pluggy com
+                # a data deslocada. Ao reencontrar o lançamento manual equivalente,
+                # mantenha apenas a linha conciliada e mova o vínculo para ela.
+                imported_operation_id = int(manual_match_id)
+                db().execute('DELETE FROM operacoes WHERE id=?', (previous_operation_id,))
+                db().execute(
+                    """UPDATE pluggy_investment_transactions
+                       SET imported_operation_id=?,import_state='matched_existing'
+                       WHERE imported_operation_id=?
+                         AND import_state IN ('imported_operation','matched_existing')""",
+                    (imported_operation_id, previous_operation_id)
+                )
+                state = 'matched_existing'
+            else:
+                try:
+                    operation_details = json.loads(prior_owned_operation['detalhes'] or '{}')
+                except (TypeError, ValueError):
+                    operation_details = {}
+                if not isinstance(operation_details, dict):
+                    operation_details = {}
+                operation_details.update({
+                    'origem': 'Pluggy',
+                    'pluggy_transaction_id': external_id,
+                    'pluggy_trade_date': trade_date,
+                    'pluggy_trade_timestamp': str(movement.get('tradeDate') or movement.get('date') or trade_date),
+                    'item_id': str(item_id),
+                    'investment_id': str(investment.get('id') or ''),
+                    'descricao': description,
+                    'valor_bruto': amount,
+                    'valor_liquido': _pluggy_trade_positive_value(movement.get('netAmount')) or amount,
+                    'corretagem_despesas': costs,
+                    'numero_nota': movement.get('brokerageNumber'),
+                })
+                imported_operation_id = previous_operation_id
+                db().execute(
+                    """UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,data=?,
+                       custos=?,data_registro=?,data_execucao=?,detalhes=? WHERE id=?""",
+                    (ticker, asset_type, side, qty, price, trade_date, costs,
+                     trade_date, trade_date + 'T10:00:00-03:00',
+                     json.dumps(operation_details, ensure_ascii=False), imported_operation_id)
+                )
+                state = prior_state or 'imported_operation'
         else:
             manual_match_id = _pluggy_reconcile_variable_manual_operation(
                 item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
