@@ -93,6 +93,21 @@ def _active_wallet_context():
     return value if isinstance(value, dict) else None
 
 
+def _bind_wallet_to_thread(function):
+    """Leva o contexto do Flask e a carteira ativa para uma thread auxiliar."""
+    wallet_context = ACTIVE_WALLET_CONTEXT.get()
+
+    def run(*args, **kwargs):
+        context_token = ACTIVE_WALLET_CONTEXT.set(wallet_context)
+        try:
+            with app.app_context():
+                return function(*args, **kwargs)
+        finally:
+            ACTIVE_WALLET_CONTEXT.reset(context_token)
+
+    return run
+
+
 def active_db_path():
     context = _active_wallet_context()
     if context:
@@ -3769,8 +3784,9 @@ def _identity_client_ip():
 def _identity_lock_response(con, username_norm, now=None):
     now = time.time() if now is None else now
     rows = con.execute(
-        "SELECT username_norm,locked_until FROM auth_attempts WHERE client_ip=? AND username_norm IN (?, '__ip_global__')",
-        (_identity_client_ip(), username_norm)
+        "SELECT username_norm,locked_until FROM auth_attempts "
+        "WHERE (client_ip=? AND username_norm IN (?, '__ip_global__')) OR (client_ip='*' AND username_norm=?)",
+        (_identity_client_ip(), username_norm, username_norm)
     ).fetchall()
     locked_until = max((float(row['locked_until'] or 0) for row in rows), default=0)
     if locked_until > now:
@@ -3787,7 +3803,7 @@ def _identity_auth_failure(con, username_norm, now=None):
     auth_history_cutoff = (datetime.now(TZ) - timedelta(days=1)).isoformat(timespec='seconds')
     con.execute('DELETE FROM auth_attempts WHERE updated_at < ?', (auth_history_cutoff,))
 
-    def bump(bucket, limit):
+    def bump(bucket, limit, ip=ip, lock_seconds=300):
         row = con.execute(
             'SELECT failed_attempts,updated_at FROM auth_attempts WHERE client_ip=? AND username_norm=?',
             (ip, bucket)
@@ -3803,7 +3819,7 @@ def _identity_auth_failure(con, username_norm, now=None):
                 age = 10**9
             attempts = int(row['failed_attempts'] or 0) if age <= 900 else 0
         attempts += 1
-        locked_until = now + 300 if attempts >= limit else 0
+        locked_until = now + lock_seconds if attempts >= limit else 0
         con.execute("""INSERT INTO auth_attempts(client_ip,username_norm,failed_attempts,locked_until,updated_at)
             VALUES(?,?,?,?,?) ON CONFLICT(client_ip,username_norm) DO UPDATE SET
             failed_attempts=excluded.failed_attempts,locked_until=excluded.locked_until,updated_at=excluded.updated_at""",
@@ -3812,13 +3828,17 @@ def _identity_auth_failure(con, username_norm, now=None):
 
     user_lock = bump(username_norm, 5)
     global_lock = bump('__ip_global__', 20)
+    # Limite por conta somando todos os IPs: trocar de IP não reinicia a contagem.
+    account_lock = bump(username_norm, 30, ip='*', lock_seconds=900)
     con.commit()
-    return max(user_lock, global_lock)
+    return max(user_lock, global_lock, account_lock)
 
 
 def _identity_auth_reset(con, username_norm):
+    # Um acerto libera somente esta conta neste IP. Os contadores do IP e da conta
+    # expiram sozinhos, para que um login válido não zere tentativas em outras contas.
     con.execute(
-        "DELETE FROM auth_attempts WHERE client_ip=? AND username_norm IN (?, '__ip_global__')",
+        "DELETE FROM auth_attempts WHERE client_ip=? AND username_norm=?",
         (_identity_client_ip(), username_norm)
     )
 
@@ -4102,9 +4122,30 @@ def _create_additional_user(username, pin, role='user', creator_id=None, creator
         con.close()
 
 
+# Sessões encerradas pelo "Sair". Um reinício já invalida todas (BOOT_ID), e uma
+# cópia antiga do cookie expira por inatividade, por isso basta guardar em memória.
+_REVOKED_SESSIONS = {}
+_REVOKED_SESSIONS_LOCK = threading.Lock()
+
+
+def _revoke_session(session_id):
+    now = time.time()
+    with _REVOKED_SESSIONS_LOCK:
+        for key in [key for key, expires in _REVOKED_SESSIONS.items() if expires <= now]:
+            del _REVOKED_SESSIONS[key]
+        if session_id:
+            _REVOKED_SESSIONS[str(session_id)] = now + IDLE_TIMEOUT_SECONDS + 60
+
+
+def _session_is_revoked(session_id):
+    with _REVOKED_SESSIONS_LOCK:
+        return str(session_id or '') in _REVOKED_SESSIONS
+
+
 def _start_authenticated_session(user_id, wallet_id, auth_version=1):
     session.clear()
     session['authenticated'] = True
+    session['sid'] = uuid.uuid4().hex
     session['user_id'] = str(user_id)
     session['wallet_id'] = str(wallet_id)
     session['auth_version'] = int(auth_version)
@@ -4350,7 +4391,7 @@ def require_user_authentication():
     same_process = session.get('boot_id') == BOOT_ID
     last_activity = float(session.get('last_activity') or 0)
     within_idle_limit = last_activity > 0 and (now - last_activity) <= IDLE_TIMEOUT_SECONDS
-    if authenticated and (not same_process or not within_idle_limit):
+    if authenticated and (not same_process or not within_idle_limit or _session_is_revoked(session.get('sid'))):
         session.clear()
         authenticated = False
     if authenticated:
@@ -4383,7 +4424,7 @@ def auth_status():
         legacy = _legacy_auth_record() if count == 0 else None
         last_activity = float(session.get('last_activity') or 0)
         within_idle_limit = last_activity > 0 and (time.time() - last_activity) <= IDLE_TIMEOUT_SECONDS
-        authenticated = bool(user and active_wallet and int(user['auth_version']) == int(session.get('auth_version') or 0) and session.get('boot_id') == BOOT_ID and within_idle_limit)
+        authenticated = bool(user and active_wallet and int(user['auth_version']) == int(session.get('auth_version') or 0) and session.get('boot_id') == BOOT_ID and within_idle_limit and not _session_is_revoked(session.get('sid')))
         if session.get('authenticated') and not authenticated:
             session.clear()
         return jsonify(
@@ -4922,6 +4963,8 @@ def auth_login():
 
 @app.route('/api/auth/logout', methods=['POST'])
 def auth_logout():
+    if session.get('authenticated'):
+        _revoke_session(session.get('sid'))
     session.clear()
     return jsonify(ok=True)
 
@@ -12605,6 +12648,13 @@ def create_predelete_backup():
         backup_root, 'diretório de backups preventivos'
     ))
     backup_root = _ensure_private_data_directory(backup_root)
+    # Cada usuário e carteira tem sua própria rotação: as exclusões de um
+    # nunca removem os backups de outro.
+    context = _active_wallet_context()
+    if context:
+        for part in (context.get('user_id'), context.get('id') or context.get('wallet_id')):
+            name = re.sub(r'[^A-Za-z0-9_-]', '_', str(part or 'desconhecido'))
+            backup_root = _ensure_private_data_directory(backup_root / name)
     stamp = datetime.now(TZ).strftime('%Y%m%d-%H%M%S-%f')
     folder = backup_root / f'pre-exclusao-{stamp}-{uuid.uuid4().hex[:8]}'
     folder = _ensure_private_data_directory(folder)
@@ -21753,7 +21803,7 @@ def _quote_worker_process_active_wallet():
                     thread_name_prefix='quote-fallback',
                 ) as executor:
                     fallback_results = list(executor.map(
-                        _quote_worker_refresh_one_fallback, fallback_tickers
+                        _bind_wallet_to_thread(_quote_worker_refresh_one_fallback), fallback_tickers
                     ))
                 for item in fallback_results:
                     fallback_success += int(bool(item.get('updated')))
