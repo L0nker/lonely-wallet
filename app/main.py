@@ -15101,7 +15101,14 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
                 record_date = previous_b3_session(paid_on.replace(day=1)).isoformat()
                 remarks = (remarks + ' Data-com estimada: último pregão do mês anterior ao pagamento (padrão dos FIIs).').strip()
             else:
+                # Quando o evento já foi confirmado como pago, mas Pluggy e as
+                # fontes de calendário não entregam a data-com, usamos o pregão
+                # anterior ao crédito apenas como referência estimada. Isso
+                # permite reconstruir a posição histórica sem apresentar o campo
+                # vazio; a observação deixa explícito que não é a data oficial.
                 fallback_reference_date = previous_b3_session(paid_on).isoformat()
+                record_date = fallback_reference_date
+                remarks = (remarks + ' Data-com estimada pelo pregão anterior ao pagamento; confirme a data oficial do evento.').strip()
         except (TypeError, ValueError):
             pass
     if quantity is None and (record_date or fallback_reference_date):

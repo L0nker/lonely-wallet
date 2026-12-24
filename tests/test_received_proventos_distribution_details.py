@@ -27,7 +27,7 @@ def _api_date(value):
             return ""
 
 
-def _load_helper(connection):
+def _load_helper(connection, position_details=None, previous_session=None):
     tree = ast.parse(MAIN)
     names = {
         "_pluggy_received_provento_details",
@@ -52,8 +52,8 @@ def _load_helper(connection):
         "typesafe_asset_type": lambda ticker: (
             "fii" if str(ticker or "").upper().endswith("11") else "acao"
         ),
-        "previous_b3_session": lambda value: value,
-        "position_quantity_on_date_details": lambda ticker, reference_date: (0.0, ""),
+        "previous_b3_session": previous_session or (lambda value: value),
+        "position_quantity_on_date_details": position_details or (lambda ticker, reference_date: (0.0, "")),
     }
     exec(
         compile(ast.Module(body=nodes, type_ignores=[]), "<paid-provento-details>", "exec"),
@@ -291,6 +291,33 @@ class TestPaidProventoDistributionDetails:
         assert result["quantidade"] == 43.0
         assert result["valor_por_ativo"] == 0.20
         assert "outra transação Pluggy equivalente" in result["remarks"]
+
+    def test_missing_paid_record_date_is_returned_as_an_explicit_estimate(self):
+        self.details = _load_helper(
+            self.connection,
+            position_details=lambda ticker, reference_date: (
+                43.0, "quantidade estimada pela posição reconstruída"
+            ),
+            previous_session=lambda value: date(2026, 12, 21),
+        )
+        result = self.details(
+            "PETR4",
+            "2026-12-22",
+            "PROVENTO",
+            {
+                "type": "INTEREST",
+                "movementType": "CREDIT",
+                "amount": 8.60,
+            },
+            8.60,
+        )
+
+        assert result["data_com"] == "2026-12-21"
+        assert result["quantidade"] == 43.0
+        assert result["valor_por_ativo"] == 0.20
+        assert "Data-com estimada pelo pregão anterior ao pagamento" in result["remarks"]
+        assert "Valor por ativo calculado pelo crédito efetivamente recebido" in result["remarks"]
+
 
     def test_ambiguous_investidor10_events_do_not_guess_record_date_or_unit_value(self):
         self.add_forecast(event_key="forecast-a", record_date="2026-12-01",
