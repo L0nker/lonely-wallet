@@ -440,6 +440,8 @@ class ReceivedProventosLedgerTests(unittest.TestCase):
                               and node.name == '_pluggy_infer_provento_category')
         related_node = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
                             and node.name == '_pluggy_related_income_transactions')
+        persist_node = next(node for node in tree.body if isinstance(node, ast.FunctionDef)
+                            and node.name == '_persist_received_provento_details')
         connection = sqlite3.connect(':memory:')
         connection.row_factory = sqlite3.Row
         try:
@@ -457,6 +459,11 @@ class ReceivedProventosLedgerTests(unittest.TestCase):
                     event_key TEXT, ticker TEXT, tipo_evento TEXT, data_com TEXT,
                     data_pagamento TEXT, valor_por_ativo REAL, quantidade REAL,
                     valor_total REAL, remarks TEXT, status TEXT
+                );
+                CREATE TABLE proventos_pagos_detalhes(
+                    transaction_id TEXT PRIMARY KEY, ticker TEXT, data_pagamento TEXT, valor_total REAL,
+                    data_com TEXT, quantidade REAL, valor_por_ativo REAL, data_com_estimada INTEGER,
+                    valores_estimados INTEGER, fonte_detalhes TEXT, atualizado_em TEXT
                 );
                 INSERT INTO proventos(id,ticker,valor_total,data) VALUES
                     (1,'PETR4',10.00,'2026-01-15'),
@@ -512,7 +519,7 @@ class ReceivedProventosLedgerTests(unittest.TestCase):
                 '_is_income_event': lambda value: 'AMORTIZA' not in str(value or '').upper(),
                 'typesafe_asset_type': lambda ticker: 'fii' if str(ticker).upper().endswith('11') else 'acao',
             }
-            exec(compile(ast.Module(body=[amount_node, tolerance_node, category_node, income_node, related_node, inference_node, details_node, node], type_ignores=[]), '<received-proventos>', 'exec'), namespace)
+            exec(compile(ast.Module(body=[amount_node, tolerance_node, category_node, income_node, related_node, inference_node, details_node, persist_node, node], type_ignores=[]), '<received-proventos>', 'exec'), namespace)
             rows = namespace['_received_proventos_records'](['PETR4'])
             self.assertEqual([row['pluggy_transaction_id'] for row in rows], ['good', 'jcp-gross-net', 'other-income'])
             self.assertEqual([row['valor_total'] for row in rows], [10.0, 85.0, 70.0])

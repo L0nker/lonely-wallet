@@ -2860,6 +2860,20 @@ def init_db():
       sincronizado_em TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_proventos_api_ticker_pagamento ON proventos_api(ticker,data_pagamento);
+    -- Data-com, quantidade e valor por ativo já apurados para recebimentos pagos.
+    CREATE TABLE IF NOT EXISTS proventos_pagos_detalhes (
+      transaction_id TEXT PRIMARY KEY,
+      ticker TEXT NOT NULL,
+      data_pagamento TEXT NOT NULL,
+      valor_total REAL NOT NULL,
+      data_com TEXT,
+      quantidade REAL,
+      valor_por_ativo REAL,
+      data_com_estimada INTEGER NOT NULL DEFAULT 0,
+      valores_estimados INTEGER NOT NULL DEFAULT 0,
+      fonte_detalhes TEXT NOT NULL DEFAULT '',
+      atualizado_em TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS integracao_estado (
       chave TEXT PRIMARY KEY,
       valor TEXT NOT NULL
@@ -12779,6 +12793,7 @@ def excluir_operacoes_em_massa():
             # Mantém tokens, conexões Pluggy e transações bancárias para permitir nova sincronização.
             con.execute('DELETE FROM saldos_importados')
             con.execute('DELETE FROM proventos_api')
+            con.execute('DELETE FROM proventos_pagos_detalhes')
             con.execute('DELETE FROM proventos')
             # Preserve Pluggy source records and imported-event ledger.
             con.execute('DELETE FROM integracao_estado WHERE chave LIKE ?', ('snapshot_%',))
@@ -15106,6 +15121,77 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
     }
 
 
+def _persist_received_provento_details(transaction_id, ticker, payment_date, amount, details):
+    """Mescla os detalhes recém-apurados com os já gravados e devolve o resultado.
+
+    Um dado gravado não é apagado quando a fonte deixa de informá-lo, e um dado
+    oficial não é substituído por estimativa. Se o recebimento mudar (ativo,
+    data ou valor), o registro antigo é ignorado.
+    """
+    remarks = str(details.get('remarks') or '')
+    new = {
+        'data_com': details.get('data_com'),
+        'quantidade': details.get('quantidade'),
+        'valor_por_ativo': details.get('valor_por_ativo'),
+        'data_com_estimada': int(bool(details.get('data_com')) and 'Data-com estimada' in remarks),
+        'valores_estimados': int(
+            'Quantidade estimada' in remarks or 'Valor por ativo calculado' in remarks
+        ),
+        'fonte_detalhes': details.get('fonte_detalhes') or '',
+    }
+    if not transaction_id:
+        return new
+    row = db().execute(
+        'SELECT * FROM proventos_pagos_detalhes WHERE transaction_id=?', (transaction_id,)
+    ).fetchone()
+    old = dict(row) if row else None
+    if old and (
+        old['ticker'] != ticker or old['data_pagamento'] != payment_date
+        or abs(float(old['valor_total']) - amount) > 0.005
+    ):
+        old = None
+    result = dict(new)
+    if old:
+        if old['data_com'] and (
+            not new['data_com']
+            or (new['data_com_estimada'] and not old['data_com_estimada'])
+        ):
+            result['data_com'] = old['data_com']
+            result['data_com_estimada'] = old['data_com_estimada']
+        old_complete = old['quantidade'] is not None and old['valor_por_ativo'] is not None
+        new_complete = new['quantidade'] is not None and new['valor_por_ativo'] is not None
+        if old_complete and (
+            not new_complete
+            or (new['valores_estimados'] and not old['valores_estimados'])
+            or (old['fonte_detalhes'] == 'Investidor10' and new['fonte_detalhes'] != 'Investidor10')
+        ):
+            for key in ('quantidade', 'valor_por_ativo', 'valores_estimados', 'fonte_detalhes'):
+                result[key] = old[key]
+        else:
+            for key in ('quantidade', 'valor_por_ativo'):
+                if result[key] is None:
+                    result[key] = old[key]
+        if all(old[key] == result[key] for key in result):
+            return result
+    if not any(result[key] is not None for key in ('data_com', 'quantidade', 'valor_por_ativo')):
+        return result
+    connection = db()
+    # Só confirma a escrita quando não há uma transação do chamador em andamento.
+    commit_here = not connection.in_transaction
+    connection.execute(
+        """INSERT OR REPLACE INTO proventos_pagos_detalhes
+           (transaction_id,ticker,data_pagamento,valor_total,data_com,quantidade,valor_por_ativo,
+            data_com_estimada,valores_estimados,fonte_detalhes,atualizado_em)
+           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+        (transaction_id, ticker, payment_date, amount, result['data_com'], result['quantidade'],
+         result['valor_por_ativo'], result['data_com_estimada'], result['valores_estimados'],
+         result['fonte_detalhes'], datetime.now(TZ).isoformat(timespec='seconds'))
+    )
+    if commit_here:
+        connection.commit()
+    return result
+
+
 def _received_proventos_records(active_tickers=None):
     """Return only income receipts backed by imported Pluggy transactions.
 
@@ -15203,15 +15289,21 @@ def _received_proventos_records(active_tickers=None):
             ticker, payment_date[:10], event_type, row.get('movement_raw'), amount,
             transaction_id=row.get('external_id')
         )
+        saved = _persist_received_provento_details(
+            str(row.get('external_id') or ''), ticker, payment_date[:10],
+            round(amount, 2), distribution
+        )
         records.append({
             'ticker': ticker, 'tipo': 'Provento', 'tipo_ativo': typesafe_asset_type(ticker),
-            'status': 'Pago', 'data_com': distribution.get('data_com'),
+            'status': 'Pago', 'data_com': saved['data_com'],
             'data_pagamento': payment_date[:10],
-            'quantidade': distribution.get('quantidade'),
-            'valor_por_ativo': distribution.get('valor_por_ativo'),
+            'quantidade': saved['quantidade'],
+            'valor_por_ativo': saved['valor_por_ativo'],
+            'data_com_estimada': bool(saved['data_com_estimada']),
+            'valores_estimados': bool(saved['valores_estimados']),
             'valor_total': round(amount, 2),
             'origem': 'Pluggy', 'tipo_evento': event_type,
-            'fonte_detalhes': distribution.get('fonte_detalhes') or '',
+            'fonte_detalhes': saved['fonte_detalhes'],
             'remarks': ' '.join(part for part in (
                 distribution.get('remarks') or '', category_remarks
             ) if part),
