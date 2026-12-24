@@ -412,7 +412,8 @@ class TestPaidProventoDistributionDetails:
         )
 
         assert result["data_com"] == "2026-12-01"
-        assert result["quantidade"] == round(12.44 / 0.35, 8)
+        assert result["quantidade"] == 36.0
+        assert "Quantidade estimada" in result["remarks"]
         assert result["valor_por_ativo"] == 0.35
         assert result["fonte_detalhes"] == "Investidor10"
 
@@ -438,8 +439,8 @@ def test_my_proventos_table_displays_the_classified_event_type():
     assert "${escapeHTML(x.tipo_evento||x.tipo||'Provento')}" in html
     assert "${x.remarks?" not in html
     assert "isPaid" not in html
-    assert "${x.data_com?estimateMark(x.data_com_estimada)" in html
+    assert "${x.data_com?estimatedValue(" in html
     assert "${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00')" in html
-    assert "estimateMark(x.valores_estimados)+Number(x.quantidade)" in html
-    assert "estimateMark(x.valores_estimados)+brl(x.valor_por_ativo)" in html
+    assert "estimatedValue(Number(x.quantidade)" in html
+    assert "estimatedValue(brl(x.valor_por_ativo),x.valores_estimados)" in html
     assert 'brl(x.valor_total)' in html

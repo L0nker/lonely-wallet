@@ -6874,13 +6874,13 @@ function renderProventosDashboard(){
   const start=(myProvPage-1)*pageSize,visible=myRows.slice(start,start+pageSize);
   table.innerHTML=visible.length?visible.map(x=>{
    const statusText=x.status||'—';
-   const estimateMark=estimated=>estimated?'<span title="Valor estimado" aria-label="Estimado">≈ </span>':'';
+   const estimatedValue=(text,estimated)=>estimated?`<span title="Valor estimado">${text}</span>`:text;
    const statusClass=x.status==='A receber'?'pending':'';
    const valueClass=x.status==='Pago'?'green':'blue';
    const ticker=String(x.ticker||'').trim().toUpperCase(),assetType=getProventoAssetType(x),marketUrl=ticker?investidor10AssetUrl(ticker,assetType):'';
    const tickerHtml=marketUrl?`<a class="asset-market-link" href="${escapeHTML(marketUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${escapeHTML(ticker)} no Investidor10">${escapeHTML(ticker)}</a>`:escapeHTML(ticker||'—');
    const assetIcon=assetLogoMarkup(ticker,assetType);
-   return `<tr><td class="ticker"><span class="asset-inline-label">${assetIcon}<span>${tickerHtml}</span></span></td><td>${escapeHTML(x.tipo_evento||x.tipo||'Provento')}</td><td><span class="prov-status ${statusClass}">${escapeHTML(statusText)}</span></td><td>${x.data_com?estimateMark(x.data_com_estimada)+new Date(x.data_com+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.quantidade!==null&&x.quantidade!==undefined?estimateMark(x.valores_estimados)+Number(x.quantidade).toLocaleString('pt-BR',{maximumFractionDigits:4}):'—'}</td><td>${x.valor_por_ativo!==null&&x.valor_por_ativo!==undefined?estimateMark(x.valores_estimados)+brl(x.valor_por_ativo):'—'}</td><td class="${valueClass}">${brl(x.valor_total)}</td></tr>`;
+   return `<tr><td class="ticker"><span class="asset-inline-label">${assetIcon}<span>${tickerHtml}</span></span></td><td>${escapeHTML(x.tipo_evento||x.tipo||'Provento')}</td><td><span class="prov-status ${statusClass}">${escapeHTML(statusText)}</span></td><td>${x.data_com?estimatedValue(new Date(x.data_com+'T12:00:00').toLocaleDateString('pt-BR'),x.data_com_estimada):'—'}</td><td>${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.quantidade!==null&&x.quantidade!==undefined?estimatedValue(Number(x.quantidade).toLocaleString('pt-BR',{maximumFractionDigits:4}),x.valores_estimados):'—'}</td><td>${x.valor_por_ativo!==null&&x.valor_por_ativo!==undefined?estimatedValue(brl(x.valor_por_ativo),x.valores_estimados):'—'}</td><td class="${valueClass}">${brl(x.valor_total)}</td></tr>`;
   }).join(''):rowEmpty(8,'Nenhum provento encontrado para os filtros selecionados.');
  }
  if(pagination)pagination.innerHTML=myProvPaginationMarkup(totalPages,myProvPage,page=>'setMyProvPage('+page+')');

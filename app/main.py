@@ -15074,6 +15074,25 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
     # Fallback quando a Pluggy/Investidor10 não informam a data-com: rendimentos de FIIs
     # costumam ter data-com no último pregão do mês anterior ao pagamento. É uma estimativa
     # e fica registrada nas observações do provento.
+    # Pagamentos do mesmo ativo na mesma data (ex.: parcela de dividendo e JCP)
+    # normalmente compartilham a data-com. Só é usada quando não há ambiguidade.
+    if not record_date:
+        nearby = []
+        for raw in forecasts:
+            try:
+                distance = abs((date.fromisoformat(_api_date(raw['data_pagamento']))
+                                - date.fromisoformat(payment_day)).days)
+            except (TypeError, ValueError):
+                continue
+            if _api_date(raw['data_com']) and distance <= 7:
+                nearby.append((distance, _api_date(raw['data_com'])))
+        if nearby:
+            closest = min(distance for distance, _ in nearby)
+            shared_dates = {value for distance, value in nearby if distance == closest}
+            if len(shared_dates) == 1:
+                record_date = shared_dates.pop()
+                remarks = (remarks + ' Data-com estimada por outro provento do mesmo ativo na data do pagamento.').strip()
+
     fallback_reference_date = ''
     if not record_date:
         try:
@@ -15098,6 +15117,42 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
     if unit_value is None and quantity is not None and quantity > 0 and fallback_amount > 0:
         unit_value = fallback_amount / quantity
         remarks = (remarks + ' Valor por ativo calculado pelo crédito efetivamente recebido dividido pela quantidade.').strip()
+
+    # Ativos da B3 (código terminado em número) só existem em quantidade inteira.
+    # Uma fração indica quantidade derivada do valor, não a posição real.
+    if symbol[-1:].isdigit() and quantity is not None and math.isfinite(quantity):
+        official_rate = is_investidor10_forecast and unit_value is not None
+        # Alguns extratos informam "quantidade = valor recebido" e "valor = 1".
+        placeholder = (
+            not official_rate and unit_value is not None
+            and abs(unit_value - 1) < 1e-6 and abs(quantity - fallback_amount) < 0.005
+        )
+        fraction = abs(quantity - round(quantity))
+        if fraction > 1e-6 or placeholder:
+            try:
+                position = float(position_quantity_on_date_details(
+                    symbol, record_date or fallback_reference_date or payment_day
+                )[0] or 0)
+            except Exception:
+                position = 0.0
+            whole_position = position >= 1 and abs(position - round(position)) < 1e-6
+            if not placeholder and fraction <= 0.05 and round(quantity) >= 1:
+                quantity = float(round(quantity))
+            elif whole_position:
+                if round(position) != quantity:
+                    quantity = float(round(position))
+                    remarks = (remarks + ' Quantidade estimada pela posição na data de referência.').strip()
+                    if not official_rate and fallback_amount > 0:
+                        unit_value = fallback_amount / quantity
+                        remarks = (remarks + ' Valor por ativo calculado pelo crédito dividido pela quantidade.').strip()
+            elif placeholder:
+                # Sem posição não há como saber a quantidade real.
+                if fraction > 1e-6:
+                    quantity = None
+                    unit_value = None
+            else:
+                quantity = float(max(1, round(quantity)))
+                remarks = (remarks + ' Quantidade estimada por arredondamento, sem posição para conferir.').strip()
 
     if quantity is not None and math.isfinite(quantity) and quantity > 0:
         remarks = remarks.replace(
@@ -15150,6 +15205,15 @@ def _persist_received_provento_details(transaction_id, ticker, payment_date, amo
         or abs(float(old['valor_total']) - amount) > 0.005
     ):
         old = None
+    if old and old['quantidade'] is not None:
+        quantity = float(old['quantidade'])
+        fractional = ticker[-1:].isdigit() and abs(quantity - round(quantity)) > 1e-6
+        replaced_placeholder = (
+            new['quantidade'] is not None and old['valor_por_ativo'] is not None
+            and abs(float(old['valor_por_ativo']) - 1) < 1e-6 and abs(quantity - amount) < 0.005
+        )
+        if fractional or replaced_placeholder:
+            old.update(quantidade=None, valor_por_ativo=None, valores_estimados=0, fonte_detalhes='')
     result = dict(new)
     if old:
         if old['data_com'] and (
