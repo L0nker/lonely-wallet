@@ -337,6 +337,8 @@ class TestPaidProventoDistributionDetails:
         assert result["data_com"] is None
         assert result["quantidade"] is None
         assert result["valor_por_ativo"] is None
+        assert "Data-com não estimada" in result["remarks"]
+        assert "Data-com estimada pelo pregão anterior ao pagamento" not in result["remarks"]
 
 
     def test_generic_interest_recovers_unique_investidor10_details_after_payment_date_drift(self):

@@ -15076,6 +15076,7 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
     # e fica registrada nas observações do provento.
     # Pagamentos do mesmo ativo na mesma data (ex.: parcela de dividendo e JCP)
     # normalmente compartilham a data-com. Só é usada quando não há ambiguidade.
+    ambiguous_nearby_record_dates = False
     if not record_date:
         nearby = []
         for raw in forecasts:
@@ -15092,9 +15093,14 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
             if len(shared_dates) == 1:
                 record_date = shared_dates.pop()
                 remarks = (remarks + ' Data-com estimada por outro provento do mesmo ativo na data do pagamento.').strip()
+            else:
+                # Há eventos igualmente próximos com datas-com diferentes.
+                # Não substitua essa ambiguidade por uma data calculada a partir
+                # do pagamento, pois isso pareceria uma confirmação inexistente.
+                ambiguous_nearby_record_dates = True
 
     fallback_reference_date = ''
-    if not record_date:
+    if not record_date and not ambiguous_nearby_record_dates:
         try:
             paid_on = date.fromisoformat(payment_day[:10])
             if str(event_type or '').upper() == 'RENDIMENTO':
@@ -15111,6 +15117,8 @@ def _pluggy_received_provento_details(ticker, payment_date, event_type, raw_move
                 remarks = (remarks + ' Data-com estimada pelo pregão anterior ao pagamento; confirme a data oficial do evento.').strip()
         except (TypeError, ValueError):
             pass
+    elif ambiguous_nearby_record_dates:
+        remarks = (remarks + ' Data-com não estimada: existem eventos próximos com datas diferentes; confirme o informe oficial.').strip()
     if quantity is None and (record_date or fallback_reference_date):
         try:
             reconstructed, method = position_quantity_on_date_details(symbol, record_date or fallback_reference_date)
