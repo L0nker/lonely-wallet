@@ -200,6 +200,122 @@ class TestVariableManualPluggyReconciliationTests:
         assert result is None
 
 
+def test_reimported_pluggy_operation_replaces_duplicate_manual_row_when_dates_differ_by_one_day():
+    connection = sqlite3.connect(':memory:')
+    connection.row_factory = sqlite3.Row
+    connection.executescript("""
+        CREATE TABLE operacoes(
+            id INTEGER PRIMARY KEY AUTOINCREMENT, ticker TEXT, tipo TEXT, lado TEXT,
+            quantidade REAL, preco REAL, data TEXT, custos REAL, status TEXT,
+            data_registro TEXT, data_execucao TEXT, detalhes TEXT
+        );
+        CREATE TABLE pluggy_investment_transactions(
+            transaction_id TEXT PRIMARY KEY, item_id TEXT, investment_id TEXT, ticker TEXT,
+            transaction_date TEXT, description TEXT, movement_type TEXT, quantity REAL,
+            unit_value REAL, amount REAL, import_state TEXT, imported_operation_id INTEGER,
+            import_reason TEXT, raw_json TEXT, updated_at TEXT
+        );
+    """)
+    manual_details = json.dumps({"origem": "manual"})
+    connection.execute(
+        """INSERT INTO operacoes
+           (id,ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes)
+           VALUES(1,'TAEE4','acao','compra',2,13.06,'2026-12-23',0,'executada',
+                  '2026-12-23','2026-12-23T10:00:00-03:00',?)""",
+        (manual_details,),
+    )
+    old_details = json.dumps({
+        "origem": "Pluggy",
+        "pluggy_transaction_id": "taee4-buy-1",
+        "pluggy_trade_date": "2026-12-22",
+        "pluggy_trade_timestamp": "2026-12-22T00:00:00Z",
+        "item_id": "item-1",
+        "investment_id": "investment-1",
+    })
+    connection.execute(
+        """INSERT INTO operacoes
+           (id,ticker,tipo,lado,quantidade,preco,data,custos,status,data_registro,data_execucao,detalhes)
+           VALUES(2,'TAEE4','acao','compra',2,13.10, '2026-12-22',0.02,'executada',
+                  '2026-12-22','2026-12-22T10:00:00-03:00',?)""",
+        (old_details,),
+    )
+    old_movement = json.dumps({
+        "id": "taee4-buy-1", "type": "BUY", "tradeDate": "2026-12-22T00:00:00Z",
+        "quantity": 2, "value": 13.10, "amount": 26.22,
+    })
+    connection.execute(
+        """INSERT INTO pluggy_investment_transactions
+           (transaction_id,item_id,investment_id,ticker,transaction_date,description,movement_type,
+            quantity,unit_value,amount,import_state,imported_operation_id,import_reason,raw_json,updated_at)
+           VALUES('taee4-buy-1','item-1','investment-1','TAEE4','2026-12-22','Compra',
+                  'BUY',2,13.10,26.22,'imported_operation',2,'',?,'2026-12-24T10:00:00-03:00')""",
+        (old_movement,),
+    )
+    connection.commit()
+
+    tree = ast.parse(SOURCE)
+    needed = {
+        "_pluggy_date",
+        "_pluggy_reconcile_variable_manual_operation",
+        "_pluggy_trade_positive_value",
+        "_pluggy_trade_values",
+        "_pluggy_trade_import_reason",
+        "_pluggy_import_investment_transaction",
+    }
+    nodes = [
+        node for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name in needed
+    ]
+    namespace = {
+        "json": json,
+        "math": __import__("math"),
+        "db": lambda: connection,
+        "date": date,
+        "datetime": datetime,
+        "TZ": timezone.utc,
+        "unicodedata": unicodedata,
+        "_refine_pluggy_asset_type": lambda _investment: "acao",
+        "_pluggy_ticker": lambda investment: str(investment.get("code") or "").upper(),
+        "_pluggy_expenses_total": lambda movement: float(movement.get("expenses") or 0),
+        "_PLUGGY_VARIABLE_ASSET_TYPES": frozenset({
+            "acao", "fii", "etf", "bdr", "stocks", "internacional", "reit", "cripto", "fundo"
+        }),
+        "_is_pluggy_income_movement": lambda *_args: False,
+        "_normalize_provento_category": lambda *_args: "",
+        "_pluggy_amount_candidates": lambda *_args, **_kwargs: [],
+        "_pluggy_income_receipt_amount": lambda *_args, **_kwargs: 0.0,
+        "_mark_matching_api_forecast_paid": lambda *_args, **_kwargs: None,
+    }
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), "<pluggy-reimport-reconcile>", "exec"), namespace)
+
+    result = namespace["_pluggy_import_investment_transaction"](
+        "item-1",
+        {"id": "investment-1", "code": "TAEE4", "type": "EQUITY", "subtype": "STOCK"},
+        {
+            "id": "taee4-buy-1", "type": "BUY",
+            "tradeDate": "2026-12-23T00:00:00Z",
+            "quantity": 2, "value": 13.10, "amount": 26.22, "expenses": 0.02,
+        },
+        "2026-12-24T10:00:00-03:00",
+    )
+
+    assert result == "matched_existing"
+    rows = connection.execute("SELECT * FROM operacoes ORDER BY id").fetchall()
+    assert len(rows) == 1
+    assert tuple(rows[0][key] for key in ("ticker", "quantidade", "preco", "data")) == (
+        "TAEE4", 2, 13.10, "2026-12-23"
+    )
+    details = json.loads(rows[0]["detalhes"])
+    assert details["origem"] == "Pluggy"
+    assert details["pluggy_transaction_id"] == "taee4-buy-1"
+    transaction = connection.execute(
+        "SELECT transaction_date,import_state,imported_operation_id "
+        "FROM pluggy_investment_transactions WHERE transaction_id='taee4-buy-1'"
+    ).fetchone()
+    assert tuple(transaction) == ("2026-12-23", "matched_existing", rows[0]["id"])
+    connection.close()
+
+
 def test_pluggy_trade_date_preserves_provider_calendar_day_before_timezone_conversion():
     tree = ast.parse(SOURCE)
     node = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == '_pluggy_date')
@@ -242,7 +358,7 @@ def test_pluggy_variable_manual_reconciliation_is_called_only_after_real_buy_or_
     assert '_pluggy_reconcile_variable_manual_operation(' in importer
     helper = SOURCE[SOURCE.index('def _pluggy_reconcile_variable_manual_operation('):SOURCE.index('def _pluggy_import_investment_transaction(')]
     assert "'renda_fixa'" not in helper.split('_PLUGGY_VARIABLE_ASSET_TYPES', 1)[-1].split('def _pluggy_reconcile_variable_manual_operation', 1)[0]
-    assert "date(data)=?" in helper
+    assert "date(data) BETWEEN date(?,'-1 day') AND date(?,'+1 day')" in helper
     assert "status='executada'" in helper
     assert "details.get('pluggy_transaction_id')" in helper
     assert "details['origem']" not in helper
