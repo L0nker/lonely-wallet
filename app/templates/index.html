@@ -10417,7 +10417,7 @@ async function confirmDeleteManaged(scope){
  const title=scope==='todas'?'Excluir todos os lançamentos':'Excluir lançamentos do ativo';
  const message=scope==='todas'?`Você está prestes a excluir ${rows.length} lançamento(s), incluindo os importados pela Pluggy. A exclusão será validada contra vendas posteriores. Esta ação não pode ser desfeita.`:`Você está prestes a excluir ${rows.length} lançamento(s) de ${ticker}, incluindo os importados pela Pluggy. A exclusão será validada contra vendas posteriores. Esta ação não pode ser desfeita.`;
  if(!await appConfirm(title,message,scope==='todas'?'Excluir tudo':'Excluir lançamentos'))return;
- try{const result=await api('/api/operacoes/gerenciar',{method:'DELETE',body:JSON.stringify(scope==='todas'?{escopo:'todas',confirmar:true}:{escopo:'ativo',tipo,ticker,confirmar:true}),skipAutoRefresh:true});await refresh();await loadOperationManager();toast(`${result.excluidos||0} lançamento(s) excluído(s).`);}catch(e){toast(e.message||'Não foi possível excluir os lançamentos.');}
+ try{const result=await api('/api/operacoes/gerenciar',{method:'DELETE',body:JSON.stringify(scope==='todas'?{escopo:'todas',confirmar:true}:{escopo:'ativo',tipo:type,ticker,confirmar:true}),skipAutoRefresh:true});await refresh();await loadOperationManager();toast(`${result.excluidos||0} lançamento(s) excluído(s).`);}catch(e){toast(e.message||'Não foi possível excluir os lançamentos.');}
 }
 
 /* v2.0.62 — dropdowns customizados para todos os filtros do projeto */
