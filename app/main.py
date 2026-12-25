@@ -21093,7 +21093,7 @@ def distribuicao():
             cleaned.append((nome, percentual))
         if abs(total - 100.0) > 0.001:
             return json_error('A soma dos percentuais precisa ser exatamente 100%.')
-    except (TypeError, ValueError):
+    except (AttributeError, TypeError, ValueError):
         return json_error('Confira os nomes e percentuais informados.')
     con = db()
     con.execute('DELETE FROM distribuicao_alvo')
