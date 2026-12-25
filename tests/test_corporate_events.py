@@ -514,7 +514,7 @@ def test_undo_refuses_to_remove_conversion_purchase_when_future_sale_depends_on_
         return (
             block_new_ticker["enabled"]
             and str(ticker).upper() == "PCIP11"
-            and float(quantity_delta) < 0
+            and bool(exclude_ids)
         )
 
     app, ns, _wallet = _route_harness(con, sale_guard=guard)
@@ -547,7 +547,26 @@ def test_undo_refuses_to_remove_conversion_purchase_when_future_sale_depends_on_
     assert con.execute(
         "SELECT desfeito_em FROM corporate_event_applications"
     ).fetchone()[0] == ""
-    assert any(call[0] == "PCIP11" and call[2] == -97.0 for call in calls)
+    assert any(call[0] == "PCIP11" and call[2] == 0.0 and call[3] == set(event_ids) for call in calls)
+    con.close()
+
+
+def test_undo_works_with_the_real_position_guard(monkeypatch):
+    from app import main
+
+    con = _db()
+    _add_old_holding(con)
+    _insert_event(con)
+    monkeypatch.setattr(main, "db", lambda: con)
+    app, ns, _wallet = _route_harness(con, sale_guard=main.sale_breaks_future_position)
+    applied, status = _call(app, ns["corporate_event_apply"], "/apply",
+                            {"custo_modo": "integral"}, "rbrr11_pcip11_test")
+    assert status == 200 and applied["ok"] is True
+
+    result, status = _call(app, ns["corporate_event_undo"], "/undo", {}, applied["application_id"])
+
+    assert status == 200 and result["ok"] is True
+    assert con.execute("SELECT COUNT(*) FROM operacoes").fetchone()[0] == 1
     con.close()
 
 

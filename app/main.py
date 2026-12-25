@@ -12296,14 +12296,10 @@ def corporate_event_undo(application_id):
                 return jsonify(ok=False, error='Uma operação do evento foi editada. Desfazer foi bloqueado para preservar suas alterações.'), 409
         excluded_operation_ids = {int(operation_id) for operation_id in operation_ids}
         for row in current_rows:
-            # Undo removes the event's purchase and restores its sale. Removing
-            # a purchase subtracts quantity, so validate every later sale before
-            # deleting the conversion ledger rows.
-            quantity = max(0.0, float(row.get('quantidade') or 0))
-            reverse_delta = quantity if str(row.get('lado') or '').lower() == 'venda' else -quantity
+            # Excluir os IDs do evento já simula a remoção da compra e da venda;
+            # somar a quantidade de novo contaria a mesma operação duas vezes.
             if sale_breaks_future_position(
-                row.get('ticker'), row.get('data'), reverse_delta,
-                excluded_operation_ids
+                row.get('ticker'), row.get('data'), 0.0, excluded_operation_ids
             ):
                 con.rollback()
                 return jsonify(
@@ -21090,7 +21086,7 @@ def distribuicao():
             nome = str(item.get('nome', '')).strip()
             percentual = float(item.get('percentual', 0))
             key = nome.casefold()
-            if not nome or len(nome) > 50 or key in names or percentual < 0 or percentual > 100:
+            if not nome or len(nome) > 50 or key in names or not math.isfinite(percentual) or percentual < 0 or percentual > 100:
                 raise ValueError()
             names.add(key)
             total += percentual
