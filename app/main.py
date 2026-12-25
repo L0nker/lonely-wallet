@@ -6469,7 +6469,22 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
         amount_for_match = amount
         if prior_owned_operation:
             previous_operation_id = int(prior_owned_operation['id'])
-            manual_match_id = _pluggy_reconcile_variable_manual_operation(
+            # Uma movimentação já dividida (parte manual + quantidade faltante)
+            # está conciliada: não procure outra linha manual para ela.
+            split_parts = []
+            for part in db().execute(
+                'SELECT id,quantidade,custos,detalhes FROM operacoes WHERE id<>? AND detalhes LIKE ?',
+                (previous_operation_id, '%quantidade_faltante%')
+            ).fetchall():
+                try:
+                    part_details = json.loads(part['detalhes'] or '{}')
+                except (TypeError, ValueError):
+                    continue
+                if (isinstance(part_details, dict)
+                        and str(part_details.get('pluggy_transaction_id') or '') == external_id
+                        and part_details.get('pluggy_transaction_part') == 'quantidade_faltante'):
+                    split_parts.append(part)
+            manual_match_id = None if split_parts else _pluggy_reconcile_variable_manual_operation(
                 item_id, external_id, ticker, asset_type, side, trade_date, qty, price,
                 costs, amount_for_match, movement, description, now_text,
                 str(investment.get('id') or '')
@@ -6509,10 +6524,27 @@ def _pluggy_import_investment_transaction(item_id, investment, movement, now_tex
                     'numero_nota': movement.get('brokerageNumber'),
                 })
                 imported_operation_id = previous_operation_id
+                row_quantity, row_costs = qty, costs
+                if split_parts:
+                    parts_quantity = sum(float(part['quantidade'] or 0) for part in split_parts)
+                    if qty - parts_quantity > max(0.000001, qty * 0.000001):
+                        # A linha principal guarda só o restante; a soma das
+                        # partes precisa continuar igual ao confirmado.
+                        row_quantity = qty - parts_quantity
+                        row_costs = max(0.0, round(
+                            costs - sum(float(part['custos'] or 0) for part in split_parts), 2))
+                        ratio = row_quantity / qty
+                        for key in ('valor_bruto', 'valor_liquido'):
+                            operation_details[key] = round(float(operation_details[key]) * ratio, 2)
+                        operation_details['corretagem_despesas'] = row_costs
+                    else:
+                        # A instituição reduziu a quantidade: volta a uma linha só.
+                        for part in split_parts:
+                            db().execute('DELETE FROM operacoes WHERE id=?', (int(part['id']),))
                 db().execute(
                     """UPDATE operacoes SET ticker=?,tipo=?,lado=?,quantidade=?,preco=?,data=?,
                        custos=?,data_registro=?,data_execucao=?,detalhes=? WHERE id=?""",
-                    (ticker, asset_type, side, qty, price, trade_date, costs,
+                    (ticker, asset_type, side, row_quantity, price, trade_date, row_costs,
                      trade_date, trade_date + 'T10:00:00-03:00',
                      json.dumps(operation_details, ensure_ascii=False), imported_operation_id)
                 )
