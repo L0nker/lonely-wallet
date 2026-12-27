@@ -6976,7 +6976,7 @@ function filterMyProvents(rows,eventType){
 }
 function renderMyProvFilters(rows,eventType){
  const menu=document.getElementById('myProvPeriodMenu'),label=document.getElementById('myProvPeriodLabel');
- const quick=[['ano_atual',`Ano atual ${new Date().getFullYear()}`],['30d','Últimos 30 dias'],['12m','Últimos 12 meses'],['5a','Últimos 5 anos'],['mes_atual','Mês atual'],['proximo_mes','Próximo mês'],['futuros','A receber'],['recebidos','Recebidos'],['todos','Todos']];
+ const quick=[['ano_atual',`Ano atual ${new Date().getFullYear()}`],['30d','Últimos 30 dias'],['12m','Últimos 12 meses'],['5a','Últimos 5 anos'],['mes_atual','Mês atual'],['proximo_mes','Próximo mês'],['futuros','A receber'],['recebidos','Recebidos'],['todos','Todos os status']];
  const monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
  const quickLabel=quick.find(x=>x[0]===myProvPeriod)?.[1];
  if(label)label.textContent=quickLabel||(myProvPeriod.startsWith('mes:')?`${monthNames[Number(myProvPeriod.split(':')[2])-1]}/${myProvPeriod.split(':')[1]}`:'Ano atual');
