@@ -27,8 +27,8 @@ const document = {
     entries.push({callback, capture: !!capture});
     listeners.set(type, entries);
   },
-  removeEventListener(type, callback) {
-    listeners.set(type, (listeners.get(type) || []).filter(entry => entry.callback !== callback));
+  removeEventListener(type, callback, capture) {
+    listeners.set(type, (listeners.get(type) || []).filter(entry => entry.callback !== callback || entry.capture !== !!capture));
   },
   dispatch(type, event) {
     for (const entry of [...(listeners.get(type) || [])]) entry.callback(event);
@@ -90,6 +90,8 @@ assert.deepStrictEqual(calls, [5, 5]);
 
 // Releasing stops repetition and blocks the synthetic click from adding an extra 1%.
 document.dispatch('pointerup', {});
+assert.strictEqual((listeners.get('pointerup') || []).length, 0);
+assert.strictEqual((listeners.get('pointercancel') || []).length, 0);
 assert.strictEqual(intervals.size, 0);
 let prevented = false, stopped = false;
 const plusButton = {dataset: {distributionIndex: '0', distributionDelta: '1'}};
