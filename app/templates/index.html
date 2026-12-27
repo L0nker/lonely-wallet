@@ -16415,6 +16415,51 @@ body #page-proventos :is(
   color:var(--text)!important;
   outline-color:var(--blue)!important;
 }
+
+/* v7.0.45 — filtros no tema claro usam exclusivamente os tokens visuais do tema. */
+body.light-theme .lw-select-button,
+body.light-theme #page-proventos :is(.prov-history-trigger,.prov-chart-period-trigger,.prov-total-trigger){
+  background:var(--panel2)!important;
+  color:var(--text)!important;
+  border-color:var(--line)!important;
+  box-shadow:none!important;
+}
+body.light-theme .lw-select-chevron,
+body.light-theme #page-proventos :is(.prov-history-trigger,.prov-chart-period-trigger,.prov-total-trigger) .prov-total-chevron{
+  color:var(--muted)!important;
+}
+body.light-theme .lw-select-menu,
+body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.prov-chart-period-menu,.prov-total-menu){
+  background:var(--panel2)!important;
+  color:var(--text)!important;
+  border-color:var(--line)!important;
+  box-shadow:0 10px 26px rgba(23,32,51,.14)!important;
+}
+body.light-theme .lw-select-menu .lw-select-option,
+body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.prov-chart-period-menu,.prov-total-menu) :is(.native-dropdown-option,.history-option,.period-option,button){
+  background:transparent!important;
+  color:var(--text)!important;
+}
+body.light-theme .lw-select-menu .lw-select-option:is(:hover,:focus-visible,.active,[aria-selected="true"]),
+body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.prov-chart-period-menu,.prov-total-menu) :is(.native-dropdown-option,.history-option,.period-option,button):is(:hover,:focus-visible,.active,[aria-selected="true"],[aria-pressed="true"]){
+  background:var(--lw-filter-option-highlight)!important;
+  color:var(--text)!important;
+  outline-color:var(--blue)!important;
+}
+body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu) .history-search,
+body.light-theme #page-proventos .my-prov-period-menu .my-prov-month-nav{
+  background:var(--panel)!important;
+  color:var(--text)!important;
+  border-color:var(--line)!important;
+}
+body.light-theme #page-proventos .my-prov-period-menu .my-prov-month-nav button{
+  color:var(--text)!important;
+}
+body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.prov-chart-period-menu) .period-title,
+body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.prov-chart-period-menu) .history-menu-title{
+  color:var(--muted)!important;
+}
+
 </style>
 
 </body></html>
