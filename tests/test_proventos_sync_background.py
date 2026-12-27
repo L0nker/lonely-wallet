@@ -81,6 +81,7 @@ def build_namespace(sync_function, connection=None):
         },
         'PROVENTOS_SYNC_PENDING_INPUTS': None,
         '_asset_type_map': lambda: {},
+        '_historical_fii_tickers': lambda: [],
         'sync_brapi_proventos': sync_function,
         'safe_error_text': lambda exc, limit=300: str(exc)[:limit],
     }
