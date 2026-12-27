@@ -16300,32 +16300,43 @@ html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
 </script>
 
 
+
 <style id="proventos-unified-filter-style">
-/* Filtros de Evolução, Histórico mensal e Meus proventos: mesma aparência e interação. */
+/* Padrão visual compartilhado com os selects da Evolução de Proventos. */
 #page-proventos .prov-chart-period-trigger,
 #page-proventos .earnings-history-toolbar .prov-history-trigger,
 #page-proventos .my-provents-toolbar .prov-history-trigger{
- box-sizing:border-box!important;min-height:40px!important;padding:8px 11px!important;
- border:1px solid var(--line)!important;border-radius:9px!important;
- background:var(--panel2)!important;color:var(--text)!important;
- box-shadow:none!important;font:inherit!important;font-size:12px!important;
+ box-sizing:border-box!important;display:flex!important;align-items:center!important;justify-content:space-between!important;
+ min-height:40px!important;border:1px solid #3a4352!important;border-radius:9px!important;
+ background:var(--panel2,#171a22)!important;color:var(--text,#f3f5f8)!important;
+ font:inherit!important;font-size:13px!important;line-height:1.2!important;text-align:left!important;
+ white-space:nowrap!important;box-shadow:none!important;
+}
+#page-proventos .prov-chart-period-trigger{padding:0 12px!important}
+#page-proventos .earnings-history-toolbar .prov-history-trigger,
+#page-proventos .my-provents-toolbar .prov-history-trigger{
+ position:relative!important;padding:0 36px 0 12px!important;
+}
+#page-proventos .prov-chart-period-trigger:focus-visible,
+#page-proventos .earnings-history-toolbar .prov-history-trigger:focus-visible,
+#page-proventos .my-provents-toolbar .prov-history-trigger:focus-visible{
+ outline:1px solid #9ecbff!important;outline-offset:1px!important;
 }
 #page-proventos .prov-chart-period-menu,
 #page-proventos .earnings-history-toolbar .prov-history-menu,
 #page-proventos .my-provents-toolbar .prov-history-menu{
- background:var(--panel2)!important;color:var(--text)!important;
- border:1px solid var(--line)!important;border-radius:9px!important;
- padding:8px!important;box-shadow:0 12px 30px rgba(0,0,0,.32)!important;
+ background:#1d222d!important;color:var(--text)!important;
+ border:1px solid #3b4658!important;border-radius:10px!important;
+ padding:8px 9px!important;box-shadow:0 8px 22px rgba(0,0,0,.38)!important;
 }
 #page-proventos .prov-chart-period-menu .native-dropdown-option,
 #page-proventos .prov-history-menu .native-dropdown-option,
 #page-proventos .my-prov-period-menu .native-dropdown-option{
  appearance:none!important;-webkit-appearance:none!important;
- display:flex!important;align-items:center!important;justify-content:flex-start!important;
- box-sizing:border-box!important;width:100%!important;min-height:30px!important;
- padding:7px 9px!important;margin:0!important;border:0!important;border-radius:6px!important;
- background:transparent!important;color:var(--text)!important;
- font:inherit!important;font-size:12px!important;line-height:1.25!important;
+ display:block!important;box-sizing:border-box!important;width:100%!important;min-height:27px!important;
+ padding:5px 10px!important;margin:0!important;border:0!important;border-radius:4px!important;
+ background:transparent!important;color:#f3f5f8!important;
+ font:inherit!important;font-size:13px!important;line-height:1.25!important;
  text-align:left!important;white-space:nowrap!important;cursor:pointer!important;
 }
 #page-proventos .prov-chart-period-menu .native-dropdown-option:hover,
@@ -16342,21 +16353,24 @@ html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
 #page-proventos .prov-chart-period-menu .native-dropdown-option:focus-visible,
 #page-proventos .prov-history-menu .native-dropdown-option:focus-visible,
 #page-proventos .my-prov-period-menu .native-dropdown-option:focus-visible{
- outline:2px solid var(--blue)!important;outline-offset:-2px!important;
+ outline:1px solid #9ecbff!important;outline-offset:-1px!important;
 }
 #page-proventos .prov-chart-period-menu .period-section,
 #page-proventos .my-prov-period-menu .period-section{display:grid;gap:3px}
 #page-proventos .prov-chart-period-menu .period-title,
 #page-proventos .my-prov-period-menu .period-title{
- padding:5px 9px 3px;margin:0;color:var(--muted)!important;
+ padding:5px 10px 3px;margin:0;color:var(--muted)!important;
  font-size:11px!important;font-weight:700!important;
 }
 body.light-theme #page-proventos .prov-chart-period-menu,
 body.light-theme #page-proventos .earnings-history-toolbar .prov-history-menu,
 body.light-theme #page-proventos .my-provents-toolbar .prov-history-menu{
- background:var(--panel2)!important;color:var(--text)!important;border-color:var(--line)!important;
- box-shadow:0 12px 30px rgba(23,32,51,.14)!important;
+ background:#fff!important;color:#202633!important;border-color:#c7cfda!important;
+ box-shadow:0 8px 22px rgba(23,32,51,.16)!important;
 }
+body.light-theme #page-proventos .prov-chart-period-menu .native-dropdown-option,
+body.light-theme #page-proventos .prov-history-menu .native-dropdown-option,
+body.light-theme #page-proventos .my-prov-period-menu .native-dropdown-option{color:#202633!important}
 </style>
 
 </body></html>
