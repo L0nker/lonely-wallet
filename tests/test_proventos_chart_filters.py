@@ -33,11 +33,6 @@ class ProventosChartFiltersTests(unittest.TestCase):
         self.assertIn("!isFixedIncomeProventoType(getProventoAssetType(x))", HTML)
         self.assertIn("!isFixedIncomeProventoType(kind)&&bucket===key", HTML)
 
-
-if __name__ == '__main__':
-    unittest.main()
-
-
     def test_evolution_period_menu_uses_text_buttons_without_redundant_headings_or_radio_dots(self):
         start = HTML.index('function renderProvChartPeriodMenu(availableYears){')
         end = HTML.index('\nfunction setProvMode(', start)
