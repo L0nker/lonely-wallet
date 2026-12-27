@@ -16348,7 +16348,7 @@ html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
 #page-proventos .my-prov-period-menu .native-dropdown-option:hover,
 #page-proventos .my-prov-period-menu .native-dropdown-option.active,
 #page-proventos .my-prov-period-menu .native-dropdown-option[aria-selected="true"]{
- background:#9ecbff!important;color:#172033!important;
+ background:var(--lw-filter-option-highlight)!important;color:var(--text)!important;
 }
 #page-proventos .prov-chart-period-menu .native-dropdown-option:focus-visible,
 #page-proventos .prov-history-menu .native-dropdown-option:focus-visible,
@@ -16384,21 +16384,41 @@ body.light-theme #page-proventos .my-prov-period-menu .native-dropdown-option{co
  box-sizing:border-box!important;min-height:27px!important;padding:5px 10px!important;
  border:0!important;border-radius:4px!important;
 }
-#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,
-#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active)[aria-selected="false"]:hover,
-#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):focus-visible{
- background:#9ecbff!important;color:#172033!important;
- border-radius:4px!important;outline:1px solid #9ecbff!important;outline-offset:-1px!important;
-}
-#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover span,
-#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active)[aria-selected="false"]:hover span{
- color:#172033!important;
-}
-body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,
-body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active)[aria-selected="false"]:hover{
- background:#9ecbff!important;color:#172033!important;
-}
 
+
+
+/* v7.0.44 — todos os filtros compartilham a mesma cor para hover, foco e seleção. */
+body{
+  --lw-filter-option-highlight:color-mix(in srgb,var(--blue) 21%,var(--panel2));
+}
+body :is(
+  .lw-select-menu .lw-select-option,
+  .prov-history-menu .native-dropdown-option,
+  .prov-history-menu .history-option,
+  .my-prov-period-menu .native-dropdown-option,
+  .my-prov-period-menu .period-option,
+  .prov-chart-period-menu .native-dropdown-option,
+  .prov-chart-period-menu .period-option,
+  .prov-total-menu button
+):is(:hover,:focus-visible,.active,[aria-selected="true"],[aria-pressed="true"]){
+  background:var(--lw-filter-option-highlight)!important;
+  color:var(--text)!important;
+  outline-color:var(--blue)!important;
+}
+/* Proventos possui seletores mais específicos; mantém o mesmo destaque global. */
+body #page-proventos :is(
+  .prov-chart-period-menu .native-dropdown-option,
+  .prov-history-menu .native-dropdown-option,
+  .prov-history-menu .history-option,
+  .my-prov-period-menu .native-dropdown-option,
+  .my-prov-period-menu .period-option,
+  .prov-chart-period-menu .period-option,
+  .prov-total-menu button
+):is(:hover,:focus-visible,.active,[aria-selected="true"],[aria-pressed="true"]){
+  background:var(--lw-filter-option-highlight)!important;
+  color:var(--text)!important;
+  outline-color:var(--blue)!important;
+}
 </style>
 
 </body></html>

@@ -4,12 +4,12 @@ ROOT = Path(__file__).resolve().parents[1]
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
 
-def test_my_proventos_period_menu_has_high_contrast_active_selection():
+def test_my_proventos_period_menu_has_the_shared_active_selection_style():
     marker = "/* v7.0.29 — seleção visível do período em Meus proventos no tema escuro */"
     assert marker in HTML
     assert "#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active" in HTML
-    assert "background:#9ecbff!important" in HTML
-    assert "color:#172033!important" in HTML
+    assert "--lw-filter-option-highlight:color-mix(in srgb,var(--blue) 21%,var(--panel2))" in HTML
+    assert "background:var(--lw-filter-option-highlight)!important;color:var(--text)!important;" in HTML
 
 
 def test_selected_period_text_and_button_are_styled_together():
@@ -30,11 +30,12 @@ def test_period_filter_logic_and_selection_class_are_preserved():
     assert "function filterMyProvents(rows,eventType)" in HTML
 
 
-def test_chart_history_and_my_proventos_use_same_selected_color():
+def test_chart_history_and_my_proventos_use_the_unified_filter_highlight():
     chart_active = ".prov-history-menu .native-dropdown-option:hover,.prov-history-menu .native-dropdown-option.active"
     assert chart_active in HTML
-    assert "background:#9ecbff!important;color:#172033!important" in HTML
+    assert "background:var(--lw-filter-option-highlight)!important;color:var(--text)!important;" in HTML
     assert "#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active" in HTML
+    assert "body #page-proventos :is(" in HTML
 
 
 def test_my_proventos_defaults_to_all_payment_dates():
@@ -85,15 +86,16 @@ def test_my_proventos_period_options_use_the_shared_dropdown_style():
     assert '.my-prov-period-menu .native-dropdown-option' in HTML
 
 
-def test_my_proventos_period_menu_matches_evolution_spacing_and_hover():
+def test_my_proventos_period_menu_matches_evolution_spacing_and_shared_hover_style():
     assert '#page-proventos .my-provents-toolbar .my-prov-period-menu{' in HTML
     assert 'width:285px!important;max-width:min(285px,calc(100vw - 40px))!important;' in HTML
     assert 'padding:12px 14px!important;gap:9px!important;' in HTML
     assert '#page-proventos .my-provents-toolbar .my-prov-period-menu .period-section{' in HTML
     assert 'display:grid!important;gap:8px!important;' in HTML
-    assert '#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,' in HTML
-    assert 'background:#9ecbff!important;color:#172033!important;' in HTML
-    assert 'background:#151821!important' not in HTML[HTML.index('#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,'):]
+    assert '.my-prov-period-menu .period-option' in HTML
+    assert 'body #page-proventos :is(' in HTML
+    assert 'background:var(--lw-filter-option-highlight)!important;color:var(--text)!important;' in HTML
+    assert 'background:#151821!important' not in HTML[HTML.index('v7.0.44 — todos os filtros compartilham'):]
 
 
 def test_proventos_filter_chevrons_share_evolution_right_spacing():
