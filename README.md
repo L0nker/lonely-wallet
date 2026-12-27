@@ -14,7 +14,7 @@
 - [Sobre o projeto](#sobre-o-projeto)
 - [Principais recursos](#principais-recursos)
 - [Uso em celulares e tablets](#uso-em-celulares-e-tablets)
-- [Aplicativo Android com Tailscale integrado](#aplicativo-android-com-tailscale-integrado)
+- [Aplicativo Android](#aplicativo-android)
 - [Como os dados são obtidos](#como-os-dados-são-obtidos)
 - [Arquitetura](#arquitetura)
 - [Requisitos](#requisitos)
@@ -89,30 +89,34 @@ Formulários passam a uma coluna. Diálogos abrem próximos à parte inferior da
 
 Na edição com servidor, a interface mobile é a mesma aplicação web, ligada ao mesmo servidor e aos mesmos dados.
 
-## Aplicativo Android com Tailscale integrado
+## Aplicativo Android
 
-O [`LonelyWalletFullDocker.apk`](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWalletFullDocker.apk) (**Lonely Wallet Android v7.0.42**) é um cliente nativo complementar que abre a mesma instalação do servidor em execução no ZimaOS/CasaOS. Ele não cria um banco financeiro separado.
+**[⬇️ Baixar o APK Android (v7.0.42)](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWallet.apk)** · [Ver a última Release e seus detalhes](https://github.com/L0nker/lonely-wallet/releases/latest)
 
-- **Guia de instalação e configuração:** [android/README.md](android/README.md)
-- Cliente Tailscale `tsnet` integrado ao APK. Não é necessário instalar o app Tailscale separadamente no celular.
-- Campo editável para o IP IPv4 ou IPv6 atual do servidor na Tailnet. O campo começa vazio e salva o endereço no aparelho. A porta remota é `8085`.
-- **Autenticação por usuário e PIN:** a conta é autenticada na tela web do Lonely Wallet. Esta versão Android não possui opção nem fluxo de biometria.
-- **Entrar automaticamente:** desligado por padrão e opcional. Quando ativado, a primeira autenticação continua sendo feita com usuário e PIN; após um login aceito pelo servidor, o app armazena as credenciais cifradas no armazenamento privado do Android e tenta reutilizá-las quando a sessão web expira.
-- **Proteção do cache:** as credenciais de entrada automática são cifradas com AES-GCM, e a chave é protegida pelo Android Keystore. Desativar a entrada automática remove o cache e a chave locais.
-- Interface nativa no tema escuro do Lonely Wallet, com área segura para relógio, câmera/notch e navegação por gestos.
-- Identidade visual nativa atualizada na v7.0.42: arte horizontal oficial no launcher e splash, proporção original preservada, margens superiores e inferiores maiores e logotipo completo preservado na tela de conexão.
-- Preferências de IP e entrada automática, além dos estados de cards do WebView, são preservadas no aparelho.
+O APK é publicado como asset **LonelyWallet.apk** nas Releases do GitHub. Na Release atual do servidor (**v7.0.44**), o cliente Android incluído é **v7.0.42**. As versões do servidor e do aplicativo Android são independentes.
+
+- **Guia de instalação e configuração:** [android/README.md](android/README.md).
+- O aplicativo é um cliente nativo complementar que abre a mesma instalação do servidor no ZimaOS/CasaOS. Não cria banco financeiro separado.
+- O cliente Tailscale (tsnet) está incorporado ao APK. **Não é necessário instalar o aplicativo Tailscale separadamente no Android**; o servidor ZimaOS precisa permanecer conectado à Tailnet.
+- O aplicativo solicita autorização do dispositivo na Tailnet na primeira conexão. Informe o IP Tailscale do servidor, sem protocolo e sem porta; a porta remota 8085 é aplicada automaticamente.
+- **Autenticação:** usa o nome de usuário e PIN do Lonely Wallet. Esta versão não possui biometria.
+- **Entrar automaticamente:** opcional e desligado por padrão. O primeiro login continua exigindo usuário e PIN. Quando habilitada, as credenciais são armazenadas cifradas com AES-GCM no armazenamento privado do Android, com a chave protegida pelo Android Keystore.
+- Desativar a entrada automática remove o cache cifrado e a chave local. Alterar o PIN, revogar a conta ou limpar os dados do aplicativo exige autenticação novamente.
+- O APK publicado é um build **debug**, indicado para instalação e testes. Para distribuição em loja, é necessária uma compilação release assinada com chave própria.
 
 ### Configuração resumida
 
-1. Mantenha o servidor Lonely Wallet ativo no Docker e o Tailscale do ZimaOS conectado à Tailnet.
-2. Descubra o IP atual do host com `sudo docker exec tailscale tailscale ip -4`.
-3. Confirme que o serviço responde pela porta host `8085` e que as ACLs/grants permitem o acesso do celular.
-4. Siga [o tutorial Android](android/README.md) para preparar o Windows, compilar e instalar o APK.
-5. No primeiro uso, informe o IP do seu próprio servidor, escolha se deseja ativar a entrada automática e autorize o novo dispositivo no navegador quando solicitado.
+1. Mantenha o servidor Lonely Wallet ativo no Docker e o container Tailscale do ZimaOS conectado à Tailnet.
+2. Descubra o IP atual do host com o comando abaixo.
+   \`\`\`bash
+   sudo docker exec tailscale tailscale ip -4
+   \`\`\`
+3. Confirme que o serviço responde pela porta host 8085 usando curl em 127.0.0.1:8085/api/health.
+4. Instale o APK pelo link acima e abra o aplicativo.
+5. Informe o IP Tailscale do servidor e autorize o dispositivo na Tailnet quando o aplicativo solicitar.
+6. Entre no Lonely Wallet com seu usuário e PIN.
 
-O repositório não deve conter IP privado, auth key, senha ou credencial administrativa da Tailnet. Não exponha a porta HTTP 8085 diretamente à internet; use as ACLs/grants da Tailnet para limitar o acesso.
-
+O repositório não deve conter IP privado, auth key, senha ou credencial administrativa da Tailnet. Não exponha a porta HTTP 8085 diretamente à internet; restrinja o acesso pelas ACLs/grants da Tailnet.
 ## Sobre o projeto
 
 O **Lonely Wallet** é uma aplicação pessoal para registrar e acompanhar uma carteira de investimentos. Ela é executada no próprio servidor do usuário, normalmente em um equipamento com ZimaOS/CasaOS e Docker, e é acessada pelo navegador de um computador, tablet ou celular.
@@ -811,7 +815,7 @@ Para verificar o YAML, utilize um validador compatível com Docker Compose ou ex
 - Admin pode excluir usuários comuns e sua própria conta; Master pode excluir usuários comuns e Admins, além de sua própria conta. Usuários comuns também podem apagar a própria conta. A exclusão de uma conta remove seus bancos financeiros, cofre de tokens, carteiras e caches, sem afetar os demais usuários. Quando o Master sai com outras contas restantes, a mais antiga é promovida a Master e precisa entrar novamente; quando ele é o último usuário, a instalação local é reiniciada. Backups antigos que contenham os dados excluídos permanecem preservados.
 - Não existe recuperação automática de username/PIN. A carteira Padrão não pode ser excluída; carteiras adicionais podem ser excluídas individualmente mediante confirmação do PIN. Proteja o backup de `users.db` e das chaves de criptografia.
 - O primeiro usuário após a migração recebe acesso aos dados existentes; usuários novos começam com uma carteira vazia e precisam cadastrar suas próprias conexões.
-- O projeto-fonte do servidor não inclui um APK Android. O cliente Android é um projeto separado/em desenvolvimento.
+- O cliente Android é distribuído como APK nas [Releases do GitHub](https://github.com/L0nker/lonely-wallet/releases/latest). O repositório do servidor não contém o projeto-fonte Android; a versão do cliente publicada na Release v7.0.44 é a v7.0.42.
 
 ## Privacidade e segurança operacional
 
