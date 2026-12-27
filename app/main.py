@@ -15471,20 +15471,185 @@ def _received_proventos_records(active_tickers=None):
     return records
 
 
-def _with_official_amortizations(receipts, as_of=None, active_tickers=None):
-    """Acrescenta amortizações já pagas segundo o calendário oficial.
+def _pluggy_transaction_quantity_delta(ticker, start_date, end_date, item_id=None, investment_id=None):
+    """Soma compras (+) e vendas (-) da Pluggy no intervalo (início, fim]."""
+    symbol = str(ticker or '').strip().upper()
+    start = _api_date(start_date)
+    end = _api_date(end_date)
+    if not symbol or not start or not end or start >= end:
+        return 0.0
+    clauses = ["UPPER(ticker)=?"]
+    params = [symbol]
+    if item_id is not None:
+        clauses.append("item_id=?")
+        params.append(str(item_id))
+    if investment_id is not None:
+        clauses.append("investment_id=?")
+        params.append(str(investment_id))
+    try:
+        rows = db().execute(
+            "SELECT transaction_date,movement_type,quantity,raw_json "
+            "FROM pluggy_investment_transactions WHERE " + " AND ".join(clauses),
+            params
+        ).fetchall()
+    except sqlite3.Error:
+        return 0.0
 
-    A Pluggy nem sempre informa esse crédito. Só para amortização, o evento com
-    data de pagamento vencida e cotas elegíveis na data-com conta como
-    recebido, como no Investidor10. Um crédito da Pluggy tem prioridade.
+    delta = 0.0
+    for raw in rows:
+        try:
+            movement = json.loads(raw['raw_json'] or '{}')
+        except (TypeError, ValueError):
+            movement = {}
+        if not isinstance(movement, dict):
+            movement = {}
+        movement_date = _api_date(
+            movement.get('tradeDate') or movement.get('date') or raw['transaction_date']
+        )
+        if not movement_date or not (start < movement_date <= end):
+            continue
+        movement_type = str(
+            raw['movement_type'] or movement.get('type') or movement.get('movementType') or ''
+        ).strip().upper()
+        if movement_type not in ('BUY', 'SELL'):
+            continue
+        quantity = _pluggy_trade_positive_value(raw['quantity'])
+        if quantity <= 0:
+            quantity = _pluggy_trade_positive_value(movement.get('quantity'))
+        if quantity <= 0:
+            continue
+        delta += quantity if movement_type == 'BUY' else -quantity
+    return round(delta, 8)
+
+
+def _pluggy_snapshot_quantity_on_date(ticker, reference_date):
+    """Reconstrói a posição histórica a partir da última fotografia ativa da Pluggy."""
+    symbol = str(ticker or '').strip().upper()
+    reference = _api_date(reference_date)
+    if not symbol or not reference:
+        return 0.0, 'ticker ou data inválida'
+    try:
+        snapshots = db().execute(
+            """SELECT s.item_id,s.investment_id,s.quantity,s.snapshot_at
+               FROM pluggy_position_snapshots s
+               JOIN pluggy_items i ON i.item_id=s.item_id
+               WHERE COALESCE(i.active,0)=1 AND UPPER(s.ticker)=?
+               ORDER BY s.item_id,s.investment_id""",
+            (symbol,)
+        ).fetchall()
+    except sqlite3.Error:
+        return 0.0, 'fotografia Pluggy indisponível'
+
+    total = 0.0
+    found = False
+    for raw in snapshots:
+        snapshot = dict(raw)
+        snapshot_day = _api_date(snapshot.get('snapshot_at'))
+        if not snapshot_day:
+            continue
+        try:
+            quantity = max(0.0, float(snapshot.get('quantity') or 0))
+        except (TypeError, ValueError):
+            quantity = 0.0
+        found = True
+        if reference < snapshot_day:
+            # A fotografia já contém as movimentações posteriores à data-com.
+            # Desfaz compras e devolve vendas para voltar à posição histórica.
+            delta = _pluggy_transaction_quantity_delta(
+                symbol, reference, snapshot_day,
+                item_id=snapshot.get('item_id'),
+                investment_id=snapshot.get('investment_id')
+            )
+            quantity -= delta
+        elif reference > snapshot_day:
+            delta = _pluggy_transaction_quantity_delta(
+                symbol, snapshot_day, reference,
+                item_id=snapshot.get('item_id'),
+                investment_id=snapshot.get('investment_id')
+            )
+            quantity += delta
+        total += max(0.0, quantity)
+
+    if not found or total <= 1e-8:
+        return 0.0, 'fotografia Pluggy sem quantidade histórica recuperável'
+    return round(total, 8), 'posição reconstruída pela fotografia Pluggy e pelas compras/vendas posteriores'
+
+
+def _previous_provento_quantity_on_date(ticker, reference_date):
+    """Usa a última distribuição com quantidade conhecida como âncora histórica."""
+    symbol = str(ticker or '').strip().upper()
+    reference = _api_date(reference_date)
+    if not symbol or not reference:
+        return 0.0, 'ticker ou data inválida'
+    try:
+        previous = db().execute(
+            """SELECT data_com,quantidade FROM proventos_api
+               WHERE UPPER(ticker)=? AND COALESCE(quantidade,0)>0
+                 AND date(data_com)<date(?)
+               ORDER BY date(data_com) DESC,event_key LIMIT 1""",
+            (symbol, reference)
+        ).fetchone()
+    except sqlite3.Error:
+        return 0.0, 'histórico anterior de proventos indisponível'
+    if not previous:
+        return 0.0, 'sem distribuição anterior com quantidade conhecida'
+
+    base_date = _api_date(previous['data_com'])
+    try:
+        quantity = max(0.0, float(previous['quantidade'] or 0))
+    except (TypeError, ValueError):
+        quantity = 0.0
+    if not base_date or quantity <= 1e-8:
+        return 0.0, 'quantidade anterior inválida'
+
+    # Ajusta a última quantidade conhecida por movimentações da Pluggy entre
+    # aquela data-com e a data-com atual. Datas são lidas do tradeDate original.
+    quantity += _pluggy_transaction_quantity_delta(symbol, base_date, reference)
+    return max(0.0, round(quantity, 8)), (
+        f'estimada pela última quantidade conhecida em {base_date} e pelas movimentações posteriores'
+    )
+
+
+def _official_amortization_quantity(ticker, record_date):
+    """Obtém cotas elegíveis sem descartar FIIs cuja posição só veio da Pluggy."""
+    try:
+        quantity, method = position_quantity_on_date_details(ticker, record_date)
+        quantity = max(0.0, float(quantity or 0))
+        if quantity > 1e-8:
+            return round(quantity, 8), str(method or 'histórico local'), (
+                'estimad' in str(method or '').casefold()
+            )
+    except (TypeError, ValueError, sqlite3.Error, RuntimeError):
+        pass
+
+    quantity, method = _pluggy_snapshot_quantity_on_date(ticker, record_date)
+    if quantity > 1e-8:
+        return quantity, method, True
+
+    # Fundos liquidados podem aparecer com posição zero na fotografia atual.
+    # A distribuição anterior preserva a última quantidade conhecida na carteira.
+    quantity, method = _previous_provento_quantity_on_date(ticker, record_date)
+    if quantity > 1e-8:
+        return quantity, method, True
+    return 0.0, method, True
+
+
+def _with_official_amortizations(receipts, as_of=None, active_tickers=None):
+    """Acrescenta amortizações vencidas com cotas históricas recuperadas.
+
+    A Pluggy tem prioridade quando já existe o crédito. Quando a posição na
+    data-com não está no livro de operações, usa a fotografia Pluggy ou a última
+    quantidade de um provento anterior, ajustada pelas movimentações posteriores.
     """
     cutoff = as_of or datetime.now(TZ).date()
     active = None if active_tickers is None else {str(t).upper() for t in active_tickers}
     result = list(receipts)
     events = db().execute(
-        """SELECT ticker,tipo_ativo,data_com,data_pagamento,valor_por_ativo,quantidade,valor_total,remarks
+        """SELECT event_key,ticker,tipo_ativo,data_com,data_pagamento,valor_por_ativo,
+                  quantidade,valor_total,remarks
            FROM proventos_api
-           WHERE UPPER(tipo_evento) LIKE 'AMORTIZA%' AND quantidade>0 AND valor_total>0
+           WHERE UPPER(tipo_evento) LIKE 'AMORTIZA%'
+             AND COALESCE(valor_por_ativo,0)>0
              AND date(data_pagamento)<=date(?)
            ORDER BY (remarks LIKE '%Investidor10%') DESC,event_key""",
         (cutoff.isoformat(),)
@@ -15494,8 +15659,51 @@ def _with_official_amortizations(receipts, as_of=None, active_tickers=None):
         ticker = str(event['ticker']).upper()
         if active is not None and ticker not in active:
             continue
-        paid_on = date.fromisoformat(_api_date(event['data_pagamento']))
-        total = round(float(event['valor_total']), 2)
+        payment_text = _api_date(event.get('data_pagamento'))
+        record_text = _api_date(event.get('data_com'))
+        rate = _pluggy_trade_positive_value(event.get('valor_por_ativo'))
+        if not payment_text or not rate:
+            continue
+        try:
+            paid_on = date.fromisoformat(payment_text)
+        except ValueError:
+            continue
+
+        try:
+            quantity = max(0.0, float(event.get('quantidade') or 0))
+        except (TypeError, ValueError):
+            quantity = 0.0
+        try:
+            total = max(0.0, float(event.get('valor_total') or 0))
+        except (TypeError, ValueError):
+            total = 0.0
+        estimated_values = False
+        quantity_method = 'quantidade e valor já sincronizados'
+        if quantity <= 1e-8 or total <= 0:
+            if not record_text:
+                continue
+            quantity, quantity_method, estimated_values = _official_amortization_quantity(
+                ticker, record_text
+            )
+            if quantity <= 1e-8:
+                continue
+            total = round(quantity * rate, 2)
+            if total <= 0:
+                continue
+            remarks = str(event.get('remarks') or '').strip()
+            estimate_note = f'Quantidade estimada: {quantity_method}.'
+            if estimate_note not in remarks:
+                remarks = (remarks + ' ' + estimate_note).strip()
+            db().execute(
+                """UPDATE proventos_api
+                   SET quantidade=?,valor_total=?,status='Pago',remarks=?
+                   WHERE event_key=?""",
+                (quantity, total, remarks, event['event_key'])
+            )
+            db().commit()
+        else:
+            total = round(total, 2)
+
         already_counted = any(
             str(row.get('ticker') or '').upper() == ticker
             and abs((date.fromisoformat(str(row.get('data_pagamento'))[:10]) - paid_on).days) <= 3
@@ -15508,15 +15716,18 @@ def _with_official_amortizations(receipts, as_of=None, active_tickers=None):
         result.append({
             'ticker': ticker, 'tipo': 'Provento', 'tipo_ativo': event['tipo_ativo'],
             'status': 'Pago', 'tipo_evento': 'AMORTIZACAO',
-            'data_com': event['data_com'], 'data_pagamento': paid_on.isoformat(),
-            'quantidade': float(event['quantidade']),
-            'valor_por_ativo': float(event['valor_por_ativo']),
-            'valor_total': total, 'data_com_estimada': False, 'valores_estimados': False,
-            'origem': 'Investidor10' if 'Investidor10' in str(event['remarks'] or '') else 'brapi',
-            'remarks': 'Amortização pelo calendário oficial; sem crédito correspondente informado pela Pluggy.',
+            'data_com': record_text or event['data_com'], 'data_pagamento': paid_on.isoformat(),
+            'quantidade': quantity,
+            'valor_por_ativo': rate,
+            'valor_total': total, 'data_com_estimada': False,
+            'valores_estimados': estimated_values,
+            'origem': 'Investidor10' if 'Investidor10' in str(event.get('remarks') or '') else 'brapi',
+            'remarks': (
+                'Amortização pelo calendário oficial; sem crédito correspondente informado pela Pluggy.'
+                + (f' {quantity_method}.' if estimated_values else '')
+            ),
         })
     return result
-
 
 def _confirmed_received_proventos(records, as_of=None):
     """Keep only valid, date-eligible receipts supplied by the Pluggy ledger."""

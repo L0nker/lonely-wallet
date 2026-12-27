@@ -1,5 +1,37 @@
-"""Amortização aparece nos proventos, como no Investidor10; compra e venda não."""
+"""Amortização aparece nos proventos e usa a quantidade histórica do FII."""
+from __future__ import annotations
+
+import sqlite3
+from datetime import date
+
 from app import main, market_overview
+
+
+def _amortization_db():
+    con = sqlite3.connect(':memory:')
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+        CREATE TABLE proventos_api (
+            event_key TEXT PRIMARY KEY,ticker TEXT,tipo_ativo TEXT,tipo_evento TEXT,
+            data_com TEXT,data_pagamento TEXT,valor_por_ativo REAL,quantidade REAL,
+            valor_total REAL,remarks TEXT,status TEXT DEFAULT 'A receber'
+        );
+        CREATE TABLE pluggy_items (item_id TEXT PRIMARY KEY,active INTEGER);
+        CREATE TABLE pluggy_position_snapshots (
+            item_id TEXT,investment_id TEXT,ticker TEXT,asset_type TEXT,quantity REAL,
+            amount_original REAL,balance REAL,snapshot_at TEXT,baseline_at TEXT
+        );
+        CREATE TABLE pluggy_investment_transactions (
+            transaction_id TEXT PRIMARY KEY,item_id TEXT,investment_id TEXT,ticker TEXT,
+            transaction_date TEXT,movement_type TEXT,quantity REAL,raw_json TEXT
+        );
+        CREATE TABLE operacoes (
+            id INTEGER PRIMARY KEY,ticker TEXT,tipo TEXT,lado TEXT,quantidade REAL,
+            preco REAL,data TEXT,custos REAL,status TEXT,data_registro TEXT,
+            data_execucao TEXT,detalhes TEXT
+        );
+    """)
+    return con
 
 
 def test_pluggy_amortization_credit_is_a_receipt():
@@ -11,31 +43,197 @@ def test_pluggy_amortization_credit_is_a_receipt():
 
 def test_investidor10_amortization_row_keeps_its_label():
     html = ('<h2>Histórico de dividendos RBRR11</h2><table><tr><td>Amortização</td>'
-            '<td>02/12/2026</td><td>10/12/2026</td><td>2,20</td></tr></table>')
+            '<td>02/12/2026</td><td>10/12/2026</td><td>2,203663</td></tr></table>')
     rows = market_overview.parse_favorite_asset_calculator_data(html, 'fii')['dividends']
     assert [row['type'] for row in rows] == ['amortizacao']
+    assert rows[0]['rate'] == 2.203663
 
 
-def test_official_amortization_counts_without_pluggy_credit(tmp_path, monkeypatch):
-    import sqlite3
-    from datetime import date
-    con = sqlite3.connect(':memory:')
-    con.row_factory = sqlite3.Row
-    con.execute('CREATE TABLE proventos_api (event_key,ticker,tipo_ativo,tipo_evento,data_com,'
-                'data_pagamento,valor_por_ativo,quantidade,valor_total,remarks)')
-    rows = [
-        ('a', 'RBRR11', 'fii', 'AMORTIZACAO', '2026-12-02', '2026-12-10', 2.2038, 13, 28.65, 'Investidor10'),
-        ('b', 'RBRR11', 'fii', 'AMORTIZACAO', '2026-12-02', '2026-12-10', 2.20, 13, 28.60, 'brapi'),
-        ('c', 'RBRR11', 'fii', 'AMORTIZACAO', '2027-01-05', '2027-01-12', 1.0, 13, 13.0, ''),
-        ('d', 'AAAA11', 'fii', 'AMORTIZACAO', '2026-12-02', '2026-12-10', 1.0, 0, 0, ''),
-    ]
-    con.executemany('INSERT INTO proventos_api VALUES(?,?,?,?,?,?,?,?,?,?)', rows)
+def test_paid_amortization_recovers_quantity_from_pluggy_snapshot(monkeypatch):
+    con = _amortization_db()
+    con.execute("INSERT INTO pluggy_items VALUES('item-1',1)")
+    con.execute(
+        """INSERT INTO pluggy_position_snapshots
+           VALUES('item-1','investment-1','RBRR11','fii',13,1200,1200,
+                  '2026-12-27T10:00:00-03:00','2026-10-31T10:00:00-03:00')"""
+    )
+    con.execute(
+        """INSERT INTO proventos_api
+           VALUES('rbrr11-amortization','RBRR11','fii','AMORTIZACAO',
+                  '2026-12-02','2026-12-10',2.203663,0,0,
+                  'Fonte oficial do evento e do valor por ativo: Investidor10.','A receber')"""
+    )
+    con.commit()
     monkeypatch.setattr(main, 'db', lambda: con)
-    today = date(2026, 12, 27)
+    monkeypatch.setattr(main, 'position_quantity_on_date_details', lambda *_args: (
+        0.0, 'sem saldo-base; quantidade depende do histórico de operações'
+    ))
 
-    added = main._with_official_amortizations([], as_of=today)
-    assert [(r['ticker'], r['valor_total'], r['status']) for r in added] == [('RBRR11', 28.65, 'Pago')]
+    added = main._with_official_amortizations([], as_of=date(2026, 12, 27))
 
-    pluggy = [{'ticker': 'RBRR11', 'data_pagamento': '2026-12-11', 'valor_total': 28.65,
-               'tipo_evento': 'RENDIMENTO'}]
-    assert main._with_official_amortizations(pluggy, as_of=today) == pluggy
+    assert len(added) == 1
+    assert added[0]['ticker'] == 'RBRR11'
+    assert added[0]['data_com'] == '2026-12-02'
+    assert added[0]['data_pagamento'] == '2026-12-10'
+    assert added[0]['quantidade'] == 13
+    assert added[0]['valor_por_ativo'] == 2.203663
+    assert added[0]['valor_total'] == 28.65
+    assert added[0]['status'] == 'Pago'
+    assert added[0]['valores_estimados'] is True
+    saved = con.execute(
+        "SELECT quantidade,valor_total,status,remarks FROM proventos_api "
+        "WHERE event_key='rbrr11-amortization'"
+    ).fetchone()
+    assert tuple(saved[:3]) == (13, 28.65, 'Pago')
+    assert 'Quantidade estimada' in saved['remarks']
+    con.close()
+
+
+def test_paid_amortization_recovers_closed_position_from_previous_distribution(monkeypatch):
+    con = _amortization_db()
+    con.execute("INSERT INTO pluggy_items VALUES('item-1',1)")
+    # O snapshot atual já mostra o fundo liquidado/zerado, embora o cotista
+    # ainda tivesse 13 cotas na data-com da amortização.
+    con.execute(
+        """INSERT INTO pluggy_position_snapshots
+           VALUES('item-1','investment-1','RBRR11','fii',0,1200,0,
+                  '2026-12-27T10:00:00-03:00','2026-10-31T10:00:00-03:00')"""
+    )
+    con.executemany(
+        """INSERT INTO proventos_api
+           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+        [
+            ('rbrr11-rendimento-nov','RBRR11','fii','RENDIMENTO',
+             '2026-11-11','2026-11-18',0.59,13,7.67,'brapi','Pago'),
+            ('rbrr11-amortization','RBRR11','fii','AMORTIZACAO',
+             '2026-12-02','2026-12-10',2.203663,0,0,
+             'Fonte oficial do evento e do valor por ativo: Investidor10.','A receber'),
+        ]
+    )
+    con.commit()
+    monkeypatch.setattr(main, 'db', lambda: con)
+    monkeypatch.setattr(main, 'position_quantity_on_date_details', lambda *_args: (
+        0.0, 'sem saldo-base; quantidade depende do histórico de operações'
+    ))
+
+    added = main._with_official_amortizations([], as_of=date(2026, 12, 27))
+
+    assert len(added) == 1
+    assert added[0]['quantidade'] == 13
+    assert added[0]['valor_total'] == 28.65
+    saved = con.execute(
+        "SELECT quantidade,valor_total FROM proventos_api "
+        "WHERE event_key='rbrr11-amortization'"
+    ).fetchone()
+    assert tuple(saved) == (13, 28.65)
+    con.close()
+
+
+def test_pluggy_snapshot_reverses_trades_after_the_record_date():
+    con = _amortization_db()
+    con.execute("INSERT INTO pluggy_items VALUES('item-1',1)")
+    con.execute(
+        """INSERT INTO pluggy_position_snapshots
+           VALUES('item-1','investment-1','RBRR11','fii',13,1200,1200,
+                  '2026-12-27T10:00:00-03:00','2026-10-31T10:00:00-03:00')"""
+    )
+    con.executemany(
+        """INSERT INTO pluggy_investment_transactions
+           (transaction_id,item_id,investment_id,ticker,transaction_date,movement_type,quantity,raw_json)
+           VALUES(?,?,?,?,?,?,?,?)""",
+        [
+            ('buy-after-record','item-1','investment-1','RBRR11','2026-12-05',
+             'BUY',2,'{"type":"BUY","tradeDate":"2026-12-05T00:00:00Z","quantity":2}'),
+            ('sell-after-record','item-1','investment-1','RBRR11','2026-12-08',
+             'SELL',1,'{"type":"SELL","tradeDate":"2026-12-08T00:00:00Z","quantity":1}'),
+        ]
+    )
+    con.commit()
+    monkeypatch_db = main.db
+    main.db = lambda: con
+    try:
+        quantity, method = main._pluggy_snapshot_quantity_on_date('RBRR11', '2026-12-02')
+        assert quantity == 12
+        assert 'fotografia Pluggy' in method
+    finally:
+        main.db = monkeypatch_db
+        con.close()
+
+
+def test_official_amortization_prefers_pluggy_credit_and_does_not_duplicate(monkeypatch):
+    con = _amortization_db()
+    con.execute("INSERT INTO pluggy_items VALUES('item-1',1)")
+    con.execute(
+        """INSERT INTO proventos_api
+           VALUES('rbrr11-amortization','RBRR11','fii','AMORTIZACAO',
+                  '2026-12-02','2026-12-10',2.203663,13,28.65,'Investidor10','Pago')"""
+    )
+    con.commit()
+    monkeypatch.setattr(main, 'db', lambda: con)
+    pluggy = [{
+        'ticker': 'RBRR11','data_pagamento': '2026-12-10','valor_total': 28.65,
+        'tipo_evento': 'RENDIMENTO','status': 'Pago'
+    }]
+
+    result = main._with_official_amortizations(pluggy, as_of=date(2026, 12, 27))
+
+    assert result == pluggy
+    con.close()
+
+
+def test_official_amortization_only_counts_paid_events_with_recoverable_quantity(monkeypatch):
+    con = _amortization_db()
+    con.execute("INSERT INTO pluggy_items VALUES('item-1',1)")
+    con.execute(
+        """INSERT INTO pluggy_position_snapshots
+           VALUES('item-1','investment-1','RBRR11','fii',13,1200,1200,
+                  '2026-12-27T10:00:00-03:00','2026-10-31T10:00:00-03:00')"""
+    )
+    con.executemany(
+        """INSERT INTO proventos_api
+           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+        [
+            ('paid','RBRR11','fii','AMORTIZACAO','2026-12-02','2026-12-10',2.203663,0,0,'Investidor10','A receber'),
+            ('future','RBRR11','fii','AMORTIZACAO','2027-01-05','2027-01-12',1.0,0,0,'Investidor10','A receber'),
+            ('no-rate','AAAA11','fii','AMORTIZACAO','2026-12-02','2026-12-10',0,0,0,'Investidor10','A receber'),
+        ]
+    )
+    con.commit()
+    monkeypatch.setattr(main, 'db', lambda: con)
+    monkeypatch.setattr(main, 'position_quantity_on_date_details', lambda *_args: (
+        0.0, 'sem saldo-base; quantidade depende do histórico de operações'
+    ))
+
+    added = main._with_official_amortizations([], as_of=date(2026, 12, 27))
+
+    assert [(row['ticker'], row['valor_total']) for row in added] == [('RBRR11', 28.65)]
+    con.close()
+
+
+def test_investidor10_amortization_does_not_duplicate_multiple_source_rows(monkeypatch):
+    con = _amortization_db()
+    con.execute("INSERT INTO pluggy_items VALUES('item-1',1)")
+    con.execute(
+        """INSERT INTO pluggy_position_snapshots
+           VALUES('item-1','investment-1','RBRR11','fii',13,1200,1200,
+                  '2026-12-27T10:00:00-03:00','2026-10-31T10:00:00-03:00')"""
+    )
+    con.executemany(
+        """INSERT INTO proventos_api
+           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+        [
+            ('investidor10','RBRR11','fii','AMORTIZACAO','2026-12-02','2026-12-10',2.203663,0,0,'Investidor10','A receber'),
+            ('brapi','RBRR11','fii','AMORTIZACAO','2026-12-02','2026-12-10',2.203663,0,0,'brapi','A receber'),
+        ]
+    )
+    con.commit()
+    monkeypatch.setattr(main, 'db', lambda: con)
+    monkeypatch.setattr(main, 'position_quantity_on_date_details', lambda *_args: (
+        0.0, 'sem saldo-base; quantidade depende do histórico de operações'
+    ))
+
+    added = main._with_official_amortizations([], as_of=date(2026, 12, 27))
+
+    assert len(added) == 1
+    assert added[0]['valor_total'] == 28.65
+    con.close()
