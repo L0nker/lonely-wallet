@@ -46,7 +46,7 @@ def test_investidor10_amortization_row_keeps_its_label():
             '<td>02/12/2026</td><td>10/12/2026</td><td>2,203663</td></tr></table>')
     rows = market_overview.parse_favorite_asset_calculator_data(html, 'fii')['dividends']
     assert [row['type'] for row in rows] == ['amortizacao']
-    assert rows[0]['rate'] == 2.203663
+    assert rows[0]['value'] == 2.203663
 
 
 def test_paid_amortization_recovers_quantity_from_pluggy_snapshot(monkeypatch):
