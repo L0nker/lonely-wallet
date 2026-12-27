@@ -16371,6 +16371,34 @@ body.light-theme #page-proventos .my-provents-toolbar .prov-history-menu{
 body.light-theme #page-proventos .prov-chart-period-menu .native-dropdown-option,
 body.light-theme #page-proventos .prov-history-menu .native-dropdown-option,
 body.light-theme #page-proventos .my-prov-period-menu .native-dropdown-option{color:#202633!important}
+
+/* O seletor de período de Meus proventos espelha o espaçamento do menu Evolução. */
+#page-proventos .my-provents-toolbar .my-prov-period-menu{
+ box-sizing:border-box!important;width:285px!important;max-width:min(285px,calc(100vw - 40px))!important;
+ padding:12px 14px!important;gap:9px!important;
+}
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-section{
+ display:grid!important;gap:8px!important;
+}
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option{
+ box-sizing:border-box!important;min-height:27px!important;padding:5px 10px!important;
+ border:0!important;border-radius:4px!important;
+}
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active)[aria-selected="false"]:hover,
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):focus-visible{
+ background:#9ecbff!important;color:#172033!important;
+ border-radius:4px!important;outline:1px solid #9ecbff!important;outline-offset:-1px!important;
+}
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover span,
+#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active)[aria-selected="false"]:hover span{
+ color:#172033!important;
+}
+body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,
+body.light-theme #page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active)[aria-selected="false"]:hover{
+ background:#9ecbff!important;color:#172033!important;
+}
+
 </style>
 
 </body></html>
