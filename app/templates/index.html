@@ -6698,8 +6698,8 @@ function renderProvChartPeriodMenu(availableYears){
 function setProvMode(mode){
  const selected=mode==='anual'?'anual':'mensal';
  const monthly=document.getElementById('provMonthlyMode'),annual=document.getElementById('provAnnualMode');
- if(monthly){monthly.classList.toggle('active',selected==='mensal');monthly.setAttribute('aria-pressed',selected==='mensal'?'true':'false');}
- if(annual){annual.classList.toggle('active',selected==='anual');annual.setAttribute('aria-pressed',selected==='anual'?'true':'false');}
+ if(monthly){monthly.classList.toggle('active',selected==='mensal');monthly.setAttribute?.('aria-pressed',selected==='mensal'?'true':'false');}
+ if(annual){annual.classList.toggle('active',selected==='anual');annual.setAttribute?.('aria-pressed',selected==='anual'?'true':'false');}
  window.provMode=selected;
  renderProventosDashboard();
 }
@@ -7020,8 +7020,8 @@ function getProvDistributionItemTooltip(item){
 function setProvDistributionMode(mode){
  provDistributionMode=mode==='tipo'?'tipo':'ativo';
  const assetTab=document.getElementById('provDistAssetTab'),typeTab=document.getElementById('provDistTypeTab');
- if(assetTab){assetTab.classList.toggle('active',provDistributionMode==='ativo');assetTab.setAttribute('aria-pressed',provDistributionMode==='ativo'?'true':'false');}
- if(typeTab){typeTab.classList.toggle('active',provDistributionMode==='tipo');typeTab.setAttribute('aria-pressed',provDistributionMode==='tipo'?'true':'false');}
+ if(assetTab){assetTab.classList.toggle('active',provDistributionMode==='ativo');assetTab.setAttribute?.('aria-pressed',provDistributionMode==='ativo'?'true':'false');}
+ if(typeTab){typeTab.classList.toggle('active',provDistributionMode==='tipo');typeTab.setAttribute?.('aria-pressed',provDistributionMode==='tipo'?'true':'false');}
  const items=provDistributionData[provDistributionMode]||[];
  const total=items.reduce((sum,x)=>sum+Number(x.value||0),0);
  const totalEl=document.getElementById('provDistributionTotal');
