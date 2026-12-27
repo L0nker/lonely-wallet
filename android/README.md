@@ -1,178 +1,144 @@
-# Lonely Wallet Android — v7.0.42
+# Aplicativo Android Lonely Wallet
 
-Cliente Android nativo do Lonely Wallet com Tailscale incorporado via `tailscale.com/tsnet`. O app abre a instalação hospedada no ZimaOS/CasaOS; não é um servidor financeiro independente.
+**[⬇️ Baixar APK (última versão publicada)](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWallet.apk)** · [Abrir a Release no GitHub](https://github.com/L0nker/lonely-wallet/releases/latest)
 
-**Cliente Android:** v7.0.42  
-**Servidor compatível:** v7.0.44  
+## Versão publicada
 
-A v7.0.42 restaura a arte horizontal oficial do launcher e do splash, sem deformar os triângulos: área visível de 270 × 170 px numa tela de 512 × 512 px, com 121 px de margem nas laterais e 171 px acima e abaixo. As camadas colorida, monocromática e splash compartilham a mesma geometria. O logotipo completo da tela de conexão e o nome **Lonely Wallet** permanecem inalterados.
+- **Cliente Android:** v7.0.42
+- **Release do servidor que contém o APK:** v7.0.44
+- **Application ID:** com.lonelywallet.mobile
+- **Android mínimo:** API 26
+- **Arquiteturas:** arm64-v8a e x86_64
+- **Porta do servidor:** 8085
+- **Tipo de pacote:** APK debug, para instalação e testes
 
-**Application ID:** `com.lonelywallet.mobile`  
-**Android mínimo:** API 26  
-**Android SDK de compilação:** API 35  
-**NDK:** `27.2.12479018`  
-**Porta remota:** `8085`  
-**Arquiteturas incluídas no APK:** `arm64-v8a` e `x86_64`
+O nome correto do asset publicado é **LonelyWallet.apk**. O link acima usa o atalho de download da última Release do GitHub para acompanhar futuras versões que publiquem esse mesmo nome de arquivo.
+
+**SHA-256 do APK da Release v7.0.44:**
+
+9d099cc853b89f4380c8fe3de6dd17ac6e2c16adff7a3bcb61fa9214d0a93225
 
 ## Como funciona
 
-O WebView acessa um proxy HTTP local protegido em `127.0.0.1:18085`. O proxy encaminha as requisições pela conexão Tailscale até o IP informado pelo usuário na porta TCP 8085 do ZimaOS. Nenhum tráfego de outros aplicativos é encaminhado; não é necessário instalar o Tailscale separado no celular.
+O aplicativo Android abre a instalação do Lonely Wallet hospedada no ZimaOS/CasaOS. O cliente Tailscale (tsnet) vem incorporado ao APK: não é necessário instalar o aplicativo Tailscale separadamente no celular. O servidor ZimaOS, entretanto, precisa estar conectado à Tailnet.
+
+O WebView acessa um proxy HTTP local protegido em 127.0.0.1:18085. O proxy encaminha as requisições pela conexão Tailscale até o IP informado pelo usuário na porta TCP 8085 do ZimaOS. O aplicativo não cria uma carteira nem um banco financeiro separado.
 
 ## 1. Preparar o ZimaOS/CasaOS
 
 1. Mantenha o container Tailscale existente conectado à Tailnet.
 2. Descubra o IP atual do host:
 
-   ```bash
+   \`\`\`bash
    sudo docker exec tailscale tailscale ip -4
-   ```
+   \`\`\`
 
 3. Confirme que o Lonely Wallet está ativo e publicado na porta host 8085:
 
-   ```bash
+   \`\`\`bash
    curl -I http://127.0.0.1:8085/api/health
-   ```
+   \`\`\`
 
 4. Confira as ACLs/grants. O dispositivo Android precisa alcançar o IP Tailscale do host na porta TCP 8085.
 
-Não coloque `TS_AUTHKEY`, senha ou token administrativo no APK. O celular cria uma identidade Tailscale própria e deve ser autorizado individualmente.
+Não coloque TS_AUTHKEY, senha ou token administrativo no APK. O celular cria uma identidade Tailscale própria e deve ser autorizado individualmente.
 
-## 2. Pré-requisitos no Windows
+## 2. Baixar e instalar
 
-- Windows 10 ou 11, 64 bits.
-- JDK 17 (Eclipse Temurin 17 ou JBR do Android Studio).
-- Go 1.23 ou superior; o módulo seleciona o toolchain 1.27.4 com `GOTOOLCHAIN=auto`.
-- Android Studio e Android SDK Platform 35.
-- Android SDK Build-Tools e Platform-Tools.
-- Android NDK `27.2.12479018`.
-- Internet no primeiro build para baixar módulos Go, gomobile, Gradle 8.9 e dependências Android.
+1. Abra o link **[Baixar APK](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWallet.apk)** no Android.
+2. Baixe o arquivo LonelyWallet.apk.
+3. Abra o arquivo em **Downloads** ou **Meus Arquivos**.
+4. Quando solicitado, permita a instalação de aplicativos para o navegador ou gerenciador de arquivos utilizado.
+5. Confirme a instalação e abra o Lonely Wallet.
 
-## 3. Compilar o APK no Windows
+### Instalar por USB/ADB
 
-1. Obtenha o projeto-fonte Android e extraia-o para uma pasta local.
-2. Abra o Android Studio > **SDK Manager** e instale os componentes acima.
-3. Abra o PowerShell na pasta que contém `build-apk.ps1`.
-4. Execute:
+Com Android Platform-Tools instalado e a depuração USB autorizada:
 
-   ```powershell
-   Set-ExecutionPolicy -Scope Process Bypass -Force
-   .\\build-apk.ps1
-   ```
+\`\`\`powershell
+adb devices
+adb install -r ".\LonelyWallet.apk"
+\`\`\`
 
-O script prepara o bridge Go/Tailscale, executa `go mod tidy`, `go mod verify` e os testes, gera `app/libs/tailnetbridge.aar`, baixa Gradle 8.9 com verificação SHA-256 e executa `:app:assembleDebug`.
+O aparelho deve aparecer como device, não unauthorized. O parâmetro -r atualiza a instalação existente quando o applicationId e a assinatura são compatíveis.
 
-APK gerado:
+## 3. Conectar ao servidor
 
-```text
-dist\\LonelyWallet-Android-v7.0.42-debug.apk
-```
+1. Abra o aplicativo e informe o IP Tailscale do seu servidor.
+2. Digite somente o endereço IP. Não inclua http://, https:// nem a porta.
+3. Toque em **Conectar ao servidor**.
+4. Na primeira conexão, abra no navegador o link de autenticação Tailscale exibido pelo app.
+5. Entre na conta da Tailnet em que o ZimaOS está conectado e autorize o novo dispositivo.
+6. Se necessário, aprove a máquina em <https://login.tailscale.com/admin/machines>.
+7. Retorne ao aplicativo. Quando a conexão estiver ativa, a tela web do Lonely Wallet será aberta.
 
-Também fica em `app/build/outputs/apk/debug/app-debug.apk`. O APK debug é destinado a instalação e testes. Para distribuição em produção/loja, configure uma assinatura release própria; não coloque chaves privadas no repositório.
+Se o IP Tailscale mudar, edite o endereço salvo no aplicativo. Não é necessário recompilar ou reinstalar o APK.
 
-## 4. Instalar no celular
+## 4. Entrar no Lonely Wallet
 
-### Por USB/ADB
-
-1. Ative **Opções do desenvolvedor > Depuração USB** no Android.
-2. Conecte o aparelho e autorize este computador.
-3. No PowerShell:
-
-   ```powershell
-   $adb = "$env:LOCALAPPDATA\\Android\\Sdk\\platform-tools\\adb.exe"
-   & $adb devices
-   & $adb install -r ".\\dist\\LonelyWallet-Android-v7.0.42-debug.apk"
-   ```
-
-O aparelho deve aparecer como `device`, não `unauthorized`. O parâmetro `-r` atualiza a instalação existente se applicationId e assinatura forem compatíveis.
-
-### Por transferência
-
-Copie o APK para o celular, abra-o em **Meus Arquivos** e permita a instalação para essa origem quando o Android solicitar.
-
-## 5. Conexão privada e entrada automática
-
-### IP Tailscale do servidor
-
-- Informe somente o IP IPv4 ou IPv6 obtido do seu próprio servidor.
-- Não inclua `http://`, `https://` nem a porta no campo.
-- O endereço é salvo no armazenamento privado do aplicativo.
-- A porta TCP 8085 é aplicada automaticamente.
-- Se o IP mudar, edite o campo e conecte novamente. Não é necessário recompilar o APK.
-
-### Autenticação da conta
-
-A autenticação do aplicativo Android é feita pela tela web do Lonely Wallet, usando nome de usuário e PIN. Esta versão não inclui configuração, solicitação ou fluxo de biometria.
+A autenticação da conta é feita pela própria tela do Lonely Wallet, com **nome de usuário e PIN**. O cliente Android v7.0.42 não inclui configuração nem fluxo de biometria.
 
 ### Entrar automaticamente
 
-- Opção independente e opcional na tela de conexão.
-- Quando desativada, o usuário informa username e PIN na tela web do Lonely Wallet em cada autenticação necessária.
-- Quando ativada, o primeiro login continua sendo feito com username e PIN. Após o servidor aceitar a autenticação, o Android guarda as credenciais cifradas com AES-GCM no armazenamento privado do app. A chave é mantida pelo Android Keystore.
-- Quando a sessão web expira e o formulário de login reaparece, o app tenta recuperar as credenciais locais e reenviar a autenticação.
+- É uma opção independente e opcional na tela de conexão.
+- Quando desativada, informe usuário e PIN quando uma autenticação for necessária.
+- Quando ativada, o primeiro login continua sendo feito manualmente.
+- Depois de o servidor aceitar a autenticação, o Android guarda as credenciais cifradas com AES-GCM no armazenamento privado do aplicativo. A chave é protegida pelo Android Keystore.
+- Quando a sessão web expira e o formulário de login reaparece, o aplicativo tenta recuperar as credenciais locais e reenviar a autenticação.
 - Desativar a entrada automática remove o cache cifrado e a chave local.
-- As credenciais não são gravadas em texto puro nem enviadas para serviços externos pelo aplicativo.
+- As credenciais não são gravadas em texto puro.
 
-A recuperação automática depende de as credenciais ainda serem válidas no servidor. Uma alteração de PIN, revogação de conta ou rejeição definitiva de autenticação exige novo login manual.
+A recuperação automática depende de as credenciais continuarem válidas no servidor. Uma alteração de PIN, revogação de conta ou rejeição definitiva exige novo login manual.
 
-### Primeira autorização Tailscale
+## 5. Atualizar sem perder as preferências
 
-1. Toque em **Conectar ao servidor** ou habilite a entrada automática.
-2. Na primeira conexão, abra no navegador o link de autenticação Tailscale exibido pelo app.
-3. Entre na conta da Tailnet em que o ZimaOS está conectado e autorize o novo dispositivo.
-4. Se necessário, aprove a máquina em <https://login.tailscale.com/admin/machines>.
-5. Retorne ao app; ele aguarda o estado Running, testa o servidor na porta 8085 e abre o WebView.
+- Baixe o APK mais recente pelo link no início desta página e instale-o sobre a versão atual.
+- Não desinstale nem use **Limpar dados** se quiser manter a identidade Tailscale e as preferências locais.
+- IP e preferências locais ficam no armazenamento privado do aplicativo.
+- A identidade Tailscale fica em noBackupFilesDir/tailscale-state/tsnet; os logs ficam em noBackupFilesDir/tailscale-state/logs.
+- O cache opcional de entrada automática é cifrado e separado da identidade Tailscale.
+- O WebView usa a origem loopback 127.0.0.1:18085, preservando os dados locais do site.
+- Desinstalar ou limpar os dados remove a identidade local e exige nova autorização na Tailnet.
 
 ## 6. Multijanela
 
-A Activity declara suporte a redimensionamento e multijanela. Em dispositivos compatíveis, abra os aplicativos recentes, toque no ícone do Lonely Wallet e selecione **Abrir em janela pop-up** ou **Abrir em tela dividida**. A disponibilidade dos modos flutuantes depende do fabricante e da versão Android.
+A Activity declara suporte a redimensionamento e multijanela. Em dispositivos compatíveis, abra os aplicativos recentes, toque no ícone do Lonely Wallet e selecione **Abrir em janela pop-up** ou **Abrir em tela dividida**. A disponibilidade depende do fabricante e da versão do Android.
 
-## 7. Atualizar sem perder a identidade
+## 7. Solução de problemas
 
-- Instale novas versões com `adb install -r` ou por cima no instalador Android.
-- Não desinstale nem use **Limpar dados** se quiser manter a identidade Tailscale e as preferências locais.
-- A identidade fica em `noBackupFilesDir/tailscale-state/tsnet`; os logs ficam em `noBackupFilesDir/tailscale-state/logs`.
-- IP e preferências locais ficam em `SharedPreferences`.
-- O cache de entrada automática é armazenado cifrado em área privada e separado da identidade Tailscale.
-- O WebView usa origem loopback fixa `127.0.0.1:18085`, preservando `localStorage` e os estados de cards expandidos/recolhidos.
-- Desinstalar ou limpar dados remove a identidade local e exige nova autorização na Tailnet.
+**O app não encontra o servidor**
+- Confirme o IP com o comando sudo docker exec tailscale tailscale ip -4.
+- Verifique se o campo contém somente o IP e se a porta 8085 está publicada.
+- Revise as ACLs/grants da Tailnet.
+
+**O primeiro login Tailscale não termina**
+- Abra novamente o link de autorização.
+- Use a conta correta da Tailnet e aprove o dispositivo no painel administrativo.
+
+**A entrada automática não recupera a conta**
+- Confirme que a opção continua ativada.
+- Verifique se o PIN não foi alterado e se a conta continua ativa.
+- Faça um login manual válido para renovar o cache local.
+
+**O servidor responde na rede local, mas não pela Tailnet**
+- Confirme se o container Tailscale está conectado.
+- Verifique se a ACL permite o acesso do dispositivo Android ao IP do servidor na porta TCP 8085.
+- Não exponha a porta diretamente na internet como alternativa.
 
 ## 8. Segurança e privacidade
 
-- O Tailscale é incorporado em modo userspace; não é criada VPN global e não é solicitada `VpnService`.
+- O Tailscale é incorporado em modo userspace; não é criada VPN global e não é solicitada VpnService.
 - Nenhuma auth key, senha ou credencial compartilhada da Tailnet é embutida no código.
 - O estado do dispositivo fica no armazenamento privado Android, com backup desativado.
-- O proxy local escuta somente em loopback e exige token aleatório de bootstrap e cookie `HttpOnly`.
+- O proxy local escuta somente em loopback e exige token aleatório de bootstrap e cookie HttpOnly.
 - O cache opcional de entrada automática é cifrado com AES-GCM; a chave é protegida pelo Android Keystore.
 - A comunicação entre app e ZimaOS passa pela Tailnet/WireGuard.
 - Não exponha a porta HTTP 8085 diretamente à internet nem crie encaminhamento no roteador.
 
-## 9. Solução de problemas
+## Projeto-fonte Android
 
-**O app não encontra o servidor**
-- Confirme o IP com `sudo docker exec tailscale tailscale ip -4`.
-- Verifique se o campo contém somente o IP e se a porta 8085 está publicada.
-- Revise ACLs/grants.
-
-**O primeiro login não termina**
-- Abra novamente o link, use a conta correta e aprove a máquina no painel Tailscale.
-
-**A entrada automática não recupera a conta**
-- Confirme que a opção permanece ativada.
-- Verifique se o PIN não foi alterado e se a conta continua ativa.
-- Faça um login manual válido para renovar o cache local.
-
-**`netlinkrib: permission denied`**
-- Recompile usando o bridge desta versão, que registra o enumerador Android baseado em `getifaddrs(3)`.
-
-**`panic: no safe place found to store log state`**
-- Confirme que o AAR foi gerado pelo script atual, que define `TS_LOGS_DIR` no diretório privado Android.
-
-**`missing go.sum entry`**
-- O script executa `go mod tidy` antes dos testes. Verifique a internet e repita o build.
-
-**`SDK location not found` ao chamar Gradle diretamente**
-- Prefira `build-apk.ps1`, que detecta o SDK. Para Gradle direto, crie `local.properties` com `sdk.dir=C:/Users/SEU_USUARIO/AppData/Local/Android/Sdk`. Não versione esse arquivo.
+Este repositório publica o APK compilado como asset das Releases, mas não contém o projeto-fonte Android nem os scripts de compilação descritos em versões antigas deste guia. Para instalar e atualizar, use o APK anexado à Release do GitHub.
 
 ## Licenças de terceiros
 
-O cliente usa `tailscale.com/tsnet` v1.106.4 e componentes Go Mobile. Preserve os avisos nos arquivos `LICENSE-TAILSCALE.md` e `LICENSE-GO-MOBILE.md`. Essas licenças não concedem, por si só, uma licença geral para o restante do Lonely Wallet.
+O cliente usa tailscale.com/tsnet e componentes Go Mobile. Os avisos de licenças de terceiros aplicáveis devem acompanhar a distribuição do cliente. Essas licenças não concedem, por si só, uma licença geral para o restante do Lonely Wallet.
