@@ -13,6 +13,7 @@ from app.quote_engine import (
     ensure_quotes_schema,
     load_quote,
     mark_quotes_stale,
+    parse_market_datetime,
     upsert_quote,
     yfinance_batch_candidates,
 )
@@ -32,6 +33,12 @@ def _candidate(ticker: str, price: float, quoted_at: datetime, fetched_at: datet
         status="fresh",
         change_percent=1.25,
     )
+
+
+def test_date_only_market_timestamp_uses_b3_closing_time():
+    parsed = parse_market_datetime("2026-12-15")
+    assert parsed == datetime(2026, 12, 15, 17, 55, tzinfo=TZ)
+    assert parsed.isoformat(timespec="seconds") == "2026-12-15T17:55:00-03:00"
 
 
 def test_quote_table_round_trip_and_frontend_payload(tmp_path):

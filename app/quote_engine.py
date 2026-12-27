@@ -43,14 +43,25 @@ def parse_market_datetime(value: Any, tz: ZoneInfo = SAO_PAULO) -> datetime | No
         except (OverflowError, OSError, ValueError):
             return None
     else:
-        try:
-            parsed = datetime.fromisoformat(str(value).strip().replace("Z", "+00:00"))
-        except (TypeError, ValueError):
+        raw = str(value).strip()
+        if len(raw) == 10:
+            # Provedores de fechamento diário retornam apenas a data. Não deixe
+            # fromisoformat converter esse valor para meia-noite: a referência
+            # de mercado deve representar o fechamento da B3 às 17h55.
             try:
-                parsed_date = date.fromisoformat(str(value)[:10])
+                parsed_date = date.fromisoformat(raw)
                 parsed = datetime.combine(parsed_date, clock_time(17, 55), tzinfo=tz)
             except (TypeError, ValueError):
                 return None
+        else:
+            try:
+                parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                try:
+                    parsed_date = date.fromisoformat(raw[:10])
+                    parsed = datetime.combine(parsed_date, clock_time(17, 55), tzinfo=tz)
+                except (TypeError, ValueError):
+                    return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=tz)
     return parsed.astimezone(tz)
