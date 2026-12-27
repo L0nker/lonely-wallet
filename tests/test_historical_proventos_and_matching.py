@@ -39,7 +39,7 @@ class HistoricalProventosSourceTests(unittest.TestCase):
         self.assertIn('_received_proventos_records(active)', asset_summary)
 
     def test_dividend_sync_includes_assets_from_historical_operations(self):
-        sync = SOURCE[SOURCE.index('def sync_brapi_proventos('):SOURCE.index('def _is_income_event(')]
+        sync = SOURCE[SOURCE.index('def sync_brapi_proventos('):SOURCE.index('def _is_pluggy_income_movement(')]
         self.assertIn('types = _asset_type_map()', sync)
         self.assertIn('quote = cotacao(ticker) if ticker in active_quote_symbols else cotacao_cacheada(ticker)', sync)
         self.assertIn('ticker not in types', sync)
@@ -197,12 +197,12 @@ class StrictPluggyMatchTests(unittest.TestCase):
         self.assertTrue(exists('PETR4', '2026-10-15', 20.00, event_type='DIVIDENDO'))
 
 
-    def test_interest_description_that_identifies_amortization_is_not_a_receipt(self):
+    def test_interest_description_that_identifies_amortization_is_a_receipt(self):
         exists = self.helpers['_pluggy_confirmed_provento_exists']
         self.add_pluggy(movement_type='INTEREST', description='Amortization of principal')
         self.assertFalse(exists('PETR4', '2026-10-15', 20.00, event_type='JCP'))
 
-    def test_raw_movement_type_amortization_overrides_generic_interest(self):
+    def test_raw_movement_type_amortization_labels_generic_interest(self):
         exists = self.helpers['_pluggy_confirmed_provento_exists']
         self.add_pluggy(movement_type='INTEREST', description='Investment income',
                         raw=json.dumps({'movementType': 'AMORTIZATION'}))
@@ -521,10 +521,10 @@ class ReceivedProventosLedgerTests(unittest.TestCase):
             }
             exec(compile(ast.Module(body=[amount_node, tolerance_node, category_node, income_node, related_node, inference_node, details_node, persist_node, node], type_ignores=[]), '<received-proventos>', 'exec'), namespace)
             rows = namespace['_received_proventos_records'](['PETR4'])
-            self.assertEqual([row['pluggy_transaction_id'] for row in rows], ['good', 'jcp-gross-net', 'other-income'])
-            self.assertEqual([row['valor_total'] for row in rows], [10.0, 85.0, 70.0])
-            self.assertEqual(rows[0]['tipo_evento'], 'JCP')
-            self.assertEqual(rows[1]['tipo_evento'], 'JCP')
+            self.assertEqual([row['pluggy_transaction_id'] for row in rows], ['amortization', 'amortization-interest', 'good', 'jcp-gross-net', 'other-income'])
+            self.assertEqual([row['valor_total'] for row in rows], [60.0, 100.0, 10.0, 85.0, 70.0])
+            self.assertEqual(
+                [row['tipo_evento'] for row in rows[:4]], ['AMORTIZACAO', 'AMORTIZACAO', 'JCP', 'JCP'])
         finally:
             connection.close()
 

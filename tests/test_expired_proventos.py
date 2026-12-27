@@ -61,13 +61,13 @@ class ExpiredProventosTests(unittest.TestCase):
         }], as_of=self.today)
         self.assertEqual(rows[0]['status'], 'A receber')
 
-    def test_invalid_amortization_and_expired_events_are_excluded(self):
+    def test_invalid_and_expired_events_are_excluded_but_amortization_stays(self):
         rows = self.filter_rows([
             {'ticker':'BAD11','status':'A receber','data_pagamento':'bad','valor_total':10,'tipo_evento':'DIVIDENDO'},
             {'ticker':'AMORT11','status':'A receber','data_pagamento':'2026-12-01','valor_total':10,'tipo_evento':'AMORTIZAÇÃO'},
             {'ticker':'OLD11','status':'A receber','data_pagamento':'2026-11-16','valor_total':10,'tipo_evento':'DIVIDENDO'},
         ], as_of=self.today)
-        self.assertEqual(rows, [])
+        self.assertEqual([row['ticker'] for row in rows], ['AMORT11'])
 
     def test_monthly_payload_contains_only_received_and_active_forecasts(self):
         rows = self.build_monthly(

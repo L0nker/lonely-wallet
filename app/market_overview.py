@@ -476,7 +476,7 @@ def parse_favorite_asset_calculator_data(html, kind):
     ends = [section.find(marker) for marker in end_markers if section.find(marker) >= 0]
     if ends:
         section = section[:min(ends)]
-    label_pattern = r'(?:dividendos?|proventos?|jscp|jcp|juros\s+sobre\s+capital(?:\s+proprio)?|rend\.?\s*trib\.?|rendimentos?|rendimento|amortizacoes?)'
+    label_pattern = r'(?:dividendos?|proventos?|jscp|jcp|juros\s+sobre\s+capital(?:\s+proprio)?|rend\.?\s*trib\.?|rendimentos?|rendimento|amortizacao|amortizacoes)'
     row_pattern = re.compile(
         rf'(?:(?P<label>{label_pattern})\s*\|?\s*)?'
         r'(?P<record>\d{2}/\d{2}/\d{4})\s*\|?\s*'

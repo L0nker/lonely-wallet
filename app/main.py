@@ -13730,8 +13730,6 @@ def _fetch_investidor10_provento_history(ticker, asset_type):
                 continue
             raw_label = str(row.get('type') or '').strip()
             label = _normalize_provento_category(raw_label, symbol)
-            if label == 'AMORTIZACAO':
-                continue
             if not label:
                 label = 'RENDIMENTO' if kind in ('fii', 'fiis') else 'DIVIDENDO'
             events.append({
@@ -14274,9 +14272,6 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
             continue
         raw_label = str(event.get('label') or event.get('type') or '').strip().upper()
         label = _normalize_provento_category(raw_label, ticker) or ('RENDIMENTO' if source_type == 'fii' else 'DIVIDENDO')
-        if label == 'AMORTIZACAO':
-            ignored += 1
-            continue
         # Primeiro grava todas as previsões como pendentes. A reconciliação
         # acontece depois do lote completo, permitindo detectar categorias
         # ambíguas entre eventos com mesmo ticker/data/valor.
@@ -14604,12 +14599,8 @@ def _proventos_sync_status(signature=None):
         return payload
 
 
-def _is_income_event(event_type):
-    return 'AMORTIZA' not in str(event_type or '').upper()
-
-
 def _is_pluggy_income_movement(movement_type, description='', raw_movement=None):
-    """Accept Pluggy income events and explicit descriptions, excluding trades/taxes/amortization.
+    """Accept Pluggy income and amortization credits, excluding trades and taxes.
 
     Pluggy documents INTEREST as the generic enum for dividends, FII rental
     income, JCP and coupon payments. movementType is only CREDIT/DEBIT direction.
@@ -14622,8 +14613,10 @@ def _is_pluggy_income_movement(movement_type, description='', raw_movement=None)
             raw_movement = {}
     raw_type = str((raw_movement or {}).get('type') or '').strip().upper() if isinstance(raw_movement, dict) else ''
     legacy_movement_type = str((raw_movement or {}).get('movementType') or '').strip().upper() if isinstance(raw_movement, dict) else ''
-    if legacy_movement_type in ('AMORTIZATION', 'AMORTIZACAO'):
+    if kind in ('BUY', 'SELL', 'TAX', 'TRANSFER') or raw_type in ('BUY', 'SELL', 'TAX', 'TRANSFER'):
         return False
+    if legacy_movement_type in ('AMORTIZATION', 'AMORTIZACAO'):
+        return True
     combined = ' '.join((kind, raw_type, str(description or '')))
     normalized_combined = unicodedata.normalize('NFKD', combined)
     normalized_combined = ''.join(
@@ -14631,11 +14624,7 @@ def _is_pluggy_income_movement(movement_type, description='', raw_movement=None)
         if not unicodedata.combining(character)
     ).upper()
     if 'AMORTIZ' in normalized_combined:
-        return False
-    if kind in ('BUY', 'SELL', 'TAX', 'TRANSFER', 'AMORTIZATION'):
-        return False
-    if raw_type in ('BUY', 'SELL', 'TAX', 'TRANSFER', 'AMORTIZATION'):
-        return False
+        return True
     income_types = ('INTEREST', 'DIVIDEND', 'INTEREST_ON_EQUITY', 'JCP', 'DISTRIBUTION', 'INCOME')
     if kind in income_types or raw_type in income_types:
         return True
@@ -14746,7 +14735,7 @@ def _pluggy_infer_provento_category(ticker, payment_date, movement_type='',
         return None
 
     explicit = _normalize_provento_category(movement_type, symbol, description, movement)
-    if explicit in ('JCP', 'DIVIDENDO', 'RENDIMENTO'):
+    if explicit in ('JCP', 'DIVIDENDO', 'RENDIMENTO', 'AMORTIZACAO'):
         return explicit
 
     amounts = _pluggy_amount_candidates(movement, fallback=receipt_amount)
@@ -14811,7 +14800,7 @@ def _pluggy_infer_provento_category(ticker, payment_date, movement_type='',
     for raw in forecasts:
         row = dict(raw)
         category = _normalize_provento_category(row.get('tipo_evento'), symbol)
-        if category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO'):
+        if category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO', 'AMORTIZACAO'):
             continue
         forecast_day = _api_date(row.get('data_pagamento'))
         forecast_record = _api_date(row.get('data_com'))
@@ -15440,7 +15429,7 @@ def _received_proventos_records(active_tickers=None):
             transaction_id=row.get('external_id')
         )
         category_remarks = ''
-        if event_type not in ('JCP', 'DIVIDENDO', 'RENDIMENTO'):
+        if event_type not in ('JCP', 'DIVIDENDO', 'RENDIMENTO', 'AMORTIZACAO'):
             event_type = 'PROVENTO'
             category_remarks = (
                 'A Pluggy informou a movimentação como INTEREST, sem distinguir '
@@ -15491,7 +15480,7 @@ def _confirmed_received_proventos(records, as_of=None):
             paid_on = date.fromisoformat(payment_date[:10])
         except ValueError:
             continue
-        if paid_on > cutoff or not _is_income_event(row.get('tipo_evento')):
+        if paid_on > cutoff:
             continue
         try:
             amount = float(row.get('valor_total') or 0)
@@ -15561,8 +15550,6 @@ def _filter_current_future_proventos(upcoming, as_of=None):
             continue
         if not math.isfinite(amount) or amount <= 0:
             continue
-        if not _is_income_event(row.get('tipo_evento') or row.get('tipo')):
-            continue
         row['data_pagamento'] = paid_on.isoformat()
         row['valor_total'] = round(amount, 2)
         row['status'] = 'A receber'
@@ -15590,8 +15577,6 @@ def _build_proventos_monthly_values(month_keys, received_by_month, upcoming=None
             continue
         month = payment_date[:7]
         if month not in allowed_months:
-            continue
-        if not _is_income_event(row.get('tipo_evento') or row.get('tipo')):
             continue
         try:
             amount = float(row.get('valor_total') or 0)
@@ -15647,8 +15632,6 @@ def _confirmed_proventos_total_12m(received_total, upcoming, as_of=None):
         row = dict(raw)
         if str(row.get('status') or '').strip().casefold() != 'a receber':
             continue
-        if not _is_income_event(row.get('tipo_evento') or row.get('tipo')):
-            continue
         payment_date = _api_date(row.get('data_pagamento'))
         if not payment_date:
             continue
@@ -15698,8 +15681,6 @@ def received_proventos_by_ticker(active_tickers=None):
         ).fetchone()[0] > 1e-8)
     totals = {}
     for row in _received_proventos_records(active):
-        if not _is_income_event(row.get('tipo_evento')):
-            continue
         ticker = row['ticker']
         totals[ticker] = totals.get(ticker, 0.0) + float(row.get('valor_total') or 0)
     return totals
@@ -17547,8 +17528,6 @@ def dashboard():
     all_confirmed_received = _confirmed_received_proventos(detailed, as_of=today)
     paid_by_ticker = {}
     for receipt in all_confirmed_received:
-        if not _is_income_event(receipt.get('tipo_evento')):
-            continue
         ticker = str(receipt.get('ticker') or '').strip().upper()
         amount = float(receipt.get('valor_total') or 0)
         if not ticker or not math.isfinite(amount) or amount <= 0:
@@ -17571,8 +17550,7 @@ def dashboard():
         item['valor_total'] = round(float(item['valor_total']), 2)
     type_totals = {}
     for event in detailed:
-        if _is_income_event(event.get('tipo_evento')):
-            type_totals[event['ticker']] = type_totals.get(event['ticker'], 0.0) + float(event.get('valor_total') or 0)
+        type_totals[event['ticker']] = type_totals.get(event['ticker'], 0.0) + float(event.get('valor_total') or 0)
 
     base_date = snapshot_date_for()
     imported_rows = [dict(row) for row in db().execute(
@@ -17583,7 +17561,7 @@ def dashboard():
     # mesmo provento duas vezes. A posição-base também informa a cobertura atual.
     performance_dividends = [
         {'ticker':item['ticker'],'data':item['data_pagamento'],'valor_total':item['valor_total'],'tipo_evento':item.get('tipo_evento')}
-        for item in detailed if _is_income_event(item.get('tipo_evento'))
+        for item in detailed
     ]
     performance_pending = False
     performance_signature = ''

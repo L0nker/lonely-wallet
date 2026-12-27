@@ -6528,7 +6528,6 @@ function buildReceivedProventosDistribution(rows,selectedType='todos',selectedAs
   if(isFixedIncomeProventoType(kind))return;
   if(selectedType!=='todos'&&kind!==selectedType)return;
   if(selectedAsset!=='todos'&&ticker!==String(selectedAsset).trim().toUpperCase())return;
-  if(String(row?.tipo_evento||row?.tipo||'').toUpperCase().includes('AMORTIZA'))return;
   const paymentDate=String(row?.data_pagamento||'').slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(paymentDate)||paymentDate<firstMonthISO||paymentDate>todayISO)return;
   const amount=Number(row?.valor_total||0);
@@ -6553,7 +6552,7 @@ function buildProvPalette(count){
 }
 function buildProvDistribution(records,title){
  const assetTotals={},assetTypes={},assetStatusTotals={},typeTotals={},typeStatusTotals={};
- (records||[]).filter(x=>!String(x.tipo_evento||x.tipo||'').toUpperCase().includes('AMORTIZA')&&!isFixedIncomeProventoType(getProventoAssetType(x))).forEach(x=>{
+ (records||[]).filter(x=>!isFixedIncomeProventoType(getProventoAssetType(x))).forEach(x=>{
   const amount=Number(x.valor_total||0);if(!(amount>0))return;
   const ticker=String(x.ticker||'Outros').trim().toUpperCase(),kind=getProventoAssetType(x)||'outros';
   const paymentState=x._distributionPaymentState||(x.status==='Pago'?'received':x.status==='A receber'?'upcoming':provDistributionStatus==='Pago'?'received':'upcoming');
@@ -6880,7 +6879,7 @@ function renderProventosDashboard(){
    const ticker=String(x.ticker||'').trim().toUpperCase(),assetType=getProventoAssetType(x),marketUrl=ticker?investidor10AssetUrl(ticker,assetType):'';
    const tickerHtml=marketUrl?`<a class="asset-market-link" href="${escapeHTML(marketUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir ${escapeHTML(ticker)} no Investidor10">${escapeHTML(ticker)}</a>`:escapeHTML(ticker||'—');
    const assetIcon=assetLogoMarkup(ticker,assetType);
-   return `<tr><td class="ticker"><span class="asset-inline-label">${assetIcon}<span>${tickerHtml}</span></span></td><td>${escapeHTML(x.tipo_evento||x.tipo||'Provento')}</td><td><span class="prov-status ${statusClass}">${escapeHTML(statusText)}</span></td><td>${x.data_com?estimatedValue(new Date(x.data_com+'T12:00:00').toLocaleDateString('pt-BR'),x.data_com_estimada):'—'}</td><td>${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.quantidade!==null&&x.quantidade!==undefined?estimatedValue(Number(x.quantidade).toLocaleString('pt-BR',{maximumFractionDigits:4}),x.valores_estimados):'—'}</td><td>${x.valor_por_ativo!==null&&x.valor_por_ativo!==undefined?estimatedValue(brl(x.valor_por_ativo),x.valores_estimados):'—'}</td><td class="${valueClass}">${brl(x.valor_total)}</td></tr>`;
+   return `<tr><td class="ticker"><span class="asset-inline-label">${assetIcon}<span>${tickerHtml}</span></span></td><td>${escapeHTML(String(x.tipo_evento||x.tipo||'Provento').replace(/^AMORTIZA[CÇ][AÃ]O$/i,'AMORTIZAÇÃO'))}</td><td><span class="prov-status ${statusClass}">${escapeHTML(statusText)}</span></td><td>${x.data_com?estimatedValue((x.data_com_estimada?'≈ ':'')+new Date(x.data_com+'T12:00:00').toLocaleDateString('pt-BR'),x.data_com_estimada):'—'}</td><td>${x.data_pagamento?new Date(x.data_pagamento+'T12:00:00').toLocaleDateString('pt-BR'):'—'}</td><td>${x.quantidade!==null&&x.quantidade!==undefined?estimatedValue(Number(x.quantidade).toLocaleString('pt-BR',{maximumFractionDigits:4}),x.valores_estimados):'—'}</td><td>${x.valor_por_ativo!==null&&x.valor_por_ativo!==undefined?estimatedValue(brl(x.valor_por_ativo),x.valores_estimados):'—'}</td><td class="${valueClass}">${brl(x.valor_total)}</td></tr>`;
   }).join(''):rowEmpty(8,'Nenhum provento encontrado para os filtros selecionados.');
  }
  if(pagination)pagination.innerHTML=myProvPaginationMarkup(totalPages,myProvPage,page=>'setMyProvPage('+page+')');
@@ -8083,8 +8082,6 @@ function getTopPaidDividendPayers(records, assetRows=[], todayKey=null){
   const ticker=String(record?.ticker||'').trim().toUpperCase();
   const paidOn=String(record?.data_pagamento||'').slice(0,10);
   if(!ticker||!/^\d{4}-\d{2}-\d{2}$/.test(paidOn)||paidOn>cutoff)return;
-  const eventType=String(record?.tipo_evento||'').toUpperCase();
-  if(eventType.includes('AMORTIZA'))return;
   const amount=Number(record?.valor_total);
   if(!Number.isFinite(amount)||amount<=0)return;
   const previous=totals.get(ticker)||{ticker,tipo:String(record?.tipo_ativo||assetTypes.get(ticker)||'outros').toLowerCase(),total:0};

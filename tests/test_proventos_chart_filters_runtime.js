@@ -164,8 +164,8 @@ const summaryDistribution = context.buildReceivedProventosDistribution(
   summaryRows, 'todos', 'todos', new Date('2026-12-06T12:00:00'),
 );
 assert.deepEqual(Array.from(summaryDistribution.names), ['PETR4', 'HGLG11', 'MXRF11', 'IVVB11']);
-assert.deepEqual(Array.from(summaryDistribution.values), [120, 50, 30, 15]);
-assert.equal(summaryDistribution.total, 215);
+assert.deepEqual(Array.from(summaryDistribution.values), [190, 50, 30, 15]);
+assert.equal(summaryDistribution.total, 285);
 const fiiSummaryDistribution = context.buildReceivedProventosDistribution(
   summaryRows, 'fii', 'todos', new Date('2026-12-06T12:00:00'),
 );

@@ -50,8 +50,8 @@ class TopPaidDividendPayersTests(unittest.TestCase):
         script = helper + "\nconst result=getTopPaidDividendPayers(" + json.dumps(records) + ", [], '2026-11-22');\nprocess.stdout.write(JSON.stringify(result));"
         result = subprocess.run(["node", "-e", script], check=True, capture_output=True, text=True)
         parsed = json.loads(result.stdout)
-        self.assertEqual([item["ticker"] for item in parsed], ["PETR4", "BBAS3"])
-        self.assertEqual([item["total"] for item in parsed], [100, 75])
+        self.assertEqual([item["ticker"] for item in parsed], ["MXRF11", "PETR4"])
+        self.assertEqual([item["total"] for item in parsed], [777, 100])
         self.assertIn(".slice(0,2)", helper)
 
 

@@ -221,7 +221,7 @@ def test_explicit_income_description_is_accepted_for_other_but_not_for_tax_or_tr
         assert is_income("OTHER", "Juros sobre capital próprio")
         assert not is_income("TAX", "Imposto sobre dividendos")
         assert not is_income("BUY", "Compra de ativo com dividendos")
-        assert not is_income("INTEREST", "Amortização de principal")
+        assert is_income("INTEREST", "Amortização de principal")
     finally:
         connection.close()
 

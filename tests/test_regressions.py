@@ -884,9 +884,9 @@ class RegressionTests(unittest.TestCase):
             {'ticker':'AMORT11','status':'A receber','data_pagamento':'2026-12-01','valor_total':15.00,'tipo_evento':'AMORTIZAÇÃO'},
         ]
         filtered = wallet._filter_current_future_proventos(rows, as_of=as_of)
-        self.assertEqual([row['ticker'] for row in filtered], ['TODAY11', 'FUTURE11'])
+        self.assertEqual([row['ticker'] for row in filtered], ['TODAY11', 'FUTURE11', 'AMORT11'])
         self.assertTrue(all(row['status'] == 'A receber' for row in filtered))
-        self.assertEqual(sum(row['valor_total'] for row in filtered), 20.00)
+        self.assertEqual(sum(row['valor_total'] for row in filtered), 35.00)
 
     def test_confirmed_proventos_total_adds_only_announced_payments_within_next_12_months(self):
         as_of = datetime.date(2026, 11, 22)
@@ -903,7 +903,7 @@ class RegressionTests(unittest.TestCase):
             {'ticker':'BCDE11','status':'A receber','data_pagamento':'2026-12-01','valor_total':'NaN','tipo_evento':'DIVIDENDO'},
         ]
         total = wallet._confirmed_proventos_total_12m(100.00, upcoming, as_of=as_of)
-        self.assertEqual(total, 155.00)
+        self.assertEqual(total, 955.00)
 
     def test_proventos_received_card_excludes_upcoming_and_unconfirmed_events(self):
         as_of = datetime.date(2026, 11, 22)
@@ -916,12 +916,12 @@ class RegressionTests(unittest.TestCase):
             {'ticker':'PAID4','status':'Pago','data_pagamento':'2026-11-01','valor_total':400.00,'tipo_evento':'AMORTIZAÇÃO'},
         ]
         confirmed = wallet._confirmed_received_proventos(records, as_of=as_of)
-        self.assertEqual([row['valor_total'] for row in confirmed], [12.50, 7.50, 300.00])
+        self.assertEqual([row['valor_total'] for row in confirmed], [12.50, 7.50, 300.00, 400.00])
         monthly = wallet._confirmed_received_proventos_by_month(
             records, ['2026-10', '2026-11'], as_of=as_of
         )
-        self.assertEqual(monthly, {'2026-11': 12.50, '2026-10': 7.50})
-        self.assertEqual(round(sum(monthly.values()), 2), 20.00)
+        self.assertEqual(monthly, {'2026-11': 412.50, '2026-10': 7.50})
+        self.assertEqual(round(sum(monthly.values()), 2), 420.00)
 
     def test_error_text_redacts_tokens_in_urls(self):
         message = wallet.safe_error_text('Request failed https://api.example.test/path?api_key=secret123&token=other')
