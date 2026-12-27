@@ -99,10 +99,10 @@ def test_my_proventos_period_menu_matches_evolution_spacing_and_hover():
 def test_proventos_filter_chevrons_share_evolution_right_spacing():
     assert '#page-proventos .prov-chart-period-trigger{padding:0 12px!important}' in HTML
     trigger_rule = (
-        '#page-proventos .earnings-history-toolbar .prov-history-trigger,'
+        '#page-proventos .earnings-history-toolbar .prov-history-trigger,\\n'
         '#page-proventos .my-provents-toolbar .prov-history-trigger{'
     )
-    start = HTML.index(trigger_rule)
+    start = HTML.rindex(trigger_rule)
     end = HTML.index('}', start)
     assert 'padding:0 12px!important' in HTML[start:end]
     assert 'padding:0 36px 0 12px!important' not in HTML[start:end]
