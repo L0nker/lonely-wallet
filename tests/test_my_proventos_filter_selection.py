@@ -94,3 +94,18 @@ def test_my_proventos_period_menu_matches_evolution_spacing_and_hover():
     assert '#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,' in HTML
     assert 'background:#9ecbff!important;color:#172033!important;' in HTML
     assert 'background:#151821!important' not in HTML[HTML.index('#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,'):]
+
+
+def test_proventos_filter_chevrons_share_evolution_right_spacing():
+    assert '#page-proventos .prov-chart-period-trigger{padding:0 12px!important}' in HTML
+    trigger_rule = (
+        '#page-proventos .earnings-history-toolbar .prov-history-trigger,'
+        '#page-proventos .my-provents-toolbar .prov-history-trigger{'
+    )
+    start = HTML.index(trigger_rule)
+    end = HTML.index('}', start)
+    assert 'padding:0 12px!important' in HTML[start:end]
+    assert 'padding:0 36px 0 12px!important' not in HTML[start:end]
+    chevron_rule = '.prov-history-trigger .prov-total-chevron,.prov-chart-period-trigger .prov-total-chevron'
+    assert chevron_rule in HTML
+    assert 'margin:0 0 0 auto!important' in HTML
