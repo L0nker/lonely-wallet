@@ -6933,7 +6933,7 @@ function renderProventosDashboard(){
  if(pagination)pagination.innerHTML=myProvPaginationMarkup(totalPages,myProvPage,page=>'setMyProvPage('+page+')');
 }
 
-let myProvPeriod='ano_atual',myProvMonthYear=new Date().getFullYear(),myProvTypes=[],myProvAssets=[],myProvPage=1;
+let myProvPeriod='todos',myProvMonthYear=new Date().getFullYear(),myProvTypes=[],myProvAssets=[],myProvPage=1;
 function setMyProvPage(page){myProvPage=Math.max(1,Number(page)||1);renderProventosDashboard();document.getElementById('myProvPagination')?.scrollIntoView({block:'nearest',behavior:'smooth'});}
 function closeMyProvMenus(){
  ['myProvPeriodMenu','myProvTypeMenu','myProvAssetMenu'].forEach(id=>document.getElementById(id)?.classList.add('hidden'));
