@@ -108,10 +108,13 @@ O APK é publicado como asset **LonelyWallet.apk** nas Releases do GitHub. Na Re
 
 1. Mantenha o servidor Lonely Wallet ativo no Docker e o container Tailscale do ZimaOS conectado à Tailnet.
 2. Descubra o IP atual do host com o comando abaixo.
-   \`\`\`bash
+   ```bash
    sudo docker exec tailscale tailscale ip -4
-   \`\`\`
-3. Confirme que o serviço responde pela porta host 8085 usando curl em 127.0.0.1:8085/api/health.
+   ```
+3. Confirme que o serviço responde pela porta host 8085:
+   ```bash
+   curl -I http://127.0.0.1:8085/api/health
+   ```
 4. Instale o APK pelo link acima e abra o aplicativo.
 5. Informe o IP Tailscale do servidor e autorize o dispositivo na Tailnet quando o aplicativo solicitar.
 6. Entre no Lonely Wallet com seu usuário e PIN.
