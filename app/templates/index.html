@@ -7719,7 +7719,9 @@ function updateReturnCardComparisons(){
     :code+': série histórica indisponível para este período'+(detail?' · último dado '+detail:'')+'.';
   }else{
    const delta=range.portfolio-benchmark;
-   status.textContent=code+': '+pct(benchmark)+' · Carteira '+Math.abs(delta).toFixed(2).replace('.',',')+' p.p. '+(delta>=0?'acima':'abaixo');
+   // O card "total" soma proventos; a comparação não, por isso mostra o valor usado.
+   const basis=key==='total'?' (sem proventos: '+pct(range.portfolio)+')':'';
+   status.textContent=code+': '+pct(benchmark)+' · Carteira'+basis+' '+Math.abs(delta).toFixed(2).replace('.',',')+' p.p. '+(delta>=0?'acima':'abaixo');
   }
  }
 }
@@ -7763,7 +7765,7 @@ function renderRentabilidadePage(){
  const total=investedTotal>0?(consolidatedGain/investedTotal)*100:null;
  const cards=document.getElementById('returnSummaryCards');
  if(cards)cards.innerHTML=`
-  <div class="panel return-summary-card"><b>Últimos 12 meses</b><span>Rentabilidade</span><strong class="${twelve===null?'':twelve>=0?'green':'red'}">${twelve===null?'—':pct(twelve)+' '+mobileSafeArrowSvg(twelve>=0?'up-right':'down-right')}</strong><small>${twelve===null?'Sem meses calculáveis':`Média mensal de ${Number(performance.meses_base_12m||0)} mês(es) disponível(is), sem proventos`}</small>${returnBenchmarkSelectHTML('12m')}</div>
+  <div class="panel return-summary-card"><b>Últimos 12 meses</b><span>Rentabilidade</span><strong class="${twelve===null?'':twelve>=0?'green':'red'}">${twelve===null?'—':pct(twelve)+' '+mobileSafeArrowSvg(twelve>=0?'up-right':'down-right')}</strong><small>${twelve===null?'Exige 12 meses fechados e seguidos':'Acumulado dos últimos 12 meses fechados, sem proventos'}</small>${returnBenchmarkSelectHTML('12m')}</div>
   <div class="panel return-summary-card"><b>Último mês</b><span>Rentabilidade</span><strong class="${last===null?'':last>=0?'green':'red'}">${last===null?'—':pct(last)+' '+mobileSafeArrowSvg(last>=0?'up-right':'down-right')}</strong><small>${lastComplete?'Último mês fechado: '+String(lastComplete.month).padStart(2,'0')+'/'+lastComplete.year:'Histórico mensal indisponível'}</small>${returnBenchmarkSelectHTML('month')}</div>
   <div class="panel return-summary-card"><b>Rentabilidade total</b><span>Rentabilidade</span><strong class="${total===null?'':total>=0?'green':'red'}">${total===null?'—':pct(total)+' '+mobileSafeArrowSvg(total>=0?'up-right':'down-right')}</strong><small>Resultado consolidado sobre todo o valor investido: ${brl(consolidatedGain)}</small>${returnBenchmarkSelectHTML('total')}</div>
  `;
