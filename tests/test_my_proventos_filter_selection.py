@@ -52,7 +52,7 @@ def test_my_proventos_all_status_label_is_explicit():
 
 def test_my_proventos_period_choices_are_buttons_without_radio_bullets():
     start = HTML.index("function renderMyProvFilters(rows,eventType){")
-    end = HTML.index("\\nfunction openProvDistributionModal(", start)
+    end = HTML.index("\nfunction openProvDistributionModal(", start)
     filter_source = HTML[start:end]
     assert '<button type="button" class="period-option ' in filter_source
     assert '<input type="radio" name="myProvPeriodChoice"' not in filter_source
