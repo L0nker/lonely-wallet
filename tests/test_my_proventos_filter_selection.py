@@ -14,8 +14,8 @@ def test_my_proventos_period_menu_has_high_contrast_active_selection():
 
 def test_selected_period_text_and_button_are_styled_together():
     assert '#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active span' in HTML
-    assert 'const option=(value,text)=>`<button type="button" class="period-option ${myProvPeriod===value?'active':''}"' in HTML
-    assert 'aria-pressed="${myProvPeriod===value?'true':'false'}"' in HTML
+    assert "const option=(value,text)=>`<button type=\"button\" class=\"period-option ${myProvPeriod===value?'active':''}\"" in HTML
+    assert "aria-pressed=\"${myProvPeriod===value?'true':'false'}\"" in HTML
     assert '<input type="radio" name="myProvPeriodChoice"' not in HTML
 
 
