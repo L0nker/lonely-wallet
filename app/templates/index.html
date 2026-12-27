@@ -10115,9 +10115,9 @@ function renderDistribution(){
  document.getElementById('distributionRows').innerHTML=distributionItems.map((item,i)=>`
  <div class="distribution-row">
   <div class="distribution-name"><span class="distribution-dot" style="background:${colors[i]}"></span>${escapeHTML(item.nome)}</div>
-  <button type="button" aria-label="Diminuir ${escapeHTML(item.nome)}" onclick="adjustDistribution(${i},-1)" ${item.percentual<=0?'disabled':''}>−</button>
+  <button type="button" aria-label="Diminuir ${escapeHTML(item.nome)}" data-distribution-step="1" data-distribution-index="${i}" data-distribution-delta="-1" onpointerdown="beginDistributionHold(event,${i},-1)" onclick="handleDistributionClick(event,${i},-1)" ${item.percentual<=0?'disabled':''}>−</button>
   <div class="distribution-value">${Number(item.percentual).toLocaleString('pt-BR',{maximumFractionDigits:2})}%</div>
-  <button type="button" aria-label="Aumentar ${escapeHTML(item.nome)}" onclick="adjustDistribution(${i},1)" ${item.percentual>=100?'disabled':''}>＋</button>
+  <button type="button" aria-label="Aumentar ${escapeHTML(item.nome)}" data-distribution-step="1" data-distribution-index="${i}" data-distribution-delta="1" onpointerdown="beginDistributionHold(event,${i},1)" onclick="handleDistributionClick(event,${i},1)" ${item.percentual>=100?'disabled':''}>＋</button>
   <button type="button" class="distribution-remove lw-remove-action" aria-label="Remover ${escapeHTML(item.nome)}" onclick="removeDistributionClass(${i})">×</button>
  </div>`).join('')||'<div class="empty">Adicione uma classe para começar.</div>';
  chart('targetAllocationChart','doughnut',{
@@ -10139,6 +10139,93 @@ function renderDistributionComparison(){
  const totalLabel=document.getElementById('distributionPortfolioTotal');if(totalLabel)totalLabel.textContent=`Patrimônio atual: ${brl(total)}`;
  host.innerHTML=rows.length?rows.map(row=>`<tr><td>${escapeHTML(row.name)}</td><td>${brl(row.value)}</td><td>${pct(row.current)}</td><td>${pct(row.ideal)}</td><td class="deviation ${Math.abs(row.diff)<0.05?'':row.diff>0?'red':'green'}">${row.diff>0?'+':''}${pct(row.diff)}</td></tr>`).join(''):rowEmpty(5,'Ainda não há valores na carteira.');
 }
+let distributionHoldTimer=null;
+let distributionHoldRepeatTimer=null;
+let distributionHoldIndex=null;
+let distributionHoldDelta=0;
+let distributionHoldTriggered=false;
+let distributionHoldClickGuard=null;
+let distributionHoldClickGuardTimer=null;
+
+function clearDistributionHoldClickGuard(){
+ if(distributionHoldClickGuard){
+  document.removeEventListener('click',distributionHoldClickGuard,true);
+  distributionHoldClickGuard=null;
+ }
+ if(distributionHoldClickGuardTimer!==null){
+  clearTimeout(distributionHoldClickGuardTimer);
+  distributionHoldClickGuardTimer=null;
+ }
+}
+function endDistributionHold(){
+ if(distributionHoldTimer!==null){
+  clearTimeout(distributionHoldTimer);
+  distributionHoldTimer=null;
+ }
+ if(distributionHoldRepeatTimer!==null){
+  clearInterval(distributionHoldRepeatTimer);
+  distributionHoldRepeatTimer=null;
+ }
+ document.removeEventListener('pointerup',endDistributionHold,true);
+ document.removeEventListener('pointercancel',endDistributionHold,true);
+ if(distributionHoldTriggered&&distributionHoldClickGuard){
+  if(distributionHoldClickGuardTimer!==null)clearTimeout(distributionHoldClickGuardTimer);
+  distributionHoldClickGuardTimer=setTimeout(clearDistributionHoldClickGuard,250);
+ }
+ distributionHoldIndex=null;
+ distributionHoldDelta=0;
+ distributionHoldTriggered=false;
+}
+function applyDistributionHoldStep(index,step){
+ const item=distributionItems[index];
+ if(!item){endDistributionHold();return;}
+ if(step>0&&distributionSum()+step>100){
+  toast('A distribuição não pode ultrapassar 100%.');
+  endDistributionHold();
+  return;
+ }
+ if(step<0&&(Number(item.percentual)||0)<=0){endDistributionHold();return;}
+ adjustDistribution(index,step);
+}
+function beginDistributionHold(event,index,delta){
+ if(event&&((event.button!==undefined&&event.button!==0)||event.isPrimary===false))return;
+ endDistributionHold();
+ clearDistributionHoldClickGuard();
+ distributionHoldIndex=Number(index);
+ distributionHoldDelta=Number(delta)<0?-1:1;
+ document.addEventListener('pointerup',endDistributionHold,true);
+ document.addEventListener('pointercancel',endDistributionHold,true);
+ distributionHoldTimer=setTimeout(()=>{
+  distributionHoldTimer=null;
+  if(distributionHoldIndex===null)return;
+  const heldIndex=distributionHoldIndex;
+  const heldDelta=distributionHoldDelta;
+  distributionHoldTriggered=true;
+  distributionHoldClickGuard=clickEvent=>{
+   const button=clickEvent.target&&typeof clickEvent.target.closest==='function'
+    ?clickEvent.target.closest('[data-distribution-step]'):null;
+   if(!button)return;
+   if(Number(button.dataset.distributionIndex)!==heldIndex
+      ||Number(button.dataset.distributionDelta)!==heldDelta)return;
+   clickEvent.preventDefault();
+   clickEvent.stopImmediatePropagation();
+   clearDistributionHoldClickGuard();
+  };
+  document.addEventListener('click',distributionHoldClickGuard,true);
+  applyDistributionHoldStep(heldIndex,heldDelta*5);
+  if(distributionHoldTriggered){
+   distributionHoldRepeatTimer=setInterval(()=>{
+    if(distributionHoldIndex===heldIndex&&distributionHoldTriggered){
+     applyDistributionHoldStep(heldIndex,heldDelta*5);
+    }
+   },150);
+  }
+ },450);
+}
+function handleDistributionClick(event,index,delta){
+ adjustDistribution(index,delta);
+}
+
 function adjustDistribution(index,delta){
  if(!distributionItems[index])return;
  const current=Number(distributionItems[index].percentual)||0;
