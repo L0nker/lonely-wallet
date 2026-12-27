@@ -30,3 +30,14 @@ def test_chart_history_and_my_proventos_use_same_selected_color():
     assert chart_active in HTML
     assert "background:#9ecbff!important;color:#172033!important" in HTML
     assert "#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active" in HTML
+
+
+def test_my_proventos_defaults_to_all_payment_dates():
+    marker = "let myProvPeriod='todos',myProvMonthYear=new Date().getFullYear()"
+    assert marker in HTML
+    start = HTML.index("function filterMyProvents(rows,eventType){")
+    end = HTML.index("\\nfunction renderMyProvFilters(", start)
+    filter_source = HTML[start:end]
+    assert "let inPeriod=true;" in filter_source
+    assert "if(myProvPeriod==='ano_atual')" in filter_source
+    assert "else if(myProvPeriod==='recebidos')" in filter_source
