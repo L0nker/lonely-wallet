@@ -57,7 +57,7 @@ const sandbox = {
   },
   adjustDistribution(index, amount) {
     calls.push(amount);
-    sandbox.distributionItems[index].percentual = Math.max(0, Math.min(100, sandbox.distributionItems[index].percentual + amount);
+    sandbox.distributionItems[index].percentual = Math.max(0, Math.min(100, sandbox.distributionItems[index].percentual + amount));
   },
   toast(message) { toastMessages.push(message); }
 };
