@@ -13624,7 +13624,8 @@ def _is_fii_asset_kind(value):
     compact = re.sub(r'[^a-z0-9]', '', ''.join(ch for ch in raw if not unicodedata.combining(ch)))
     return compact in {
         'fii', 'fiis', 'fundoimobiliario', 'fundosimobiliarios',
-        'fundoimobiliariolisto', 'fundoimobiliariolista', 'fundosimobiliarioslistados',
+        'fundoimobiliariolisto', 'fundoimobiliariolista', 'fundoimobiliariolistado',
+        'fundosimobiliarioslistados',
     }
 
 
