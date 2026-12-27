@@ -5188,6 +5188,50 @@ function showDashboardDataError(message){const overlay=document.getElementById('
 function chart(id,type,data,options={}){if(!document.getElementById(id))return;clearChartEmptyState(id);if(charts[id])charts[id].destroy();const finalOptions={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#b8c1ce',boxWidth:9,font:{size:11}}}},scales:type==='bar'?{x:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}},y:{ticks:{color:'#8f99a8'},grid:{color:'#303541'}}}:{},...options};if(type==='doughnut'||type==='pie'){finalOptions.plugins={...(finalOptions.plugins||{}),tooltip:{...(finalOptions.plugins?.tooltip||{}),enabled:false,external:renderFloatingDoughnutTooltip}};}charts[id]=new Chart(document.getElementById(id),{type,data,options:finalOptions});applyChartTheme(charts[id]);}
 function stat(label,value,sub='',color=''){return `<div class="card stat"><div class="statlabel">${label}</div><div class="statvalue ${color}">${value}</div><div class="mini">${sub}</div></div>`}
 function rowEmpty(cols,msg='Nenhum registro encontrado.'){return `<tr><td colspan="${cols}" class="empty">${msg}</td></tr>`}
+let proventosSyncPollTimer=null;
+let proventosSyncPollSignature='';
+function startProventosSyncPolling(syncStatus){
+ const status=String(syncStatus?.status||'');
+ const signature=String(syncStatus?.signature||'');
+ if(!signature||!['running','queued'].includes(status))return;
+ if(proventosSyncPollSignature===signature&&proventosSyncPollTimer)return;
+ if(proventosSyncPollTimer){clearTimeout(proventosSyncPollTimer);proventosSyncPollTimer=null;}
+ proventosSyncPollSignature=signature;
+ let attempts=0;
+ const poll=async()=>{
+  if(proventosSyncPollSignature!==signature)return;
+  let result=null;
+  try{
+   result=await api('/api/proventos/sincronizar/status?signature='+encodeURIComponent(signature),{timeoutMs:12000,cache:'no-store'});
+  }catch(error){
+   console.warn('Aguardando sincronização de proventos:',error);
+  }
+  if(proventosSyncPollSignature!==signature)return;
+  if(result?.status==='completed'){
+   proventosSyncPollSignature='';
+   proventosSyncPollTimer=null;
+   // O worker já gravou os eventos no SQLite. Refazer o dashboard monta
+   // recebidos, distribuição e totais mensais com os novos registros.
+   refresh();
+   return;
+  }
+  if(result?.status==='failed'||result?.status==='superseded'){
+   proventosSyncPollSignature='';
+   proventosSyncPollTimer=null;
+   if(result.status==='failed')console.warn('Sincronização de proventos não concluída:',result.erro||result.mensagem);
+   return;
+  }
+  attempts++;
+  if(attempts>=120){
+   proventosSyncPollSignature='';
+   proventosSyncPollTimer=null;
+   console.warn('A sincronização de proventos continua pendente. Atualize a página para conferir o resultado.');
+   return;
+  }
+  proventosSyncPollTimer=setTimeout(poll,3000);
+ };
+ proventosSyncPollTimer=setTimeout(poll,1200);
+}
 async function refresh(){
  if(!dashboardPayloadReady(state)){
   if(dashboardCacheWaitTimer)clearTimeout(dashboardCacheWaitTimer);
@@ -5212,6 +5256,10 @@ async function refresh(){
    if(dashboardInitialRetryTimer){clearTimeout(dashboardInitialRetryTimer);dashboardInitialRetryTimer=null;}
    dashboardInitialRetryAttempt=0;
    render();
+   startProventosSyncPolling(
+    state?.proventos_dashboard?.sincronizacao
+    || state?.integridade_dados?.proventos?.sincronizacao
+   );
    applyPositionColumnPrefs();
    hideDashboardDataWait();
    finishInitialDashboardLoading();

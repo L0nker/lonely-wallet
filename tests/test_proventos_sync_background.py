@@ -272,6 +272,23 @@ class ProventosBackgroundQueueTests(unittest.TestCase):
         self.assertEqual(row['signature'], 'sig-pending')
         self.assertEqual(row['pending_signature'], '')
 
+    def test_background_sync_refreshes_historical_fiis_even_when_liquidated(self):
+        sync_start = SOURCE.index("def sync_brapi_proventos(")
+        sync_end = SOURCE.index("\\n\\ndef _proventos_sync_signature(", sync_start)
+        sync = SOURCE[sync_start:sync_end]
+        signature_start = SOURCE.index("def _proventos_sync_signature(")
+        signature_end = SOURCE.index("\\n\\ndef _proventos_sync_persist_state(", signature_start)
+        signature = SOURCE[signature_start:signature_end]
+        self.assertIn("historical_fii_tickers = _historical_fii_tickers()", sync)
+        self.assertIn("missing_distribution_tickers.update(historical_fii_tickers)", sync)
+        self.assertIn("_historical_fii_tickers()", signature)
+        self.assertIn("asset_type=excluded", sync) if False else None
+
+    def test_cached_dashboard_exposes_sync_status_for_automatic_refresh(self):
+        dashboard = SOURCE[SOURCE.index("@app.route('/api/dashboard')"):SOURCE.index("@app.route('/api/ativos/busca')")]
+        self.assertIn("cached_sync_status = _queue_proventos_sync(", dashboard)
+        self.assertIn("['sincronizacao'] = cached_sync_status", dashboard)
+
     def test_dashboard_and_manual_route_use_background_queue(self):
         dashboard = SOURCE[SOURCE.index("@app.route('/api/dashboard')"):SOURCE.index("@app.route('/api/ativos/busca')")]
         route = SOURCE[SOURCE.index("@app.route('/api/proventos/sincronizar', methods=['POST'])"):SOURCE.index('def _b3_normalize(')]

@@ -30,6 +30,14 @@ def _amortization_db():
             preco REAL,data TEXT,custos REAL,status TEXT,data_registro TEXT,
             data_execucao TEXT,detalhes TEXT
         );
+        CREATE TABLE saldos_importados (
+            ticker TEXT,tipo TEXT,quantidade REAL,preco_medio REAL,data_base TEXT
+        );
+        CREATE TABLE pluggy_investments (
+            investment_id TEXT,item_id TEXT,code TEXT,name TEXT,
+            investment_type TEXT,subtype TEXT,quantity REAL,amount_original REAL,
+            balance REAL,unit_value REAL,status TEXT,raw_json TEXT,updated_at TEXT
+        );
     """)
     return con
 
@@ -47,6 +55,45 @@ def test_investidor10_amortization_row_keeps_its_label():
     rows = market_overview.parse_favorite_asset_calculator_data(html, 'fii')['dividends']
     assert [row['type'] for row in rows] == ['amortizacao']
     assert rows[0]['value'] == 2.203663
+
+
+def test_historical_fii_tickers_include_closed_pluggy_and_previous_provento_positions(monkeypatch):
+    con = _amortization_db()
+    con.execute(
+        """INSERT INTO proventos_api
+           (event_key,ticker,tipo_ativo,tipo_evento,data_com,data_pagamento,
+            valor_por_ativo,quantidade,valor_total,remarks,status)
+           VALUES('old-rbrr','RBRR11','fii','RENDIMENTO','2026-11-11',
+                  '2026-11-18',0.59,13,7.67,'Investidor10','Pago')"""
+    )
+    # O snapshot do fundo liquidado não precisa estar ativo nem ter cotas atuais:
+    # ele ainda é evidência histórica de que o ticker era um FII da carteira.
+    con.execute(
+        """INSERT INTO pluggy_position_snapshots
+           VALUES('item-closed','investment-closed','PCIP11','FII',0,0,0,
+                  '2026-12-27T10:00:00-03:00','2026-10-31T10:00:00-03:00')"""
+    )
+    con.execute(
+        """INSERT INTO pluggy_investments
+           (investment_id,item_id,code,investment_type,subtype,quantity,amount_original,
+            balance,unit_value,status,raw_json,updated_at)
+           VALUES('investment-2','item-2','VISC11','FUND','FII',0,0,0,0,'CLOSED','{}','')"""
+    )
+    con.commit()
+    monkeypatch.setattr(main, 'db', lambda: con)
+
+    assert main._historical_fii_tickers() == ['PCIP11', 'RBRR11', 'VISC11']
+    con.close()
+
+
+def test_investidor10_ticker_heading_format_parses_amortization():
+    html = (
+        '<h2>RBRR11 DIVIDENDOS</h2><table><tr><td>Amortização</td>'
+        '<td>02/12/2026</td><td>10/12/2026</td><td>2,20366300</td></tr></table>'
+    )
+    rows = market_overview.parse_favorite_asset_calculator_data(html, 'fii')['dividends']
+    assert [(row['type'], row['record_date'], row['paymentDate'], row['value'])
+            for row in rows] == [('amortizacao', '2026-12-02', '2026-12-10', 2.203663)]
 
 
 def test_paid_amortization_recovers_quantity_from_pluggy_snapshot(monkeypatch):

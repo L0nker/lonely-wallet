@@ -13619,6 +13619,38 @@ def _asset_type_map():
     return types
 
 
+def _is_fii_asset_kind(value):
+    raw = unicodedata.normalize('NFKD', str(value or '').strip().lower())
+    compact = re.sub(r'[^a-z0-9]', '', ''.join(ch for ch in raw if not unicodedata.combining(ch)))
+    return compact in {
+        'fii', 'fiis', 'fundoimobiliario', 'fundosimobiliarios',
+        'fundoimobiliariolisto', 'fundoimobiliariolista', 'fundosimobiliarioslistados',
+    }
+
+
+def _historical_fii_tickers():
+    """Return every known FII ticker, including liquidated and Pluggy-only holdings."""
+    queries = (
+        "SELECT ticker,tipo AS asset_kind FROM operacoes",
+        "SELECT ticker,tipo AS asset_kind FROM saldos_importados",
+        "SELECT ticker,tipo_ativo AS asset_kind FROM proventos_api",
+        "SELECT ticker,asset_type AS asset_kind FROM pluggy_position_snapshots",
+        "SELECT code AS ticker,COALESCE(NULLIF(subtype,''),investment_type) AS asset_kind FROM pluggy_investments",
+    )
+    found = set()
+    connection = db()
+    for query in queries:
+        try:
+            rows = connection.execute(query).fetchall()
+        except sqlite3.Error:
+            continue
+        for row in rows:
+            ticker = str(row['ticker'] or '').strip().upper()
+            if ticker and _is_fii_asset_kind(row['asset_kind']):
+                found.add(ticker)
+    return sorted(found)
+
+
 def _fetch_brapi_dividend_events(asset_type, symbols, start_date):
     """Busca eventos em dinheiro usando os endpoints v2 dedicados de ações e FIIs."""
     if not symbols:
@@ -13673,7 +13705,7 @@ def _fetch_investidor10_provento_history(ticker, asset_type):
     """Fetch Investidor10 cash-distribution history as a secondary source.
 
     The provider response is persisted for 24 hours. Calls are made one ticker
-    at a time and only for tickers whose Pluggy-confirmed receipts lack details.
+    at a time for FIIs with current or historical positions, including liquidated funds.
     """
     symbol = str(ticker or '').strip().upper()
     raw_kind = unicodedata.normalize('NFKD', str(asset_type or '').strip().lower())
@@ -14117,6 +14149,16 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
         symbol = str(item.get('ticker') or '').strip().upper()
         if symbol:
             types[symbol] = str(item.get('tipo') or types.get(symbol) or 'outros').lower()
+
+    # FIIs podem deixar de aparecer em carteira/ativos depois da liquidação.
+    # O calendário de amortizações e rendimentos pagos continua relevante.
+    historical_fii_tickers = _historical_fii_tickers()
+    for symbol in historical_fii_tickers:
+        types[symbol] = 'fii'
+    for symbol, kind in list(types.items()):
+        if _is_fii_asset_kind(kind):
+            types[symbol] = 'fii'
+
     signature = tuple(sorted(types.items()))
     if (not force and _proventos_sync_cache().get('result')
             and _proventos_sync_cache().get('signature') == signature
@@ -14182,10 +14224,12 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
             safe_error_text(exc, 120)
         )
 
-    # Amortizações podem não vir da Pluggy nem da brapi: consulta também os FIIs em carteira.
+    # Amortizações podem não vir da Pluggy nem da brapi. Consultar todos os FIIs
+    # conhecidos, inclusive fundos já liquidados e posições que existem apenas
+    # nos snapshots/importações históricas da Pluggy.
+    missing_distribution_tickers.update(historical_fii_tickers)
     missing_distribution_tickers.update(
-        str(item.get('ticker') or '').strip().upper() for item in (active_items or [])
-        if str(item.get('tipo') or '').strip().lower() in ('fii', 'fiis') and item.get('ticker')
+        ticker for ticker, kind in types.items() if _is_fii_asset_kind(kind)
     )
 
     investidor10_count = 0
@@ -14338,12 +14382,17 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
 
 
 def _proventos_sync_signature(quote_items=None, active_items=None):
-    """Stable signature for the asset universe used by the dividend sync."""
+    """Stable signature for the current and historical asset universe used by dividend sync."""
     types = _asset_type_map()
     for item in list(active_items or []) + list(quote_items or []):
         ticker = str(item.get('ticker') or '').strip().upper()
         if ticker:
             types[ticker] = str(item.get('tipo') or types.get(ticker) or 'outros').lower()
+    for ticker in _historical_fii_tickers():
+        types[ticker] = 'fii'
+    for ticker, kind in list(types.items()):
+        if _is_fii_asset_kind(kind):
+            types[ticker] = 'fii'
     return tuple(sorted(types.items()))
 
 
@@ -17585,9 +17634,11 @@ def dashboard():
             _wallet_snapshot_store('dashboard', cached_payload, source='Dashboard + cache de rebalanceamento')
             cached_items = cached_payload.get('itens', [])
             try:
-                _queue_proventos_sync(
+                cached_sync_status = _queue_proventos_sync(
                     force=False, quote_items=cached_items, active_items=cached_items
                 )
+                cached_payload.setdefault('proventos_dashboard', {})['sincronizacao'] = cached_sync_status
+                cached_payload.setdefault('integridade_dados', {}).setdefault('proventos', {})['sincronizacao'] = cached_sync_status
             except Exception as sync_exc:
                 app.logger.debug('Não foi possível enfileirar atualização de proventos no dashboard cacheado: %s', sync_exc)
             cached_payload['cache_info'] = {
