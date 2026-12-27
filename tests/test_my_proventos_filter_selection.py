@@ -68,3 +68,12 @@ def test_my_proventos_period_menu_hides_redundant_period_and_quick_filter_headin
     assert '<div class="period-title">Filtros rápidos</div>' not in filter_source
     assert '<div class="period-section">' in filter_source
     assert "['todos','Todos os status']" in filter_source
+
+
+def test_my_proventos_period_options_use_the_shared_dropdown_style():
+    start = HTML.index("function renderMyProvFilters(rows,eventType){")
+    end = HTML.index("\nfunction openProvDistributionModal(", start)
+    filter_source = HTML[start:end]
+    assert 'native-dropdown-option' in filter_source
+    assert 'role="option"' in filter_source
+    assert '.my-prov-period-menu .native-dropdown-option' in HTML
