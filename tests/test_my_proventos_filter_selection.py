@@ -12,10 +12,11 @@ def test_my_proventos_period_menu_has_high_contrast_active_selection():
     assert "color:#172033!important" in HTML
 
 
-def test_selected_period_text_and_radio_are_styled_together():
-    assert "#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active span" in HTML
-    assert "#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active input" in HTML
-    assert "accent-color:#245b91!important" in HTML
+def test_selected_period_text_and_button_are_styled_together():
+    assert '#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active span' in HTML
+    assert 'const option=(value,text)=>`<button type="button" class="period-option ${myProvPeriod===value?'active':''}"' in HTML
+    assert 'aria-pressed="${myProvPeriod===value?'true':'false'}"' in HTML
+    assert '<input type="radio" name="myProvPeriodChoice"' not in HTML
 
 
 def test_period_filter_logic_and_selection_class_are_preserved():
@@ -47,3 +48,13 @@ def test_my_proventos_all_status_label_is_explicit():
     end = HTML.index("\nfunction openProvDistributionModal(", start)
     filter_source = HTML[start:end]
     assert "['todos','Todos os status']" in filter_source
+
+
+def test_my_proventos_period_choices_are_buttons_without_radio_bullets():
+    start = HTML.index("function renderMyProvFilters(rows,eventType){")
+    end = HTML.index("\\nfunction openProvDistributionModal(", start)
+    filter_source = HTML[start:end]
+    assert '<button type="button" class="period-option ' in filter_source
+    assert '<input type="radio" name="myProvPeriodChoice"' not in filter_source
+    assert 'aria-pressed="' in filter_source
+    assert '.my-prov-period-menu .period-option{display:flex;align-items:center;gap:0;' in HTML
