@@ -36,3 +36,30 @@ class ProventosChartFiltersTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+    def test_evolution_period_menu_uses_text_buttons_without_redundant_headings_or_radio_dots(self):
+        start = HTML.index('function renderProvChartPeriodMenu(availableYears){')
+        end = HTML.index('\nfunction setProvMode(', start)
+        menu_builder = HTML[start:end]
+        self.assertNotIn('<div class="period-title">Período</div>', menu_builder)
+        self.assertNotIn('<div class="period-title">Filtros rápidos</div>', menu_builder)
+        self.assertNotIn('<input type="radio" name="provChartPeriodChoice"', menu_builder)
+        self.assertIn('<button type="button" role="option"', menu_builder)
+        self.assertIn('native-dropdown-option', menu_builder)
+        self.assertIn('<div class="period-title">Filtro anual</div>', menu_builder)
+
+    def test_proventos_cards_share_trigger_and_dropdown_option_styles(self):
+        shared_trigger = (
+            '#page-proventos .prov-chart-period-trigger,'
+            '#page-proventos .earnings-history-toolbar .prov-history-trigger,'
+            '#page-proventos .my-provents-toolbar .prov-history-trigger'
+        )
+        shared_options = (
+            '#page-proventos .prov-chart-period-menu .native-dropdown-option,'
+            '#page-proventos .prov-history-menu .native-dropdown-option,'
+            '#page-proventos .my-prov-period-menu .native-dropdown-option'
+        )
+        self.assertIn(shared_trigger, HTML)
+        self.assertIn(shared_options, HTML)
+        self.assertIn('background:#9ecbff!important;color:#172033!important;', HTML)
