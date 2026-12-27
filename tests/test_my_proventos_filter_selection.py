@@ -58,3 +58,13 @@ def test_my_proventos_period_choices_are_buttons_without_radio_bullets():
     assert '<input type="radio" name="myProvPeriodChoice"' not in filter_source
     assert 'aria-pressed="' in filter_source
     assert '.my-prov-period-menu .period-option{display:flex;align-items:center;gap:0;' in HTML
+
+
+def test_my_proventos_period_menu_hides_redundant_period_and_quick_filter_headings():
+    start = HTML.index("function renderMyProvFilters(rows,eventType){")
+    end = HTML.index("\nfunction openProvDistributionModal(", start)
+    filter_source = HTML[start:end]
+    assert '<div class="period-title">Período</div>' not in filter_source
+    assert '<div class="period-title">Filtros rápidos</div>' not in filter_source
+    assert '<div class="period-section">' in filter_source
+    assert "['todos','Todos os status']" in filter_source
