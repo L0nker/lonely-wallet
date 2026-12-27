@@ -6698,8 +6698,8 @@ function renderProvChartPeriodMenu(availableYears){
  const yearValue=provChartRange.startsWith('ano:')?provChartRange.slice(4):'';
  const selectedLabel=quick.find(x=>x[0]===provChartRange)?.[1]||(yearValue?yearValue:'Últimos 12 meses');
  if(label)label.textContent=selectedLabel;
- const option=(value,text)=>`<label class="period-option ${provChartRange===value?'active':''}"><input type="radio" name="provChartPeriodChoice" ${provChartRange===value?'checked':''} onchange='setProvChartRange(${jsArg(value)})' ><span>${text}</span></label>`;
- menu.innerHTML=`<div class="period-title">Período</div><div class="period-section"><div class="period-title">Filtros rápidos</div>${quick.map(([value,text])=>option(value,escapeHTML(text))).join('')}</div><div class="period-divider"></div><div class="period-section"><div class="period-title">Filtro anual</div>${years.map(year=>option('ano:'+year,String(year))).join('')||'<span class="mini">Nenhum ano disponível.</span>'}</div>`;
+ const option=(value,text)=>`<button type="button" role="option" aria-selected="${provChartRange===value?'true':'false'}" aria-pressed="${provChartRange===value?'true':'false'}" class="period-option ${provChartRange===value?'active':''} native-dropdown-option" onclick='setProvChartRange(${jsArg(value)})'>${text}</button>`;
+ menu.innerHTML=`<div class="period-section">${quick.map(([value,text])=>option(value,escapeHTML(text))).join('')}</div><div class="period-divider"></div><div class="period-section"><div class="period-title">Filtro anual</div>${years.map(year=>option('ano:'+year,String(year))).join('')||'<span class="mini">Nenhum ano disponível.</span>'}</div>`;
 }
 function setProvMode(mode){
  const monthly=document.getElementById('provMonthlyMode'),annual=document.getElementById('provAnnualMode');
@@ -6980,7 +6980,7 @@ function renderMyProvFilters(rows,eventType){
  const monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
  const quickLabel=quick.find(x=>x[0]===myProvPeriod)?.[1];
  if(label)label.textContent=quickLabel||(myProvPeriod.startsWith('mes:')?`${monthNames[Number(myProvPeriod.split(':')[2])-1]}/${myProvPeriod.split(':')[1]}`:'Ano atual');
- const option=(value,text)=>`<button type="button" class="period-option ${myProvPeriod===value?'active':''}" aria-pressed="${myProvPeriod===value?'true':'false'}" onclick='setMyProvPeriod(${jsArg(value)})'><span>${text}</span></button>`;
+ const option=(value,text)=>`<button type="button" role="option" aria-selected="${myProvPeriod===value?'true':'false'}" aria-pressed="${myProvPeriod===value?'true':'false'}" class="period-option ${myProvPeriod===value?'active':''} native-dropdown-option" onclick='setMyProvPeriod(${jsArg(value)})'><span>${text}</span></button>`;
  if(menu)menu.innerHTML=`<div class="period-section">${quick.map(([v,t])=>option(v,escapeHTML(t))).join('')}</div><div class="period-divider"></div><div class="period-section"><div class="period-title">Filtro mensal</div><div class="my-prov-month-nav"><button type="button" aria-label="Ano anterior" onclick="setMyProvMonthYear(-1)">‹</button><span>${myProvMonthYear}</span><button type="button" aria-label="Próximo ano" onclick="setMyProvMonthYear(1)">›</button></div><div class="period-months">${monthNames.map((m,i)=>option(`mes:${myProvMonthYear}:${String(i+1).padStart(2,'0')}`,m)).reverse().join('')}</div></div>`;
  const typeMenu=document.getElementById('myProvTypeMenu'),typeValues=[...new Set([...((state.itens||[]).map(x=>x.tipo).filter(Boolean)),...rows.map(eventType).filter(Boolean)])].sort((a,b)=>(labels[a]||a).localeCompare(labels[b]||b,'pt-BR'));
  myProvTypes=myProvTypes.filter(x=>typeValues.includes(x));
@@ -16299,5 +16299,65 @@ html.lw-onboarding-open,body.lw-onboarding-open{overflow:clip!important}
  };
 })();
 </script>
+
+
+<style id="proventos-unified-filter-style">
+/* Filtros de Evolução, Histórico mensal e Meus proventos: mesma aparência e interação. */
+#page-proventos .prov-chart-period-trigger,
+#page-proventos .earnings-history-toolbar .prov-history-trigger,
+#page-proventos .my-provents-toolbar .prov-history-trigger{
+ box-sizing:border-box!important;min-height:40px!important;padding:8px 11px!important;
+ border:1px solid var(--line)!important;border-radius:9px!important;
+ background:var(--panel2)!important;color:var(--text)!important;
+ box-shadow:none!important;font:inherit!important;font-size:12px!important;
+}
+#page-proventos .prov-chart-period-menu,
+#page-proventos .earnings-history-toolbar .prov-history-menu,
+#page-proventos .my-provents-toolbar .prov-history-menu{
+ background:var(--panel2)!important;color:var(--text)!important;
+ border:1px solid var(--line)!important;border-radius:9px!important;
+ padding:8px!important;box-shadow:0 12px 30px rgba(0,0,0,.32)!important;
+}
+#page-proventos .prov-chart-period-menu .native-dropdown-option,
+#page-proventos .prov-history-menu .native-dropdown-option,
+#page-proventos .my-prov-period-menu .native-dropdown-option{
+ appearance:none!important;-webkit-appearance:none!important;
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ box-sizing:border-box!important;width:100%!important;min-height:30px!important;
+ padding:7px 9px!important;margin:0!important;border:0!important;border-radius:6px!important;
+ background:transparent!important;color:var(--text)!important;
+ font:inherit!important;font-size:12px!important;line-height:1.25!important;
+ text-align:left!important;white-space:nowrap!important;cursor:pointer!important;
+}
+#page-proventos .prov-chart-period-menu .native-dropdown-option:hover,
+#page-proventos .prov-chart-period-menu .native-dropdown-option.active,
+#page-proventos .prov-chart-period-menu .native-dropdown-option[aria-selected="true"],
+#page-proventos .prov-history-menu .native-dropdown-option:hover,
+#page-proventos .prov-history-menu .native-dropdown-option.active,
+#page-proventos .prov-history-menu .native-dropdown-option[aria-selected="true"],
+#page-proventos .my-prov-period-menu .native-dropdown-option:hover,
+#page-proventos .my-prov-period-menu .native-dropdown-option.active,
+#page-proventos .my-prov-period-menu .native-dropdown-option[aria-selected="true"]{
+ background:#9ecbff!important;color:#172033!important;
+}
+#page-proventos .prov-chart-period-menu .native-dropdown-option:focus-visible,
+#page-proventos .prov-history-menu .native-dropdown-option:focus-visible,
+#page-proventos .my-prov-period-menu .native-dropdown-option:focus-visible{
+ outline:2px solid var(--blue)!important;outline-offset:-2px!important;
+}
+#page-proventos .prov-chart-period-menu .period-section,
+#page-proventos .my-prov-period-menu .period-section{display:grid;gap:3px}
+#page-proventos .prov-chart-period-menu .period-title,
+#page-proventos .my-prov-period-menu .period-title{
+ padding:5px 9px 3px;margin:0;color:var(--muted)!important;
+ font-size:11px!important;font-weight:700!important;
+}
+body.light-theme #page-proventos .prov-chart-period-menu,
+body.light-theme #page-proventos .earnings-history-toolbar .prov-history-menu,
+body.light-theme #page-proventos .my-provents-toolbar .prov-history-menu{
+ background:var(--panel2)!important;color:var(--text)!important;border-color:var(--line)!important;
+ box-shadow:0 12px 30px rgba(23,32,51,.14)!important;
+}
+</style>
 
 </body></html>
