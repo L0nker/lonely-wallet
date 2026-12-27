@@ -63,3 +63,7 @@ if __name__ == '__main__':
         self.assertIn(shared_trigger, HTML)
         self.assertIn(shared_options, HTML)
         self.assertIn('background:#9ecbff!important;color:#172033!important;', HTML)
+
+
+if __name__ == '__main__':
+    unittest.main()
