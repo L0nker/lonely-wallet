@@ -16176,7 +16176,7 @@ def build_portfolio_performance(operations, dividends, history=None, imported_po
         month_keys.append(month_cursor.strftime('%Y-%m'))
         month_cursor = (month_cursor.replace(day=28) + timedelta(days=4)).replace(day=1)
 
-    def held_quantities(cutoff):
+    def held_quantities(cutoff, anchored=True):
         """Reconstrói posições em torno da fotografia, sem somar o histórico duas vezes."""
         holdings = {}
         if base_day and snapshot_map:
@@ -16211,7 +16211,7 @@ def build_portfolio_performance(operations, dividends, history=None, imported_po
                 current = holdings.get(op['_ticker'], 0.0)
                 current += op['_quantity'] if op.get('lado') == 'compra' else -op['_quantity']
                 holdings[op['_ticker']] = current
-        for ticker, row in pluggy_current_map.items():
+        for ticker, row in (pluggy_current_map.items() if anchored else ()):
             try:
                 anchor = date.fromisoformat(str(row.get('pluggy_snapshot_at') or '')[:10])
             except (TypeError, ValueError):
@@ -16220,9 +16220,9 @@ def build_portfolio_performance(operations, dividends, history=None, imported_po
                 holdings[ticker] = max(0.0, float(row.get('quantidade') or 0))
         return {ticker: max(0.0, qty) for ticker, qty in holdings.items() if qty > 1e-8}
 
-    def fixed_income_value(ticker, cutoff):
+    def fixed_income_value(ticker, cutoff, anchored=True):
         """Reconstrói os lotes de renda fixa e aplica o indexador até o fechamento mensal."""
-        pluggy_row = pluggy_current_map.get(ticker)
+        pluggy_row = pluggy_current_map.get(ticker) if anchored else None
         if pluggy_row:
             try:
                 pluggy_date = date.fromisoformat(str(pluggy_row.get('pluggy_snapshot_at') or '')[:10])
@@ -16339,6 +16339,37 @@ def build_portfolio_performance(operations, dividends, history=None, imported_po
             portfolio_value_cache[cache_key] = None
             return None
         portfolio_value_cache[cache_key] = total
+        return total
+
+    def unexplained_snapshot_value(start_date, end_date):
+        """Valor que surge (ou some) só porque a foto Pluggy passou a valer no período.
+
+        Não há lançamento correspondente, então não é ganho nem perda: entra
+        como fluxo externo para não distorcer a rentabilidade do mês.
+        """
+        total = 0.0
+        holdings = held_quantities(end_date)
+        ledger = held_quantities(end_date, anchored=False)
+        for ticker, row in pluggy_current_map.items():
+            try:
+                anchor = date.fromisoformat(str(row.get('pluggy_snapshot_at') or '')[:10])
+            except (TypeError, ValueError):
+                continue
+            quantity = holdings.get(ticker, 0.0)
+            if not (start_date < anchor <= end_date) or quantity <= 1e-8:
+                continue
+            if ticker in fixed_income_symbols:
+                # Com lançamentos, a diferença para o saldo da instituição é rendimento.
+                if fixed_income_value(ticker, end_date, anchored=False) <= 0:
+                    total += fixed_income_value(ticker, end_date)
+                continue
+            points = normalized.get(ticker) or []
+            previous = next((point for point in reversed(points) if point['data'] <= end_date), None)
+            if previous and (end_date - previous['data']).days <= 45:
+                value = quantity * float(previous['preco'])
+            else:
+                value = fallback_cost_value(ticker, end_date, quantity)
+            total += value * (1.0 - ledger.get(ticker, 0.0) / quantity)
         return total
 
     # O argumento dividends é mantido por compatibilidade da chamada, mas
@@ -16466,6 +16497,9 @@ def build_portfolio_performance(operations, dividends, history=None, imported_po
             weight = max(0.0, min(1.0, (end_date - op['_date']).days / period_days))
             signed_flows += flow
             weighted_flows += flow * weight
+
+        # Peso zero: sem data conhecida, não altera o capital médio do mês.
+        signed_flows += unexplained_snapshot_value(start_date, end_date)
 
         denominator = start_value + weighted_flows
         if denominator > 1e-8:
@@ -17031,7 +17065,8 @@ def api_benchmarks():
 
 def _performance_history_signature(inputs):
     raw = json.dumps(inputs, ensure_ascii=False, sort_keys=True, separators=(',', ':'), default=str)
-    return hashlib.sha256(raw.encode('utf-8')).hexdigest()
+    # O prefixo muda quando o cálculo muda, para não reaproveitar resultado salvo antigo.
+    return hashlib.sha256(('v2:' + raw).encode('utf-8')).hexdigest()
 
 
 def _compute_performance_history(inputs):
