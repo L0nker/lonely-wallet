@@ -85,9 +85,14 @@ def calculate_asset_performance(history, ipca_rates, currency="BRL", end_date=No
         parsed_until_end = [item for item in parsed if item[0] <= requested_end]
         if parsed_until_end:
             parsed = parsed_until_end
+    live_price = finite_number(current_price)
+    if requested_end and requested_end > date.today():
+        # Uma cotação não pode ter data de referência futura. Descartar também
+        # o preço pareado evita apresentar um valor atual como se fosse futuro.
+        requested_end = None
+        live_price = None
     history_end_day, history_end_price = parsed[-1]
     reference_end = requested_end or history_end_day
-    live_price = finite_number(current_price)
     end_price = live_price if live_price is not None and live_price > 0 else history_end_price
     # Never label a quote with a future or unverified date.
     if reference_end > date.today() and not requested_end:

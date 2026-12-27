@@ -1,4 +1,5 @@
 import unittest
+from datetime import date, timedelta
 
 from app.stock_performance import calculate_asset_performance
 
@@ -163,6 +164,24 @@ class AssetPerformanceTests(unittest.TestCase):
         )
         self.assertEqual(result["inflation_reference"], "202610")
         self.assertIsNotNone(result["periods"][0]["real"])
+
+
+    def test_future_reference_date_and_live_price_are_ignored(self):
+        today = date.today()
+        history = [
+            {"date": (today - timedelta(days=60)).isoformat(), "close": 50.0},
+            {"date": (today - timedelta(days=2)).isoformat(), "close": 60.0},
+        ]
+        result = calculate_asset_performance(
+            history,
+            {},
+            currency="USD",
+            end_date=(today + timedelta(days=365)).isoformat(),
+            current_price=999.0,
+        )
+        self.assertEqual(result["reference_date"], history[-1]["date"])
+        self.assertEqual(result["reference_price"], 60.0)
+
 
 
 if __name__ == "__main__":
