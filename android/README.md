@@ -5,6 +5,7 @@
 ## Versão publicada
 
 - **Cliente Android:** v7.0.42
+- **Servidor compatível:** v7.0.44  
 - **Release do servidor que contém o APK:** v7.0.44
 - **Application ID:** com.lonelywallet.mobile
 - **Android mínimo:** API 26
