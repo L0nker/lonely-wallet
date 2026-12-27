@@ -83,3 +83,14 @@ def test_my_proventos_period_options_use_the_shared_dropdown_style():
     assert 'native-dropdown-option' in filter_source
     assert 'role="option"' in filter_source
     assert '.my-prov-period-menu .native-dropdown-option' in HTML
+
+
+def test_my_proventos_period_menu_matches_evolution_spacing_and_hover():
+    assert '#page-proventos .my-provents-toolbar .my-prov-period-menu{' in HTML
+    assert 'width:285px!important;max-width:min(285px,calc(100vw - 40px))!important;' in HTML
+    assert 'padding:12px 14px!important;gap:9px!important;' in HTML
+    assert '#page-proventos .my-provents-toolbar .my-prov-period-menu .period-section{' in HTML
+    assert 'display:grid!important;gap:8px!important;' in HTML
+    assert '#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,' in HTML
+    assert 'background:#9ecbff!important;color:#172033!important;' in HTML
+    assert 'background:#151821!important' not in HTML[HTML.index('#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option:not(.active):hover,'):]
