@@ -36,7 +36,7 @@ def test_my_proventos_defaults_to_all_payment_dates():
     marker = "let myProvPeriod='todos',myProvMonthYear=new Date().getFullYear()"
     assert marker in HTML
     start = HTML.index("function filterMyProvents(rows,eventType){")
-    end = HTML.index("\\nfunction renderMyProvFilters(", start)
+    end = HTML.index("\nfunction renderMyProvFilters(", start)
     filter_source = HTML[start:end]
     assert "let inPeriod=true;" in filter_source
     assert "if(myProvPeriod==='ano_atual')" in filter_source
