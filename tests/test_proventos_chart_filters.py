@@ -55,8 +55,12 @@ class ProventosChartFiltersTests(unittest.TestCase):
             '#page-proventos .prov-history-menu .native-dropdown-option,'
             '#page-proventos .my-prov-period-menu .native-dropdown-option'
         )
-        self.assertIn(shared_trigger, HTML)
-        self.assertIn(shared_options, HTML)
+        self.assertIn('#page-proventos .prov-chart-period-trigger,', HTML)
+        self.assertIn('#page-proventos .earnings-history-toolbar .prov-history-trigger,', HTML)
+        self.assertIn('#page-proventos .my-provents-toolbar .prov-history-trigger{', HTML)
+        self.assertIn('#page-proventos .prov-chart-period-menu .native-dropdown-option,', HTML)
+        self.assertIn('#page-proventos .prov-history-menu .native-dropdown-option,', HTML)
+        self.assertIn('#page-proventos .my-prov-period-menu .native-dropdown-option{', HTML)
         self.assertIn('background:#9ecbff!important;color:#172033!important;', HTML)
 
 
