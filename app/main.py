@@ -14182,6 +14182,12 @@ def sync_brapi_proventos(force=False, quote_items=None, active_items=None):
             safe_error_text(exc, 120)
         )
 
+    # Amortizações podem não vir da Pluggy nem da brapi: consulta também os FIIs em carteira.
+    missing_distribution_tickers.update(
+        str(item.get('ticker') or '').strip().upper() for item in (active_items or [])
+        if str(item.get('tipo') or '').strip().lower() in ('fii', 'fiis') and item.get('ticker')
+    )
+
     investidor10_count = 0
     for ticker in sorted(missing_distribution_tickers):
         asset_kind = types.get(ticker, 'outros')
@@ -15465,6 +15471,53 @@ def _received_proventos_records(active_tickers=None):
     return records
 
 
+def _with_official_amortizations(receipts, as_of=None, active_tickers=None):
+    """Acrescenta amortizações já pagas segundo o calendário oficial.
+
+    A Pluggy nem sempre informa esse crédito. Só para amortização, o evento com
+    data de pagamento vencida e cotas elegíveis na data-com conta como
+    recebido, como no Investidor10. Um crédito da Pluggy tem prioridade.
+    """
+    cutoff = as_of or datetime.now(TZ).date()
+    active = None if active_tickers is None else {str(t).upper() for t in active_tickers}
+    result = list(receipts)
+    events = db().execute(
+        """SELECT ticker,tipo_ativo,data_com,data_pagamento,valor_por_ativo,quantidade,valor_total,remarks
+           FROM proventos_api
+           WHERE UPPER(tipo_evento) LIKE 'AMORTIZA%' AND quantidade>0 AND valor_total>0
+             AND date(data_pagamento)<=date(?)
+           ORDER BY (remarks LIKE '%Investidor10%') DESC,event_key""",
+        (cutoff.isoformat(),)
+    ).fetchall()
+    for raw in events:
+        event = dict(raw)
+        ticker = str(event['ticker']).upper()
+        if active is not None and ticker not in active:
+            continue
+        paid_on = date.fromisoformat(_api_date(event['data_pagamento']))
+        total = round(float(event['valor_total']), 2)
+        already_counted = any(
+            str(row.get('ticker') or '').upper() == ticker
+            and abs((date.fromisoformat(str(row.get('data_pagamento'))[:10]) - paid_on).days) <= 3
+            and (str(row.get('tipo_evento') or '').upper().startswith('AMORTIZA')
+                 or abs(float(row.get('valor_total') or 0) - total) <= 0.10)
+            for row in result
+        )
+        if already_counted:
+            continue
+        result.append({
+            'ticker': ticker, 'tipo': 'Provento', 'tipo_ativo': event['tipo_ativo'],
+            'status': 'Pago', 'tipo_evento': 'AMORTIZACAO',
+            'data_com': event['data_com'], 'data_pagamento': paid_on.isoformat(),
+            'quantidade': float(event['quantidade']),
+            'valor_por_ativo': float(event['valor_por_ativo']),
+            'valor_total': total, 'data_com_estimada': False, 'valores_estimados': False,
+            'origem': 'Investidor10' if 'Investidor10' in str(event['remarks'] or '') else 'brapi',
+            'remarks': 'Amortização pelo calendário oficial; sem crédito correspondente informado pela Pluggy.',
+        })
+    return result
+
+
 def _confirmed_received_proventos(records, as_of=None):
     """Keep only valid, date-eligible receipts supplied by the Pluggy ledger."""
     cutoff = as_of or datetime.now(TZ).date()
@@ -15680,7 +15733,7 @@ def received_proventos_by_ticker(active_tickers=None):
             (ticker,)
         ).fetchone()[0] > 1e-8)
     totals = {}
-    for row in _received_proventos_records(active):
+    for row in _with_official_amortizations(_received_proventos_records(active), active_tickers=active):
         ticker = row['ticker']
         totals[ticker] = totals.get(ticker, 0.0) + float(row.get('valor_total') or 0)
     return totals
@@ -17268,7 +17321,8 @@ def dashboard():
             # inclusive de ativos já vendidos, e nunca previsões ou pagamentos futuros.
             cached_as_of = datetime.now(TZ).date()
             cached_receipts = _confirmed_received_proventos(
-                _received_proventos_records(), as_of=cached_as_of
+                _with_official_amortizations(_received_proventos_records(), as_of=cached_as_of),
+                as_of=cached_as_of
             )
             cached_summary = cached_payload.setdefault('resumo', {})
             cached_summary['proventos'] = round(
@@ -17365,6 +17419,7 @@ def dashboard():
     # ativos que foram vendidos. Apenas previsões e cards por ativo usam posições atuais.
     # A origem é sempre uma transação Pluggy importada; calendário de APIs não comprova crédito.
     received_records = _confirmed_received_proventos(_received_proventos_records(), as_of=today)
+    received_records = _with_official_amortizations(received_records, as_of=today)
     # A legenda Dividendos recebidos do card Lucro total é o acumulado histórico
     # integral, incluindo ativos vendidos. O histórico canônico é confirmado pela
     # Pluggy e não depende da posição atual de cada ativo.
