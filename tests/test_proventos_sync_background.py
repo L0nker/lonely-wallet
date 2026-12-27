@@ -5,7 +5,9 @@ import ast
 import contextvars
 import hashlib
 import json
+import re
 import sqlite3
+import unicodedata
 import threading
 import time
 import tempfile
@@ -20,7 +22,7 @@ SOURCE = (ROOT / 'app' / 'main.py').read_text(encoding='utf-8')
 HTML = (ROOT / 'app' / 'templates' / 'index.html').read_text(encoding='utf-8')
 TREE = ast.parse(SOURCE)
 NAMES = {
-    '_proventos_sync_signature', '_proventos_sync_persist_state',
+    '_is_fii_asset_kind', '_proventos_sync_signature', '_proventos_sync_persist_state',
     '_start_proventos_sync_worker', '_proventos_sync_worker',
     '_queue_proventos_sync', '_restore_proventos_sync_queue',
     '_proventos_sync_status',
@@ -71,6 +73,8 @@ def build_namespace(sync_function, connection=None):
         'TZ': timezone.utc,
         'hashlib': hashlib,
         'json': json,
+        're': re,
+        'unicodedata': unicodedata,
         'db': lambda: connection,
         'PROVENTOS_SYNC_CACHE': {'time': 0, 'result': None, 'signature': None},
         'PROVENTOS_SYNC_TTL': 3600,
