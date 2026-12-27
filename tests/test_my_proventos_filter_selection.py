@@ -44,6 +44,6 @@ def test_my_proventos_defaults_to_all_payment_dates():
 
 def test_my_proventos_all_status_label_is_explicit():
     start = HTML.index("function renderMyProvFilters(rows,eventType){")
-    end = HTML.index("\\nfunction openProvDistributionModal(", start)
+    end = HTML.index("\nfunction openProvDistributionModal(", start)
     filter_source = HTML[start:end]
     assert "['todos','Todos os status']" in filter_source
