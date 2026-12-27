@@ -64,5 +64,23 @@ class ProventosChartFiltersTests(unittest.TestCase):
         self.assertIn('background:#9ecbff!important;color:#172033!important;', HTML)
 
 
+    def test_proventos_segmented_filters_reuse_patrimony_switch_component(self):
+        self.assertIn('class="patrimony-filter-switch prov-mode-switch"', HTML)
+        self.assertIn('class="prov-distribution-switch patrimony-filter-switch"', HTML)
+        self.assertIn('class="patrimony-filter-button active" aria-pressed="true" id="provMonthlyMode"', HTML)
+        self.assertIn('class="patrimony-filter-button" aria-pressed="false" id="provAnnualMode"', HTML)
+        self.assertNotIn('class="segmented"', HTML)
+        self.assertNotIn('.segmented', HTML)
+
+    def test_proventos_period_switch_matches_filter_dimensions_and_mobile_layout(self):
+        self.assertIn('width:160px;min-width:160px;min-height:40px;', HTML)
+        self.assertIn('grid-template-columns:repeat(2,minmax(0,1fr))', HTML)
+        self.assertIn('#page-proventos .earnings-head .prov-mode-switch{width:100%;min-width:0;flex:initial;}', HTML)
+        self.assertIn("selected==='mensal'?'true':'false'", HTML)
+        self.assertIn("selected==='anual'?'true':'false'", HTML)
+        self.assertIn("provDistributionMode==='ativo'?'true':'false'", HTML)
+        self.assertIn("provDistributionMode==='tipo'?'true':'false'", HTML)
+
+
 if __name__ == '__main__':
     unittest.main()

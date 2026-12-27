@@ -567,9 +567,6 @@ body.light-theme .value-hint::after{box-shadow:0 10px 30px #26344a20}
 .earnings-head{align-items:center;gap:12px;flex-wrap:wrap}
 .earnings-head .toolbar{gap:7px;flex-wrap:wrap;justify-content:flex-end}
 .earnings-head select{min-width:120px;max-width:170px}
-.segmented{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:3px}
-.segmented button{border:0;background:transparent;color:var(--muted);padding:7px 12px;border-radius:6px;font-size:12px}
-.segmented button.active{background:#303744;color:var(--text)}
 .earnings-chart-legend{display:flex;justify-content:center;gap:18px;color:var(--muted);font-size:11px;margin:6px 0 12px}
 .earnings-chart-legend span{display:flex;align-items:center;gap:6px}
 .earnings-chart-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
@@ -1675,7 +1672,7 @@ body.light-theme .insight-highlight-pill.negative{background:var(--panel2);color
 .prov-distribution-item span:first-child{display:flex;align-items:center;gap:8px;min-width:0}
 .prov-distribution-item i{width:13px;height:13px;border-radius:3px;flex:none}
 .prov-distribution-switch{display:flex;justify-content:center;margin:0 0 12px}
-.prov-distribution-switch .segmented button.active{background:var(--panel);border:1px solid var(--muted)}
+
 .prov-class-row td{background:var(--panel2);font-weight:750;color:var(--text);padding:10px 12px}
 .prov-class-pagination td{padding:0!important}
 .prov-group-pagination{display:flex;justify-content:center;align-items:center;gap:4px;padding:12px 10px;border-top:1px solid var(--line);background:var(--panel)}
@@ -1689,8 +1686,6 @@ body.light-theme .insight-highlight-pill.negative{background:var(--panel2);color
 /* v2.0.43 — Proventos interativos, proporções e identidade visual */
 @media(max-width:620px){.brand-logo{width:132px;height:44px}.top{padding:0 12px}.topright{gap:5px}}
 
-body.light-theme .segmented button.active{background:#fff;color:#202633;border:1px solid #cbd4e1;box-shadow:0 1px 2px #1d29390d}
-body:not(.light-theme) .segmented button.active{background:#303744;color:var(--text);border:1px solid #596578}
 .prov-average-line{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
 .prov-total-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;min-height:28px}
 .prov-total-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:28px;padding:0;border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;text-align:left;cursor:pointer}
@@ -2495,8 +2490,8 @@ body.light-theme .lw-select-option:hover,body.light-theme .lw-select-option.acti
     width: 100%;
     gap: 7px;
   }
-  .earnings-head .toolbar > .segmented { grid-column: 1 / -1; width: 100%; }
-  .earnings-head .toolbar > .segmented button { flex: 1; min-height: 40px; }
+  .earnings-head .toolbar > .prov-mode-switch { grid-column: 1 / -1; width: 100%; min-width: 0; flex: initial; }
+  .earnings-head .toolbar > .prov-mode-switch .patrimony-filter-button { min-height: 36px; }
   .earnings-head .toolbar > .prov-chart-period,
   .earnings-head .toolbar > select { width: 100%; min-width: 0 !important; max-width: none !important; }
   .earnings-main-chart { height: 270px !important; min-height: 0 !important; }
@@ -4679,7 +4674,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  <div class="earnings-main">
   <div class="panel">
    <div class="panelhead earnings-head"><h2>Evolução de Proventos</h2><div class="toolbar">
-    <div class="segmented"><button type="button" class="active" id="provMonthlyMode" onclick="setProvMode('mensal')">Mensal</button><button type="button" id="provAnnualMode" onclick="setProvMode('anual')">Anual</button></div>
+    <div class="patrimony-filter-switch prov-mode-switch" role="group" aria-label="Período da evolução de proventos"><button type="button" class="patrimony-filter-button active" aria-pressed="true" id="provMonthlyMode" onclick="setProvMode('mensal')">Mensal</button><button type="button" class="patrimony-filter-button" aria-pressed="false" id="provAnnualMode" onclick="setProvMode('anual')">Anual</button></div>
     <div class="prov-chart-period" id="provChartPeriod">
      <button type="button" id="provChartPeriodTrigger" class="prov-chart-period-trigger" aria-haspopup="true" aria-expanded="false" onclick="toggleProvChartPeriodMenu()"><span id="provChartPeriodLabel">Últimos 12 meses</span><span class="prov-total-chevron">⌄</span></button>
      <div id="provChartPeriodMenu" class="prov-chart-period-menu hidden" role="menu"></div>
@@ -4896,7 +4891,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
  </div>
 </div>
 <div class="modalback app-dialog-back" id="appConfirmBack" onclick="if(event.target===this)resolveAppConfirm(false)"><div class="modal app-dialog-modal" role="dialog" aria-modal="true" aria-labelledby="appConfirmTitle"><div class="modalhead"><h2 id="appConfirmTitle">Confirmar ação</h2><button class="close" type="button" aria-label="Fechar" onclick="resolveAppConfirm(false)">×</button></div><p id="appConfirmMessage" class="mini app-dialog-message"></p><div class="field app-dialog-input-wrap" id="appConfirmInputWrap" hidden><label id="appConfirmInputLabel" for="appConfirmInput">Confirmação</label><input id="appConfirmInput" type="text" autocomplete="off" spellcheck="false"></div><div class="modalactions"><button class="ghost" id="appConfirmCancel" type="button" onclick="resolveAppConfirm(false)">Cancelar</button><button class="danger" id="appConfirmAccept" type="button" onclick="resolveAppConfirm(true)">Confirmar exclusão</button></div></div></div>
-<div class="modalback" id="provDistributionBack" onclick="if(event.target===this)closeProvDistributionModal()"><div class="modal prov-distribution-modal"><div class="modalhead"><h2 id="provDistributionTitle">Distribuição de proventos em 12 meses</h2><button class="close" onclick="closeProvDistributionModal()">×</button></div><div class="prov-distribution-content"><div><div class="prov-distribution-switch segmented"><button type="button" id="provDistAssetTab" class="active" onclick="setProvDistributionMode('ativo')">◉ Por Ativo</button><button type="button" id="provDistTypeTab" onclick="setProvDistributionMode('tipo')">◉ Por Tipo</button></div><div class="prov-distribution-chart"><canvas id="provDistributionDetailChart"></canvas></div></div><div class="prov-distribution-side"><div class="prov-distribution-total"><span>Total</span><strong id="provDistributionTotal" class="green">R$ 0,00</strong></div><div id="provDistributionDetailList" class="prov-distribution-list"></div></div></div></div></div>
+<div class="modalback" id="provDistributionBack" onclick="if(event.target===this)closeProvDistributionModal()"><div class="modal prov-distribution-modal"><div class="modalhead"><h2 id="provDistributionTitle">Distribuição de proventos em 12 meses</h2><button class="close" onclick="closeProvDistributionModal()">×</button></div><div class="prov-distribution-content"><div><div class="prov-distribution-switch patrimony-filter-switch" role="group" aria-label="Agrupamento da distribuição de proventos"><button type="button" id="provDistAssetTab" class="patrimony-filter-button active" aria-pressed="true" onclick="setProvDistributionMode('ativo')">◉ Por Ativo</button><button type="button" id="provDistTypeTab" class="patrimony-filter-button" aria-pressed="false" onclick="setProvDistributionMode('tipo')">◉ Por Tipo</button></div><div class="prov-distribution-chart"><canvas id="provDistributionDetailChart"></canvas></div></div><div class="prov-distribution-side"><div class="prov-distribution-total"><span>Total</span><strong id="provDistributionTotal" class="green">R$ 0,00</strong></div><div id="provDistributionDetailList" class="prov-distribution-list"></div></div></div></div></div>
 <div class="modalback" id="modalback" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><h2 id="modalTitle">Novo lançamento</h2><button class="close" onclick="closeModal()">×</button></div><form id="opForm" class="formgrid operation-form">
  <div class="operation-switch full">
   <button type="button" class="operation-side active" data-side="compra" onclick="setOperationSide('compra')">▣ Compra</button>
@@ -6701,10 +6696,11 @@ function renderProvChartPeriodMenu(availableYears){
  menu.innerHTML=`<div class="period-section">${quick.map(([value,text])=>option(value,escapeHTML(text))).join('')}</div><div class="period-divider"></div><div class="period-section"><div class="period-title">Filtro anual</div>${years.map(year=>option('ano:'+year,String(year))).join('')||'<span class="mini">Nenhum ano disponível.</span>'}</div>`;
 }
 function setProvMode(mode){
+ const selected=mode==='anual'?'anual':'mensal';
  const monthly=document.getElementById('provMonthlyMode'),annual=document.getElementById('provAnnualMode');
- if(monthly)monthly.classList.toggle('active',mode==='mensal');
- if(annual)annual.classList.toggle('active',mode==='anual');
- window.provMode=mode;
+ if(monthly){monthly.classList.toggle('active',selected==='mensal');monthly.setAttribute('aria-pressed',selected==='mensal'?'true':'false');}
+ if(annual){annual.classList.toggle('active',selected==='anual');annual.setAttribute('aria-pressed',selected==='anual'?'true':'false');}
+ window.provMode=selected;
  renderProventosDashboard();
 }
 let provHistoryStatus='todos',provHistoryPage=1;
@@ -7023,8 +7019,9 @@ function getProvDistributionItemTooltip(item){
 }
 function setProvDistributionMode(mode){
  provDistributionMode=mode==='tipo'?'tipo':'ativo';
- document.getElementById('provDistAssetTab')?.classList.toggle('active',provDistributionMode==='ativo');
- document.getElementById('provDistTypeTab')?.classList.toggle('active',provDistributionMode==='tipo');
+ const assetTab=document.getElementById('provDistAssetTab'),typeTab=document.getElementById('provDistTypeTab');
+ if(assetTab){assetTab.classList.toggle('active',provDistributionMode==='ativo');assetTab.setAttribute('aria-pressed',provDistributionMode==='ativo'?'true':'false');}
+ if(typeTab){typeTab.classList.toggle('active',provDistributionMode==='tipo');typeTab.setAttribute('aria-pressed',provDistributionMode==='tipo'?'true':'false');}
  const items=provDistributionData[provDistributionMode]||[];
  const total=items.reduce((sum,x)=>sum+Number(x.value||0),0);
  const totalEl=document.getElementById('provDistributionTotal');
@@ -15814,6 +15811,21 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
 .patrimony-overview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .patrimony-overview-heading{display:flex;flex-direction:column;gap:3px;min-width:170px}
 .patrimony-filter-switch{display:inline-flex;align-items:center;justify-content:center;gap:3px;max-width:100%;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);flex-wrap:wrap}
+#page-proventos .earnings-head .prov-mode-switch{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:3px;
+ width:160px;min-width:160px;min-height:40px;box-sizing:border-box;flex:0 0 160px;
+}
+#page-proventos .earnings-head .prov-mode-switch .patrimony-filter-button{
+ display:flex;align-items:center;justify-content:center;min-width:0;min-height:32px;padding:7px 10px!important;font-size:12px!important;
+}
+#page-proventos .earnings-head .prov-mode-switch .patrimony-filter-button:focus-visible{
+ outline:2px solid var(--blue);outline-offset:1px;
+}
+.prov-distribution-switch.patrimony-filter-switch{margin:0 0 12px;}
+@media(max-width:760px){
+ #page-proventos .earnings-head .prov-mode-switch{width:100%;min-width:0;flex:initial;}
+}
+
 .patrimony-filter-button{appearance:none;border:0!important;outline:0;background:transparent!important;color:var(--muted)!important;border-radius:7px!important;padding:7px 11px!important;font-size:11px!important;line-height:1.2!important;white-space:nowrap;cursor:pointer}
 .patrimony-filter-button:hover{color:var(--text)!important;background:rgba(128,145,170,.09)!important}
 .patrimony-filter-button.active{background:var(--panel)!important;color:var(--text)!important;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.2)}

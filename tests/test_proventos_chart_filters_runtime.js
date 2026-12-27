@@ -197,3 +197,49 @@ assert.equal(
 );
 
 console.log('OK: 12-month doughnut uses all received assets, top-three legend stays compact, and doughnut tooltips do not repeat labels.');
+
+
+// Period mode uses the same active-pill component as the Patrimony filters.
+// Keep visual selection and accessible state synchronized when the mode changes.
+const periodMode = extractFunction('setProvMode', 'let provHistoryStatus=');
+function periodButton(initiallyActive) {
+  const classes = new Set(initiallyActive ? ['patrimony-filter-button', 'active'] : ['patrimony-filter-button']);
+  const attributes = {};
+  return {
+    classList: {
+      toggle(name, force) {
+        if (force) classes.add(name);
+        else classes.delete(name);
+      },
+      contains(name) { return classes.has(name); },
+    },
+    setAttribute(name, value) { attributes[name] = value; },
+    getAttribute(name) { return attributes[name]; },
+  };
+}
+const periodElements = {
+  provMonthlyMode: periodButton(true),
+  provAnnualMode: periodButton(false),
+};
+let periodRenderCount = 0;
+const periodContext = {
+  document: { getElementById: id => periodElements[id] },
+  window: {},
+  renderProventosDashboard() { periodRenderCount += 1; },
+};
+vm.createContext(periodContext);
+vm.runInContext(periodMode, periodContext);
+periodContext.setProvMode('anual');
+assert.equal(periodElements.provMonthlyMode.classList.contains('active'), false);
+assert.equal(periodElements.provAnnualMode.classList.contains('active'), true);
+assert.equal(periodElements.provMonthlyMode.getAttribute('aria-pressed'), 'false');
+assert.equal(periodElements.provAnnualMode.getAttribute('aria-pressed'), 'true');
+assert.equal(periodContext.window.provMode, 'anual');
+assert.equal(periodRenderCount, 1);
+periodContext.setProvMode('mensal');
+assert.equal(periodElements.provMonthlyMode.classList.contains('active'), true);
+assert.equal(periodElements.provAnnualMode.classList.contains('active'), false);
+assert.equal(periodElements.provMonthlyMode.getAttribute('aria-pressed'), 'true');
+assert.equal(periodElements.provAnnualMode.getAttribute('aria-pressed'), 'false');
+assert.equal(periodRenderCount, 2);
+console.log('OK: Mensal/Anual follows the shared Patrimony segmented-filter component and exposes the selected state.');
