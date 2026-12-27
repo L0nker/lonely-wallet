@@ -5,11 +5,19 @@ HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
 
 def test_my_proventos_period_menu_has_the_shared_active_selection_style():
-    marker = "/* v7.0.29 — seleção visível do período em Meus proventos no tema escuro */"
+    marker = "/* v7.0.29 — hover e seleção do primeiro filtro de Meus proventos usam o destaque global. */"
     assert marker in HTML
-    assert "#page-proventos .my-provents-toolbar .my-prov-period-menu .period-option.active" in HTML
+    start = HTML.index(marker)
+    end = HTML.index("</style>", start)
+    menu_style = HTML[start:end]
+    assert ".my-prov-period-menu .period-option:hover" in menu_style
+    assert ".my-prov-period-menu .period-option.active" in menu_style
+    assert ".my-prov-period-menu .period-option:focus-visible" in menu_style
     assert "--lw-filter-option-highlight:color-mix(in srgb,var(--blue) 21%,var(--panel2))" in HTML
-    assert "background:var(--lw-filter-option-highlight)!important;color:var(--text)!important;" in HTML
+    assert "background:var(--lw-filter-option-highlight)!important;" in menu_style
+    assert "color:var(--text)!important;" in menu_style
+    assert "#9ecbff" not in menu_style
+    assert "#172033" not in menu_style
 
 
 def test_selected_period_text_and_button_are_styled_together():

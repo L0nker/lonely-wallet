@@ -44,3 +44,17 @@ def test_selected_and_hovered_filter_options_keep_theme_aware_contrast():
     assert "var(--panel2)" in STYLE
     assert "var(--text)" in STYLE
     assert "body.light-theme" not in STYLE or "body{" in STYLE
+
+
+def test_first_my_proventos_status_filter_does_not_keep_a_legacy_blue_active_state():
+    marker = "/* v7.0.29 — hover e seleção do primeiro filtro de Meus proventos usam o destaque global. */"
+    start = HTML.index(marker)
+    end = HTML.index("</style>", start)
+    rule = HTML[start:end]
+    assert ".period-option:hover" in rule
+    assert ".period-option.active" in rule
+    assert ".period-option[aria-selected=\"true\"]" in rule
+    assert ".period-option:focus-visible" in rule
+    assert "background:var(--lw-filter-option-highlight)!important;" in rule
+    assert "background:#9ecbff" not in rule
+    assert "background:rgba(158,203,255,.13)" not in rule
