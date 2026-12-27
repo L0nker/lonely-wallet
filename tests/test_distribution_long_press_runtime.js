@@ -53,11 +53,11 @@ const sandbox = {
   clearInterval(id) { intervals.delete(id); },
   distributionItems: [{nome: 'Ações', percentual: 50}],
   distributionSum() {
-    return this.distributionItems.reduce((sum, item) => sum + Number(item.percentual || 0), 0);
+    return sandbox.distributionItems.reduce((sum, item) => sum + Number(item.percentual || 0), 0);
   },
   adjustDistribution(index, amount) {
     calls.push(amount);
-    this.distributionItems[index].percentual = Math.max(0, Math.min(100, this.distributionItems[index].percentual + amount));
+    sandbox.distributionItems[index].percentual = Math.max(0, Math.min(100, sandbox.distributionItems[index].percentual + amount);
   },
   toast(message) { toastMessages.push(message); }
 };
