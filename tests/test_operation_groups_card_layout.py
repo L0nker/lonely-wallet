@@ -25,6 +25,7 @@ def test_each_asset_class_is_rendered_as_an_independent_full_width_card():
     renderer = HTML[start:end]
 
     assert 'operation-group" data-operation-group-key=' in renderer
-    assert ".operation-groups{display:grid;gap:14px}" in HTML
+    assert ".operation-groups{display:grid;gap:18px;margin:18px 0}" in HTML
+    assert ".corporate-events-settings{margin:18px 0;padding:16px}" in HTML
     assert ".operation-group{display:block;width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}" in HTML
     assert 'id="operationGroups" class="operation-groups"' in HTML
