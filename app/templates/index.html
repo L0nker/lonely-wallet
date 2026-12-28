@@ -8113,7 +8113,7 @@ function renderOperationsByType(allOps){
   const encodedKey=encodeURIComponent(key);
   const filterValue=String(operationGroupAssetFilters[key]||'');
   const groupLabel=labels[key]||key;
-  return `<section class="operation-group" data-operation-group-key="${escapeHTML(key)}"><div class="operation-group-head"><div class="operation-group-heading"><div class="operation-group-title">${escapeHTML(groupLabel)} <span class="operation-group-count">${rows.length} lançamento(s)</span></div><label class="operation-group-filter"><span class="operation-group-filter-label">Filtrar nesta classe</span><input class="operation-group-filter-input" type="search" maxlength="40" autocomplete="off" placeholder="Buscar ticker em ${escapeHTML(groupLabel)}" aria-label="Filtrar lançamentos de ${escapeHTML(groupLabel)}" data-operation-group-key="${escapeHTML(key)}" value="${escapeHTML(filterValue)}" oninput="setOperationGroupAssetFilter(this)"></label></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
+  return `<section class="operation-group" data-operation-group-key="${escapeHTML(key)}"><div class="operation-group-head panelhead"><div class="operation-group-heading"><h2 class="operation-group-title">${escapeHTML(groupLabel)} <span class="operation-group-count">${rows.length} lançamento(s)</span></h2><label class="operation-group-filter"><span class="operation-group-filter-label">Filtrar nesta classe</span><input class="operation-group-filter-input" type="search" maxlength="40" autocomplete="off" placeholder="Buscar ticker em ${escapeHTML(groupLabel)}" aria-label="Filtrar lançamentos de ${escapeHTML(groupLabel)}" data-operation-group-key="${escapeHTML(key)}" value="${escapeHTML(filterValue)}" oninput="setOperationGroupAssetFilter(this)"></label></div><div class="operation-group-totals"><span>Compras <b class="green">${brl(buys)}</b></span><span>Vendas <b class="red">${brl(sells)}</b></span><span>Saldo líquido <b>${brl(buys-sells)}</b></span></div></div><div class="tablewrap"><table class="data operation-records-table"><thead><tr><th>Data</th><th>Ativo</th><th>Operação</th><th>Quantidade</th><th>Preço unitário</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${visibleRows.map(o=>{
    const when=dateBR(o.data_execucao||o.data);
    const metadata=(()=>{try{return typeof o.detalhes==='string'?JSON.parse(o.detalhes||'{}'):(o.detalhes||{})}catch{return {}}})();
    const details=metadata.descricao||metadata.observacoes||'';
@@ -16702,6 +16702,78 @@ body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.pr
     overflow-x:auto!important;
     -webkit-overflow-scrolling:touch;
     overscroll-behavior-x:contain;
+  }
+}
+
+/* Cards de Lançamentos por tipo de ativo usam o mesmo cabeçalho dos painéis. */
+#operationGroups .operation-group-head.panelhead{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:var(--layout-gap)!important;
+  margin:0!important;
+  padding:17px!important;
+  background:var(--panel)!important;
+  border:0!important;
+  border-bottom:1px solid var(--line)!important;
+  border-radius:0!important;
+}
+#operationGroups .operation-group-title{
+  display:flex!important;
+  align-items:baseline!important;
+  gap:10px!important;
+  margin:0!important;
+  font-size:15px!important;
+  font-weight:750!important;
+  line-height:1.25!important;
+}
+#operationGroups .operation-group-count{
+  font-size:11px!important;
+  color:var(--muted)!important;
+  font-weight:500!important;
+}
+body.light-theme #operationGroups .operation-group-head.panelhead{
+  background:var(--panel)!important;
+  color:var(--text)!important;
+  border-color:var(--line)!important;
+}
+
+/* No mobile, a tabela fica recuada no mesmo eixo do título, filtro e totais. */
+@media(max-width:760px){
+  #operationGroups .operation-group > .tablewrap{
+    display:block!important;
+    box-sizing:border-box!important;
+    width:calc(100% - 32px)!important;
+    max-width:calc(100% - 32px)!important;
+    min-width:0!important;
+    margin:0 16px 16px!important;
+    border-radius:8px!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+  }
+  #operationGroups .operation-group-head.panelhead{
+    align-items:flex-start!important;
+    flex-direction:column!important;
+    gap:10px!important;
+  }
+  #operationGroups .operation-group-heading{
+    width:100%!important;
+    align-items:flex-start!important;
+    flex-direction:column!important;
+    gap:8px!important;
+  }
+  #operationGroups .operation-group-filter{
+    width:100%!important;
+  }
+  #operationGroups .operation-group-filter-input{
+    width:100%!important;
+    min-width:0!important;
+  }
+  #operationGroups .operation-group-totals{
+    width:100%!important;
+    gap:7px 12px!important;
   }
 }
 </style>
