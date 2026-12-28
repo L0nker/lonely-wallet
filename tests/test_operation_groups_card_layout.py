@@ -60,3 +60,7 @@ def test_operation_group_header_has_no_divider_above_the_table():
 
     assert "border:0!important" in rule
     assert "border-bottom" not in rule
+
+
+def test_operation_actions_column_fits_both_buttons():
+    assert ".operation-group .operation-records-table th:nth-child(8){width:250px!important}" in HTML
