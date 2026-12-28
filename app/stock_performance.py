@@ -61,42 +61,44 @@ def calculate_asset_performance(history, ipca_rates, currency="BRL", end_date=No
             normalized_rows.append((day, raw_close, adjusted_close, has_adjusted))
         except (ValueError, TypeError):
             continue
-    normalized_rows.sort(key=lambda item: item[0])
-    # Never mix raw and adjusted prices in one return series: use the adjusted
-    # series only when it is complete for all usable observations.
-    adjusted_complete = bool(normalized_rows) and all(
-        flag and adjusted is not None and adjusted > 0
-        for _, _, adjusted, flag in normalized_rows
-    )
-    parsed = [(day, adjusted if adjusted_complete else raw)
-              for day, raw, adjusted, _ in normalized_rows]
-    parsed.sort(key=lambda item: item[0])
-    if not parsed:
-        return {"periods": [], "reference_date": None, "real_available": False,
-                "message": "Histórico de preços insuficiente para calcular rentabilidade."}
-
     requested_end = None
     if end_date:
         try:
             requested_end = date.fromisoformat(str(end_date)[:10])
         except (ValueError, TypeError):
             requested_end = None
-    if requested_end:
-        parsed_until_end = [item for item in parsed if item[0] <= requested_end]
-        if parsed_until_end:
-            parsed = parsed_until_end
+
+    today = date.today()
     live_price = finite_number(current_price)
-    if requested_end and requested_end > date.today():
-        # Uma cotação não pode ter data de referência futura. Descartar também
-        # o preço pareado evita apresentar um valor atual como se fosse futuro.
+    if requested_end and requested_end > today:
+        # A data solicitada não pode avançar o período para o futuro. Nesse
+        # caso, usamos somente o histórico disponível até hoje e descartamos
+        # a cotação pareada, que não pode representar uma data futura.
         requested_end = None
         live_price = None
+
+    # Fontes externas podem devolver candles posteriores à referência pedida
+    # ou ao dia atual. Filtramos antes de avaliar a completude da série
+    # ajustada, para evitar que preços futuros contaminem o retorno histórico.
+    history_cutoff = requested_end or today
+    normalized_rows = [
+        item for item in normalized_rows if item[0] <= history_cutoff
+    ]
+    normalized_rows.sort(key=lambda item: item[0])
+    if not normalized_rows:
+        return {"periods": [], "reference_date": None, "real_available": False,
+                "message": "Histórico de preços insuficiente para calcular rentabilidade."}
+
+    adjusted_complete = all(
+        flag and adjusted is not None and adjusted > 0
+        for _, _, adjusted, flag in normalized_rows
+    )
+    parsed = [(day, adjusted if adjusted_complete else raw)
+              for day, raw, adjusted, _ in normalized_rows]
+    parsed.sort(key=lambda item: item[0])
     history_end_day, history_end_price = parsed[-1]
     reference_end = requested_end or history_end_day
     end_price = live_price if live_price is not None and live_price > 0 else history_end_price
-    # Never label a quote with a future or unverified date.
-    if reference_end > date.today() and not requested_end:
-        reference_end = history_end_day
 
     currency = str(currency or "BRL").upper()
     uses_inflation_index = currency in ("BRL", "R$") or bool(inflation_source)

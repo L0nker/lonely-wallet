@@ -166,6 +166,45 @@ class AssetPerformanceTests(unittest.TestCase):
         self.assertIsNotNone(result["periods"][0]["real"])
 
 
+
+    def test_future_history_candles_do_not_override_today_or_break_adjusted_series(self):
+        today = date.today()
+        history = [
+            {"date": (today - timedelta(days=60)).isoformat(), "close": 50.0,
+             "raw_close": 40.0, "adjusted_close": 50.0, "adjusted_close_available": True},
+            {"date": (today - timedelta(days=2)).isoformat(), "close": 60.0,
+             "raw_close": 48.0, "adjusted_close": 60.0, "adjusted_close_available": True},
+            # Um candle futuro sem série ajustada não pode contaminar a referência
+            # nem forçar a carteira inteira para o retorno somente por preço.
+            {"date": (today + timedelta(days=30)).isoformat(), "close": 900.0,
+             "raw_close": 900.0, "adjusted_close_available": False},
+        ]
+        result = calculate_asset_performance(
+            history, {}, currency="USD",
+            end_date=(today + timedelta(days=365)).isoformat(),
+            current_price=999.0,
+        )
+        self.assertEqual(result["reference_date"], (today - timedelta(days=2)).isoformat())
+        self.assertEqual(result["reference_price"], 60.0)
+        self.assertEqual(result["return_basis"], "total_return_adjusted")
+
+    def test_historical_reference_before_first_candle_does_not_fall_forward(self):
+        today = date.today()
+        requested_end = today - timedelta(days=30)
+        history = [
+            {"date": (today - timedelta(days=10)).isoformat(), "close": 80.0},
+            {"date": (today + timedelta(days=5)).isoformat(), "close": 90.0},
+        ]
+        result = calculate_asset_performance(
+            history, {}, currency="USD",
+            end_date=requested_end.isoformat(),
+            current_price=100.0,
+        )
+        self.assertIsNone(result["reference_date"])
+        self.assertIsNone(result.get("reference_price"))
+        self.assertEqual(result["periods"], [])
+        self.assertIn("Histórico de preços insuficiente", result["message"])
+
     def test_future_reference_date_and_live_price_are_ignored(self):
         today = date.today()
         history = [
