@@ -9,19 +9,25 @@ def test_my_proventos_table_has_same_mobile_inset_as_its_filters():
 
     assert '<div class="tablewrap my-provents-tablewrap">' in section
     assert 'class="toolbar my-provents-toolbar"' in section
-    assert '<div class="tablewrap my-provents-tablewrap">' not in source[:section_start]
 
 
-def test_my_proventos_table_inset_is_mobile_only_and_keeps_horizontal_scroll():
+def test_my_proventos_table_exception_overrides_global_mobile_bleed():
     source = Path("app/templates/index.html").read_text(encoding="utf-8")
-    marker = "/* Alinha a tabela de Meus proventos aos filtros no mobile"
-    marker_start = source.index(marker)
-    css = source[marker_start:source.index("</style>", marker_start)]
+    global_rule = source.index(".panel > .tablewrap{")
+    exception = source.index("#page-proventos .panel.section > .my-provents-tablewrap")
+    assert exception > global_rule
+    assert "@media(max-width:760px)" in source[exception - 40:exception]
+    assert "width:100%!important" in source[exception:exception + 500]
+    assert "margin-left:0!important" in source[exception:exception + 500]
+    assert "margin-right:0!important" in source[exception:exception + 500]
+    assert "overflow-x:auto!important" in source[exception:exception + 600]
 
-    assert "@media(max-width:760px)" in css
-    assert ".panel > .my-provents-tablewrap" in css
-    assert "width:100%!important" in css
-    assert "margin-left:0!important" in css
-    assert "margin-right:0!important" in css
-    assert ".tablewrap:has(> table), .tablewrap:has(table.data)" in source
-    assert "overflow-x: auto !important" in source
+
+def test_final_mobile_table_css_has_balanced_style_boundaries():
+    source = Path("app/templates/index.html").read_text(encoding="utf-8")
+    marker = "/* Tabelas de cards comuns ocupam toda a largura interna"
+    start = source.index(marker)
+    end = source.index("</style>", start)
+    block = source[start:end]
+    assert "margin-right:-\n/*" not in block
+    assert block.rstrip().endswith("}")

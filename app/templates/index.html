@@ -16694,19 +16694,26 @@ body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.pr
   .panel > .tablewrap{
     width:calc(100% + 22px)!important;
     margin-left:-11px!important;
-    margin-right:-
-/* Alinha a tabela de Meus proventos aos filtros no mobile, sem remover o scroll horizontal. */
+    margin-right:-11px!important;
+  }
+}
+
+/* A tabela de Meus proventos deve começar exatamente no alinhamento dos filtros.
+   Esta exceção vem depois da regra global de expansão das tabelas e mantém o scroll-x. */
 @media(max-width:760px){
-  .panel > .my-provents-tablewrap{
+  #page-proventos .panel.section > .my-provents-tablewrap{
+    display:block!important;
     box-sizing:border-box!important;
     width:100%!important;
     max-width:100%!important;
+    min-width:0!important;
     margin-left:0!important;
     margin-right:0!important;
     border-radius:8px!important;
-  }
-}
-11px!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
   }
 }
 </style>
