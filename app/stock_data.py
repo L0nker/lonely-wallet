@@ -514,7 +514,9 @@ def calculate_bazin(events, minimum_yield_percent=6.0, reference_date=None):
         label = str(event.get('type') or '').strip().casefold()
         if any(word in label for word in ('amortiza', 'bonifica', 'desdobr', 'grupamento', 'split', 'subscri', 'rendimento em cotas')):
             continue
-        if label and not any(word in label for word in ('divid', 'jcp', 'jscp', 'juros', 'provento', 'rend')):
+        # Um evento sem classificação explícita não pode ser presumido como
+        # dividendo/JCP: isso inflaria a média anual e o preço-teto do Bazin.
+        if not label or not any(word in label for word in ('divid', 'jcp', 'jscp', 'juros', 'provento', 'rend')):
             continue
         day = normalize_stock_date(event.get('date') or event.get('paymentDate') or event.get('record_date') or event.get('ex_date'))
         if not day:

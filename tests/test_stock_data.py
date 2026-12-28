@@ -345,5 +345,19 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertEqual(normalize_fii_reports({"reports": [{"reports": [None, 7]}]}, "HGLG11"), [])
 
 
+    def test_bazin_ignores_cash_events_without_explicit_dividend_or_jcp_type(self):
+        events = [
+            {"type": "DIVIDENDO", "date": "2025-06-15", "value": 1.0},
+            {"date": "2025-07-15", "value": 90.0},
+            {"type": "", "date": "2025-08-15", "value": 80.0},
+            {"type": "TAXA ADMINISTRATIVA", "date": "2025-09-15", "value": 70.0},
+        ]
+        result = calculate_bazin(events, 6, "2026-06-01")
+        self.assertEqual(result["event_count"], 1)
+        self.assertEqual(result["years"]["2025"], 1.0)
+        self.assertEqual(result["average_annual_dividend"], 0.2)
+        self.assertEqual(result["price_ceiling"], 3.33)
+
+
 if __name__ == "__main__":
     unittest.main()
