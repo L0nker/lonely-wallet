@@ -113,7 +113,7 @@ main{max-width:1500px;margin:26px auto;padding:0 4.5%}.pagehead{display:flex;jus
 .distribution-name{display:flex;align-items:center;gap:9px;font-weight:600;font-size:13px}
 .distribution-dot{width:11px;height:11px;border-radius:3px;flex:none}
 .distribution-row button{border:1px solid var(--line);background:#171b24;color:var(--text);border-radius:6px;width:32px;height:32px;font-weight:700}
-.distribution-row button:disabled{opacity:.35;cursor:not-allowed}
+.distribution-row button:disabled{opacity:.35;cursor:default}
 .distribution-value{text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
 .distribution-remove{color:var(--red)!important}
 .distribution-add{display:flex;gap:10px;align-items:center;margin-top:18px;flex-wrap:wrap}
@@ -10218,7 +10218,7 @@ function beginDistributionHold(event,index,delta){
     if(distributionHoldIndex===heldIndex&&distributionHoldTriggered){
      applyDistributionHoldStep(heldIndex,heldDelta*5);
     }
-   },150);
+   },300);
   }
  },450);
 }
