@@ -32,31 +32,33 @@ def test_current_user_is_rendered_as_static_identity_not_an_editable_input():
     assert "document.getElementById('securityCurrentUsername').textContent=d.username||'';" in HTML
     assert "document.getElementById('securityCurrentUsername').textContent=d.username;" in HTML
 
-def test_account_deletion_card_sits_below_the_account_columns_at_full_page_width():
+def test_account_deletion_card_is_below_user_management_inside_the_side_column():
     import re
 
     page_start = HTML.index('<section id="page-seguranca"')
     page_end = HTML.index('</section>', page_start)
-    layout_start = HTML.index('<div class="security-account-layout', page_start)
-    delete_start = HTML.index('<div class="panel security-delete-zone security-account-card" id="securityDeleteAccountPanel">', page_start)
-    assert layout_start < delete_start < page_end
+    side_start = HTML.index('<div class="security-account-side">', page_start)
+    manage_start = HTML.index('<div id="securityUsersPanel"', side_start)
+    delete_start = HTML.index(
+        '<div class="panel security-delete-zone security-account-card" id="securityDeleteAccountPanel">',
+        side_start,
+    )
+    assert side_start < manage_start < delete_start < page_end
 
     depth = 0
-    layout_end = None
-    for match in re.finditer(r'</?div\b[^>]*>', HTML[layout_start:delete_start]):
+    side_end = None
+    for match in re.finditer(r'</?div\\b[^>]*>', HTML[side_start:]):
         if match.group(0).startswith('</'):
             depth -= 1
         else:
             depth += 1
         if depth == 0:
-            layout_end = layout_start + match.end()
+            side_end = side_start + match.end()
             break
 
-    assert layout_end is not None
-    assert layout_end <= delete_start
-    assert '#page-seguranca .security-account-card{' in HTML
-    assert 'width:100%;' in HTML
-    assert '#page-seguranca .security-delete-zone.security-account-card{' in HTML
+    assert side_end is not None
+    assert delete_start < side_end
+    assert '#page-seguranca .security-account-layout:not(.has-user-admin-tools)>.security-account-side{grid-column:1/-1;}' in HTML
 
 def test_account_pin_add_manage_and_delete_are_independent_matching_cards():
     assert '<div class="panel security-panel security-account-card" id="securityAccountPanel">' in HTML
