@@ -47,7 +47,7 @@ def test_account_deletion_card_is_below_user_management_inside_the_side_column()
 
     depth = 0
     side_end = None
-    for match in re.finditer(r'</?div\\b[^>]*>', HTML[side_start:]):
+    for match in re.finditer(r'</?div\b[^>]*>', HTML[side_start:]):
         if match.group(0).startswith('</'):
             depth -= 1
         else:
@@ -58,6 +58,7 @@ def test_account_deletion_card_is_below_user_management_inside_the_side_column()
 
     assert side_end is not None
     assert delete_start < side_end
+    assert '#page-seguranca .security-delete-zone.security-account-card{\n  margin-top:0;' in HTML
     assert '#page-seguranca .security-account-layout:not(.has-user-admin-tools)>.security-account-side{grid-column:1/-1;}' in HTML
 
 def test_account_pin_add_manage_and_delete_are_independent_matching_cards():
