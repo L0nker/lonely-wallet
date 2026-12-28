@@ -62,7 +62,7 @@ def test_account_pin_add_manage_and_delete_are_independent_matching_cards():
     assert '<div class="panel security-panel security-account-card" id="securityAccountPanel">' in HTML
     assert '<div class="panel security-panel security-account-card" id="securityPinPanel">' in HTML
     assert '<div class="panel security-add-user security-account-card" id="securityAddUserPanel"' in HTML
-    assert '<div class="panel security-users-panel security-account-card" id="securityUsersPanel" hidden>' in HTML
+    assert '<div id="securityUsersPanel" class="panel security-users-panel security-account-card" hidden>' in HTML
     assert '<div class="panel security-delete-zone security-account-card" id="securityDeleteAccountPanel">' in HTML
     assert '#page-seguranca .security-account-card{' in HTML
     assert 'background:var(--panel);' in HTML
@@ -72,5 +72,5 @@ def test_account_pin_add_manage_and_delete_are_independent_matching_cards():
 def test_no_horizontal_dividers_remain_inside_standalone_settings_cards():
     assert '<div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2>' not in HTML
     assert '<div id="securityUsersPanel" class="panel security-users-panel" hidden><div class="security-divider"></div>' not in HTML
-    assert '<div class="panel security-users-panel security-account-card" id="securityUsersPanel" hidden><div class="security-divider"></div>' not in HTML
+    assert '<div id="securityUsersPanel" class="panel security-users-panel security-account-card" hidden><div class="security-divider"></div>' not in HTML
     assert '<div class="panel security-delete-zone security-account-card" id="securityDeleteAccountPanel"><div class="security-divider"></div>' not in HTML
