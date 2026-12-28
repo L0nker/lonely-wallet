@@ -74,3 +74,18 @@ def test_no_horizontal_dividers_remain_inside_standalone_settings_cards():
     assert '<div id="securityUsersPanel" class="panel security-users-panel" hidden><div class="security-divider"></div>' not in HTML
     assert '<div id="securityUsersPanel" class="panel security-users-panel security-account-card" hidden><div class="security-divider"></div>' not in HTML
     assert '<div class="panel security-delete-zone security-account-card" id="securityDeleteAccountPanel"><div class="security-divider"></div>' not in HTML
+
+def test_settings_page_div_containers_are_balanced():
+    import re
+
+    page_start = HTML.index('<section id="page-seguranca"')
+    page_end = HTML.index('</section>', page_start)
+    section = HTML[page_start:page_end]
+    depth = 0
+    for match in re.finditer(r'</?div\\b[^>]*>', section):
+        if match.group(0).startswith('</'):
+            depth -= 1
+            assert depth >= 0, 'closing div without a matching opening div'
+        else:
+            depth += 1
+    assert depth == 0, 'settings page has unclosed div containers'
