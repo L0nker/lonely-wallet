@@ -38,7 +38,7 @@ def test_account_deletion_card_sits_below_the_account_columns_at_full_page_width
     page_start = HTML.index('<section id="page-seguranca"')
     page_end = HTML.index('</section>', page_start)
     layout_start = HTML.index('<div class="security-account-layout', page_start)
-    delete_start = HTML.index('<div class="security-delete-zone" id="securityDeleteAccountPanel">', page_start)
+    delete_start = HTML.index('<div class="panel security-delete-zone security-account-card" id="securityDeleteAccountPanel">', page_start)
     assert layout_start < delete_start < page_end
 
     depth = 0
