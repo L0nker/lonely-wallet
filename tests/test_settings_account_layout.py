@@ -8,6 +8,8 @@ HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
 def test_account_and_add_user_panels_use_a_two_column_desktop_layout():
     assert '<div class="security-account-layout"><div class="panel security-panel">' in HTML
     assert '<div class="security-account-side">' in HTML
+    assert "has-user-admin-tools" in HTML
+    assert "#page-seguranca .security-account-layout:not(.has-user-admin-tools)>.security-panel{grid-column:1/-1;}" in HTML
     assert 'grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr)' in HTML
     assert '@media(max-width:900px)' in HTML
     assert '#page-seguranca .security-account-layout{grid-template-columns:minmax(0,1fr);}' in HTML
