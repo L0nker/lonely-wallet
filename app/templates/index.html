@@ -7240,6 +7240,35 @@ function getDistinctChartColors(count){
   return `hsl(${hue.toFixed(1)} 72% ${lightness}%)`;
  });
 }
+const SUMMARY_ALLOCATION_LEGEND_VISIBLE_ROWS=5;
+let summaryAllocationLegendResizeBound=false;
+function applySummaryAllocationLegendScrollLimit(container){
+ if(!container)return;
+ const rows=Array.from(container.children).filter(row=>
+  row.matches('.allocation-legend-row')
+ );
+ if(rows.length<=SUMMARY_ALLOCATION_LEGEND_VISIBLE_ROWS){
+  container.style.maxHeight='';
+  container.style.overflowY='visible';
+  container.style.overflowX='';
+  return;
+ }
+ const visibleRows=rows.slice(0,SUMMARY_ALLOCATION_LEGEND_VISIBLE_ROWS);
+ const firstRect=visibleRows[0].getBoundingClientRect();
+ const lastRect=visibleRows[visibleRows.length-1].getBoundingClientRect();
+ const visibleHeight=Math.ceil(lastRect.bottom-firstRect.top);
+ if(!Number.isFinite(visibleHeight)||visibleHeight<=0)return;
+ container.style.maxHeight=visibleHeight+'px';
+ container.style.overflowY='auto';
+ container.style.overflowX='hidden';
+}
+function applySummaryAllocationLegendScrollLimits(){
+ applySummaryAllocationLegendScrollLimit(document.getElementById('allocationLegend'));
+ if(!summaryAllocationLegendResizeBound){
+  window.addEventListener('resize',applySummaryAllocationLegendScrollLimits,{passive:true});
+  summaryAllocationLegendResizeBound=true;
+ }
+}
 function renderAllocationChart(){
  const rows=(state.itens||[]).filter(item=>Number(item.valor_atual||0)>0);
  const selectedType=document.getElementById('allocationType')?.value||'todos';
@@ -7274,6 +7303,7 @@ function renderAllocationChart(){
    return `<div class="allocation-legend-row"><span class="allocation-dot" style="background:${colors[index]}"></span><span class="allocation-legend-name"><b>${escapeHTML(item.name)}</b><small>${escapeHTML(sublabel)}</small></span><strong>${pct(share)}</strong></div>`;
   }).join(''):'<div class="empty">Nenhum ativo lançado nesta categoria.</div>';
  }
+ applySummaryAllocationLegendScrollLimits();
 }
 function syncLaunchTypeFilter(){
  const select=document.getElementById('launchType');
@@ -15983,9 +16013,22 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
  background:transparent!important;
 }
 /* No celular, ao atingir o início/fim da legenda, o gesto continua na página. */
+#allocationLegend{
+ scrollbar-width:none!important;
+ -ms-overflow-style:none!important;
+ overscroll-behavior:contain;
+}
+#allocationLegend::-webkit-scrollbar{
+ display:none!important;
+ width:0!important;
+ height:0!important;
+ background:transparent!important;
+}
+/* No celular, ao atingir o início/fim da legenda, o gesto continua na página. */
 @media(max-width:760px){
  #allocationList,
- #patrimonyCategoryBreakdown .patrimony-category-card .patrimony-asset-list{
+ #patrimonyCategoryBreakdown .patrimony-category-card .patrimony-asset-list,
+ #allocationLegend{
   overscroll-behavior-y:auto!important;
   -webkit-overflow-scrolling:touch;
   touch-action:pan-y;
