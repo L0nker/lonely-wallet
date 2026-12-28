@@ -226,7 +226,7 @@ class MultiUserIsolationContractTests(unittest.TestCase):
 
     def test_master_and_admin_account_panels_are_rendered_and_backend_enforces_roles(self):
         html = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
-        self.assertIn("{% if current_user_role in ['master','admin'] %}<div class=\"security-add-user\" id=\"securityAddUserPanel\" data-creator-role=\"{{ current_user_role }}\" hidden>", html)
+        self.assertIn("{% if current_user_role in ['master','admin'] %}<div class=\"panel security-add-user\" id=\"securityAddUserPanel\" data-creator-role=\"{{ current_user_role }}\" hidden>", html)
         self.assertIn("const panel=document.getElementById('securityAddUserPanel');", html)
         self.assertIn("if(!panel||panel.hidden)return;", html)
         register = ast.unparse(_function_node('auth_register'))
