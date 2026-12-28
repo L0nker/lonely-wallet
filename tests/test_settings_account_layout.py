@@ -43,7 +43,7 @@ def test_account_deletion_card_sits_below_the_account_columns_at_full_page_width
 
     depth = 0
     layout_end = None
-    for match in re.finditer(r'</?div\\b[^>]*>', HTML[layout_start:delete_start]):
+    for match in re.finditer(r'</?div\b[^>]*>', HTML[layout_start:delete_start]):
         if match.group(0).startswith('</'):
             depth -= 1
         else:
