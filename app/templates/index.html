@@ -15949,6 +15949,11 @@ body.light-theme #page-seguranca .security-delete-zone button.danger:hover {
 .patrimony-filter-button{appearance:none;border:0!important;outline:0;background:transparent!important;color:var(--muted)!important;border-radius:7px!important;padding:7px 11px!important;font-size:11px!important;line-height:1.2!important;white-space:nowrap;cursor:pointer}
 .patrimony-filter-button:hover{color:var(--text)!important;background:rgba(128,145,170,.09)!important}
 .patrimony-filter-button.active{background:var(--panel)!important;color:var(--text)!important;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+/* Mesmo tamanho dos seletores de Proventos; o mobile mantém a grade própria. */
+@media(min-width:761px){
+ #page-patrimonio .patrimony-filter-switch{min-height:40px;box-sizing:border-box;align-items:stretch}
+ #page-patrimonio .patrimony-filter-switch .patrimony-filter-button{min-height:32px;padding:7px 12px!important;font-size:12px!important}
+}
 .patrimony-category-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .patrimony-category-head .patrimony-category-title{flex:0 0 auto}
 .patrimony-category-head .patrimony-filter-switch{margin-left:auto}
