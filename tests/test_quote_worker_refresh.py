@@ -107,6 +107,39 @@ def test_yahoo_429_persists_cooldown_and_skips_the_next_batch(monkeypatch):
     assert state["download_calls"] == 1
 
 
+def test_quote_worker_replaces_an_implausibly_future_canonical_timestamp(monkeypatch):
+    now = datetime.now(TZ).replace(microsecond=0)
+    future = now + timedelta(days=45)
+    stored = []
+    monkeypatch.setattr(
+        wallet,
+        "_load_canonical_quote",
+        lambda ticker: {
+            "regularMarketPrice": 999.0,
+            "quoteLastUpdated": future.isoformat(),
+            "quoteProvider": "legacy cache",
+        },
+    )
+    monkeypatch.setattr(
+        wallet,
+        "_store_market_quote_candidate",
+        lambda ticker, provider, payload: stored.append((ticker, provider, dict(payload))) or True,
+    )
+    monkeypatch.setattr(wallet, "_save_last_valid_quote", lambda *_args: None)
+    monkeypatch.setattr(wallet, "CACHE", {})
+
+    candidate = wallet.make_quote_candidate(
+        "PETR4", 42.0, "BRL", "Yahoo Finance",
+        now - timedelta(minutes=1), now, now=now,
+    )
+    assert candidate is not None
+    assert wallet._quote_worker_store_candidate(candidate, "yahoo") is True
+    assert len(stored) == 1
+    assert stored[0][0:2] == ("PETR4", "yahoo")
+    assert stored[0][2]["regularMarketPrice"] == 42.0
+    assert stored[0][2]["quoteLastUpdated"] == (now - timedelta(minutes=1)).isoformat()
+
+
 def test_yahoo_unavailable_advances_one_ticker_through_ordered_fallback(monkeypatch):
     calls = []
     monkeypatch.setattr(wallet, "_provider_cooldown_remaining", lambda provider: 0)

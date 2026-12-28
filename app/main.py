@@ -22012,7 +22012,14 @@ def _quote_worker_store_candidate(candidate, cache_provider):
     candidate_epoch = candidate_time.timestamp() if candidate_time else None
     if candidate_epoch is None:
         return False
-    if current_epoch is not None and candidate_epoch <= current_epoch:
+    current_time = parse_market_datetime(
+        current.get('quoteLastUpdated') or _quote_updated_at(current)
+    ) if current else None
+    current_is_implausibly_future = bool(
+        current_time and (current_time - datetime.now(TZ)).total_seconds() > 600
+    )
+    if (current_epoch is not None and not current_is_implausibly_future
+            and candidate_epoch <= current_epoch):
         return False
 
     payload = dict(current or {})
