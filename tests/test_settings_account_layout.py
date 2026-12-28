@@ -31,3 +31,27 @@ def test_current_user_is_rendered_as_static_identity_not_an_editable_input():
     assert 'id="securityCurrentUsername" type="text"' not in HTML
     assert "document.getElementById('securityCurrentUsername').textContent=d.username||'';" in HTML
     assert "document.getElementById('securityCurrentUsername').textContent=d.username;" in HTML
+
+def test_account_deletion_card_sits_below_the_account_columns_at_full_page_width():
+    import re
+
+    page_start = HTML.index('<section id="page-seguranca"')
+    page_end = HTML.index('</section>', page_start)
+    layout_start = HTML.index('<div class="security-account-layout', page_start)
+    delete_start = HTML.index('<div class="security-delete-zone" id="securityDeleteAccountPanel">', page_start)
+    assert layout_start < delete_start < page_end
+
+    depth = 0
+    layout_end = None
+    for match in re.finditer(r'</?div\\b[^>]*>', HTML[layout_start:delete_start]):
+        if match.group(0).startswith('</'):
+            depth -= 1
+        else:
+            depth += 1
+        if depth == 0:
+            layout_end = layout_start + match.end()
+            break
+
+    assert layout_end is not None
+    assert layout_end <= delete_start
+    assert '#page-seguranca .security-delete-zone{display:block;width:100%;min-width:0;box-sizing:border-box;' in HTML
