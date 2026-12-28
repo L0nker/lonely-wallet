@@ -11586,7 +11586,10 @@ def _corporate_event_position_info(ticker, cutoff=None):
     )
     if snapshot_is_priced:
         quantity = max(0.0, float(_quantity_as_of_excluding(symbol, reference_date)))
-        if ledger_cost > 1e-8 and ledger_cost_quantity > 1e-8:
+        # Histórico parcial não substitui a fotografia, como na carteira.
+        needed_quantity = min(quantity, snapshot_cost_quantity)
+        if (ledger_cost > 1e-8 and ledger_cost_quantity > 1e-8
+                and ledger_cost_quantity + max(1e-6, needed_quantity * 1e-6) >= needed_quantity):
             cost_total = ledger_cost
             cost_quantity = ledger_cost_quantity
             cost_source = 'ledger'

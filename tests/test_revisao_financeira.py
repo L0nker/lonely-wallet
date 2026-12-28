@@ -32,6 +32,8 @@ def test_partial_pluggy_history_keeps_full_snapshot_cost(ledger, monkeypatch):
         monkeypatch.setattr(wallet, name, lambda *a, **k: {'regularMarketPrice': 35})
     item = wallet.carteira().get_json()['itens'][0]
     assert (item['quantidade'], item['preco_medio'], item['investido']) == (100, 30, 3000)
+    position = wallet._corporate_event_position_info('PETR4')
+    assert (position['custo_total'], position['custo_conhecido']) == (3000, True)
 
 
 def test_irpf_ignores_conversions_and_assets_outside_b3(ledger):
