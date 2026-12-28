@@ -359,5 +359,24 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertEqual(result["price_ceiling"], 3.33)
 
 
+    def test_bazin_ignores_generic_provento_fallback_from_unclassified_cash_event(self):
+        events = normalize_stock_dividends({
+            "cashDividends": [
+                {"paymentDate": "2025-06-15", "rate": 90.0},
+                {"label": "DIVIDENDO", "paymentDate": "2025-07-15", "rate": 1.0},
+            ]
+        })
+
+        # Rows without label/type receive the display fallback "Provento".
+        # That generic fallback must not be treated as an explicit income type.
+        generic = next(event for event in events if event["type"] == "Provento")
+        self.assertEqual(generic["value"], 90.0)
+
+        result = calculate_bazin(events, 6, "2026-06-01")
+        self.assertEqual(result["event_count"], 1)
+        self.assertEqual(result["years"]["2025"], 1.0)
+        self.assertEqual(result["average_annual_dividend"], 0.2)
+
+
 if __name__ == "__main__":
     unittest.main()
