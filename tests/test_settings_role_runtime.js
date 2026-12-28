@@ -43,7 +43,7 @@ async function run(role) {
   vm.createContext(context);
   vm.runInContext(source, context, {timeout:3000});
   await context.loadSecuritySettings();
-  if (!map.securityCurrentUsername || map.securityCurrentUsername.value !== 'pessoa') throw new Error(`${role}: username atual não foi carregado`);
+  if (!map.securityCurrentUsername || map.securityCurrentUsername.textContent !== 'pessoa') throw new Error(`${role}: username atual não foi carregado como identificação estática`);
   if (role==='user') {
     if (!map.securityPinStatus.textContent.includes('Obrigatório')) throw new Error('common: status do PIN não foi carregado');
     if (managedUsersLoaded !== 0) throw new Error('common: tentou carregar gestão de usuários');
