@@ -90,6 +90,45 @@ def test_quote_upsert_never_replaces_a_newer_market_timestamp(tmp_path):
     connection.close()
 
 
+def test_upsert_rejects_quote_timestamp_far_in_the_future(tmp_path):
+    connection = sqlite3.connect(tmp_path / "future-quotes.db", timeout=15)
+    ensure_quotes_schema(connection)
+    now = datetime.now(TZ).replace(microsecond=0)
+    future = now + timedelta(hours=2)
+
+    assert not upsert_quote(
+        connection,
+        _candidate("FUTR3", 99.0, future, now),
+    )
+    assert load_quote(connection, "FUTR3") == {}
+    connection.close()
+
+
+def test_valid_quote_replaces_a_corrupted_future_canonical_timestamp(tmp_path):
+    connection = sqlite3.connect(tmp_path / "future-canonical.db", timeout=15)
+    ensure_quotes_schema(connection)
+    now = datetime.now(TZ).replace(microsecond=0)
+    future = now + timedelta(days=45)
+    connection.execute(
+        """INSERT INTO quotes(
+             ticker,price,currency,source,quoted_at,fetched_at,status,
+             change_percent,payload_json
+           ) VALUES(?,?,?,?,?,?,?,?,?)""",
+        ("FUTR3", 999.0, "BRL", "legacy cache", future.isoformat(),
+         now.isoformat(), "fresh", None, "{}"),
+    )
+    connection.commit()
+
+    assert upsert_quote(
+        connection,
+        _candidate("FUTR3", 42.0, now - timedelta(minutes=1), now),
+    )
+    quote = load_quote(connection, "FUTR3")
+    assert quote["regularMarketPrice"] == 42.0
+    assert quote["quoteLastUpdated"] == (now - timedelta(minutes=1)).isoformat()
+    connection.close()
+
+
 def test_failed_refresh_can_mark_quote_stale_without_erasing_price(tmp_path):
     connection = sqlite3.connect(tmp_path / "quotes.db", timeout=15)
     ensure_quotes_schema(connection)

@@ -272,6 +272,15 @@ def upsert_quote(connection: sqlite3.Connection, candidate: QuoteCandidate | Map
     if not symbol or price is None or not quoted_at or not fetched_at:
         return False
 
+    # Repeat the future-timestamp guard at the persistence boundary. Most callers
+    # create candidates through make_quote_candidate(), but migrations and other
+    # internal callers can pass mappings or instantiate QuoteCandidate directly.
+    quoted_moment = parse_market_datetime(quoted_at)
+    now = datetime.now(SAO_PAULO)
+    if quoted_moment is None or (quoted_moment - now).total_seconds() > 600:
+        return False
+    quoted_at = quoted_moment.isoformat(timespec="seconds")
+
     currency = str(record.get("currency") or "BRL").upper()
     source = str(record.get("source") or record.get("quoteProvider") or "")
     status = record.get("status")
@@ -314,7 +323,11 @@ def upsert_quote(connection: sqlite3.Connection, candidate: QuoteCandidate | Map
             (symbol,),
         ).fetchone()
         current_at = iso_market_datetime(current[0]) if current and current[0] else None
-        if current_at and current_at >= quoted_at:
+        current_moment = parse_market_datetime(current_at) if current_at else None
+        current_is_future = bool(
+            current_moment and (current_moment - now).total_seconds() > 600
+        )
+        if current_at and not current_is_future and current_at >= quoted_at:
             connection.rollback()
             return False
         connection.execute(
