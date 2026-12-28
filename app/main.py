@@ -2555,9 +2555,6 @@ def _backup_quote_table_migration_if_needed(connection, database_path):
 
 def _seed_quotes_from_legacy_snapshots(connection):
     """Seed canonical prices from the existing wallet snapshots without deleting them."""
-    count = int(connection.execute('SELECT COUNT(*) FROM quotes').fetchone()[0] or 0)
-    if count:
-        return 0
     try:
         rows = connection.execute(
             """SELECT cache_key,payload_json FROM wallet_snapshot_cache

@@ -310,7 +310,7 @@ def upsert_quote(connection: sqlite3.Connection, candidate: QuoteCandidate | Map
         "quoteLastUpdated": quoted_at,
         "quoteTimestampUnavailable": False,
         "quoteFetchedAt": fetched_at,
-        "quoteIsStale": status == "stale",
+        "quoteIsStale": status in ("stale", "closing"),
     })
     if change is not None:
         payload["regularMarketChangePercent"] = change

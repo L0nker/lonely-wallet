@@ -429,3 +429,56 @@ def test_quote_worker_has_no_rotation_and_keeps_yahoo_primary_schedule():
     worker = source[source.index("def _quote_worker_process_active_wallet("):source.index("def _quote_worker_tick(")]
     assert "_quote_worker_download_yahoo_batch(yahoo_assets)" in worker
     assert "fallback_tickers = sorted(b3_symbols - yahoo_valid_tickers)" in worker
+
+
+
+def test_legacy_quote_seed_backfills_missing_tickers_after_partial_migration():
+    connection = sqlite3.connect(":memory:")
+    wallet.ensure_quotes_schema(connection)
+    connection.execute(
+        "CREATE TABLE wallet_snapshot_cache(cache_key TEXT PRIMARY KEY,payload_json TEXT NOT NULL)"
+    )
+    now = datetime.now(TZ).replace(microsecond=0)
+    existing_at = now - timedelta(minutes=2)
+    assert wallet.upsert_quote(
+        connection,
+        wallet.make_quote_candidate(
+            "PETR4", 55.0, "BRL", "Yahoo Finance",
+            existing_at, now, now=now
+        ),
+    )
+
+    legacy_snapshots = [
+        (
+            "quote:PETR4",
+            {
+                "regularMarketPrice": 49.0,
+                "quoteProvider": "BRAPI",
+                "quoteLastUpdated": (now - timedelta(minutes=8)).isoformat(timespec="seconds"),
+                "quoteFetchedAt": now.isoformat(timespec="seconds"),
+                "currency": "BRL",
+            },
+        ),
+        (
+            "quote:VALE3",
+            {
+                "regularMarketPrice": 62.0,
+                "quoteProvider": "BRAPI",
+                "quoteLastUpdated": (now - timedelta(minutes=1)).isoformat(timespec="seconds"),
+                "quoteFetchedAt": now.isoformat(timespec="seconds"),
+                "currency": "BRL",
+            },
+        ),
+    ]
+    connection.executemany(
+        "INSERT INTO wallet_snapshot_cache(cache_key,payload_json) VALUES(?,?)",
+        [(key, wallet.json.dumps(payload)) for key, payload in legacy_snapshots],
+    )
+    connection.commit()
+
+    inserted = wallet._seed_quotes_from_legacy_snapshots(connection)
+
+    assert inserted == 1
+    assert wallet.load_quote(connection, "PETR4")["regularMarketPrice"] == 55.0
+    assert wallet.load_quote(connection, "VALE3")["regularMarketPrice"] == 62.0
+    connection.close()

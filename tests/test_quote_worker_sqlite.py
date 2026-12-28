@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 from datetime import datetime, timedelta
@@ -245,5 +246,32 @@ def test_stale_mark_does_not_override_a_newer_quote_written_after_the_read(tmp_p
     assert mark_quotes_stale(
         connection, ["PETR4"], expected_quoted_at=current["quoteLastUpdated"]
     ) == 1
+    assert load_quote(connection, "PETR4")["quoteIsStale"] is True
+    connection.close()
+
+
+
+def test_closing_quote_is_marked_stale_in_the_persisted_payload(tmp_path):
+    connection = sqlite3.connect(tmp_path / "closing-quotes.db", timeout=15)
+    ensure_quotes_schema(connection)
+    now = datetime.now(TZ).replace(microsecond=0)
+    candidate = QuoteCandidate(
+        ticker="PETR4",
+        price=35.25,
+        currency="BRL",
+        source="Yahoo Finance (yfinance)",
+        quoted_at=now.isoformat(timespec="seconds"),
+        fetched_at=now.isoformat(timespec="seconds"),
+        status="closing",
+        change_percent=0.5,
+    )
+
+    assert upsert_quote(connection, candidate)
+    persisted = connection.execute(
+        "SELECT payload_json FROM quotes WHERE ticker=?",
+        ("PETR4",),
+    ).fetchone()
+    assert persisted is not None
+    assert json.loads(persisted[0])["quoteIsStale"] is True
     assert load_quote(connection, "PETR4")["quoteIsStale"] is True
     connection.close()
