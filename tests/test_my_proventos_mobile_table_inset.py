@@ -8,7 +8,7 @@ def test_my_proventos_table_has_same_mobile_inset_as_its_filters():
     section = source[section_start:section_end]
 
     assert '<div class="tablewrap my-provents-tablewrap">' in section
-    assert 'class="my-provents-toolbar"' in section
+    assert 'class="toolbar my-provents-toolbar"' in section
     assert '<div class="tablewrap my-provents-tablewrap">' not in source[:section_start]
 
 
