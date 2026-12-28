@@ -7,10 +7,10 @@ HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
 
 def test_account_and_add_user_panels_use_a_two_column_desktop_layout():
     assert 'class="security-account-layout' in HTML
-    assert 'has-user-admin-tools{% endif %}"><div class="panel security-panel">' in HTML
+    assert 'has-user-admin-tools{% endif %}"><div class="security-account-main"><div class="panel security-panel security-account-card" id="securityAccountPanel">' in HTML
     assert '<div class="security-account-side">' in HTML
     assert "has-user-admin-tools" in HTML
-    assert "#page-seguranca .security-account-layout:not(.has-user-admin-tools)>.security-panel{grid-column:1/-1;}" in HTML
+    assert "#page-seguranca .security-account-layout:not(.has-user-admin-tools)>.security-account-main{grid-column:1/-1;}" in HTML
     assert 'grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr)' in HTML
     assert '@media(max-width:900px)' in HTML
     assert '#page-seguranca .security-account-layout{grid-template-columns:minmax(0,1fr);}' in HTML
@@ -54,4 +54,23 @@ def test_account_deletion_card_sits_below_the_account_columns_at_full_page_width
 
     assert layout_end is not None
     assert layout_end <= delete_start
-    assert '#page-seguranca .security-delete-zone{display:block;width:100%;min-width:0;box-sizing:border-box;' in HTML
+    assert '#page-seguranca .security-account-card{' in HTML
+    assert 'width:100%;' in HTML
+    assert '#page-seguranca .security-delete-zone.security-account-card{' in HTML
+
+def test_account_pin_add_manage_and_delete_are_independent_matching_cards():
+    assert '<div class="panel security-panel security-account-card" id="securityAccountPanel">' in HTML
+    assert '<div class="panel security-panel security-account-card" id="securityPinPanel">' in HTML
+    assert '<div class="panel security-add-user security-account-card" id="securityAddUserPanel"' in HTML
+    assert '<div class="panel security-users-panel security-account-card" id="securityUsersPanel" hidden>' in HTML
+    assert '<div class="panel security-delete-zone security-account-card" id="securityDeleteAccountPanel">' in HTML
+    assert '#page-seguranca .security-account-card{' in HTML
+    assert 'background:var(--panel);' in HTML
+    assert 'border:1px solid var(--line);' in HTML
+
+
+def test_no_horizontal_dividers_remain_inside_standalone_settings_cards():
+    assert '<div class="security-divider"></div><div class="panelhead"><h2>Proteção por PIN</h2>' not in HTML
+    assert '<div id="securityUsersPanel" class="panel security-users-panel" hidden><div class="security-divider"></div>' not in HTML
+    assert '<div class="panel security-users-panel security-account-card" id="securityUsersPanel" hidden><div class="security-divider"></div>' not in HTML
+    assert '<div class="panel security-delete-zone security-account-card" id="securityDeleteAccountPanel"><div class="security-divider"></div>' not in HTML
