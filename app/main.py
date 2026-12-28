@@ -5989,12 +5989,6 @@ def _pluggy_fixed_income_snapshot_rows(item_id, investments, snapshot_date, now_
                 current_market_quantities[symbol] = current_market_quantities.get(symbol, 0.0)
                 market_count += 1
             continue
-        db().execute(
-            """INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,
-               data_registro,data_execucao,detalhes) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
-            (symbol, asset_type, 'compra', quantity, price, snapshot_date, 0.0, 'executada',
-             snapshot_date, snapshot_date + 'T10:00:00-03:00', json.dumps(contract, ensure_ascii=False))
-        )
     # Se uma posição deixou de constar na lista atual da corretora, ela não pode
     # reaparecer por compras antigas: grava uma posição encerrada para aquele id.
     for old in previous_snapshots:
@@ -10362,7 +10356,7 @@ def _fixed_income_position_value(ticker, invested_cost, fallback_value, as_of=No
 
     def rows(where_sql='', params=()):
         query = "SELECT * FROM operacoes WHERE UPPER(ticker)=? AND tipo='renda_fixa' AND status='executada' "
-        query += where_sql + ' ORDER BY data,id'
+        query += where_sql + " ORDER BY data,CASE WHEN lado='compra' THEN 0 ELSE 1 END,id"
         return db().execute(query, (str(ticker).upper(), *params)).fetchall()
 
     def apply_rows(operations, lots):
@@ -10669,7 +10663,7 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
 
     def operation_rows(where_sql='', params=()):
         query = "SELECT * FROM operacoes WHERE UPPER(ticker)=? AND tipo='renda_fixa' AND status='executada' "
-        query += where_sql + ' ORDER BY data,id'
+        query += where_sql + " ORDER BY data,CASE WHEN lado='compra' THEN 0 ELSE 1 END,id"
         return [dict(row) for row in db().execute(query, (symbol, *params)).fetchall()]
 
     def apply_operations(rows, destination):
@@ -11148,6 +11142,10 @@ def _position_priced_quantity(quantity, purchase_cost, operations):
             priced_quantity = max(0.0, priced_quantity - priced_sold)
             total_quantity = max(0.0, total_quantity - sold)
     return min(total_quantity, max(0.0, priced_quantity))
+
+
+def _same_day_buys_first(operation):
+    return (operation['_date'], 0 if operation.get('lado') == 'compra' else 1, int(operation.get('id') or 0))
 
 
 def _position_average_purchase_price(
@@ -13200,17 +13198,25 @@ def carteira(use_cached_quotes=False, force_refresh_quotes=False, use_cached_mar
             qty = max(0.0, float(_quantity_as_of_excluding(ticker, portfolio_cutoff)))
             original_cost = max(0.0, float(pluggy_position['amount_original'] or 0))
             pluggy_cost_quantity = max(0.0, float(pluggy_position['cost_quantity'] or 0))
+            # O histórico local só prevalece quando cobre ao menos as mesmas
+            # unidades que a fotografia; importação parcial não pode reduzir o custo.
+            needed_quantity = min(qty, pluggy_cost_quantity)
+            use_ledger_cost = (
+                purchase_cost > 1e-8 and ledger_cost_quantity > 1e-8
+                and (original_cost <= 1e-8
+                     or ledger_cost_quantity + max(1e-6, needed_quantity * 1e-6) >= needed_quantity)
+            )
             avg = _position_average_purchase_price(
-                qty, purchase_cost, original_cost,
+                qty, purchase_cost if use_ledger_cost else 0.0, original_cost,
                 known_cost_quantity=ledger_cost_quantity,
                 fallback_quantity=pluggy_cost_quantity
             )
-            if purchase_cost > 1e-8 and ledger_cost_quantity > 1e-8:
+            if use_ledger_cost:
                 known_cost_quantity = min(qty, ledger_cost_quantity)
                 known_purchase_cost = purchase_cost
             elif original_cost > 1e-8 and pluggy_cost_quantity > 1e-8:
                 known_cost_quantity = min(qty, pluggy_cost_quantity)
-                known_purchase_cost = original_cost
+                known_purchase_cost = original_cost * known_cost_quantity / pluggy_cost_quantity
             else:
                 known_cost_quantity = 0.0
                 known_purchase_cost = 0.0
@@ -13557,6 +13563,8 @@ def position_quantity_on_date_details(ticker, reference_date):
                         quantity -= amount
                     else:
                         quantity += amount
+                if later_ops and abs(quantity) <= 1e-8:
+                    return 0.0, f'compras posteriores à data-com explicam todo o saldo-base de {base_date}'
                 if quantity > 1e-8:
                     return round(quantity, 8), f'estimada pela reversão do saldo-base de {base_date}; confirme o histórico de operações'
                 if base_quantity > 1e-8:
@@ -16198,10 +16206,10 @@ def _market_cost_basis_at_date(executed, snapshot_map, base_day, cutoff, market_
         quantity = 0.0
         basis = 0.0
         incomplete = False
-        target_key = (target['_date'], int(target.get('id') or 0))
+        target_key = _same_day_buys_first(target)
         target_qty = max(0.0, float(target.get('_quantity') or 0))
         for previous in executed:
-            if (previous['_date'], int(previous.get('id') or 0)) >= target_key:
+            if _same_day_buys_first(previous) >= target_key:
                 break
             if previous['_ticker'] != target['_ticker']:
                 continue
@@ -16445,7 +16453,7 @@ def build_portfolio_performance(operations, dividends, history=None, imported_po
             })
         except (TypeError, ValueError):
             continue
-    executed.sort(key=lambda item: (item['_date'], int(item.get('id') or 0)))
+    executed.sort(key=_same_day_buys_first)
     if not executed and not snapshot_map and not pluggy_current_map:
         return snapshot_only_result()
     base_day = date.fromisoformat(snapshot_date) if snapshot_date else None
@@ -16528,27 +16536,33 @@ def build_portfolio_performance(operations, dividends, history=None, imported_po
             if base:
                 principal = float(base.get('quantidade') or 0) * float(base.get('preco_medio') or 0)
                 if principal > 0:
-                    lots.append({'principal': principal, 'date': base_day.isoformat(), 'details': {}, 'legacy_value': float(base.get('quantidade') or 0) * float(base.get('preco_base') or 0)})
+                    lots.append({'quantity': float(base.get('quantidade') or 0), 'principal': principal, 'date': base_day.isoformat(), 'details': {}, 'legacy_value': float(base.get('quantidade') or 0) * float(base.get('preco_base') or 0)})
             relevant = [op for op in executed if base_day < op['_date'] <= cutoff and op['_ticker'] == ticker]
         else:
             relevant = [op for op in executed if op['_date'] <= cutoff and op['_ticker'] == ticker]
         for op in relevant:
-            amount = op['_quantity'] * op['_price']
             if op.get('lado') == 'compra':
+                amount = op['_quantity'] * op['_price']
                 try:
                     details = json.loads(op.get('detalhes') or '{}') if isinstance(op.get('detalhes'), str) else (op.get('detalhes') or {})
                 except (TypeError, ValueError):
                     details = {}
                 application_date = _fixed_income_application_date(details, op['_date'].isoformat())
-                lots.append({'principal': amount + op['_costs'], 'date': application_date.isoformat() if application_date else op['_date'].isoformat(), 'details': details})
+                lots.append({'quantity': op['_quantity'], 'principal': amount + op['_costs'], 'date': application_date.isoformat() if application_date else op['_date'].isoformat(), 'details': details})
             else:
-                remaining = amount
+                remaining = op['_quantity']
                 for lot in lots:
-                    if remaining <= 0:
+                    if remaining <= 1e-8:
                         break
-                    reduction = min(lot['principal'], remaining)
-                    lot['principal'] -= reduction
-                    remaining -= reduction
+                    if lot['quantity'] <= 1e-8:
+                        continue
+                    consumed = min(lot['quantity'], remaining)
+                    fraction = (lot['quantity'] - consumed) / lot['quantity']
+                    lot['principal'] *= fraction
+                    if lot.get('legacy_value'):
+                        lot['legacy_value'] *= fraction
+                    lot['quantity'] -= consumed
+                    remaining -= consumed
         total = 0.0
         for lot in lots:
             principal = max(0.0, float(lot['principal']))
@@ -21508,9 +21522,18 @@ def build_irpf_summary(year):
                     basis = average * sold
                     proceeds = max(0.0, sold * price - costs)
                     profit = proceeds - basis
-                    if year_start <= op_date <= year_end:
+                    try:
+                        details = json.loads(op['detalhes'] or '{}')
+                    except (TypeError, ValueError):
+                        details = {}
+                    # Troca de ticker não é alienação.
+                    converted = (isinstance(details, dict) and details.get('origem') == 'EventoCorporativo'
+                                 and bool(details.get('conversao')))
+                    # Renda fixa, fundos, cripto e ativos no exterior seguem regras próprias.
+                    outside_b3 = kind in ('renda_fixa', 'tesouro', 'fundo', 'cripto', 'stocks', 'reit')
+                    if year_start <= op_date <= year_end and not converted and not outside_b3:
                         month = op_date[:7]
-                        group = 'fiis' if kind in ('fii', 'reit') else 'comuns'
+                        group = 'fiis' if kind == 'fii' else 'comuns'
                         bucket = sales.setdefault((group, month), {'grupo': group, 'mes': month, 'vendas': 0.0,
                             'custo': 0.0, 'resultado': 0.0, 'operacoes': 0})
                         bucket['vendas'] += proceeds
