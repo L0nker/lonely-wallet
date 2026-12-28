@@ -34,11 +34,10 @@ def test_summary_allocation_legend_keeps_touch_scrolling_and_page_scroll_chainin
     style_end = HTML.index("</style>", style_start)
     styles = HTML[style_start:style_end]
     mobile = styles[styles.index("@media(max-width:760px)"):]
-    assert "#allocationLegend{" not in mobile or "#allocationLegend{" in styles
-    assert "#allocationLegend{" in mobile or "#allocationLegend{" in styles
-    assert "overscroll-behavior-y:auto!important" in styles
-    assert "-webkit-overflow-scrolling:touch" in styles
-    assert "touch-action:pan-y" in styles
+    assert "#allocationLegend{" in mobile
+    assert "overscroll-behavior-y:auto!important" in mobile
+    assert "-webkit-overflow-scrolling:touch" in mobile
+    assert "touch-action:pan-y" in mobile
 
 
 def test_summary_allocation_legend_scroll_limit_runs_after_each_render():
