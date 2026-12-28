@@ -21,7 +21,7 @@ os.environ.setdefault("SESSION_SECRET_FILE", str(_TEST_DATA / ".session.key"))
 os.environ.setdefault("API_KEYS_KEY_FILE", str(_TEST_DATA / ".api.key"))
 
 from app import main as wallet
-from app.quote_engine import store_quote_cycle_metrics
+from app.quote_engine import QuoteCandidate, store_quote_cycle_metrics
 
 TZ = ZoneInfo("America/Sao_Paulo")
 
@@ -124,7 +124,7 @@ def test_quote_worker_rejects_direct_candidate_with_future_timestamp_before_any_
 
     # Construção direta ignora make_quote_candidate(), portanto o worker
     # precisa repetir a validação de timestamp antes de qualquer persistência.
-    candidate = wallet.QuoteCandidate(
+    candidate = QuoteCandidate(
         ticker="FUTR3", price=99.0, currency="BRL",
         source="Yahoo Finance", quoted_at=future.isoformat(),
         fetched_at=now.isoformat(), status="fresh",
