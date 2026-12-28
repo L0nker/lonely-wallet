@@ -82,7 +82,7 @@ def test_settings_page_div_containers_are_balanced():
     page_end = HTML.index('</section>', page_start)
     section = HTML[page_start:page_end]
     depth = 0
-    for match in re.finditer(r'</?div\\b[^>]*>', section):
+    for match in re.finditer(r'</?div\b[^>]*>', section):
         if match.group(0).startswith('</'):
             depth -= 1
             assert depth >= 0, 'closing div without a matching opening div'
