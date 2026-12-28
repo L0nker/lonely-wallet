@@ -52,3 +52,11 @@ def test_operation_group_tables_use_the_same_mobile_inset_as_their_header():
     assert "margin:0 16px 16px!important" in css
     assert "overflow-x:auto!important" in css
     assert ".operation-group .data { min-width: 980px !important; }" in HTML
+
+
+def test_operation_group_header_has_no_divider_above_the_table():
+    start = HTML.index("#operationGroups .operation-group-head.panelhead{")
+    rule = HTML[start:HTML.index("}", start)]
+
+    assert "border:0!important" in rule
+    assert "border-bottom" not in rule
