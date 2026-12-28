@@ -1,0 +1,30 @@
+"""Layout e apresentação somente de leitura dos painéis de conta nas Configurações."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
+
+
+def test_account_and_add_user_panels_use_a_two_column_desktop_layout():
+    assert '<div class="security-account-layout"><div class="panel security-panel">' in HTML
+    assert '<div class="security-account-side">' in HTML
+    assert 'grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr)' in HTML
+    assert '@media(max-width:900px)' in HTML
+    assert '#page-seguranca .security-account-layout{grid-template-columns:minmax(0,1fr);}' in HTML
+
+
+def test_add_user_and_user_management_are_in_the_side_column():
+    side_start = HTML.index('<div class="security-account-side">')
+    add_user = HTML.index('id="securityAddUserPanel"')
+    users = HTML.index('id="securityUsersPanel"')
+    settings_end = HTML.index('</section>', HTML.index('<section id="page-seguranca"'))
+    assert side_start < add_user < users < settings_end
+    assert 'data-creator-role="{{ current_user_role }}"' in HTML
+    assert 'id="securityAddUserPanel" data-creator-role="{{ current_user_role }}" hidden' in HTML
+
+
+def test_current_user_is_rendered_as_static_identity_not_an_editable_input():
+    assert '<div class="security-current-user-value"><strong id="securityCurrentUsername"></strong>' in HTML
+    assert 'id="securityCurrentUsername" type="text"' not in HTML
+    assert "document.getElementById('securityCurrentUsername').textContent=d.username||'';" in HTML
+    assert "document.getElementById('securityCurrentUsername').textContent=d.username;" in HTML

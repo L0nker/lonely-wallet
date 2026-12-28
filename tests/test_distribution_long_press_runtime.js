@@ -11,6 +11,7 @@ assert(minus[0].includes('onpointerdown="beginDistributionHold(event,\${i},-1)"'
 assert(plus[0].includes('onpointerdown="beginDistributionHold(event,\${i},1)"'));
 assert(minus[0].includes('onclick="handleDistributionClick(event,\${i},-1)"'));
 assert(plus[0].includes('onclick="handleDistributionClick(event,\${i},1)"'));
+assert(/\.distribution-row button\{[^}]*-webkit-user-select:none!important;[^}]*user-select:none!important;[^}]*-webkit-touch-callout:none!important;[^}]*touch-action:manipulation;/s.test(html), 'mobile long-press must not select plus/minus button symbols');
 
 const start = html.indexOf('let distributionHoldTimer=null;');
 const end = html.indexOf('function adjustDistribution(index,delta){', start);
