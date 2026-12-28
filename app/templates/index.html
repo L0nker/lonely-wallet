@@ -4693,13 +4693,13 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="prov-history-filter" id="provHistoryStatusWrap"><button type="button" class="prov-history-trigger" onclick="toggleProvHistoryMenu('status')" aria-haspopup="true" aria-expanded="false"><span id="provHistoryStatusLabel">Todos os status</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu hidden" id="provHistoryStatusMenu"></div></div>
 <div class="prov-history-filter" id="provHistoryTypeWrap"><button type="button" class="prov-history-trigger" onclick="toggleProvHistoryMenu('type')" aria-haspopup="true" aria-expanded="false"><span>Tipo de ativo</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu hidden" id="provHistoryTypeMenu"></div></div>
 <div class="prov-history-filter" id="provHistoryAssetWrap"><button type="button" class="prov-history-trigger" onclick="toggleProvHistoryMenu('asset')" aria-haspopup="true" aria-expanded="false"><span>Ativos</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu hidden prov-history-asset-menu" id="provHistoryAssetMenu"></div></div>
-</div></div><div class="tablewrap prov-monthly-tablewrap"><table class="data"><thead><tr><th>Ano</th><th>Jan</th><th>Fev</th><th>Mar</th><th>Abr</th><th>Mai</th><th>Jun</th><th>Jul</th><th>Ago</th><th>Set</th><th>Out</th><th>Nov</th><th>Dez</th><th>Total</th></tr></thead><tbody id="provMonthlyRows"></tbody></table></div><div id="provMonthlyHistoryPagination" class="my-prov-pagination" aria-label="Paginação do histórico mensal"></div></div>
+</div></div><div class="tablewrap"><table class="data"><thead><tr><th>Ano</th><th>Jan</th><th>Fev</th><th>Mar</th><th>Abr</th><th>Mai</th><th>Jun</th><th>Jul</th><th>Ago</th><th>Set</th><th>Out</th><th>Nov</th><th>Dez</th><th>Total</th></tr></thead><tbody id="provMonthlyRows"></tbody></table></div><div id="provMonthlyHistoryPagination" class="my-prov-pagination" aria-label="Paginação do histórico mensal"></div></div>
 <div class="panel section"><div class="panelhead earnings-history-head"><h2>Meus proventos</h2><div class="toolbar my-provents-toolbar">
 <strong id="myProvTotal" class="green">Total R$ 0,00</strong>
 <div class="prov-history-filter my-prov-filter" id="myProvPeriodWrap"><button type="button" class="prov-history-trigger" onclick="toggleMyProvMenu('period')" aria-haspopup="true" aria-expanded="false"><span id="myProvPeriodLabel">Todos os status</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu my-prov-period-menu hidden" id="myProvPeriodMenu"></div></div>
 <div class="prov-history-filter my-prov-filter" id="myProvTypeWrap"><button type="button" class="prov-history-trigger" onclick="toggleMyProvMenu('type')" aria-haspopup="true" aria-expanded="false"><span>Tipo de ativo</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu hidden" id="myProvTypeMenu"></div></div>
 <div class="prov-history-filter my-prov-filter" id="myProvAssetWrap"><button type="button" class="prov-history-trigger" onclick="toggleMyProvMenu('asset')" aria-haspopup="true" aria-expanded="false"><span>Ativos</span><span class="prov-total-chevron">⌄</span></button><div class="prov-history-menu hidden prov-history-asset-menu" id="myProvAssetMenu"></div></div>
-</div></div><div class="tablewrap my-provents-tablewrap"><table class="data"><thead><tr><th>Ativo</th><th>Tipo</th><th>Status</th><th>Data-com</th><th>Data pagamento</th><th>Quantidade</th><th>Valor por ativo</th><th>Valor total</th></tr></thead><tbody id="provRows"></tbody></table></div><div id="myProvPagination" class="my-prov-pagination" aria-label="Paginação dos meus proventos"></div><p class="mini">Pagamentos futuros são estimativas baseadas nos eventos anunciados pela fonte de cotação e na quantidade elegível na data-com. Confirme os valores com a B3 ou o RI do fundo/empresa.</p></div>
+</div></div><div class="tablewrap"><table class="data"><thead><tr><th>Ativo</th><th>Tipo</th><th>Status</th><th>Data-com</th><th>Data pagamento</th><th>Quantidade</th><th>Valor por ativo</th><th>Valor total</th></tr></thead><tbody id="provRows"></tbody></table></div><div id="myProvPagination" class="my-prov-pagination" aria-label="Paginação dos meus proventos"></div><p class="mini">Pagamentos futuros são estimativas baseadas nos eventos anunciados pela fonte de cotação e na quantidade elegível na data-com. Confirme os valores com a B3 ou o RI do fundo/empresa.</p></div>
 </section>
 <section id="page-patrimonio" class="page hidden">
 <div class="pagehead"><div><h1>Patrimônio</h1><div class="sub">Acompanhe a evolução dos aportes e a composição atual de cada classe.</div></div></div>
@@ -16667,7 +16667,7 @@ body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.pr
   #page-seguranca .security-account-card{padding:16px!important;}
 }
 
-/* Tabelas de cards comuns ocupam toda a largura interna, como em Lançamentos por tipo de ativo. */
+/* Tabelas ocupam a largura interna dos cards no desktop. */
 .panel > .tablewrap{
   box-sizing:border-box;
   width:calc(100% + 34px)!important;
@@ -16683,25 +16683,14 @@ body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.pr
     margin-right:-19px!important;
   }
 }
-@media(max-width:760px){
-  .panel > .tablewrap{
-    width:calc(100% + 26px)!important;
-    margin-left:-13px!important;
-    margin-right:-13px!important;
-  }
-}
-@media(max-width:560px){
-  .panel > .tablewrap{
-    width:calc(100% + 22px)!important;
-    margin-left:-11px!important;
-    margin-right:-11px!important;
-  }
-}
 
-/* A tabela de Meus proventos deve começar exatamente no alinhamento dos filtros.
-   Esta exceção vem depois da regra global de expansão das tabelas e mantém o scroll-x. */
+/* No mobile, todos os contêineres de tabela usam o mesmo recuo interno dos filtros.
+   As colunas largas continuam rolando dentro do próprio contêiner, sem alargar o card. */
 @media(max-width:760px){
-  #page-proventos .panel.section > :is(.prov-monthly-tablewrap,.my-provents-tablewrap){
+  body .panel > .tablewrap,
+  body .panel .tablewrap,
+  body .tablewrap,
+  body .table-responsive{
     display:block!important;
     box-sizing:border-box!important;
     width:100%!important;
@@ -16711,7 +16700,6 @@ body.light-theme #page-proventos :is(.prov-history-menu,.my-prov-period-menu,.pr
     margin-right:0!important;
     border-radius:8px!important;
     overflow-x:auto!important;
-    overflow-y:hidden!important;
     -webkit-overflow-scrolling:touch;
     overscroll-behavior-x:contain;
   }

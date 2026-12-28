@@ -1,35 +1,42 @@
 from pathlib import Path
 
 
-def test_my_proventos_table_has_same_mobile_inset_as_its_filters():
+def test_proventos_tables_keep_their_standard_structure():
     source = Path("app/templates/index.html").read_text(encoding="utf-8")
-    section_start = source.index('<h2>Meus proventos</h2>')
-    section_end = source.index('</section>', section_start)
-    section = source[section_start:section_end]
+    page_start = source.index('<section id="page-proventos"')
+    page_end = source.index('<section id="page-patrimonio"', page_start)
+    page = source[page_start:page_end]
 
-    assert '<div class="tablewrap prov-monthly-tablewrap">' in section
-    assert '<div class="tablewrap my-provents-tablewrap">' in section
-    assert 'class="toolbar my-provents-toolbar"' in section
-    assert 'id="provMonthlyHistoryPagination"' in section
+    assert 'id="provMonthlyRows"' in page
+    assert 'id="provRows"' in page
+    assert 'class="toolbar my-provents-toolbar"' in page
+    assert "prov-monthly-tablewrap" not in page
+    assert "my-provents-tablewrap" not in page
 
 
-def test_my_proventos_table_exception_overrides_global_mobile_bleed():
+def test_all_mobile_table_wrappers_share_the_card_content_inset():
     source = Path("app/templates/index.html").read_text(encoding="utf-8")
-    global_rule = source.index(".panel > .tablewrap{")
-    exception = source.index("#page-proventos .panel.section > :is(.prov-monthly-tablewrap,.my-provents-tablewrap)")
-    assert exception > global_rule
-    assert "@media(max-width:760px)" in source[exception - 40:exception]
-    assert "width:100%!important" in source[exception:exception + 500]
-    assert "margin-left:0!important" in source[exception:exception + 500]
-    assert "margin-right:0!important" in source[exception:exception + 500]
-    assert "overflow-x:auto!important" in source[exception:exception + 600]
-
-
-def test_final_mobile_table_css_has_balanced_style_boundaries():
-    source = Path("app/templates/index.html").read_text(encoding="utf-8")
-    marker = "/* Tabelas de cards comuns ocupam toda a largura interna"
+    marker = "/* No mobile, todos os contêineres de tabela usam o mesmo recuo interno dos filtros."
     start = source.index(marker)
     end = source.index("</style>", start)
-    block = source[start:end]
-    assert "margin-right:-\n/*" not in block
-    assert block.rstrip().endswith("}")
+    css = source[start:end]
+
+    assert "@media(max-width:760px)" in css
+    assert "body .panel > .tablewrap" in css
+    assert "body .panel .tablewrap" in css
+    assert "body .tablewrap" in css
+    assert "body .table-responsive" in css
+    assert "width:100%!important" in css
+    assert "max-width:100%!important" in css
+    assert "margin-left:0!important" in css
+    assert "margin-right:0!important" in css
+    assert "overflow-x:auto!important" in css
+    assert "width:calc(100% + 26px)" not in css
+    assert "width:calc(100% + 22px)" not in css
+
+
+def test_mobile_table_columns_keep_horizontal_scroll_and_minimum_widths():
+    source = Path("app/templates/index.html").read_text(encoding="utf-8")
+    assert ".tablewrap table.data" in source
+    assert "width: max-content !important" in source
+    assert "overflow-x: auto !important" in source
