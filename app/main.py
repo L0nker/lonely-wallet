@@ -22012,6 +22012,11 @@ def _quote_worker_store_candidate(candidate, cache_provider):
     candidate_epoch = candidate_time.timestamp() if candidate_time else None
     if candidate_epoch is None:
         return False
+    # Proteção também no worker: candidatos construídos diretamente (sem
+    # make_quote_candidate) não podem contaminar snapshots/cache antes do SQLite
+    # rejeitar o timestamp futuro.
+    if (candidate_time - datetime.now(TZ)).total_seconds() > 600:
+        return False
     current_time = parse_market_datetime(
         current.get('quoteLastUpdated') or _quote_updated_at(current)
     ) if current else None
