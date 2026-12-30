@@ -137,3 +137,16 @@ def test_day_trade_nao_entra_na_isencao_nem_mistura_o_custo(wallet):
 def test_aviso_de_regras_desatualizadas(wallet, year, today, expected):
     rules = wallet._irpf_rules(year, wallet.date.fromisoformat(today))
     assert rules['desatualizada'] is expected and rules['itens']
+
+
+def test_troca_de_ticker_nao_vira_day_trade(wallet):
+    con = wallet.db()
+    conversion = '{"origem":"EventoCorporativo","conversao":true}'
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,detalhes) VALUES(?,?,?,?,?,?,?)', [
+            ('NOVO3', 'acao', 'compra', 100, 10, '2025-03-10', conversion),
+            ('NOVO3', 'acao', 'venda', 100, 12, '2025-03-10', '{}'),
+        ])
+    con.commit()
+    month = wallet.build_irpf_declaration(2025)['vendas'][0]
+    assert month['isento'] == 200 and 'day trade' not in month['situacao']

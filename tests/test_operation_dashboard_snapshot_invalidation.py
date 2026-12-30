@@ -134,7 +134,7 @@ def test_single_operation_edit_and_delete_are_serialized_with_future_sale_valida
     assert "con.execute('BEGIN IMMEDIATE')" in route
     assert "sale_breaks_future_position(current['ticker'], effective_day, 0.0, {op_id})" in route
     assert "sale_breaks_future_position(current['ticker'], old_effective_day, 0.0, {op_id})" in route
-    assert "sale_breaks_future_position(ticker, effective_day, delta, {op_id})" in route
+    assert "sale_breaks_future_position(ticker, effective_day, delta, {op_id}," in route
     assert "if con.in_transaction:" in route and "con.rollback()" in route
 
 

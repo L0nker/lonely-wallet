@@ -12320,8 +12320,12 @@ def corporate_event_undo(application_id):
         raise
 
 
-def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, exclude_ids=None):
-    """Return True when a proposed ledger change makes any later position negative."""
+def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, exclude_ids=None, start_date=None):
+    """Return True when a proposed ledger change makes any later position negative.
+
+    start_date serve para uma edição que leva o lançamento para mais tarde: a
+    conferência começa na data antiga e o lançamento só entra na data nova.
+    """
     symbol = str(ticker or '').upper()
     day = str(operation_date or '')[:10]
     try:
@@ -12332,7 +12336,12 @@ def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, excl
     except (TypeError, ValueError):
         return True
     excluded = {int(value) for value in (exclude_ids or set())}
-    quantity = _quantity_as_of_excluding(symbol, day, excluded) + delta
+    target_day = day
+    start = str(start_date or '')[:10]
+    deferred = bool(start) and start < target_day
+    if deferred:
+        day = start
+    quantity = _quantity_as_of_excluding(symbol, day, excluded) + (0.0 if deferred else delta)
     if quantity < -1e-8:
         return True
 
@@ -12357,9 +12366,18 @@ def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, excl
         if not event_day or event_day < day:
             continue
         events_by_date.setdefault(event_day, []).append(row)
-    for event_day in sorted(set(events_by_date) | set(checkpoints_by_date)):
+    pending_days = {target_day} if deferred else set()
+    for event_day in sorted(set(events_by_date) | set(checkpoints_by_date) | pending_days):
+        moved = deferred and event_day == target_day
+        # No mesmo dia, a compra entra antes das demais operações e a venda depois.
+        if moved and delta > 0:
+            quantity += delta
         for row in events_by_date.get(event_day, []):
             quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
+            if quantity < -1e-8:
+                return True
+        if moved and delta <= 0:
+            quantity += delta
             if quantity < -1e-8:
                 return True
         if event_day in checkpoints_by_date:
@@ -12945,10 +12963,14 @@ def delete_operacao(op_id):
                 execution=next_b3_session(requested); status='executada' if execution<=now_minute else 'agendada'
             effective_day = execution.date().isoformat()
             old_effective_day = _operation_effective_date(dict(current))
-            if sale_breaks_future_position(current['ticker'], old_effective_day, 0.0, {op_id}):
+            # Retirar o lançamento só vale quando ele muda de ativo. No mesmo ativo,
+            # a versão editada continua sustentando as vendas posteriores.
+            same_ticker = ticker == str(current['ticker']).upper()
+            if not same_ticker and sale_breaks_future_position(current['ticker'], old_effective_day, 0.0, {op_id}):
                 return json_error('A edição deixaria uma venda posterior do ativo original sem quantidade suficiente.', 409)
             delta = qtd if lado == 'compra' else -qtd
-            if sale_breaks_future_position(ticker, effective_day, delta, {op_id}):
+            if sale_breaks_future_position(ticker, effective_day, delta, {op_id},
+                                           old_effective_day if same_ticker else None):
                 return json_error('A edição deixaria a posição negativa em uma data posterior, considerando compras, vendas agendadas e saldos importados.', 409)
             current_details = current['detalhes'] or '{}'
             try:
@@ -21459,6 +21481,16 @@ def _tax_year():
         raise ValueError('Informe um ano-base válido.')
 
 
+def _irpf_is_conversion(operation):
+    # Troca de ticker não é alienação nem compra.
+    try:
+        details = json.loads(operation['detalhes'] or '{}')
+    except (TypeError, ValueError):
+        return False
+    return (isinstance(details, dict) and details.get('origem') == 'EventoCorporativo'
+            and bool(details.get('conversao')))
+
+
 def build_irpf_summary(year):
     """Resumo fiscal anual com saldos-base e operações posteriores.
 
@@ -21518,9 +21550,11 @@ def build_irpf_summary(year):
             if op['lado'] == 'compra':
                 item['quantidade'] += qty
                 item['custo_total'] += qty * price + costs
-                lot = bought_today.setdefault(ticker, [0.0, 0.0])
-                lot[0] += qty
-                lot[1] += qty * price + costs
+                # Cotas recebidas em troca de ticker não são compra do dia.
+                if not _irpf_is_conversion(op):
+                    lot = bought_today.setdefault(ticker, [0.0, 0.0])
+                    lot[0] += qty
+                    lot[1] += qty * price + costs
             else:
                 available = item['quantidade']
                 sold = min(qty, available)
@@ -21528,7 +21562,8 @@ def build_irpf_summary(year):
                 basis = average * sold
                 # Day trade: a venda casa primeiro com a compra do mesmo dia, pelo preço dela.
                 day_trade, rest_average = 0.0, average
-                lot = bought_today.get(ticker)
+                converted = _irpf_is_conversion(op)
+                lot = None if converted else bought_today.get(ticker)
                 if lot and lot[0] > 0 and sold > 0 and kind in ('acao', 'fii', 'etf', 'bdr', 'internacional'):
                     day_trade = min(sold, lot[0])
                     day_average = lot[1] / lot[0]
@@ -21541,13 +21576,6 @@ def build_irpf_summary(year):
                 proceeds = max(0.0, sold * price - costs)
                 # Parte vendida sem compra registrada: entra no volume, mas não tem resultado.
                 uncovered = qty - sold if qty - sold > 1e-8 else 0.0
-                try:
-                    details = json.loads(op['detalhes'] or '{}')
-                except (TypeError, ValueError):
-                    details = {}
-                # Troca de ticker não é alienação.
-                converted = (isinstance(details, dict) and details.get('origem') == 'EventoCorporativo'
-                             and bool(details.get('conversao')))
                 # Renda fixa, fundos, cripto e ativos no exterior seguem regras próprias.
                 outside_b3 = kind in ('renda_fixa', 'tesouro', 'fundo', 'cripto', 'stocks', 'reit')
                 if qty > 0 and year_start <= op_date <= year_end and not converted and not outside_b3:
@@ -21812,10 +21840,10 @@ def build_irpf_declaration(year):
         missing_purchase = month.get('ativos_sem_compra') or []
         if taxable > 0:
             status = 'Ganho tributável: DARF devido'
-        elif exempt > 0:
-            status = 'Isento: vendas de ações até R$ 20 mil no mês'
         elif taxable < 0:
             status = 'Prejuízo: informe para compensar depois'
+        elif exempt > 0:
+            status = 'Isento: vendas de ações até R$ 20 mil no mês'
         else:
             status = 'Sem ganho no mês'
         if month.get('day_trade'):

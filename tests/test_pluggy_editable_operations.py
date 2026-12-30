@@ -87,7 +87,7 @@ def _route_harness(con, break_sales=False):
     app = Flask("pluggy-editable-operation-tests")
     sales_calls = []
 
-    def validate_sale(ticker, day, delta, excluded):
+    def validate_sale(ticker, day, delta, excluded, start_date=None):
         sales_calls.append((ticker, day, delta, set(excluded or set())))
         return bool(break_sales)
 
