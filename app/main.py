@@ -2818,6 +2818,13 @@ def init_db():
       data TEXT NOT NULL,
       observacoes TEXT DEFAULT ''
     );
+    CREATE TABLE IF NOT EXISTS irpf_declarados (
+      ano INTEGER NOT NULL,
+      chave TEXT NOT NULL,
+      valor REAL NOT NULL DEFAULT 0,
+      marcado_em TEXT NOT NULL,
+      PRIMARY KEY (ano, chave)
+    );
     CREATE TABLE IF NOT EXISTS darfs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       competencia TEXT NOT NULL,
@@ -21911,7 +21918,9 @@ def build_irpf_declaration(year):
         first_years.append(int(str(row['first'])[:4]))
     years = list(range(today.year, max(2000, min(first_years)) - 1, -1))
 
-    return {'regras': _irpf_rules(year, today), 'ano': year, 'exercicio': year + 1, 'parcial': year >= today.year, 'anos': years,
+    declared = {r['chave']: r['valor'] for r in db().execute(
+        'SELECT chave,valor FROM irpf_declarados WHERE ano=?', (year,)).fetchall()}
+    return {'declarados': declared, 'regras': _irpf_rules(year, today), 'ano': year, 'exercicio': year + 1, 'parcial': year >= today.year, 'anos': years,
             'bens': assets, 'rendimentos': incomes, 'vendas': sales, 'criterios': criteria,
             'vendas_sem_compra': sorted({t for m in current['operacoes'] for t in m['ativos_sem_compra']}),
             'sem_historico': sorted(held - set(now_map) - set(before_map)),
@@ -21928,6 +21937,32 @@ def irpf_declaracao():
     except ValueError as exc:
         return json_error(str(exc))
     return jsonify(build_irpf_declaration(year))
+
+
+@app.route('/api/irpf/declarados', methods=['PUT'])
+def irpf_declarados():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return json_error('Dados inválidos.')
+    year, key, checked = payload.get('ano'), payload.get('chave'), payload.get('declarado')
+    try:
+        value = float(payload.get('valor') or 0)
+    except (TypeError, ValueError, OverflowError):
+        return json_error('Valor inválido.')
+    if (not isinstance(year, int) or isinstance(year, bool) or not 2000 <= year <= 2100
+            or not isinstance(key, str) or not re.fullmatch(r'(bem|rend|venda)\|[^\x00-\x1f]{1,150}', key)
+            or not isinstance(checked, bool) or not math.isfinite(value)):
+        return json_error('Dados inválidos.')
+    con = db()
+    if checked:
+        con.execute(
+            'INSERT INTO irpf_declarados(ano,chave,valor,marcado_em) VALUES(?,?,?,?) '
+            'ON CONFLICT(ano,chave) DO UPDATE SET valor=excluded.valor,marcado_em=excluded.marcado_em',
+            (year, key, value, datetime.now(TZ).isoformat(timespec='seconds')))
+    else:
+        con.execute('DELETE FROM irpf_declarados WHERE ano=? AND chave=?', (year, key))
+    con.commit()
+    return jsonify(ok=True)
 
 
 @app.route('/api/irpf/resumo')

@@ -30,6 +30,7 @@
   align-self:flex-end;
 }
 
+.ir-check{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;font-weight:600;min-height:32px}.ir-check input{width:18px!important;height:18px!important;min-height:0;margin:0;flex:none;accent-color:var(--green);cursor:pointer}#page-imposto table.data td .ir-check{display:flex;margin-top:4px}.ir-changed{display:block;font-size:11px;color:#d29b2a}.ir-card.ir-done{border-color:var(--green);border-style:solid;opacity:1}#page-imposto table.data tr.ir-done td b{color:var(--green)}.ir-progress{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 0;font-size:13px}.ir-progress:empty{display:none}.ir-progress progress{flex:1;min-width:160px;height:9px;accent-color:var(--green)}
 .ir-badge{display:inline-block;padding:3px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;font-weight:700;white-space:nowrap}.ir-badge.yes{color:var(--green);border-color:var(--green)}.ir-badge.no{color:var(--muted)}#page-imposto .toolbar .lw-select-wrap,#irYear{min-width:190px}#page-imposto table.data td.ir-text{white-space:normal}.ir-notes li{margin:6px 0;color:var(--muted)}
 .ir-group{margin:16px 0 10px;font-size:13px;color:var(--muted)}.ir-group:first-child{margin-top:0}.ir-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}.ir-card{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel2);min-width:0}.ir-card.ir-below{border-style:dashed;opacity:.7}.ir-card header,.ir-card footer{display:flex;align-items:center;justify-content:space-between;gap:10px}.ir-card header>div{display:flex;flex-direction:column;gap:2px;min-width:0}.ir-card header b{font-size:16px;overflow-wrap:anywhere}.ir-code{display:flex;gap:8px;flex-wrap:wrap}.ir-code span{border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:12px;color:var(--muted)}.ir-code b{color:var(--text)}.ir-values{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ir-values>div{display:flex;flex-direction:column;gap:3px}.ir-description{flex:1}.ir-description p{margin:4px 0 0;line-height:1.45;overflow-wrap:anywhere}.ir-copy{padding:6px 11px;font-size:12px;white-space:nowrap}body.privacy-mode .ir-private{filter:blur(7px);user-select:none}
 @media(max-width:640px){ #page-imposto table.data,#page-imposto table.data tbody,#page-imposto table.data tr,#page-imposto table.data td{display:block;width:auto!important;min-width:0!important}#page-imposto table.data thead{display:none}#page-imposto table.data tr{padding:8px 0;border-bottom:1px solid var(--line)}#page-imposto table.data td{display:flex;justify-content:space-between;gap:14px;text-align:right;white-space:normal;border:0;padding:4px 6px}#page-imposto table.data td::before{content:attr(data-label);color:var(--muted);text-align:left;flex:none}}
@@ -4765,6 +4766,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="pagehead"><div><h1>Imposto de Renda</h1><div class="sub" id="irSubtitle">Ativos e rendimentos para informar na declaração.</div></div><div class="toolbar"><select id="irYear" aria-label="Ano-calendário" onchange="loadIRDeclaration(this.value)"></select><button class="ghost" type="button" onclick="exportIRDeclaration()">Exportar CSV</button></div></div>
 <div id="irStatus" class="mini" role="status" aria-live="polite"></div>
 <div class="grid stats" id="irStats"></div>
+<div id="irProgress" class="ir-progress" role="status" aria-live="polite"></div>
 <div id="irMissing" class="panel section hidden"></div>
 <div class="panel section"><div class="panelhead"><h2>Bens e direitos</h2><span class="mini">Valores pelo custo de aquisição, não pelo preço de mercado</span></div><div id="irAssets"></div></div>
 <div class="panel section"><div class="panelhead"><h2>Rendimentos recebidos</h2><span class="mini">Proventos confirmados pela Pluggy e ganhos isentos</span></div><div id="irIncomes"></div></div>
@@ -9330,10 +9332,37 @@ function irTable(head,rows,empty){
  const label=(row)=>{let column=0;return row.replace(/<td/g,()=>`<td data-label="${head[column++]}"`);};
  return `<div class="tablewrap"><table class="data"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(label).join('')}</tbody></table></div>`;
 }
+function irAssetKey(a){return 'bem|'+a.ticker;}
+function irIncomeKey(r){return ['rend',r.grupo,r.codigo,r.fonte].join('|');}
+function irSaleKey(v){return ['venda',v.mes,v.grupo].join('|');}
+// A marcação guarda o valor conferido; se ele mudar, o item volta a ficar pendente.
+function irIsDone(key,value){const saved=irDeclaration?.declarados?.[key];return saved!==undefined&&Math.abs(saved-value)<0.005;}
+function irCheck(key,value){
+ const done=irIsDone(key,value),changed=!done&&irDeclaration.declarados[key]!==undefined;
+ return `<label class="ir-check"><input type="checkbox" data-key="${escapeHTML(key)}" data-value="${value}" ${done?'checked':''} onchange="toggleIRDeclared(this)"><span>Declarado</span></label>${changed?'<span class="ir-changed">O valor mudou: confira de novo</span>':''}`;
+}
+function renderIRProgress(){
+ const d=irDeclaration;
+ const items=[...d.bens.filter(a=>a.declarar).map(a=>[irAssetKey(a),a.valor_atual]),...d.rendimentos.map(r=>[irIncomeKey(r),r.valor]),...d.vendas.map(v=>[irSaleKey(v),v.resultado])];
+ const done=items.filter(([key,value])=>irIsDone(key,value)).length;
+ document.getElementById('irProgress').innerHTML=items.length?`<div><b>${done} de ${items.length}</b> itens declarados${done===items.length?' · tudo pronto':''}</div><progress max="${items.length}" value="${done}"></progress>`:'';
+}
+async function toggleIRDeclared(box){
+ const year=irDeclaration.ano,key=box.dataset.key,value=Number(box.dataset.value),checked=box.checked;
+ box.disabled=true;
+ try{
+  await api('/api/irpf/declarados',{method:'PUT',body:JSON.stringify({ano:year,chave:key,valor:value,declarado:checked})});
+  if(irDeclaration.ano!==year)return;
+  if(checked)irDeclaration.declarados[key]=value;else delete irDeclaration.declarados[key];
+  renderIRDeclaration();
+ }catch(error){
+  box.checked=!checked;document.getElementById('irStatus').textContent=error.message||'Não foi possível salvar a marcação.';
+ }finally{box.disabled=false;}
+}
 const IR_GROUPS={'03':'Participações societárias','04':'Aplicações e investimentos','07':'Fundos','08':'Criptoativos','99':'Outros bens e direitos'};
 function irAssetCards(d){
  if(!d.bens.length)return '<div class="mini">Nenhum ativo encontrado em 31/12 deste ano nem do anterior.</div>';
- const card=(a,i)=>`<article class="ir-card${a.declarar?'':' ir-below'}"><header><div><b>${escapeHTML(a.ticker)}</b><span class="mini">${escapeHTML(a.classe)}</span></div><span class="ir-badge ${a.declarar?'yes':'no'}">${a.declarar?'Declarar':'Abaixo do mínimo'}</span></header><div class="ir-code"><span>Grupo <b>${a.grupo}</b></span><span>Código <b>${a.codigo}</b></span></div><div class="ir-values"><div><span class="mini">31/12/${d.ano-1}</span><b class="ir-private">${brl(a.valor_anterior)}</b></div><div><span class="mini">31/12/${d.ano}</span><b class="ir-private">${brl(a.valor_atual)}</b></div></div><div class="ir-description"><span class="mini">Discriminação</span><p class="ir-private">${escapeHTML(a.discriminacao)}</p>${a.observacao?`<p class="mini">${escapeHTML(a.observacao)}</p>`:''}</div><footer><span class="mini">Mínimo: ${a.regra}</span><button type="button" class="ghost ir-copy" onclick="copyIRText(${i},this)">Copiar texto</button></footer></article>`;
+ const card=(a,i)=>`<article class="ir-card${a.declarar?'':' ir-below'}${irIsDone(irAssetKey(a),a.valor_atual)?' ir-done':''}"><header><div><b>${escapeHTML(a.ticker)}</b><span class="mini">${escapeHTML(a.classe)}</span></div><span class="ir-badge ${a.declarar?'yes':'no'}">${a.declarar?'Declarar':'Abaixo do mínimo'}</span></header><div class="ir-code"><span>Grupo <b>${a.grupo}</b></span><span>Código <b>${a.codigo}</b></span></div><div class="ir-values"><div><span class="mini">31/12/${d.ano-1}</span><b class="ir-private">${brl(a.valor_anterior)}</b></div><div><span class="mini">31/12/${d.ano}</span><b class="ir-private">${brl(a.valor_atual)}</b></div></div><div class="ir-description"><span class="mini">Discriminação</span><p class="ir-private">${escapeHTML(a.discriminacao)}</p>${a.observacao?`<p class="mini">${escapeHTML(a.observacao)}</p>`:''}</div><div class="ir-mark">${irCheck(irAssetKey(a),a.valor_atual)}</div><footer><span class="mini">Mínimo: ${a.regra}</span><button type="button" class="ghost ir-copy" onclick="copyIRText(${i},this)">Copiar texto</button></footer></article>`;
  return [...new Set(d.bens.map(a=>a.grupo))].sort().map(group=>`<h3 class="ir-group">Grupo ${group} · ${IR_GROUPS[group]||'Bens'}</h3><div class="ir-cards">${d.bens.map((a,i)=>a.grupo===group?card(a,i):'').join('')}</div>`).join('');
 }
 function renderIRDeclaration(){
@@ -9350,9 +9379,10 @@ function renderIRDeclaration(){
  missing.classList.toggle('hidden',!d.sem_historico.length);
  missing.innerHTML=d.sem_historico.length?`<h2>Confira estes ativos</h2><p>Estão na carteira hoje, mas sem posição registrada em 31/12/${d.ano}: <b>${d.sem_historico.map(escapeHTML).join(', ')}</b>. Se você já os tinha nessa data, registre as compras em Lançamentos. Se comprou depois, pode ignorar.</p>`:'';
  document.getElementById('irAssets').innerHTML=irAssetCards(d);
+ renderIRProgress();
  const names={isento:'Isentos',exclusiva:'Tributação exclusiva',carne_leao:'Tributáveis do exterior',exterior:'Bens e Direitos'};
- document.getElementById('irIncomes').innerHTML=irTable(['Fonte','Ficha','Código','Natureza','Valor'],d.rendimentos.map(r=>`<tr><td><b>${escapeHTML(r.fonte)}</b></td><td>${names[r.grupo]||escapeHTML(r.grupo)}</td><td>${escapeHTML(r.codigo)}</td><td class="ir-text">${escapeHTML(r.ficha)}${r.estimado?' <span class="ir-badge no">Estimado</span>':''}</td><td>${brl(r.valor)}</td></tr>`),'Nenhum rendimento confirmado neste ano.');
- document.getElementById('irSales').innerHTML=irTable(['Mês','Tipo','Vendas','Resultado','Situação'],d.vendas.map(v=>`<tr><td><b>${v.mes.slice(5,7)}/${v.mes.slice(0,4)}</b></td><td>${v.grupo==='fiis'?'FIIs':'Ações e demais'}</td><td>${brl(v.vendas)}</td><td class="${v.resultado>=0?'green':'red'}">${brl(v.resultado)}</td><td class="ir-text">${escapeHTML(v.situacao)}</td></tr>`),'Nenhuma venda na bolsa neste ano.');
+ document.getElementById('irIncomes').innerHTML=irTable(['Fonte','Ficha','Código','Natureza','Valor'],d.rendimentos.map(r=>`<tr class="${irIsDone(irIncomeKey(r),r.valor)?'ir-done':''}"><td><b>${escapeHTML(r.fonte)}</b>${irCheck(irIncomeKey(r),r.valor)}</td><td>${names[r.grupo]||escapeHTML(r.grupo)}</td><td>${escapeHTML(r.codigo)}</td><td class="ir-text">${escapeHTML(r.ficha)}${r.estimado?' <span class="ir-badge no">Estimado</span>':''}</td><td>${brl(r.valor)}</td></tr>`),'Nenhum rendimento confirmado neste ano.');
+ document.getElementById('irSales').innerHTML=irTable(['Mês','Tipo','Vendas','Resultado','Situação'],d.vendas.map(v=>`<tr class="${irIsDone(irSaleKey(v),v.resultado)?'ir-done':''}"><td><b>${v.mes.slice(5,7)}/${v.mes.slice(0,4)}</b>${irCheck(irSaleKey(v),v.resultado)}</td><td>${v.grupo==='fiis'?'FIIs':'Ações e demais'}</td><td>${brl(v.vendas)}</td><td class="${v.resultado>=0?'green':'red'}">${brl(v.resultado)}</td><td class="ir-text">${escapeHTML(v.situacao)}</td></tr>`),'Nenhuma venda na bolsa neste ano.');
  document.getElementById('irCriteria').innerHTML=irTable(['Critério','Na carteira','Situação'],d.criterios.map(c=>`<tr><td class="ir-text">${escapeHTML(c.titulo)}</td><td>${brl(c.valor)}</td><td><span class="ir-badge ${c.atingido?'yes':'no'}">${c.atingido?'Atingido':'Não atingido'}</span></td></tr>`),'');
 }
 async function copyIRText(index,button){

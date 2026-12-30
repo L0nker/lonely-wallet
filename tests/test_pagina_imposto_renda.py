@@ -150,3 +150,20 @@ def test_troca_de_ticker_nao_vira_day_trade(wallet):
     con.commit()
     month = wallet.build_irpf_declaration(2025)['vendas'][0]
     assert month['isento'] == 200 and 'day trade' not in month['situacao']
+
+
+def test_marcacao_de_declarado_e_salva_por_ano(wallet):
+    def put(body):
+        with wallet.app.test_request_context('/api/irpf/declarados', method='PUT', json=body):
+            result = wallet.irpf_declarados()
+        return result[1] if isinstance(result, tuple) else result.status_code
+
+    mark = {'ano': 2025, 'chave': 'bem|PETR4', 'valor': 3000, 'declarado': True}
+    assert put(mark) == 200
+    assert wallet.build_irpf_declaration(2025)['declarados'] == {'bem|PETR4': 3000}
+    assert wallet.build_irpf_declaration(2026)['declarados'] == {}
+    assert put({**mark, 'declarado': False}) == 200
+    assert wallet.build_irpf_declaration(2025)['declarados'] == {}
+    for bad in ({**mark, 'ano': '2025'}, {**mark, 'chave': 'x'}, {**mark, 'declarado': 'sim'},
+                {**mark, 'valor': 'abc'}, [1]):
+        assert put(bad) == 400
