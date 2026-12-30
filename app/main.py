@@ -5820,6 +5820,12 @@ def _refine_pluggy_asset_type(investment):
     if saved and saved['valor'] and (not underlying or str(saved['valor']).lower() != 'acao'):
         _ASSET_CLASS_CACHE[cache_id] = (now, saved['valor'])
         return saved['valor']
+    # A consulta abaixo registra o consumo e o cache por outra conexão no mesmo
+    # banco. Com uma gravação aberta aqui, o SQLite trava contra si mesmo por
+    # mais de um minuto em cada ativo ainda não classificado.
+    pending = db()
+    if getattr(pending, 'in_transaction', False):
+        pending.commit()
     token = _brapi_token()
     headers = {'Authorization': f'Bearer {token}'} if token else {}
     resolved = kind
@@ -7730,6 +7736,8 @@ def _pluggy_sync_impl():
                     "UPDATE pluggy_sync_runs SET last_investment_id='' WHERE run_id=?",
                     (sync_run_id + ':' + str(item_id),)
                 )
+                # Libera o banco para a outra conexão que grava as respostas.
+                db().commit()
                 resume_after_id = ''
             if resume_count:
                 summary['investments'] += resume_count
