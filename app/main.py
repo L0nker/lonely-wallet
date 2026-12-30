@@ -21603,6 +21603,35 @@ def _irpf_is_exempt_fixed_income(ticker):
     return bool(re.search(r'(^|[^A-Z])(LCI|LCA|LCD|CRI|CRA|LIG)([^A-Z]|$)', str(ticker or '').upper()))
 
 
+def _irpf_resolve_kind(ticker, kind, category='', fiis=()):
+    # Classe definida pelo usuário prevalece; só deduz quando ela está vazia.
+    if kind and kind != 'outros':
+        return kind
+    symbol = str(ticker or '').strip().upper()
+    if re.fullmatch(r'[A-Z][A-Z0-9]{3}(31|32|33|34|35|39)', symbol):
+        return 'bdr'
+    if re.fullmatch(r'[A-Z][A-Z0-9]{3}[3-8]', symbol):
+        return 'acao'
+    if re.fullmatch(r'[A-Z][A-Z0-9]{3}11', symbol):
+        if symbol in fiis or category == 'RENDIMENTO':
+            return 'fii'
+        return 'acao' if category in ('DIVIDENDO', 'JCP') else 'etf'
+    if re.search(r'\b(CDB|RDB|LCI|LCA|CRI|CRA|LIG|LCD|TESOURO|DEB)', symbol):
+        return 'renda_fixa'
+    return 'outros'
+
+
+def _irpf_calendar_category(ticker, payment_date):
+    # Tipo anunciado no calendário perto do pagamento, quando só há um.
+    rows = db().execute(
+        "SELECT tipo_evento FROM proventos_api WHERE UPPER(ticker)=? "
+        "AND date(data_pagamento) BETWEEN date(?,'-5 day') AND date(?,'+5 day')",
+        (ticker, payment_date, payment_date)).fetchall()
+    found = {_normalize_provento_category(r['tipo_evento'], ticker) for r in rows}
+    found &= {'JCP', 'DIVIDENDO', 'RENDIMENTO'}
+    return found.pop() if len(found) == 1 else ''
+
+
 def _irpf_classify_asset(ticker, kind):
     # Ficha Bens e Direitos: grupo, código e regra de obrigatoriedade.
     funds = ('maior que R$ 140', IRPF_MINIMO_FUNDOS_E_TITULOS, True)
@@ -21616,10 +21645,8 @@ def _irpf_classify_asset(ticker, kind):
         group, code, label, rule = '07', '03', 'Fundos imobiliários (FII)', funds
     elif kind in ('etf', 'internacional'):
         group, code, label, rule = '07', '09', 'Fundos de índice (ETF)', funds
-        note = 'ETF de renda fixa pode usar outro código: confira o informe.'
     elif kind == 'fundo':
         group, code, label, rule = '07', '01', 'Fundos de investimento', funds
-        note = 'O código muda conforme o tipo de fundo: confira o informe.'
     elif kind == 'bdr':
         group, code, label, rule = '04', '04', 'BDR', market
     elif kind in ('renda_fixa', 'tesouro'):
@@ -21632,13 +21659,12 @@ def _irpf_classify_asset(ticker, kind):
         group, label, rule = '08', 'Criptoativos', crypto
     elif kind == 'stocks':
         group, code, label, rule = '03', '01', 'Ações no exterior', market
-        note = 'Selecione o país do ativo e confira a conversão para reais.'
+        note = 'Selecione o país do ativo. Os dividendos vão neste mesmo bem (Lei 14.754).'
     elif kind == 'reit':
         group, code, label, rule = '07', '99', 'REITs (exterior)', market
-        note = 'Código não confirmado: confira no programa da Receita e selecione o país.'
+        note = 'Selecione o país do ativo. Os rendimentos vão neste mesmo bem (Lei 14.754).'
     else:
         group, code, label, rule = '99', '99', 'Outros bens', market
-        note = 'Classe não identificada: confira o grupo e o código.'
     return {'grupo': group, 'codigo': code, 'classe': label, 'regra': rule[0],
             'minimo': rule[1], 'estrito': rule[2], 'observacao': note}
 
@@ -21648,20 +21674,24 @@ def _irpf_reaches_minimum(cost, info):
 
 
 def _irpf_classify_income(ticker, kind, category):
-    # Retorna (grupo, código, ficha). Grupo "conferir" nunca entra nos totais.
+    # Retorna (grupo, código, natureza, estimado).
+    unknown = category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO')
+    if kind in ('stocks', 'reit'):
+        return 'exterior', 'Lei 14.754', 'Informe no próprio ativo, em Bens e Direitos', False
+    if kind == 'bdr':
+        return 'carne_leao', 'Carnê-Leão', 'Dividendos de BDR (rendimento do exterior)', False
     if category == 'JCP':
-        return 'exclusiva', '10', 'Juros sobre capital próprio'
-    if kind in ('bdr', 'stocks', 'reit'):
-        return 'conferir', '—', 'Rendimento do exterior: siga o informe'
-    if kind == 'fii' and category in ('RENDIMENTO', 'DIVIDENDO', 'PROVENTO'):
-        return 'isento', '26', 'Outros (rendimentos de FII)'
-    if kind == 'acao' and category == 'DIVIDENDO':
-        return 'isento', '09', 'Lucros e dividendos recebidos'
-    if kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker):
-        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA e poupança'
-    if category == 'RENDIMENTO' and kind in ('acao', 'renda_fixa', 'tesouro'):
-        return 'exclusiva', '06', 'Rendimentos de aplicações financeiras'
-    return 'conferir', '—', 'Tipo não identificado: confira o informe'
+        return 'exclusiva', '10', 'Juros sobre capital próprio', False
+    if kind == 'fii':
+        return 'isento', '26', 'Outros (rendimentos de FII)', False
+    if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker):
+        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA e poupança', False
+    if kind in ('renda_fixa', 'tesouro', 'fundo', 'etf', 'internacional', 'cripto'):
+        return 'exclusiva', '06', 'Rendimentos de aplicações financeiras', kind == 'cripto'
+    if category == 'RENDIMENTO':
+        return 'exclusiva', '06', 'Rendimentos de aplicações financeiras', False
+    # Ações: sem identificação do tipo, assume dividendo e marca como estimado.
+    return 'isento', '09', 'Lucros e dividendos recebidos', unknown or kind == 'outros'
 
 
 def build_irpf_declaration(year):
@@ -21671,11 +21701,12 @@ def build_irpf_declaration(year):
     now_map = {item['ticker']: item for item in current['posicoes']}
     before_map = {item['ticker']: item for item in previous['posicoes']}
 
+    fiis = _historical_fii_tickers()
     assets = []
     for ticker in sorted(set(now_map) | set(before_map)):
         now = now_map.get(ticker)
         before = before_map.get(ticker)
-        kind = (now or before)['tipo']
+        kind = _irpf_resolve_kind(ticker, (now or before)['tipo'], fiis=fiis)
         info = _irpf_classify_asset(ticker, kind)
         cost = now['custo_total'] if now else 0.0
         previous_cost = before['custo_total'] if before else 0.0
@@ -21709,10 +21740,20 @@ def build_irpf_declaration(year):
         if category == 'AMORTIZACAO':
             continue
         ticker = record['ticker']
-        kind = kinds.get(ticker) or record.get('tipo_ativo') or 'outros'
-        group, code, label = _irpf_classify_income(ticker, kind, category)
+        estimated = False
+        if category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO'):
+            category = _irpf_calendar_category(ticker, record['data_pagamento']) or 'PROVENTO'
+            estimated = category != 'PROVENTO'
+        kind = kinds.get(ticker)
+        if not kind or kind == 'outros':
+            kind = record.get('tipo_ativo')
+        kind = _irpf_resolve_kind(ticker, kind, category, fiis)
+        group, code, label, guessed = _irpf_classify_income(ticker, kind, category)
+        # Para FII, BDR, exterior e renda fixa o tipo do crédito não muda a ficha.
+        estimated = guessed or (estimated and kind in ('acao', 'outros'))
         row = grouped.setdefault((group, code, ticker), {
-            'grupo': group, 'codigo': code, 'ficha': label, 'fonte': ticker, 'valor': 0.0})
+            'grupo': group, 'codigo': code, 'ficha': label, 'fonte': ticker, 'valor': 0.0, 'estimado': False})
+        row['estimado'] = row['estimado'] or estimated
         row['valor'] += float(record['valor_total'])
 
     sales = []
@@ -21724,7 +21765,7 @@ def build_irpf_declaration(year):
         taxable = round(result - exempt, 2)
         missing_purchase = month.get('ativos_sem_compra') or []
         if taxable > 0:
-            status = 'Ganho tributável: confira o DARF'
+            status = 'Ganho tributável: DARF devido'
         elif exempt > 0:
             status = 'Isento: vendas de ações até R$ 20 mil no mês'
         elif taxable < 0:
@@ -21739,21 +21780,22 @@ def build_irpf_declaration(year):
         if exempt > 0:
             row = grouped.setdefault(('isento', '20', 'Vendas de ações'), {
                 'grupo': 'isento', 'codigo': '20', 'ficha': 'Ganhos líquidos em vendas de ações até R$ 20 mil',
-                'fonte': 'Vendas de ações', 'valor': 0.0})
+                'fonte': 'Vendas de ações', 'valor': 0.0, 'estimado': False})
             row['valor'] += exempt
 
     incomes = list(grouped.values())
     for manual in current['rendimentos']:
-        incomes.append({'grupo': manual['grupo'], 'codigo': '—',
+        incomes.append({'grupo': manual['grupo'], 'codigo': '26' if manual['grupo'] == 'isento' else '12',
+                        'estimado': False,
                         'ficha': f"{manual['natureza']} (lançado manualmente)",
                         'fonte': manual['fonte_pagadora'], 'valor': float(manual['valor'])})
     for row in incomes:
         row['valor'] = round(row['valor'], 2)
-    order = {'isento': 0, 'exclusiva': 1, 'conferir': 2}
+    order = {'isento': 0, 'exclusiva': 1, 'carne_leao': 2, 'exterior': 3}
     incomes.sort(key=lambda r: (order.get(r['grupo'], 3), r['codigo'], r['fonte']))
 
     totals = {group: round(sum(r['valor'] for r in incomes if r['grupo'] == group), 2)
-              for group in ('isento', 'exclusiva', 'conferir')}
+              for group in ('isento', 'exclusiva', 'carne_leao', 'exterior')}
     wealth = round(sum(a['valor_atual'] for a in assets), 2)
     total_sales = round(sum(s['vendas'] for s in sales), 2)
     criteria = [
@@ -21765,6 +21807,8 @@ def build_irpf_declaration(year):
         {'titulo': 'Ganho tributável em vendas na bolsa',
          'valor': round(sum(s['tributavel'] for s in sales if s['tributavel'] > 0), 2),
          'atingido': any(s['tributavel'] > 0 for s in sales)},
+        {'titulo': 'Rendimentos de aplicações no exterior',
+         'valor': totals['exterior'], 'atingido': totals['exterior'] > 0},
     ]
 
     # Ativos da carteira atual sem histórico que permita reconstruir a posição no ano.
@@ -21790,14 +21834,13 @@ def build_irpf_declaration(year):
             'resumo': {'declarar': sum(1 for a in assets if a['declarar']),
                        'custo_declarar': round(sum(a['valor_atual'] for a in assets if a['declarar']), 2),
                        'isentos': totals['isento'], 'exclusivos': totals['exclusiva'],
-                       'conferir': totals['conferir'],
                        'resultado_vendas': current['resumo']['resultado_vendas']}}
 
 
 @app.route('/api/irpf/declaracao')
 def irpf_declaracao():
     try:
-        year = _tax_year() if request.args.get('ano') else datetime.now(TZ).year - 1
+        year = _tax_year()
     except ValueError as exc:
         return json_error(str(exc))
     return jsonify(build_irpf_declaration(year))

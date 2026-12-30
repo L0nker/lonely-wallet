@@ -46,15 +46,34 @@ def test_declaracao_separa_minimos_fichas_e_isencao(wallet):
 
 
 @pytest.mark.parametrize('kind,category,expected', [
-    ('acao', 'DIVIDENDO', ('isento', '09')),
-    ('acao', 'JCP', ('exclusiva', '10')),
-    ('fii', 'RENDIMENTO', ('isento', '26')),
-    ('acao', 'RENDIMENTO', ('exclusiva', '06')),
-    ('bdr', 'DIVIDENDO', ('conferir', '—')),
-    ('acao', 'PROVENTO', ('conferir', '—')),
+    ('acao', 'DIVIDENDO', ('isento', '09', False)),
+    ('acao', 'JCP', ('exclusiva', '10', False)),
+    ('acao', 'RENDIMENTO', ('exclusiva', '06', False)),
+    ('acao', 'PROVENTO', ('isento', '09', True)),
+    ('fii', 'PROVENTO', ('isento', '26', False)),
+    ('etf', 'PROVENTO', ('exclusiva', '06', False)),
+    ('bdr', 'DIVIDENDO', ('carne_leao', 'Carnê-Leão', False)),
+    ('reit', 'PROVENTO', ('exterior', 'Lei 14.754', False)),
 ])
 def test_ficha_dos_rendimentos(wallet, kind, category, expected):
-    assert wallet._irpf_classify_income('XPTO3', kind, category)[:2] == expected
+    group, code, label, estimated = wallet._irpf_classify_income('XPTO3', kind, category)
+    assert (group, code, estimated) == expected
+    assert 'onfir' not in label and code not in ('', '—')
+
+
+@pytest.mark.parametrize('ticker,category,expected', [
+    ('PETR4', '', 'acao'), ('AAPL34', '', 'bdr'), ('MXRF11', 'RENDIMENTO', 'fii'),
+    ('TAEE11', 'DIVIDENDO', 'acao'), ('CDB BANCO', '', 'renda_fixa'),
+])
+def test_classe_vazia_e_deduzida_pelo_codigo(wallet, ticker, category, expected):
+    assert wallet._irpf_resolve_kind(ticker, 'outros', category) == expected
+
+
+def test_pagina_abre_no_ano_vigente(wallet):
+    year = wallet.datetime.now(wallet.TZ).year
+    with wallet.app.test_request_context('/api/irpf/declaracao'):
+        assert wallet.irpf_declaracao().get_json()['ano'] == year
+    assert "if(name==='imposto')loadIRDeclaration();" in HTML
 
 
 def test_minimos_nas_fronteiras(wallet):
