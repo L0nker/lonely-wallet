@@ -30,6 +30,9 @@
   align-self:flex-end;
 }
 
+.ir-badge{display:inline-block;padding:3px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;font-weight:700;white-space:nowrap}.ir-badge.yes{color:var(--green);border-color:var(--green)}.ir-badge.no{color:var(--muted)}#page-imposto .toolbar .lw-select-wrap,#irYear{min-width:190px}#page-imposto table.data td.ir-text{white-space:normal}.ir-notes li{margin:6px 0;color:var(--muted)}
+.ir-group{margin:16px 0 10px;font-size:13px;color:var(--muted)}.ir-group:first-child{margin-top:0}.ir-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}.ir-card{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel2);min-width:0}.ir-card.ir-below{border-style:dashed;opacity:.7}.ir-card header,.ir-card footer{display:flex;align-items:center;justify-content:space-between;gap:10px}.ir-card header>div{display:flex;flex-direction:column;gap:2px;min-width:0}.ir-card header b{font-size:16px;overflow-wrap:anywhere}.ir-code{display:flex;gap:8px;flex-wrap:wrap}.ir-code span{border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:12px;color:var(--muted)}.ir-code b{color:var(--text)}.ir-values{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ir-values>div{display:flex;flex-direction:column;gap:3px}.ir-description{flex:1}.ir-description p{margin:4px 0 0;line-height:1.45;overflow-wrap:anywhere}.ir-copy{padding:6px 11px;font-size:12px;white-space:nowrap}body.privacy-mode .ir-private{filter:blur(7px);user-select:none}
+@media(max-width:640px){ #page-imposto table.data,#page-imposto table.data tbody,#page-imposto table.data tr,#page-imposto table.data td{display:block;width:auto!important;min-width:0!important}#page-imposto table.data thead{display:none}#page-imposto table.data tr{padding:8px 0;border-bottom:1px solid var(--line)}#page-imposto table.data td{display:flex;justify-content:space-between;gap:14px;text-align:right;white-space:normal;border:0;padding:4px 6px}#page-imposto table.data td::before{content:attr(data-label);color:var(--muted);text-align:left;flex:none}}
 </style><script>try{if(localStorage.getItem('lonelyWalletLightTheme')==='1')document.documentElement.classList.add('light-theme');}catch(e){}</script><title>Lonely Wallet | Investimentos</title><link id="appFavicon" rel="icon" type="image/png" href="/static/lonely-wallet-favicon.png"><link id="appAppleTouchIcon" rel="apple-touch-icon" href="/static/lonely-wallet-favicon.png">
 
 {% if chart_assets.chartjs_available %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}"></script>{% endif %}
@@ -4601,7 +4604,7 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" data-app-tooltip="Tema claro / escuro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
 <button class="utility-btn page-shortcut-btn settings-shortcut-btn" id="settingsShortcut" type="button" aria-label="Configurações" data-app-tooltip="Configurações" onclick="showPage('seguranca')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M 8.881,4.470 L 9.852,3.983 L 10.056,2.446 L 10.675,1.937 L 13.325,1.937 L 13.944,2.446 L 14.148,3.983 L 15.119,4.470 L 16.150,4.812 L 17.381,3.870 L 18.179,3.947 L 20.053,5.821 L 20.130,6.619 L 19.188,7.850 L 19.530,8.881 L 20.017,9.852 L 21.554,10.056 L 22.063,10.675 L 22.063,13.325 L 21.554,13.944 L 20.017,14.148 L 19.530,15.119 L 19.188,16.150 L 20.130,17.381 L 20.053,18.179 L 18.179,20.053 L 17.381,20.130 L 16.150,19.188 L 15.119,19.530 L 14.148,20.017 L 13.944,21.554 L 13.325,22.063 L 10.675,22.063 L 10.056,21.554 L 9.852,20.017 L 8.881,19.530 L 7.850,19.188 L 6.619,20.130 L 5.821,20.053 L 3.947,18.179 L 3.870,17.381 L 4.812,16.150 L 4.470,15.119 L 3.983,14.148 L 2.446,13.944 L 1.937,13.325 L 1.937,10.675 L 2.446,10.056 L 3.983,9.852 L 4.470,8.881 L 4.812,7.850 L 3.870,6.619 L 3.947,5.821 L 5.821,3.947 L 6.619,3.870 L 7.850,4.812 Z"/><circle cx="12" cy="12" r="5.25"/><circle cx="12" cy="12" r="3.85"/></svg></button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair"><svg class="lw-mobile-arrow logout-arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 8h11m-3.5-3.5L13.5 8 10 11.5"/></svg> Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=imposto" data-page="imposto"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.8h6L12.5 5v9.2h-9V1.8ZM9.3 2v3.2h3M5.8 8h4.4M5.8 11h4.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Imposto de Renda</a></nav>
 <script>
 const MOBILE_HEADER_MENU_STORAGE_KEY='lonelyWalletMobileHeaderMenuOpenV1';
 let mobileHeaderMenuOpenPreference=(()=>{
@@ -4758,6 +4761,17 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="market-overview-grid" id="indicesCards"><div class="panel mini">Carregando índices…</div></div>
 
 </div></section>
+<section id="page-imposto" class="page hidden">
+<div class="pagehead"><div><h1>Imposto de Renda</h1><div class="sub" id="irSubtitle">Ativos e rendimentos para informar na declaração.</div></div><div class="toolbar"><select id="irYear" aria-label="Ano-calendário" onchange="loadIRDeclaration(this.value)"></select><button class="ghost" type="button" onclick="exportIRDeclaration()">Exportar CSV</button></div></div>
+<div id="irStatus" class="mini" role="status" aria-live="polite"></div>
+<div class="grid stats" id="irStats"></div>
+<div id="irMissing" class="panel section hidden"></div>
+<div class="panel section"><div class="panelhead"><h2>Bens e direitos</h2><span class="mini">Valores pelo custo de aquisição, não pelo preço de mercado</span></div><div id="irAssets"></div></div>
+<div class="panel section"><div class="panelhead"><h2>Rendimentos recebidos</h2><span class="mini">Proventos confirmados pela Pluggy e ganhos isentos</span></div><div id="irIncomes"></div></div>
+<div class="panel section"><div class="panelhead"><h2>Vendas na bolsa</h2><span class="mini">Ficha Renda Variável</span></div><div id="irSales"></div></div>
+<div class="panel section"><div class="panelhead"><h2>Sou obrigado a declarar?</h2><span class="mini">Critérios que a carteira consegue verificar</span></div><div id="irCriteria"></div></div>
+<div class="panel section ir-notes"><div class="panelhead"><h2>Antes de enviar</h2></div><ul><li>Confira cada valor com os informes de rendimentos do banco e da corretora, incluindo CNPJ e saldos.</li><li>A posição é montada com os lançamentos e saldos importados até 31/12. Operações que faltarem mudam o resultado.</li><li>Os códigos seguem o programa da Receita e foram reunidos em parte de fontes não oficiais: confirme ao preencher.</li><li>Rendimentos de CDB, Tesouro e contas não aparecem como proventos: use o informe. Day trade não é separado.</li><li>Outras regras também obrigam a declarar (salário, atividade rural, ganho de capital). Este painel não substitui um contador.</li></ul></div>
+</section>
 <section id="page-lancamentos" class="page hidden">
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos</button></div></div>
 <div class="panel section"><div class="panelhead"><h2>Consolidação de aportes</h2><div class="toolbar"><select id="launchGranularity" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="mensal">Mensal</option><option value="trimestral">Trimestral</option><option value="anual">Anual</option></select><select id="launchPeriod" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="12" selected>Últimos 12 meses</option><option value="24">2 anos</option><option value="60">5 anos</option><option value="all">Todo o período</option></select><select id="launchType" onchange="launchConsolidationPage=1;renderLaunchConsolidation()"><option value="todos">Todos os tipos</option></select></div></div><div class="chartbox launch-consolidation-chart"><canvas id="launchConsolidationChart"></canvas></div></div>
@@ -9298,7 +9312,62 @@ function openFavoriteAssetInCalculator(tipo,ticker,nome){
  });
 }
 
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+let irDeclaration=null,irRequest=0;
+async function loadIRDeclaration(year){
+ const status=document.getElementById('irStatus'),request=++irRequest;
+ status.textContent='Montando os dados da declaração…';
+ try{
+  const data=await api('/api/irpf/declaracao'+(year?'?ano='+encodeURIComponent(year):''));
+  if(request!==irRequest)return;
+  irDeclaration=data;status.textContent='';renderIRDeclaration();
+ }catch(error){if(request===irRequest)status.textContent=error.message||'Não foi possível carregar os dados.';}
+}
+function irTable(head,rows,empty){
+ if(!rows.length)return `<div class="mini">${empty}</div>`;
+ const label=(row)=>{let column=0;return row.replace(/<td/g,()=>`<td data-label="${head[column++]}"`);};
+ return `<div class="tablewrap"><table class="data"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(label).join('')}</tbody></table></div>`;
+}
+const IR_GROUPS={'03':'Participações societárias','04':'Aplicações e investimentos','07':'Fundos','08':'Criptoativos','99':'Outros bens e direitos'};
+function irAssetCards(d){
+ if(!d.bens.length)return '<div class="mini">Nenhum ativo encontrado em 31/12 deste ano nem do anterior.</div>';
+ const card=(a,i)=>`<article class="ir-card${a.declarar?'':' ir-below'}"><header><div><b>${escapeHTML(a.ticker)}</b><span class="mini">${escapeHTML(a.classe)}</span></div><span class="ir-badge ${a.declarar?'yes':'no'}">${a.declarar?'Declarar':'Abaixo do mínimo'}</span></header><div class="ir-code"><span>Grupo <b>${a.grupo}</b></span><span>Código <b>${a.codigo}</b></span></div><div class="ir-values"><div><span class="mini">31/12/${d.ano-1}</span><b class="ir-private">${brl(a.valor_anterior)}</b></div><div><span class="mini">31/12/${d.ano}</span><b class="ir-private">${brl(a.valor_atual)}</b></div></div><div class="ir-description"><span class="mini">Discriminação</span><p class="ir-private">${escapeHTML(a.discriminacao)}</p>${a.observacao?`<p class="mini">${escapeHTML(a.observacao)}</p>`:''}</div><footer><span class="mini">Mínimo: ${a.regra}</span><button type="button" class="ghost ir-copy" onclick="copyIRText(${i},this)">Copiar texto</button></footer></article>`;
+ return [...new Set(d.bens.map(a=>a.grupo))].sort().map(group=>`<h3 class="ir-group">Grupo ${group} · ${IR_GROUPS[group]||'Bens'}</h3><div class="ir-cards">${d.bens.map((a,i)=>a.grupo===group?card(a,i):'').join('')}</div>`).join('');
+}
+function renderIRDeclaration(){
+ const d=irDeclaration;if(!d)return;
+ const select=document.getElementById('irYear');
+ select.innerHTML=d.anos.map(y=>`<option value="${y}"${y===d.ano?' selected':''}>Ano ${y} (IRPF ${y+1})</option>`).join('');
+ document.getElementById('irSubtitle').textContent=d.parcial?`Prévia do IRPF ${d.exercicio}: o ano de ${d.ano} ainda não fechou e os limites usados são os do IRPF 2026.`:`IRPF ${d.exercicio}, ano-calendário ${d.ano}: o que informar e em qual ficha.`;
+ const card=(title,value,detail)=>`<div class="card stat"><div class="statlabel-row">${title}</div><div class="statvalue">${value}</div><div class="statdetail"><span>${detail}</span></div></div>`;
+ document.getElementById('irStats').innerHTML=card('Bens a declarar',brl(d.resumo.custo_declarar),`${d.resumo.declarar} ativo(s) acima do mínimo`)+card('Rendimentos isentos',brl(d.resumo.isentos),'Ficha Rendimentos Isentos')+card('Tributação exclusiva',brl(d.resumo.exclusivos),'Ficha Tributação Exclusiva')+card('Resultado em vendas',brl(d.resumo.resultado_vendas),'Ficha Renda Variável');
+ const missing=document.getElementById('irMissing');
+ missing.classList.toggle('hidden',!d.sem_historico.length);
+ missing.innerHTML=d.sem_historico.length?`<h2>Confira estes ativos</h2><p>Estão na carteira, mas não há histórico para saber a posição em 31/12: <b>${d.sem_historico.map(escapeHTML).join(', ')}</b>. Se já eram seus, registre as compras em Lançamentos.</p>`:'';
+ document.getElementById('irAssets').innerHTML=irAssetCards(d);
+ const names={isento:'Isentos',exclusiva:'Tributação exclusiva',conferir:'Conferir no informe'};
+ document.getElementById('irIncomes').innerHTML=irTable(['Fonte','Ficha','Código','Natureza','Valor'],d.rendimentos.map(r=>`<tr><td><b>${escapeHTML(r.fonte)}</b></td><td>${names[r.grupo]||escapeHTML(r.grupo)}</td><td>${escapeHTML(r.codigo)}</td><td class="ir-text">${escapeHTML(r.ficha)}</td><td>${brl(r.valor)}</td></tr>`),'Nenhum rendimento confirmado neste ano.');
+ document.getElementById('irSales').innerHTML=irTable(['Mês','Tipo','Vendas','Resultado','Situação'],d.vendas.map(v=>`<tr><td><b>${v.mes.slice(5,7)}/${v.mes.slice(0,4)}</b></td><td>${v.grupo==='fiis'?'FIIs':'Ações e demais'}</td><td>${brl(v.vendas)}</td><td class="${v.resultado>=0?'green':'red'}">${brl(v.resultado)}</td><td class="ir-text">${escapeHTML(v.situacao)}</td></tr>`),'Nenhuma venda na bolsa neste ano.');
+ document.getElementById('irCriteria').innerHTML=irTable(['Critério','Na carteira','Situação'],d.criterios.map(c=>`<tr><td class="ir-text">${escapeHTML(c.titulo)}</td><td>${brl(c.valor)}</td><td><span class="ir-badge ${c.atingido?'yes':'no'}">${c.atingido?'Atingido':'Não atingido'}</span></td></tr>`),'');
+}
+async function copyIRText(index,button){
+ const item=irDeclaration?.bens[index];if(!item)return;
+ try{await navigator.clipboard.writeText(item.discriminacao);}
+ catch(error){
+  // Sem HTTPS o navegador não libera a área de transferência moderna.
+  const area=document.createElement('textarea');area.value=item.discriminacao;document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();
+  if(!ok){button.textContent='Selecione e copie';return;}
+ }
+ button.textContent='Copiado';setTimeout(()=>button.textContent='Copiar texto',1500);
+}
+function exportIRDeclaration(){
+ const d=irDeclaration;if(!d)return;
+ const money=v=>Number(v||0).toFixed(2).replace('.',',');
+ downloadTaxCSV(`imposto-de-renda-${d.ano}.csv`,[['Seção','Ativo ou fonte','Grupo/código',`31/12/${d.ano-1}`,`31/12/${d.ano} ou valor`,'Situação','Descrição'],
+  ...d.bens.map(a=>['Bens e direitos',a.ticker,`${a.grupo}-${a.codigo}`,money(a.valor_anterior),money(a.valor_atual),a.declarar?'Declarar':'Abaixo do mínimo',a.discriminacao]),
+  ...d.rendimentos.map(r=>['Rendimentos',r.fonte,r.codigo,'',money(r.valor),r.grupo,r.ficha]),
+  ...d.vendas.map(v=>['Vendas',v.grupo,v.mes,'',money(v.resultado),v.situacao,''])]);
+}
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',imposto:'Imposto de Renda',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 const legacyMarketPageTabs={commodities:'commodities',moedas:'moedas',indices:'indices'};
 function playLwEntryMotion(element,className,duration=260){
@@ -9391,6 +9460,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  if(name==='patrimonio')renderPatrimonyDashboard();
  if(name==='distribuicao')loadDistribution();
  if(name==='rankings')selectMarketHubTab(requestedMarketTab||'rankings','none');
+ if(name==='imposto')loadIRDeclaration(document.getElementById('irYear').value);
  if(name==='favoritos')loadFavoritesPage();
  if(name==='seguranca'){loadAPIProviders();loadSecuritySettings();}
  setTimeout(()=>{if(name==='proventos')renderProventosDashboard();Object.values(charts).forEach(c=>{try{c.resize()}catch(e){}});if(name==='resumo')alignCategoryMoveControls('summaryGroups');if(name==='rankings')document.querySelectorAll('#page-rankings .lw-select-wrap').forEach(w=>w.style.maxWidth='100%');},100);

@@ -21543,6 +21543,10 @@ def build_irpf_summary(year):
                         bucket['custo'] += basis
                         bucket['resultado'] += profit
                         bucket['operacoes'] += 1
+                        if kind == 'acao':
+                            # A isenção mensal vale só para ações e usa o valor bruto vendido.
+                            bucket['vendas_acoes'] = bucket.get('vendas_acoes', 0.0) + sold * price
+                            bucket['resultado_acoes'] = bucket.get('resultado_acoes', 0.0) + profit
                     item['quantidade'] -= sold
                     item['custo_total'] = max(0.0, item['custo_total'] - basis)
         if op_date in snapshot_set:
@@ -21571,6 +21575,222 @@ def build_irpf_summary(year):
     return {'ano': year, 'posicoes': positions, 'rendimentos': incomes, 'operacoes': monthly_sales,
         'resumo': {'bens': round(sum(x['custo_total'] for x in positions), 2), 'isentos': round(exempt, 2),
                    'exclusivos': round(exclusive, 2), 'resultado_vendas': round(sum(x['resultado'] for x in monthly_sales), 2)}}
+
+
+# Mínimos de custo de aquisição para informar um bem (IRPF 2026, ano-calendário 2025).
+IRPF_MINIMO_FUNDOS_E_TITULOS = 140.0    # precisa ser maior que este valor
+IRPF_MINIMO_BOLSA_E_OUTROS = 1000.0     # igual ou maior
+IRPF_MINIMO_CRIPTO = 5000.0             # igual ou maior
+IRPF_ISENCAO_VENDAS_ACOES = 20000.0
+_IRPF_STABLECOINS = {'USDT', 'USDC', 'DAI', 'BUSD', 'TUSD', 'BRZ', 'PYUSD', 'FDUSD'}
+
+
+def _irpf_money(value):
+    return 'R$ ' + f'{float(value):,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def _irpf_quantity(value):
+    text = f'{float(value):,.8f}'.rstrip('0').rstrip('.')
+    return text.replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def _irpf_is_exempt_fixed_income(ticker):
+    return bool(re.search(r'(^|[^A-Z])(LCI|LCA|LCD|CRI|CRA|LIG)([^A-Z]|$)', str(ticker or '').upper()))
+
+
+def _irpf_classify_asset(ticker, kind):
+    # Ficha Bens e Direitos: grupo, código e regra de obrigatoriedade.
+    funds = ('maior que R$ 140', IRPF_MINIMO_FUNDOS_E_TITULOS, True)
+    market = ('a partir de R$ 1.000', IRPF_MINIMO_BOLSA_E_OUTROS, False)
+    crypto = ('a partir de R$ 5.000', IRPF_MINIMO_CRIPTO, False)
+    symbol = str(ticker or '').upper().split('-')[0]
+    note = ''
+    if kind == 'acao':
+        group, code, label, rule = '03', '01', 'Ações', market
+    elif kind == 'fii':
+        group, code, label, rule = '07', '03', 'Fundos imobiliários (FII)', funds
+    elif kind in ('etf', 'internacional'):
+        group, code, label, rule = '07', '09', 'Fundos de índice (ETF)', funds
+        note = 'ETF de renda fixa pode usar outro código: confira o informe.'
+    elif kind == 'fundo':
+        group, code, label, rule = '07', '01', 'Fundos de investimento', funds
+        note = 'O código muda conforme o tipo de fundo: confira o informe.'
+    elif kind == 'bdr':
+        group, code, label, rule = '04', '04', 'BDR', market
+    elif kind in ('renda_fixa', 'tesouro'):
+        if kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker):
+            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA)', funds
+        else:
+            group, code, label, rule = '04', '02', 'Tesouro, CDB, RDB e outros títulos', funds
+    elif kind == 'cripto':
+        code = '01' if symbol == 'BTC' else '03' if symbol in _IRPF_STABLECOINS else '02'
+        group, label, rule = '08', 'Criptoativos', crypto
+    elif kind == 'stocks':
+        group, code, label, rule = '03', '01', 'Ações no exterior', market
+        note = 'Selecione o país do ativo e confira a conversão para reais.'
+    elif kind == 'reit':
+        group, code, label, rule = '07', '99', 'REITs (exterior)', market
+        note = 'Código não confirmado: confira no programa da Receita e selecione o país.'
+    else:
+        group, code, label, rule = '99', '99', 'Outros bens', market
+        note = 'Classe não identificada: confira o grupo e o código.'
+    return {'grupo': group, 'codigo': code, 'classe': label, 'regra': rule[0],
+            'minimo': rule[1], 'estrito': rule[2], 'observacao': note}
+
+
+def _irpf_reaches_minimum(cost, info):
+    return cost > info['minimo'] if info['estrito'] else cost >= info['minimo']
+
+
+def _irpf_classify_income(ticker, kind, category):
+    # Retorna (grupo, código, ficha). Grupo "conferir" nunca entra nos totais.
+    if category == 'JCP':
+        return 'exclusiva', '10', 'Juros sobre capital próprio'
+    if kind in ('bdr', 'stocks', 'reit'):
+        return 'conferir', '—', 'Rendimento do exterior: siga o informe'
+    if kind == 'fii' and category in ('RENDIMENTO', 'DIVIDENDO', 'PROVENTO'):
+        return 'isento', '26', 'Outros (rendimentos de FII)'
+    if kind == 'acao' and category == 'DIVIDENDO':
+        return 'isento', '09', 'Lucros e dividendos recebidos'
+    if kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker):
+        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA e poupança'
+    if category == 'RENDIMENTO' and kind in ('acao', 'renda_fixa', 'tesouro'):
+        return 'exclusiva', '06', 'Rendimentos de aplicações financeiras'
+    return 'conferir', '—', 'Tipo não identificado: confira o informe'
+
+
+def build_irpf_declaration(year):
+    today = datetime.now(TZ).date()
+    current = build_irpf_summary(year)
+    previous = build_irpf_summary(year - 1)
+    now_map = {item['ticker']: item for item in current['posicoes']}
+    before_map = {item['ticker']: item for item in previous['posicoes']}
+
+    assets = []
+    for ticker in sorted(set(now_map) | set(before_map)):
+        now = now_map.get(ticker)
+        before = before_map.get(ticker)
+        kind = (now or before)['tipo']
+        info = _irpf_classify_asset(ticker, kind)
+        cost = now['custo_total'] if now else 0.0
+        previous_cost = before['custo_total'] if before else 0.0
+        required = _irpf_reaches_minimum(cost, info) or _irpf_reaches_minimum(previous_cost, info)
+        if now:
+            unit = {'acao': 'ação(ões)', 'fii': 'cota(s)', 'etf': 'cota(s)', 'internacional': 'cota(s)',
+                    'fundo': 'cota(s)'}.get(kind, 'unidade(s)')
+            if kind in ('renda_fixa', 'tesouro'):
+                description = f'{ticker}. Valor aplicado em 31/12/{year}: {_irpf_money(cost)}.'
+            else:
+                description = (f"{_irpf_quantity(now['quantidade'])} {unit} de {ticker}, custo médio de "
+                               f"{_irpf_money(now['preco_medio'])}, custo total de {_irpf_money(cost)} "
+                               f"em 31/12/{year}.")
+        else:
+            description = f'{ticker}: posição encerrada em {year}.'
+        assets.append({
+            'ticker': ticker, 'tipo': kind, 'quantidade': now['quantidade'] if now else 0,
+            'valor_anterior': previous_cost, 'valor_atual': cost, 'declarar': required,
+            'discriminacao': description,
+            **{key: info[key] for key in ('grupo', 'codigo', 'classe', 'regra', 'observacao')}
+        })
+    assets.sort(key=lambda a: (not a['declarar'], a['grupo'], a['codigo'], a['ticker']))
+
+    kinds = {ticker: item['tipo'] for ticker, item in {**before_map, **now_map}.items()}
+    grouped = {}
+    for record in _received_proventos_records():
+        if str(record.get('data_pagamento') or '')[:4] != str(year):
+            continue
+        category = str(record.get('tipo_evento') or 'PROVENTO').upper()
+        # Amortização é devolução de capital, não rendimento.
+        if category == 'AMORTIZACAO':
+            continue
+        ticker = record['ticker']
+        kind = kinds.get(ticker) or record.get('tipo_ativo') or 'outros'
+        group, code, label = _irpf_classify_income(ticker, kind, category)
+        row = grouped.setdefault((group, code, ticker), {
+            'grupo': group, 'codigo': code, 'ficha': label, 'fonte': ticker, 'valor': 0.0})
+        row['valor'] += float(record['valor_total'])
+
+    sales = []
+    for month in current['operacoes']:
+        result = month['resultado']
+        stock_result = month.get('resultado_acoes', 0.0)
+        stock_sales = month.get('vendas_acoes', 0.0)
+        exempt = stock_result if stock_result > 0 and stock_sales <= IRPF_ISENCAO_VENDAS_ACOES else 0.0
+        taxable = round(result - exempt, 2)
+        if taxable > 0:
+            status = 'Ganho tributável: confira o DARF'
+        elif exempt > 0:
+            status = 'Isento: vendas de ações até R$ 20 mil no mês'
+        elif taxable < 0:
+            status = 'Prejuízo: informe para compensar depois'
+        else:
+            status = 'Sem ganho no mês'
+        sales.append({'mes': month['mes'], 'grupo': month['grupo'], 'vendas': month['vendas'],
+                      'resultado': result, 'isento': round(exempt, 2), 'tributavel': taxable, 'situacao': status})
+        if exempt > 0:
+            row = grouped.setdefault(('isento', '20', 'Vendas de ações'), {
+                'grupo': 'isento', 'codigo': '20', 'ficha': 'Ganhos líquidos em vendas de ações até R$ 20 mil',
+                'fonte': 'Vendas de ações', 'valor': 0.0})
+            row['valor'] += exempt
+
+    incomes = list(grouped.values())
+    for manual in current['rendimentos']:
+        incomes.append({'grupo': manual['grupo'], 'codigo': '—',
+                        'ficha': f"{manual['natureza']} (lançado manualmente)",
+                        'fonte': manual['fonte_pagadora'], 'valor': float(manual['valor'])})
+    for row in incomes:
+        row['valor'] = round(row['valor'], 2)
+    order = {'isento': 0, 'exclusiva': 1, 'conferir': 2}
+    incomes.sort(key=lambda r: (order.get(r['grupo'], 3), r['codigo'], r['fonte']))
+
+    totals = {group: round(sum(r['valor'] for r in incomes if r['grupo'] == group), 2)
+              for group in ('isento', 'exclusiva', 'conferir')}
+    wealth = round(sum(a['valor_atual'] for a in assets), 2)
+    total_sales = round(sum(s['vendas'] for s in sales), 2)
+    criteria = [
+        {'titulo': 'Bens e direitos acima de R$ 800.000', 'valor': wealth, 'atingido': wealth > 800000},
+        {'titulo': 'Rendimentos isentos e exclusivos acima de R$ 200.000',
+         'valor': round(totals['isento'] + totals['exclusiva'], 2),
+         'atingido': totals['isento'] + totals['exclusiva'] > 200000},
+        {'titulo': 'Vendas em bolsa acima de R$ 40.000 no ano', 'valor': total_sales, 'atingido': total_sales > 40000},
+        {'titulo': 'Ganho tributável em vendas na bolsa',
+         'valor': round(sum(s['tributavel'] for s in sales if s['tributavel'] > 0), 2),
+         'atingido': any(s['tributavel'] > 0 for s in sales)},
+    ]
+
+    # Ativos da carteira atual sem histórico que permita reconstruir a posição no ano.
+    held = {str(r['ticker']).upper() for r in db().execute(
+        "SELECT DISTINCT s.ticker FROM pluggy_position_snapshots s JOIN pluggy_items i ON i.item_id=s.item_id "
+        "WHERE i.active=1 AND s.quantity>0").fetchall() if r['ticker']}
+    held.update(str(r['ticker']).upper() for r in db().execute(
+        'SELECT ticker FROM saldos_importados WHERE quantidade>0 AND data_base=(SELECT MAX(data_base) FROM saldos_importados)'
+    ).fetchall())
+
+    first_years = [today.year - 1]
+    row = db().execute(
+        'SELECT MIN(d) AS first FROM (SELECT MIN(data) AS d FROM operacoes '
+        'UNION ALL SELECT MIN(data_base) FROM saldos_importados)').fetchone()
+    if row and row['first']:
+        first_years.append(int(str(row['first'])[:4]))
+    years = list(range(today.year, max(2000, min(first_years)) - 1, -1))
+
+    return {'ano': year, 'exercicio': year + 1, 'parcial': year >= today.year, 'anos': years,
+            'bens': assets, 'rendimentos': incomes, 'vendas': sales, 'criterios': criteria,
+            'sem_historico': sorted(held - set(now_map) - set(before_map)),
+            'resumo': {'declarar': sum(1 for a in assets if a['declarar']),
+                       'custo_declarar': round(sum(a['valor_atual'] for a in assets if a['declarar']), 2),
+                       'isentos': totals['isento'], 'exclusivos': totals['exclusiva'],
+                       'conferir': totals['conferir'],
+                       'resultado_vendas': current['resumo']['resultado_vendas']}}
+
+
+@app.route('/api/irpf/declaracao')
+def irpf_declaracao():
+    try:
+        year = _tax_year() if request.args.get('ano') else datetime.now(TZ).year - 1
+    except ValueError as exc:
+        return json_error(str(exc))
+    return jsonify(build_irpf_declaration(year))
 
 
 @app.route('/api/irpf/resumo')
