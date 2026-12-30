@@ -12342,10 +12342,18 @@ def sale_breaks_future_position(ticker, operation_date, quantity_delta=0.0, excl
     if deferred:
         day = start
     quantity = _quantity_as_of_excluding(symbol, day, excluded) + (0.0 if deferred else delta)
+    # Agendamentos anteriores já comprometem (ou liberam) cotas nessa data.
+    pending = db().execute(
+        "SELECT id,lado,quantidade FROM operacoes WHERE UPPER(ticker)=? AND status='agendada' "
+        "AND substr(COALESCE(data_execucao,data),1,10)<=?", (symbol, day)
+    ).fetchall()
+    for row in pending:
+        if int(row['id']) not in excluded:
+            quantity += float(row['quantidade'] or 0) * (1 if row['lado'] == 'compra' else -1)
     if quantity < -1e-8:
         return True
 
-    clauses = ['UPPER(ticker)=?', "((status='executada' AND data>?) OR (status='agendada' AND substr(COALESCE(data_execucao,data),1,10)>=?))"]
+    clauses = ['UPPER(ticker)=?', "((status='executada' AND data>?) OR (status='agendada' AND substr(COALESCE(data_execucao,data),1,10)>?))"]
     params = [symbol, day, day]
     if excluded:
         clauses.append('id NOT IN (' + ','.join('?' for _ in excluded) + ')')

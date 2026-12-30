@@ -49,3 +49,18 @@ def test_compra_nao_pode_pular_por_cima_de_uma_venda_intermediaria(wallet):
     _ledger(wallet, [('compra', 100, '2025-01-10'), ('venda', 100, '2025-02-10'),
                      ('compra', 100, '2025-03-10')])
     assert _edit(wallet, 1, {'data': '2025-04-10'}) == 409
+
+
+@pytest.mark.parametrize('second_day', ['2099-03-02', '2099-03-03'])
+def test_nao_agenda_duas_vendas_das_mesmas_cotas(wallet, second_day):
+    _ledger(wallet, [('compra', 100, '2025-01-10')])
+
+    def sell(day):
+        body = {'ticker': 'PETR4', 'tipo': 'acao', 'lado': 'venda', 'quantidade': 100, 'preco': 10,
+                'data': day, 'data_hora': day + 'T11:00'}
+        with wallet.app.test_request_context('/api/operacoes', method='POST', json=body):
+            result = wallet.operacoes()
+        return result[1] if isinstance(result, tuple) else result.status_code
+
+    assert sell('2099-03-02') == 200
+    assert sell(second_day) == 400
