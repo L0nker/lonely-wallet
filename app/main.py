@@ -21506,6 +21506,7 @@ def build_irpf_summary(year):
     for op in ops:
         by_date.setdefault(str(op['data'])[:10], []).append(op)
     for op_date in sorted(set(by_date) | snapshot_set):
+        bought_today = {}  # ticker -> [quantidade, custo] ainda não vendidos no dia
         for op in by_date.get(op_date, []):
             ticker = str(op['ticker']).upper()
             kind = str(op['tipo'] or 'outros')
@@ -21517,11 +21518,26 @@ def build_irpf_summary(year):
             if op['lado'] == 'compra':
                 item['quantidade'] += qty
                 item['custo_total'] += qty * price + costs
+                lot = bought_today.setdefault(ticker, [0.0, 0.0])
+                lot[0] += qty
+                lot[1] += qty * price + costs
             else:
                 available = item['quantidade']
                 sold = min(qty, available)
                 average = item['custo_total'] / available if available > 0 else 0.0
                 basis = average * sold
+                # Day trade: a venda casa primeiro com a compra do mesmo dia, pelo preço dela.
+                day_trade, rest_average = 0.0, average
+                lot = bought_today.get(ticker)
+                if lot and lot[0] > 0 and sold > 0 and kind in ('acao', 'fii', 'etf', 'bdr', 'internacional'):
+                    day_trade = min(sold, lot[0])
+                    day_average = lot[1] / lot[0]
+                    remaining = available - day_trade
+                    rest_average = (max(0.0, item['custo_total'] - day_trade * day_average) / remaining
+                                    if remaining > 1e-8 else 0.0)
+                    basis = day_trade * day_average + (sold - day_trade) * rest_average
+                    lot[0] -= day_trade
+                    lot[1] -= day_trade * day_average
                 proceeds = max(0.0, sold * price - costs)
                 # Parte vendida sem compra registrada: entra no volume, mas não tem resultado.
                 uncovered = qty - sold if qty - sold > 1e-8 else 0.0
@@ -21546,11 +21562,14 @@ def build_irpf_summary(year):
                     if uncovered:
                         bucket['vendas_sem_compra'] = bucket.get('vendas_sem_compra', 0.0) + uncovered * price
                         bucket.setdefault('ativos_sem_compra', set()).add(ticker)
+                    if day_trade:
+                        bucket['day_trade'] = True
                     if kind == 'acao':
-                        # A isenção mensal vale só para ações e usa o valor bruto vendido.
-                        bucket['vendas_acoes'] = bucket.get('vendas_acoes', 0.0) + qty * price
+                        # A isenção mensal vale só para ações comuns (sem day trade), pelo valor bruto.
+                        common = sold - day_trade
+                        bucket['vendas_acoes'] = bucket.get('vendas_acoes', 0.0) + (qty - day_trade) * price
                         bucket['resultado_acoes'] = bucket.get('resultado_acoes', 0.0) + (
-                            proceeds - basis if sold > 0 else 0.0)
+                            common * (price - rest_average) - costs * common / sold if common > 1e-8 else 0.0)
                 item['quantidade'] -= sold
                 item['custo_total'] = max(0.0, item['custo_total'] - basis)
         if op_date in snapshot_set:
@@ -21694,6 +21713,33 @@ def _irpf_classify_income(ticker, kind, category):
     return 'isento', '09', 'Lucros e dividendos recebidos', unknown or kind == 'outros'
 
 
+# Regras aplicadas pela página. Atualize a data e o ano sempre que conferir a legislação.
+IRPF_REGRAS_CONFERIDAS_EM = date(2026, 12, 30)
+IRPF_ULTIMO_ANO_CONFERIDO = 2026
+# A Receita publica os limites da declaração seguinte por volta de março.
+IRPF_LIMITES_PUBLICADOS_ATE = 2025
+_IRPF_REGRAS_COMUNS = [
+    'Ações: ganho isento quando as vendas do mês somam até R$ 20 mil (não vale para day trade).',
+    'FIIs: ganho na venda tributado em 20%; rendimentos mensais isentos, conforme a lei.',
+    'LCI, LCA, CRI e CRA seguem isentos para pessoa física.',
+]
+_IRPF_REGRAS_POR_ANO = {
+    2025: ['JCP com 15% retidos na fonte.', 'Dividendos de empresas brasileiras isentos.'],
+    2026: ['JCP com 17,5% retidos na fonte (LC 224/2025); o valor creditado já é líquido.',
+           'Dividendos acima de R$ 50 mil no mês, da mesma empresa, têm 10% retidos (Lei 15.270/2025).',
+           'Renda total acima de R$ 600 mil no ano fica sujeita ao imposto mínimo (Lei 15.270/2025).'],
+}
+
+
+def _irpf_rules(year, today):
+    outdated = year > IRPF_ULTIMO_ANO_CONFERIDO or (
+        year > IRPF_LIMITES_PUBLICADOS_ATE and today >= date(year + 1, 3, 1))
+    reference = max((y for y in _IRPF_REGRAS_POR_ANO if y <= year), default=min(_IRPF_REGRAS_POR_ANO))
+    return {'itens': _IRPF_REGRAS_POR_ANO[reference] + _IRPF_REGRAS_COMUNS,
+            'conferidas_em': IRPF_REGRAS_CONFERIDAS_EM.strftime('%d/%m/%Y'),
+            'limites_provisorios': year > IRPF_LIMITES_PUBLICADOS_ATE, 'desatualizada': outdated}
+
+
 def build_irpf_declaration(year):
     today = datetime.now(TZ).date()
     current = build_irpf_summary(year)
@@ -21772,6 +21818,8 @@ def build_irpf_declaration(year):
             status = 'Prejuízo: informe para compensar depois'
         else:
             status = 'Sem ganho no mês'
+        if month.get('day_trade'):
+            status += '. Inclui day trade, sem isenção (20%)'
         if missing_purchase:
             status += f". Resultado incompleto: falta a compra de {', '.join(missing_purchase)}"
         sales.append({'mes': month['mes'], 'grupo': month['grupo'],
@@ -21827,7 +21875,7 @@ def build_irpf_declaration(year):
         first_years.append(int(str(row['first'])[:4]))
     years = list(range(today.year, max(2000, min(first_years)) - 1, -1))
 
-    return {'ano': year, 'exercicio': year + 1, 'parcial': year >= today.year, 'anos': years,
+    return {'regras': _irpf_rules(year, today), 'ano': year, 'exercicio': year + 1, 'parcial': year >= today.year, 'anos': years,
             'bens': assets, 'rendimentos': incomes, 'vendas': sales, 'criterios': criteria,
             'vendas_sem_compra': sorted({t for m in current['operacoes'] for t in m['ativos_sem_compra']}),
             'sem_historico': sorted(held - set(now_map) - set(before_map)),

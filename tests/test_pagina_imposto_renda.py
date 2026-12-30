@@ -112,3 +112,28 @@ def test_venda_sem_compra_registrada_conta_no_limite_e_e_avisada(wallet):
     assert data['vendas'][0]['tributavel'] == 1000
     assert data['vendas_sem_compra'] == ['VALE3']
     assert data['criterios'][2]['valor'] == 54000
+
+
+def test_day_trade_nao_entra_na_isencao_nem_mistura_o_custo(wallet):
+    con = wallet.db()
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
+            ('PETR4', 'acao', 'compra', 100, 10, '2025-01-10'),
+            ('PETR4', 'acao', 'compra', 100, 20, '2025-03-10'),
+            ('PETR4', 'acao', 'venda', 100, 21, '2025-03-10'),
+        ])
+    con.commit()
+    data = wallet.build_irpf_declaration(2025)
+    month = data['vendas'][0]
+    assert (month['resultado'], month['isento'], month['tributavel']) == (100, 0, 100)
+    assert 'day trade' in month['situacao']
+    assert data['bens'][0]['valor_atual'] == 1000
+
+
+@pytest.mark.parametrize('year,today,expected', [
+    (2025, '2026-12-30', False), (2026, '2026-12-30', False),
+    (2026, '2027-03-01', True), (2027, '2027-01-02', True),
+])
+def test_aviso_de_regras_desatualizadas(wallet, year, today, expected):
+    rules = wallet._irpf_rules(year, wallet.date.fromisoformat(today))
+    assert rules['desatualizada'] is expected and rules['itens']
