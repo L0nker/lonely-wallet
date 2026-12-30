@@ -21941,10 +21941,15 @@ def build_irpf_declaration(year):
                        'resultado_vendas': current['resumo']['resultado_vendas']}}
 
 
+def _irpf_default_year(today):
+    """Ano aberto por padrão: até maio é o ano que está sendo declarado."""
+    return today.year - 1 if today.month <= 5 else today.year
+
+
 @app.route('/api/irpf/declaracao')
 def irpf_declaracao():
     try:
-        year = _tax_year()
+        year = _tax_year() if 'ano' in request.args else _irpf_default_year(datetime.now(TZ).date())
     except ValueError as exc:
         return json_error(str(exc))
     return jsonify(build_irpf_declaration(year))

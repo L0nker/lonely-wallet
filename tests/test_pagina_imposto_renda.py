@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from datetime import date
+
 import pytest
 
 from app import main as app_wallet
@@ -69,8 +71,16 @@ def test_classe_vazia_e_deduzida_pelo_codigo(wallet, ticker, category, expected)
     assert wallet._irpf_resolve_kind(ticker, 'outros', category) == expected
 
 
-def test_pagina_abre_no_ano_vigente(wallet):
-    year = wallet.datetime.now(wallet.TZ).year
+@pytest.mark.parametrize('today,year', [
+    (date(2027, 1, 1), 2026), (date(2027, 5, 31), 2026),
+    (date(2027, 6, 1), 2027), (date(2027, 12, 31), 2027),
+])
+def test_ano_aberto_por_padrao(wallet, today, year):
+    assert wallet._irpf_default_year(today) == year
+
+
+def test_pagina_abre_no_ano_padrao(wallet):
+    year = wallet._irpf_default_year(wallet.datetime.now(wallet.TZ).date())
     with wallet.app.test_request_context('/api/irpf/declaracao'):
         assert wallet.irpf_declaracao().get_json()['ano'] == year
     assert "if(name==='imposto')loadIRDeclaration();" in HTML
