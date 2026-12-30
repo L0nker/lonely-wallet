@@ -7765,6 +7765,9 @@ def _pluggy_sync_impl():
                  str(item.get('status') or ''), str(item.get('consentExpiresAt') or ''),
                  now_text, item_id)
             )
+            # Na retomada, todos os investimentos podem já estar confirmados: o laço
+            # então não atribui nada, e o ponto de parada continua sendo o anterior.
+            investment_id = resume_after_id
             for investment_index, investment in enumerate(investments,start=1):
                 if investment_index <= resume_count:
                     continue
