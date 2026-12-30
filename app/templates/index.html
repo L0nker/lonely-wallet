@@ -5281,6 +5281,8 @@ async function refresh(){
    const irpfPage=document.getElementById('page-irpf');
    const darfPage=document.getElementById('page-darfs');
    if(irpfPage&&!irpfPage.classList.contains('hidden'))await loadIRPF();
+   const imposto=document.getElementById('page-imposto');
+   if(imposto&&!imposto.classList.contains('hidden'))await loadIRDeclaration(document.getElementById('irYear').value);
    if(darfPage&&!darfPage.classList.contains('hidden'))await loadDARFs();
    return state;
   }catch(e){
@@ -9342,7 +9344,7 @@ function renderIRDeclaration(){
  document.getElementById('irStats').innerHTML=card('Bens a declarar',brl(d.resumo.custo_declarar),`${d.resumo.declarar} ativo(s) acima do mínimo`)+card('Rendimentos isentos',brl(d.resumo.isentos),'Ficha Rendimentos Isentos')+card('Tributação exclusiva',brl(d.resumo.exclusivos),'Ficha Tributação Exclusiva')+card('Resultado em vendas',brl(d.resumo.resultado_vendas),'Ficha Renda Variável');
  const missing=document.getElementById('irMissing');
  missing.classList.toggle('hidden',!d.sem_historico.length);
- missing.innerHTML=d.sem_historico.length?`<h2>Confira estes ativos</h2><p>Estão na carteira, mas não há histórico para saber a posição em 31/12: <b>${d.sem_historico.map(escapeHTML).join(', ')}</b>. Se já eram seus, registre as compras em Lançamentos.</p>`:'';
+ missing.innerHTML=d.sem_historico.length?`<h2>Confira estes ativos</h2><p>Estão na carteira hoje, mas sem posição registrada em 31/12/${d.ano}: <b>${d.sem_historico.map(escapeHTML).join(', ')}</b>. Se você já os tinha nessa data, registre as compras em Lançamentos. Se comprou depois, pode ignorar.</p>`:'';
  document.getElementById('irAssets').innerHTML=irAssetCards(d);
  const names={isento:'Isentos',exclusiva:'Tributação exclusiva',conferir:'Conferir no informe'};
  document.getElementById('irIncomes').innerHTML=irTable(['Fonte','Ficha','Código','Natureza','Valor'],d.rendimentos.map(r=>`<tr><td><b>${escapeHTML(r.fonte)}</b></td><td>${names[r.grupo]||escapeHTML(r.grupo)}</td><td>${escapeHTML(r.codigo)}</td><td class="ir-text">${escapeHTML(r.ficha)}</td><td>${brl(r.valor)}</td></tr>`),'Nenhum rendimento confirmado neste ano.');

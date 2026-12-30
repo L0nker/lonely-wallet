@@ -76,3 +76,20 @@ def test_pagina_fica_logo_depois_de_rankings():
 def test_template_continua_renderizando():
     # "{#" abre comentário no Jinja e derruba a página inteira com erro 500.
     app_wallet.app.jinja_env.parse(HTML)
+
+
+def test_venda_sem_compra_registrada_conta_no_limite_e_e_avisada(wallet):
+    con = wallet.db()
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
+            ('PETR4', 'acao', 'compra', 100, 30, '2024-05-10'),
+            ('PETR4', 'acao', 'venda', 100, 40, '2025-03-10'),
+            # Venda sem nenhuma compra no app: passa o mês do limite de R$ 20 mil.
+            ('VALE3', 'acao', 'venda', 1000, 50, '2025-03-11'),
+        ])
+    con.commit()
+    data = wallet.build_irpf_declaration(2025)
+    assert data['vendas'][0]['isento'] == 0
+    assert data['vendas'][0]['tributavel'] == 1000
+    assert data['vendas_sem_compra'] == ['VALE3']
+    assert data['criterios'][2]['valor'] == 54000

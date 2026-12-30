@@ -21520,35 +21520,39 @@ def build_irpf_summary(year):
             else:
                 available = item['quantidade']
                 sold = min(qty, available)
-                if sold > 0:
-                    average = item['custo_total'] / available if available > 0 else 0.0
-                    basis = average * sold
-                    proceeds = max(0.0, sold * price - costs)
-                    profit = proceeds - basis
-                    try:
-                        details = json.loads(op['detalhes'] or '{}')
-                    except (TypeError, ValueError):
-                        details = {}
-                    # Troca de ticker não é alienação.
-                    converted = (isinstance(details, dict) and details.get('origem') == 'EventoCorporativo'
-                                 and bool(details.get('conversao')))
-                    # Renda fixa, fundos, cripto e ativos no exterior seguem regras próprias.
-                    outside_b3 = kind in ('renda_fixa', 'tesouro', 'fundo', 'cripto', 'stocks', 'reit')
-                    if year_start <= op_date <= year_end and not converted and not outside_b3:
-                        month = op_date[:7]
-                        group = 'fiis' if kind == 'fii' else 'comuns'
-                        bucket = sales.setdefault((group, month), {'grupo': group, 'mes': month, 'vendas': 0.0,
-                            'custo': 0.0, 'resultado': 0.0, 'operacoes': 0})
-                        bucket['vendas'] += proceeds
-                        bucket['custo'] += basis
-                        bucket['resultado'] += profit
-                        bucket['operacoes'] += 1
-                        if kind == 'acao':
-                            # A isenção mensal vale só para ações e usa o valor bruto vendido.
-                            bucket['vendas_acoes'] = bucket.get('vendas_acoes', 0.0) + sold * price
-                            bucket['resultado_acoes'] = bucket.get('resultado_acoes', 0.0) + profit
-                    item['quantidade'] -= sold
-                    item['custo_total'] = max(0.0, item['custo_total'] - basis)
+                average = item['custo_total'] / available if available > 0 else 0.0
+                basis = average * sold
+                proceeds = max(0.0, sold * price - costs)
+                # Parte vendida sem compra registrada: entra no volume, mas não tem resultado.
+                uncovered = qty - sold if qty - sold > 1e-8 else 0.0
+                try:
+                    details = json.loads(op['detalhes'] or '{}')
+                except (TypeError, ValueError):
+                    details = {}
+                # Troca de ticker não é alienação.
+                converted = (isinstance(details, dict) and details.get('origem') == 'EventoCorporativo'
+                             and bool(details.get('conversao')))
+                # Renda fixa, fundos, cripto e ativos no exterior seguem regras próprias.
+                outside_b3 = kind in ('renda_fixa', 'tesouro', 'fundo', 'cripto', 'stocks', 'reit')
+                if qty > 0 and year_start <= op_date <= year_end and not converted and not outside_b3:
+                    month = op_date[:7]
+                    group = 'fiis' if kind == 'fii' else 'comuns'
+                    bucket = sales.setdefault((group, month), {'grupo': group, 'mes': month, 'vendas': 0.0,
+                        'custo': 0.0, 'resultado': 0.0, 'operacoes': 0})
+                    bucket['vendas'] += proceeds
+                    bucket['custo'] += basis
+                    bucket['resultado'] += proceeds - basis if sold > 0 else 0.0
+                    bucket['operacoes'] += 1
+                    if uncovered:
+                        bucket['vendas_sem_compra'] = bucket.get('vendas_sem_compra', 0.0) + uncovered * price
+                        bucket.setdefault('ativos_sem_compra', set()).add(ticker)
+                    if kind == 'acao':
+                        # A isenção mensal vale só para ações e usa o valor bruto vendido.
+                        bucket['vendas_acoes'] = bucket.get('vendas_acoes', 0.0) + qty * price
+                        bucket['resultado_acoes'] = bucket.get('resultado_acoes', 0.0) + (
+                            proceeds - basis if sold > 0 else 0.0)
+                item['quantidade'] -= sold
+                item['custo_total'] = max(0.0, item['custo_total'] - basis)
         if op_date in snapshot_set:
             reset_from_snapshot(op_date)
             snapshot_set.remove(op_date)
@@ -21570,7 +21574,8 @@ def build_irpf_summary(year):
         "SELECT * FROM irpf_lancamentos WHERE substr(data,1,4)=? ORDER BY data DESC,id DESC", (str(year),)).fetchall()]
     exempt = sum(float(x['valor']) for x in incomes if x['grupo'] == 'isento')
     exclusive = sum(float(x['valor']) for x in incomes if x['grupo'] == 'exclusiva')
-    monthly_sales = [dict(v, vendas=round(v['vendas'], 2), custo=round(v['custo'], 2), resultado=round(v['resultado'], 2))
+    monthly_sales = [dict(v, vendas=round(v['vendas'], 2), custo=round(v['custo'], 2), resultado=round(v['resultado'], 2),
+                         ativos_sem_compra=sorted(v.get('ativos_sem_compra', ())))
                      for _, v in sorted(sales.items(), key=lambda pair: pair[0][1])]
     return {'ano': year, 'posicoes': positions, 'rendimentos': incomes, 'operacoes': monthly_sales,
         'resumo': {'bens': round(sum(x['custo_total'] for x in positions), 2), 'isentos': round(exempt, 2),
@@ -21717,6 +21722,7 @@ def build_irpf_declaration(year):
         stock_sales = month.get('vendas_acoes', 0.0)
         exempt = stock_result if stock_result > 0 and stock_sales <= IRPF_ISENCAO_VENDAS_ACOES else 0.0
         taxable = round(result - exempt, 2)
+        missing_purchase = month.get('ativos_sem_compra') or []
         if taxable > 0:
             status = 'Ganho tributável: confira o DARF'
         elif exempt > 0:
@@ -21725,7 +21731,10 @@ def build_irpf_declaration(year):
             status = 'Prejuízo: informe para compensar depois'
         else:
             status = 'Sem ganho no mês'
-        sales.append({'mes': month['mes'], 'grupo': month['grupo'], 'vendas': month['vendas'],
+        if missing_purchase:
+            status += f". Resultado incompleto: falta a compra de {', '.join(missing_purchase)}"
+        sales.append({'mes': month['mes'], 'grupo': month['grupo'],
+                      'vendas': round(month['vendas'] + month.get('vendas_sem_compra', 0.0), 2),
                       'resultado': result, 'isento': round(exempt, 2), 'tributavel': taxable, 'situacao': status})
         if exempt > 0:
             row = grouped.setdefault(('isento', '20', 'Vendas de ações'), {
@@ -21776,6 +21785,7 @@ def build_irpf_declaration(year):
 
     return {'ano': year, 'exercicio': year + 1, 'parcial': year >= today.year, 'anos': years,
             'bens': assets, 'rendimentos': incomes, 'vendas': sales, 'criterios': criteria,
+            'vendas_sem_compra': sorted({t for m in current['operacoes'] for t in m['ativos_sem_compra']}),
             'sem_historico': sorted(held - set(now_map) - set(before_map)),
             'resumo': {'declarar': sum(1 for a in assets if a['declarar']),
                        'custo_declarar': round(sum(a['valor_atual'] for a in assets if a['declarar']), 2),
