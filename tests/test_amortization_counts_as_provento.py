@@ -268,6 +268,8 @@ def test_different_amortizations_for_same_fii_with_nearby_payment_dates_are_both
              '2026-12-02','2026-12-10',2.20,10,22.00,'Investidor10','A receber'),
             ('rbrr-amort-2','RBRR11','fii','AMORTIZACAO',
              '2026-12-04','2026-12-12',1.50,10,15.00,'Investidor10','A receber'),
+            ('rbrr-amort-3','RBRR11','fii','AMORTIZACAO',
+             '2026-12-05','2026-12-13',1.00,20,20.00,'Investidor10','A receber'),
         ]
     )
     con.commit()
@@ -275,10 +277,11 @@ def test_different_amortizations_for_same_fii_with_nearby_payment_dates_are_both
 
     added = main._with_official_amortizations([], as_of=date(2026, 12, 27))
 
-    assert len(added) == 2
-    assert [(row['data_com'], row['data_pagamento'], row['valor_total']) for row in added] == [
-        ('2026-12-02', '2026-12-10', 22.00),
-        ('2026-12-04', '2026-12-12', 15.00),
+    assert len(added) == 3
+    assert [(row['data_com'], row['data_pagamento'], row['quantidade'], row['valor_por_ativo'], row['valor_total']) for row in added] == [
+        ('2026-12-02', '2026-12-10', 10, 2.20, 22.00),
+        ('2026-12-04', '2026-12-12', 10, 1.50, 15.00),
+        ('2026-12-05', '2026-12-13', 20, 1.00, 20.00),
     ]
     con.close()
 

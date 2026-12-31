@@ -15930,9 +15930,18 @@ def _with_official_amortizations(receipts, as_of=None, active_tickers=None):
                 and bool(record_text)
                 and row_record_date == record_text
                 and math.isfinite(row_rate)
+                and row_rate > 0
                 and abs(row_rate - rate) <= 0.000001
             )
-            return same_amount or same_event_identity
+            # O mesmo valor total não basta para fundir duas amortizações:
+            # fontes distintas podem publicar eventos diferentes para o ticker
+            # em datas próximas e com totais coincidentemente iguais.
+            if row_is_amortization and same_amount:
+                if record_text and row_record_date and row_record_date != record_text:
+                    return False
+                if row_rate > 0 and abs(row_rate - rate) > 0.000001:
+                    return False
+            return same_event_identity or same_amount
 
         already_counted = any(is_same_amortization(row) for row in result)
         if already_counted:
