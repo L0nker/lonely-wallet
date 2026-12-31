@@ -247,7 +247,7 @@ class AccountDeletionFilesystemTests(unittest.TestCase):
             protected = outside / "ativos.db"
             protected.write_bytes(b"external portfolio must survive")
 
-            linked_parent = root / "external-link"
+            linked_parent = Path(tmp) / "external-link"
             linked_parent.symlink_to(outside, target_is_directory=True)
 
             linked_secret = Path(tmp) / "external-secret"
