@@ -32,6 +32,11 @@
 
 .ir-check{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;font-weight:600;min-height:32px}.ir-check input{width:18px!important;height:18px!important;min-height:0;margin:0;flex:none;accent-color:var(--green);cursor:pointer}#page-imposto table.data td .ir-check{display:flex;margin-top:4px}.ir-changed{display:block;font-size:11px;color:#d29b2a}.ir-card.ir-done{border-color:var(--green);border-style:solid;opacity:1}#page-imposto table.data tr.ir-done td b{color:var(--green)}.ir-progress{margin:14px 0 0}.ir-progress:empty{display:none}
 .ir-badge{display:inline-block;padding:3px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;font-weight:700;white-space:nowrap}.ir-badge.yes{color:var(--green);border-color:var(--green)}.ir-badge.no{color:var(--muted)}#page-imposto .toolbar .lw-select-wrap,#irYear{min-width:190px}#page-imposto table.data td.ir-text{white-space:normal}.ir-notes li{margin:6px 0;color:var(--muted)}
+.ir-warning{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:12px 14px;font-size:13px}.ir-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px}.ir-filters>button{margin-left:auto}#page-imposto .ir-filters>*,#page-imposto .ir-filters select{margin:0}#page-imposto .ir-filters>.lw-select-wrap,#page-imposto .ir-filters>button{height:38px!important}#page-imposto .ir-filters .lw-select-button{height:38px;margin:0}#page-imposto .ir-filters>.lw-select-wrap:has(#irYear){flex:0 0 190px}.ir-actions{display:flex;flex-wrap:wrap;gap:8px}#page-imposto .ir-filters #irView,#page-imposto .ir-filters .lw-select-wrap:has(#irView){flex:1 1 260px;max-width:620px}
+.ir-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}.ir-side{display:flex;flex-direction:column;gap:16px;min-width:0}.ir-box{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.ir-box-head{display:flex;flex-direction:column;gap:3px;margin-bottom:12px}.ir-box-head h3{margin:0;font-size:16px}.ir-rows{display:flex;flex-direction:column;gap:10px;margin-top:12px}.ir-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px}.ir-row>div{display:flex;flex-direction:column;gap:3px;flex:1 1 220px;min-width:0}.ir-row.ir-done{border-color:var(--green)}
+.ir-switch{display:inline-flex;align-items:center;gap:9px;font-size:12px;cursor:pointer}.ir-switch input{appearance:none;-webkit-appearance:none;width:34px!important;height:18px!important;min-height:0!important;margin:0;padding:0!important;border:0!important;border-radius:999px!important;background:#64748b!important;position:relative;flex:none;cursor:pointer}.ir-switch input::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}.ir-switch input:checked{background:var(--green)!important}.ir-switch input:checked::after{left:18px}.ir-switch input:disabled{opacity:.45;cursor:default}
+.ir-steps{margin:0 0 14px;padding-left:18px;font-size:13px}.ir-steps li{margin:0 0 14px}.ir-link{display:inline-block;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:7px 12px;color:var(--text);text-decoration:none;font-weight:600}
+@media(max-width:900px){.ir-layout{grid-template-columns:minmax(0,1fr)}.ir-filters>button{margin-left:0;flex:1 1 100%}#page-imposto .ir-filters>button{flex-basis:100%}#page-imposto .ir-filters>.lw-select-wrap{flex:1 1 100%!important;max-width:none!important}}
 .ir-group{margin:16px 0 10px;font-size:13px;color:var(--muted)}.ir-group:first-child{margin-top:0}.ir-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px}.ir-card{display:flex;flex-direction:column;gap:12px;border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel2);min-width:0}.ir-card.ir-below{border-style:dashed;opacity:.7}.ir-card header,.ir-card footer{display:flex;align-items:center;justify-content:space-between;gap:10px}.ir-card header>div{display:flex;flex-direction:column;gap:2px;min-width:0}.ir-card header b{font-size:16px;overflow-wrap:anywhere}.ir-code{display:flex;gap:8px;flex-wrap:wrap}.ir-code span{border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:12px;color:var(--muted)}.ir-code b{color:var(--text)}.ir-values{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ir-values>div{display:flex;flex-direction:column;gap:3px}.ir-description{flex:1}.ir-description p{margin:4px 0 0;line-height:1.45;overflow-wrap:anywhere}.ir-copy{padding:6px 11px;font-size:12px;white-space:nowrap}body.privacy-mode .ir-private{filter:blur(7px);user-select:none}
 @media(max-width:640px){ #page-imposto table.data,#page-imposto table.data tbody,#page-imposto table.data tr,#page-imposto table.data td{display:block;width:auto!important;min-width:0!important}#page-imposto table.data thead{display:none}#page-imposto table.data tr{padding:8px 0;border-bottom:1px solid var(--line)}#page-imposto table.data td{display:flex;justify-content:space-between;gap:14px;text-align:right;white-space:normal;border:0;padding:4px 6px}#page-imposto table.data td::before{content:attr(data-label);color:var(--muted);text-align:left;flex:none}}
 </style><script>try{if(localStorage.getItem('lonelyWalletLightTheme')==='1')document.documentElement.classList.add('light-theme');}catch(e){}</script><title>Lonely Wallet | Investimentos</title><link id="appFavicon" rel="icon" type="image/png" href="/static/lonely-wallet-favicon.png"><link id="appAppleTouchIcon" rel="apple-touch-icon" href="/static/lonely-wallet-favicon.png">
@@ -4763,17 +4768,29 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 
 </div></section>
 <section id="page-imposto" class="page hidden">
-<div class="pagehead"><div><h1>Imposto de Renda</h1><div class="sub" id="irSubtitle">Ativos e rendimentos para informar na declaração.</div></div><div class="toolbar"><select id="irYear" aria-label="Ano-calendário" onchange="loadIRDeclaration(this.value)"></select><button class="ghost" type="button" onclick="exportIRDeclaration()">Exportar CSV</button></div></div>
+<div class="pagehead"><div><h1>Imposto de Renda</h1><div class="sub" id="irSubtitle">Ativos e rendimentos para informar na declaração.</div></div></div>
+<div class="panel section ir-head"><div class="ir-warning">A conferência dos dados é de sua responsabilidade. Esta página não substitui a consulta a um profissional qualificado.</div>
+<div class="ir-filters"><select id="irYear" aria-label="Ano-base" onchange="loadIRDeclaration(this.value)"></select><select id="irView" aria-label="Ficha da declaração" onchange="showIRView(this.value)"><option value="resumo">Resumo</option><option value="bens">Bens e Direitos</option><option value="isentos">Rendimentos Isentos e Não tributáveis</option><option value="exclusiva">Rendimentos sujeitos à tributação exclusiva</option><option value="exterior">Rendimentos do exterior</option><option value="comuns">Operações Comuns / Day Trade</option><option value="fiis">Operações em FII ou Fiagro</option><option value="obrigado">Sou obrigado a declarar?</option><option value="regras">Regras e cuidados</option></select><button class="ghost" type="button" onclick="exportIRDeclaration()">Exportar CSV</button></div></div>
 <div id="irStatus" class="mini" role="status" aria-live="polite"></div>
-<div class="grid stats" id="irStats"></div>
-<div id="irProgress" class="ir-progress" role="status" aria-live="polite"></div>
 <div id="irMissing" class="panel section hidden"></div>
-<div class="panel section"><div class="panelhead"><h2>Bens e direitos</h2><span class="mini">Valores pelo custo de aquisição, não pelo preço de mercado</span></div><div id="irAssets"></div></div>
-<div class="panel section"><div class="panelhead"><h2>Rendimentos recebidos</h2><span class="mini">Proventos confirmados pela Pluggy e ganhos isentos</span></div><div id="irIncomes"></div></div>
-<div class="panel section"><div class="panelhead"><h2>Vendas na bolsa</h2><span class="mini">Ficha Renda Variável</span></div><div id="irSales"></div></div>
-<div class="panel section"><div class="panelhead"><h2>Sou obrigado a declarar?</h2><span class="mini">Critérios que a carteira consegue verificar</span></div><div id="irCriteria"></div></div>
+<div class="panel section ir-view" data-ir-view="resumo"><h2 id="irQuestion">Como fazer sua declaração</h2>
+<div class="ir-layout">
+<div class="ir-box"><div class="ir-box-head"><h3>Declaração Copia e Cola</h3><span class="mini" id="irBase"></span></div><div id="irProgress" class="ir-progress" role="status" aria-live="polite"></div><div id="irSectionList" class="ir-rows"></div></div>
+<div class="ir-side">
+<div class="ir-box"><div class="ir-box-head"><h3>Como declarar investimentos</h3></div><ol class="ir-steps"><li><b>Passo 1:</b> baixe o programa do Imposto de Renda no site da Receita Federal.<br><a class="ir-link" href="https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/download/pgd/dirpf" target="_blank" rel="noopener noreferrer">Download do IRPF</a></li><li><b>Passo 2:</b> abra cada ficha aqui, revise os valores e copie para o programa da Receita.</li><li><b>Passo 3:</b> no programa da Receita, faça a conferência final e envie a declaração.</li></ol><div class="ir-actions"><button class="ghost" type="button" onclick="showIRView('regras')">Consultar regras e cuidados</button><button class="ghost" type="button" onclick="showIRView('obrigado')">Sou obrigado a declarar?</button></div></div>
+<div class="ir-box"><div class="ir-box-head"><h3>Integração com a Pluggy</h3></div><p class="mini">A Pluggy importa seus investimentos e proventos, reduzindo erros e lançamentos esquecidos na declaração.</p><button class="ghost" type="button" onclick="showPage('seguranca')">Saiba mais</button></div>
+</div></div></div>
+<div class="panel section ir-view hidden" data-ir-view="bens"><div class="panelhead"><div><h2>Bens e Direitos</h2><span class="mini">Valores pelo custo de aquisição, não pelo preço de mercado</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irAssets"></div></div>
+<div class="panel section ir-view hidden" data-ir-view="isentos"><div class="panelhead"><div><h2>Rendimentos Isentos e Não tributáveis</h2><span class="mini">Proventos confirmados pela Pluggy e ganhos isentos</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irExempt"></div></div>
+<div class="panel section ir-view hidden" data-ir-view="exclusiva"><div class="panelhead"><div><h2>Rendimentos sujeitos à tributação exclusiva</h2><span class="mini">Ficha Tributação Exclusiva</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irExclusive"></div></div>
+<div class="panel section ir-view hidden" data-ir-view="exterior"><div class="panelhead"><div><h2>Rendimentos do exterior</h2><span class="mini">Carnê-leão e Bens e Direitos</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irAbroad"></div></div>
+<div class="panel section ir-view hidden" data-ir-view="comuns"><div class="panelhead"><div><h2>Operações Comuns / Day Trade</h2><span class="mini">Ficha Renda Variável</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irSales"></div></div>
+<div class="panel section ir-view hidden" data-ir-view="fiis"><div class="panelhead"><div><h2>Operações em FII ou Fiagro</h2><span class="mini">Ficha Fundos de Investimento Imobiliário</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irFundSales"></div></div>
+<div class="panel section ir-view hidden" data-ir-view="obrigado"><div class="panelhead"><div><h2>Sou obrigado a declarar?</h2><span class="mini">Critérios que a carteira consegue verificar</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irCriteria"></div></div>
+<div class="ir-view hidden" data-ir-view="regras"><button class="ghost section" type="button" onclick="showIRView('resumo')">← Resumo</button>
 <div class="panel section ir-notes"><div class="panelhead"><h2>Regras aplicadas</h2><span class="mini" id="irRulesDate"></span></div><div id="irRules"></div></div>
 <div class="panel section ir-notes"><div class="panelhead"><h2>Antes de enviar</h2></div><ul><li>Confira cada valor com os informes de rendimentos do banco e da corretora, incluindo CNPJ e saldos.</li><li>A posição é montada com os lançamentos e saldos importados até 31/12. Operações que faltarem mudam o resultado.</li><li>"Estimado" indica que a Pluggy não informou o tipo do pagamento e ele foi classificado pelo calendário de proventos ou pela classe do ativo.</li><li>Os códigos seguem o programa da Receita e foram reunidos em parte de fontes não oficiais: confirme ao preencher.</li><li>Rendimentos de CDB, Tesouro e contas não aparecem como proventos: use o informe. Amortizações de FII não reduzem o custo aqui.</li><li>Outras regras também obrigam a declarar (salário, atividade rural, ganho de capital). Este painel não substitui um contador.</li></ul></div>
+</div>
 </section>
 <section id="page-lancamentos" class="page hidden">
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos</button></div></div>
@@ -9341,13 +9358,56 @@ function irCheck(key,value){
  const done=irIsDone(key,value),changed=!done&&irDeclaration.declarados[key]!==undefined;
  return `<label class="ir-check"><input type="checkbox" data-key="${escapeHTML(key)}" data-value="${value}" ${done?'checked':''} onchange="toggleIRDeclared(this)"><span>Declarado</span></label>${changed?'<span class="ir-changed">O valor mudou: confira de novo</span>':''}`;
 }
+const IR_INCOME_NAMES={isento:'Isentos',exclusiva:'Tributação exclusiva',carne_leao:'Tributáveis do exterior',exterior:'Bens e Direitos'};
+// Cada ficha reúne os itens que podem ser marcados como declarados: [chave, valor].
+function irSections(d){
+ const incomes=(groups)=>d.rendimentos.filter(r=>groups.includes(r.grupo));
+ const sales=(fiis)=>d.vendas.filter(v=>(v.grupo==='fiis')===fiis);
+ const incomeSection=(view,title,list)=>({view,title,detail:list.length?`${list.length} rendimento(s) · ${brl(list.reduce((t,r)=>t+r.valor,0))}`:'Nada a informar neste ano',rows:list,items:list.map(r=>[irIncomeKey(r),r.valor])});
+ const salesSection=(view,title,list)=>({view,title,detail:list.length?`${list.length} mês(es) com venda · resultado ${brl(list.reduce((t,v)=>t+v.resultado,0))}`:'Nenhuma venda neste ano',rows:list,items:list.map(v=>[irSaleKey(v),v.resultado])});
+ const assets=d.bens.filter(a=>a.declarar);
+ const abroad=incomeSection('exterior','Rendimentos do exterior',incomes(['carne_leao','exterior']));
+ return [
+  {view:'bens',title:'Bens e Direitos',detail:assets.length?`${assets.length} ativo(s) · ${brl(d.resumo.custo_declarar)}`:'Nenhum ativo acima do mínimo',items:assets.map(a=>[irAssetKey(a),a.valor_atual])},
+  incomeSection('isentos','Rendimentos Isentos e Não tributáveis',incomes(['isento'])),
+  incomeSection('exclusiva','Rendimentos sujeitos à tributação exclusiva',incomes(['exclusiva'])),
+  ...(abroad.rows.length?[abroad]:[]),
+  salesSection('comuns','Operações Comuns / Day Trade',sales(false)),
+  salesSection('fiis','Operações em FII ou Fiagro',sales(true)),
+ ];
+}
 function renderIRProgress(){
- const d=irDeclaration;
- const items=[...d.bens.filter(a=>a.declarar).map(a=>[irAssetKey(a),a.valor_atual]),...d.rendimentos.map(r=>[irIncomeKey(r),r.valor]),...d.vendas.map(v=>[irSaleKey(v),v.resultado])];
+ const d=irDeclaration,sections=irSections(d);
+ const items=sections.flatMap(section=>section.items);
  const done=items.filter(([key,value])=>irIsDone(key,value)).length;
  // Mesmo visual da barra de sincronização da Pluggy; arredonda para baixo para só marcar 100% com tudo feito.
  const percent=items.length?Math.floor(done*100/items.length):0;
  document.getElementById('irProgress').innerHTML=items.length?`<div class="pluggy-connection-progress"><div class="pluggy-connection-progress-meta"><span>${done} de ${items.length} itens declarados${done===items.length?' · tudo pronto':''}</span><strong>${percent}%</strong></div><div class="pluggy-connection-progress-track" role="progressbar" aria-label="Progresso da declaração" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span class="pluggy-connection-progress-fill" style="width:${percent}%"></span></div></div>`:'';
+ document.getElementById('irSectionList').innerHTML=sections.map(section=>{
+  const filled=section.items.length>0&&section.items.every(([key,value])=>irIsDone(key,value));
+  return `<div class="ir-row${filled?' ir-done':''}"><div><b>${section.title}</b><span class="mini">${section.detail}</span></div><label class="ir-switch"><span>Preenchida</span><input type="checkbox" role="switch" aria-label="Marcar ${section.title} como preenchida" data-section="${section.view}" ${filled?'checked':''} ${section.items.length?'':'disabled'} onchange="toggleIRSection(this)"></label><button class="ghost" type="button" onclick="showIRView('${section.view}')">Visualizar</button></div>`;
+ }).join('');
+}
+function showIRView(view){
+ document.querySelectorAll('#page-imposto [data-ir-view]').forEach(panel=>panel.classList.toggle('hidden',panel.dataset.irView!==view));
+ const select=document.getElementById('irView');
+ if(select.value!==view)select.value=view;
+}
+async function toggleIRSection(box){
+ const year=irDeclaration.ano,checked=box.checked;
+ const section=irSections(irDeclaration).find(item=>item.view===box.dataset.section);
+ box.disabled=true;
+ try{
+  for(const [key,value] of section.items){
+   if(irIsDone(key,value)===checked)continue;
+   await api('/api/irpf/declarados',{method:'PUT',body:JSON.stringify({ano:year,chave:key,valor:value,declarado:checked})});
+   if(irDeclaration.ano!==year)return;
+   if(checked)irDeclaration.declarados[key]=value;else delete irDeclaration.declarados[key];
+  }
+ }catch(error){
+  document.getElementById('irStatus').textContent=error.message||'Não foi possível salvar a marcação.';
+ }
+ if(irDeclaration.ano===year)renderIRDeclaration();
 }
 async function toggleIRDeclared(box){
  const year=irDeclaration.ano,key=box.dataset.key,value=Number(box.dataset.value),checked=box.checked;
@@ -9373,18 +9433,23 @@ function renderIRDeclaration(){
  document.getElementById('irRulesDate').textContent=`Conferidas em ${rules.conferidas_em}`;
  document.getElementById('irRules').innerHTML=(rules.desatualizada?'<p class="red"><b>Estas regras podem estar desatualizadas para este ano.</b> Confira as publicações da Receita antes de declarar.</p>':rules.limites_provisorios?'<p>Os limites de obrigatoriedade deste ano ainda não foram publicados pela Receita.</p>':'')+`<ul>${rules.itens.map(item=>`<li>${escapeHTML(item)}</li>`).join('')}</ul>`;
  const select=document.getElementById('irYear');
- select.innerHTML=d.anos.map(y=>`<option value="${y}"${y===d.ano?' selected':''}>Ano ${y} (IRPF ${y+1})</option>`).join('');
+ select.innerHTML=d.anos.map(y=>`<option value="${y}"${y===d.ano?' selected':''}>Ano-base: ${y}</option>`).join('');
+ document.getElementById('irQuestion').textContent=`Como fazer sua declaração de ${d.exercicio}?`;
+ document.getElementById('irBase').textContent=`Declaração ${d.exercicio} → Ano-base ${d.ano}`;
  document.getElementById('irSubtitle').textContent=d.parcial?`Prévia do IRPF ${d.exercicio}: o ano de ${d.ano} ainda não fechou e os limites usados são os do IRPF 2026.`:`IRPF ${d.exercicio}, ano-calendário ${d.ano}: o que informar e em qual ficha.`;
- const card=(title,value,detail)=>`<div class="card stat"><div class="statlabel-row">${title}</div><div class="statvalue">${value}</div><div class="statdetail"><span>${detail}</span></div></div>`;
- document.getElementById('irStats').innerHTML=card('Bens a declarar',brl(d.resumo.custo_declarar),`${d.resumo.declarar} ativo(s) acima do mínimo`)+card('Rendimentos isentos',brl(d.resumo.isentos),'Ficha Rendimentos Isentos')+card('Tributação exclusiva',brl(d.resumo.exclusivos),'Ficha Tributação Exclusiva')+card('Resultado em vendas',brl(d.resumo.resultado_vendas),'Ficha Renda Variável');
  const missing=document.getElementById('irMissing');
  missing.classList.toggle('hidden',!d.sem_historico.length);
  missing.innerHTML=d.sem_historico.length?`<h2>Confira estes ativos</h2><p>Estão na carteira hoje, mas sem posição registrada em 31/12/${d.ano}: <b>${d.sem_historico.map(escapeHTML).join(', ')}</b>. Se você já os tinha nessa data, registre as compras em Lançamentos. Se comprou depois, pode ignorar.</p>`:'';
  document.getElementById('irAssets').innerHTML=irAssetCards(d);
  renderIRProgress();
- const names={isento:'Isentos',exclusiva:'Tributação exclusiva',carne_leao:'Tributáveis do exterior',exterior:'Bens e Direitos'};
- document.getElementById('irIncomes').innerHTML=irTable(['Fonte','Ficha','Código','Natureza','Valor'],d.rendimentos.map(r=>`<tr class="${irIsDone(irIncomeKey(r),r.valor)?'ir-done':''}"><td><b>${escapeHTML(r.fonte)}</b>${irCheck(irIncomeKey(r),r.valor)}</td><td>${names[r.grupo]||escapeHTML(r.grupo)}</td><td>${escapeHTML(r.codigo)}</td><td class="ir-text">${escapeHTML(r.ficha)}${r.estimado?' <span class="ir-badge no">Estimado</span>':''}</td><td>${brl(r.valor)}</td></tr>`),'Nenhum rendimento confirmado neste ano.');
- document.getElementById('irSales').innerHTML=irTable(['Mês','Tipo','Vendas','Resultado','Situação'],d.vendas.map(v=>`<tr class="${irIsDone(irSaleKey(v),v.resultado)?'ir-done':''}"><td><b>${v.mes.slice(5,7)}/${v.mes.slice(0,4)}</b>${irCheck(irSaleKey(v),v.resultado)}</td><td>${v.grupo==='fiis'?'FIIs':'Ações e demais'}</td><td>${brl(v.vendas)}</td><td class="${v.resultado>=0?'green':'red'}">${brl(v.resultado)}</td><td class="ir-text">${escapeHTML(v.situacao)}</td></tr>`),'Nenhuma venda na bolsa neste ano.');
+ const sections=irSections(d),rowsOf=(view)=>sections.find(section=>section.view===view)?.rows||[];
+ const incomeTable=(rows)=>irTable(['Fonte','Ficha','Código','Natureza','Valor'],rows.map(r=>`<tr class="${irIsDone(irIncomeKey(r),r.valor)?'ir-done':''}"><td><b>${escapeHTML(r.fonte)}</b>${irCheck(irIncomeKey(r),r.valor)}</td><td>${IR_INCOME_NAMES[r.grupo]||escapeHTML(r.grupo)}</td><td>${escapeHTML(r.codigo)}</td><td class="ir-text">${escapeHTML(r.ficha)}${r.estimado?' <span class="ir-badge no">Estimado</span>':''}</td><td>${brl(r.valor)}</td></tr>`),'Nenhum rendimento confirmado neste ano.');
+ const salesTable=(rows)=>irTable(['Mês','Tipo','Vendas','Resultado','Situação'],rows.map(v=>`<tr class="${irIsDone(irSaleKey(v),v.resultado)?'ir-done':''}"><td><b>${v.mes.slice(5,7)}/${v.mes.slice(0,4)}</b>${irCheck(irSaleKey(v),v.resultado)}</td><td>${v.grupo==='fiis'?'FIIs':'Ações e demais'}</td><td>${brl(v.vendas)}</td><td class="${v.resultado>=0?'green':'red'}">${brl(v.resultado)}</td><td class="ir-text">${escapeHTML(v.situacao)}</td></tr>`),'Nenhuma venda na bolsa neste ano.');
+ document.getElementById('irExempt').innerHTML=incomeTable(rowsOf('isentos'));
+ document.getElementById('irExclusive').innerHTML=incomeTable(rowsOf('exclusiva'));
+ document.getElementById('irAbroad').innerHTML=incomeTable(rowsOf('exterior'));
+ document.getElementById('irSales').innerHTML=salesTable(rowsOf('comuns'));
+ document.getElementById('irFundSales').innerHTML=salesTable(rowsOf('fiis'));
  document.getElementById('irCriteria').innerHTML=irTable(['Critério','Na carteira','Situação'],d.criterios.map(c=>`<tr><td class="ir-text">${escapeHTML(c.titulo)}</td><td>${brl(c.valor)}</td><td><span class="ir-badge ${c.atingido?'yes':'no'}">${c.atingido?'Atingido':'Não atingido'}</span></td></tr>`),'');
 }
 async function copyIRText(index,button){
