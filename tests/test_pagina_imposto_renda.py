@@ -295,3 +295,25 @@ def test_linhas_do_irpf_tem_titulo_a_esquerda_e_acoes_a_direita():
     assert '.ir-row{display:flex;align-items:center;flex-wrap:wrap;' in HTML
     assert '.ir-row>b{flex:999 1 220px;' in HTML
     assert '.ir-row-actions{display:flex;flex:1 0 auto;' in HTML
+
+def test_irpf_debenture_classification_uses_contract_law_metadata(wallet, monkeypatch):
+    import json
+
+    ticker = 'DEBENTURE INCENTIVADA'
+    wallet.db().execute(
+        "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,detalhes) "
+        "VALUES(?,'renda_fixa','compra',1,1000,'2026-02-10',0,'executada',?)",
+        (ticker, json.dumps({'titulo': 'Debênture Incentivada', 'lei': 'Lei 14.801/2024'}))
+    )
+    wallet.db().commit()
+    monkeypatch.setattr(wallet, '_received_proventos_records', lambda: [{
+        'ticker': ticker, 'data_pagamento': '2026-06-15', 'tipo_evento': 'RENDIMENTO',
+        'valor_total': 50.0, 'tipo_ativo': 'renda_fixa',
+    }])
+
+    declaration = wallet.build_irpf_declaration(2026)
+    asset = next(row for row in declaration['bens'] if row['ticker'] == ticker)
+    income = next(row for row in declaration['rendimentos'] if row['fonte'] == ticker)
+
+    assert asset['grupo'] == '04' and asset['codigo'] == '02'
+    assert income['grupo'] == 'exclusiva' and income['codigo'] == '06'

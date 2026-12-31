@@ -21853,20 +21853,75 @@ def _irpf_quantity(value):
     return text.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
-def _irpf_is_exempt_fixed_income(ticker, year=None):
-    """Classifica títulos grandfathered sem presumir isenção para novas emissões.
+def _irpf_fixed_income_details_by_ticker(year):
+    """Carrega os detalhes contratuais das compras usados pela declaração anual."""
+    year_end = date(int(year), 12, 31).isoformat()
+    rows = db().execute(
+        """SELECT ticker,detalhes FROM operacoes
+           WHERE lower(tipo) IN ('renda_fixa','tesouro') AND status='executada'
+             AND lower(lado)='compra' AND data<=?
+           ORDER BY data,id""",
+        (year_end,)
+    ).fetchall()
+    details_by_ticker = {}
+    for row in rows:
+        ticker = str(row['ticker'] or '').strip().upper()
+        if not ticker:
+            continue
+        try:
+            details = json.loads(row['detalhes'] or '{}')
+        except (TypeError, ValueError):
+            details = {}
+        if isinstance(details, dict) and details:
+            details_by_ticker.setdefault(ticker, []).append(details)
+    return details_by_ticker
+
+
+def _irpf_is_exempt_fixed_income(ticker, year=None, details=None):
+    """Classifica títulos pelo regime legal e pelas datas das compras registradas.
 
     Em anos-base até 2026, os títulos existentes seguem o regime anterior.
     A partir de 2027, exige evidência de emissão e integralização até 31/12/2026.
+    Os detalhes contratuais prevalecem sobre nomes comerciais/tickers genéricos.
     """
     symbol = str(ticker or '').upper()
     normalized_symbol = unicodedata.normalize('NFKD', symbol).encode('ascii', 'ignore').decode('ascii')
+    detail_rows = details if isinstance(details, (list, tuple)) else ([details] if isinstance(details, dict) else [])
+    merged_details = {}
+    metadata_keys = (
+        'titulo', 'title', 'subtipo', 'subtype', 'nome', 'name', 'ticker',
+        'lei', 'legislacao', 'legislation', 'base_legal', 'legal_basis',
+        'regime_tributario', 'tributacao', 'ir_isento', 'isento_ir',
+    )
+    for key in metadata_keys:
+        values = [str(row.get(key) or '').strip() for row in detail_rows
+                  if isinstance(row, dict) and row.get(key) not in (None, '')]
+        if values:
+            merged_details[key] = ' '.join(values)
+
+    # A mesma função de perfil fiscal usada no cálculo de resgate define a
+    # tributação da debênture. Isso impede que "incentivada" no ticker ignore
+    # uma Lei 14.801 registrada no contrato.
+    if 'DEBENTURE' in normalized_symbol or any(
+        'DEBENTURE' in unicodedata.normalize('NFKD', str(row.get(key) or '')).encode('ascii', 'ignore').decode('ascii').upper()
+        for row in detail_rows if isinstance(row, dict)
+        for key in ('titulo', 'title', 'subtipo', 'subtype', 'nome', 'name')
+    ):
+        profile = _fixed_income_tax_profile(merged_details, symbol)
+        if profile and profile.get('titulo') == 'Debênture':
+            return profile.get('ir') is False
+        legal_context = ' '.join(str(merged_details.get(key) or '') for key in
+                                 ('lei', 'legislacao', 'legislation', 'base_legal', 'legal_basis',
+                                  'regime_tributario', 'tributacao'))
+        if re.search(r'\\b14\\s*801\\b|\\b14801\\b',
+                     unicodedata.normalize('NFKD', legal_context).encode('ascii', 'ignore').decode('ascii').upper()):
+            return False
+        return _debenture_is_exempt_for_individuals(' '.join((symbol, legal_context)))
+
     # LCD não foi incluída na lista de títulos alcançados pela Lei 15.588/2026.
-    # LCD, CDCA, CDA, WA, LH, poupança e debêntures incentivadas seguem isentos.
+    # LCD, CDCA, CDA, WA, LH e poupança seguem isentos.
     # A transição de 2027 alcança somente LCI, LCA, CRI, CRA e LIG.
     if re.search(r'(^|[^A-Z])(LCD|CDCA|LH|CDA|WA|POUPANCA)([^A-Z]|$)', normalized_symbol):
-        return True
-    if _debenture_is_exempt_for_individuals(normalized_symbol):
         return True
     if not re.search(r'(^|[^A-Z])(LCI|LCA|CRI|CRA|LIG)([^A-Z]|$)', normalized_symbol):
         return False
@@ -21949,7 +22004,7 @@ def _irpf_calendar_category(ticker, payment_date):
     return found.pop() if len(found) == 1 else ''
 
 
-def _irpf_classify_asset(ticker, kind, year=None):
+def _irpf_classify_asset(ticker, kind, year=None, details=None):
     # Ficha Bens e Direitos: grupo, código e regra de obrigatoriedade.
     funds = ('maior que R$ 140', IRPF_MINIMO_FUNDOS_E_TITULOS, True)
     market = ('a partir de R$ 1.000', IRPF_MINIMO_BOLSA_E_OUTROS, False)
@@ -21970,7 +22025,7 @@ def _irpf_classify_asset(ticker, kind, year=None):
         normalized_ticker = unicodedata.normalize('NFKD', str(ticker or '')).encode('ascii', 'ignore').decode('ascii').upper()
         if kind == 'renda_fixa' and re.search(r'\bPOUPANCA\b', normalized_ticker):
             group, code, label, rule = '04', '01', 'Depósito em conta poupança', funds
-        elif kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker, year):
+        elif kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker, year, details):
             group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA, LIG, debêntures incentivadas da Lei 12.431, LH, CDCA, CDA, WA e LCD)', funds
         else:
             group, code, label, rule = '04', '02', 'Tesouro, CDB, RDB e outros títulos', funds
@@ -21993,7 +22048,7 @@ def _irpf_reaches_minimum(cost, info):
     return cost > info['minimo'] if info['estrito'] else cost >= info['minimo']
 
 
-def _irpf_classify_income(ticker, kind, category, year=None):
+def _irpf_classify_income(ticker, kind, category, year=None, details=None):
     # Retorna (grupo, código, natureza, estimado).
     unknown = category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO')
     if kind in ('stocks', 'reit'):
@@ -22004,7 +22059,7 @@ def _irpf_classify_income(ticker, kind, category, year=None):
         return 'exclusiva', '10', 'Juros sobre capital próprio', False
     if kind == 'fii':
         return 'isento', '26', 'Outros (rendimentos de FII)', False
-    if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker, year):
+    if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker, year, details):
         return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA, LIG, debêntures incentivadas da Lei 12.431, LH, CDCA, CDA, WA, LCD e poupança', False
     if kind in ('renda_fixa', 'tesouro', 'fundo', 'etf', 'internacional', 'cripto'):
         return 'exclusiva', '06', 'Rendimentos de aplicações financeiras', kind == 'cripto'
@@ -22093,12 +22148,14 @@ def build_irpf_declaration(year):
     before_map = {item['ticker']: item for item in previous['posicoes']}
 
     fiis = _historical_fii_tickers()
+    fixed_income_details = _irpf_fixed_income_details_by_ticker(year)
     assets = []
     for ticker in sorted(set(now_map) | set(before_map)):
         now = now_map.get(ticker)
         before = before_map.get(ticker)
         kind = _irpf_resolve_kind(ticker, (now or before)['tipo'], fiis=fiis)
-        info = _irpf_classify_asset(ticker, kind, year)
+        tax_details = fixed_income_details.get(ticker)
+        info = _irpf_classify_asset(ticker, kind, year, tax_details)
         cost = now['custo_total'] if now else 0.0
         previous_cost = before['custo_total'] if before else 0.0
         required = _irpf_reaches_minimum(cost, info) or _irpf_reaches_minimum(previous_cost, info)
@@ -22139,7 +22196,9 @@ def build_irpf_declaration(year):
         if not kind or kind == 'outros':
             kind = record.get('tipo_ativo')
         kind = _irpf_resolve_kind(ticker, kind, category, fiis)
-        group, code, label, guessed = _irpf_classify_income(ticker, kind, category, year)
+        group, code, label, guessed = _irpf_classify_income(
+            ticker, kind, category, year, fixed_income_details.get(ticker)
+        )
         # Para FII, BDR, exterior e renda fixa o tipo do crédito não muda a ficha.
         estimated = guessed or (estimated and kind in ('acao', 'outros'))
         row = grouped.setdefault((group, code, ticker), {
