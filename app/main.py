@@ -10679,7 +10679,7 @@ def _fixed_income_tax_profile(details, ticker='', operation_date=''):
     # Essa regra prevalece sobre flags genéricas de isenção vindas do cadastro.
     is_law_14801_debenture = (
         'DEBENTURE' in normalized
-        and bool(re.search(r'\\b14\\s*801\\b|\\b14801\\b', normalized))
+        and bool(re.search(r'\b14\s*801\b|\b14801\b', normalized))
     )
     if is_law_14801_debenture:
         profile['ir'] = True
