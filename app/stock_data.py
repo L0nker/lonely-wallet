@@ -22,11 +22,13 @@ def finite_number(value):
         # Preserve scientific notation used by APIs for very small/large
         # financial values before removing currency/formatting characters.
         scientific = re.fullmatch(
-            r"([+-]?(?:[0-9][0-9.,]*|[.,][0-9]+))([eE][+-]?[0-9]+)",
+            r"[^0-9+\\-]*([+-]?(?:[0-9][0-9.,]*|[.,][0-9]+)[eE][+-]?[0-9]+)[^0-9]*",
             text,
         )
         if scientific:
-            mantissa, exponent = scientific.groups()
+            numeric = scientific.group(1)
+            exponent_pos = max(numeric.rfind("e"), numeric.rfind("E"))
+            mantissa, exponent = numeric[:exponent_pos], numeric[exponent_pos:]
             comma, dot = mantissa.rfind(","), mantissa.rfind(".")
             if comma >= 0 and dot >= 0:
                 if comma > dot:
@@ -37,6 +39,10 @@ def finite_number(value):
                 mantissa = mantissa.replace(",", ".")
             text = mantissa + exponent
         else:
+            # A malformed exponent must not be silently stripped (e.g. "1e3"
+            # must never degrade to "13").
+            if re.search(r"[eE]", text):
+                return None
             text = re.sub(r"[^0-9,.+\\-]", "", text)
             comma, dot = text.rfind(","), text.rfind(".")
             if comma >= 0 and dot >= 0:

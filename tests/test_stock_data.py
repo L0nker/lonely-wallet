@@ -115,7 +115,12 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertEqual(finite_number("1,25e-3"), 0.00125)
         self.assertEqual(finite_number("-2.5E+4"), -25000.0)
         self.assertEqual(finite_number("1.234,5e2"), 123450.0)
+        self.assertEqual(finite_number("R$ 1e3"), 1000.0)
+        self.assertEqual(finite_number("R$ 1,25e-3"), 0.00125)
+        self.assertEqual(finite_number("1.25e-3 BRL"), 0.00125)
+        self.assertEqual(finite_number({"fmt": "US$ 2.5E+4"}), 25000.0)
         self.assertIsNone(finite_number("1e999"))
+        self.assertIsNone(finite_number("1e"))
 
     def test_payload_accepts_top_level_data_list_without_duplicating_series(self):
         normalized = normalize_stock_payload({
