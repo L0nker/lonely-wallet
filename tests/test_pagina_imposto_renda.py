@@ -126,8 +126,9 @@ def test_cdca_lh_e_lcd_permanecem_isentos_no_irpf(ticker, wallet):
     assert (asset['grupo'], asset['codigo']) == ('04', '03')
 
 
-def test_rendimento_manual_de_letra_hipotecaria_usa_codigo_isento(wallet):
-    assert wallet._irpf_manual_income_code('isento', 'Letra Hipotecária') == '12'
+def test_rendimentos_manuais_de_titulos_isentos_usam_codigo_12(wallet):
+    for nature in ('Letra Hipotecária', 'Certificado de Depósito Agropecuário', 'Warrant Agropecuário'):
+        assert wallet._irpf_manual_income_code('isento', nature) == '12'
 
 
 def test_minimos_nas_fronteiras(wallet):
