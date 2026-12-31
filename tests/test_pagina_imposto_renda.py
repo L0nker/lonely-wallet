@@ -179,15 +179,18 @@ def test_marcacao_de_declarado_e_salva_por_ano(wallet):
         assert put(bad) == 400
 
 
-def test_pagina_nao_exibe_obrigatoriedade_ou_regras_e_cuidados():
-    # Os dois tópicos foram removidos da navegação, do resumo e dos painéis da página.
-    assert 'value="obrigado"' not in HTML
-    assert 'value="regras"' not in HTML
-    assert 'data-ir-view="obrigado"' not in HTML
-    assert 'data-ir-view="regras"' not in HTML
-    assert "Sou obrigado a declarar?" not in HTML
-    assert "Regras e cuidados" not in HTML
-    assert 'id="irCriteria"' not in HTML
-    assert 'id="irRules"' not in HTML
-    assert "document.getElementById('irCriteria')" not in HTML
-    assert "document.getElementById('irRules')" not in HTML
+def test_pagina_mantem_topicos_de_obrigatoriedade_e_regras_fora_do_filtro():
+    # Os painéis e atalhos continuam disponíveis, mas os itens não aparecem no seletor.
+    filter_start = HTML.index('<select id="irView"')
+    filter_end = HTML.index('</select>', filter_start)
+    filter_html = HTML[filter_start:filter_end]
+    assert 'value="obrigado"' not in filter_html
+    assert 'value="regras"' not in filter_html
+    assert 'data-ir-view="obrigado"' in HTML
+    assert 'data-ir-view="regras"' in HTML
+    assert "Sou obrigado a declarar?" in HTML
+    assert "Regras aplicadas" in HTML
+    assert 'id="irCriteria"' in HTML
+    assert 'id="irRules"' in HTML
+    assert "document.getElementById('irCriteria')" in HTML
+    assert "document.getElementById('irRules')" in HTML
