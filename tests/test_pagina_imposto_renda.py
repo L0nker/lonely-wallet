@@ -86,6 +86,33 @@ def test_pagina_abre_no_ano_padrao(wallet):
     assert "if(name==='imposto')loadIRDeclaration();" in HTML
 
 
+def test_regime_de_lci_lca_em_2027_respeita_emissao_e_integralizacao(wallet):
+    con = wallet.db()
+    def purchase(ticker, day, details):
+        con.execute(
+            "INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data,custos,status,detalhes) "
+            "VALUES(?,'renda_fixa','compra',1,100,?,0,'executada',?)",
+            (ticker, day, __import__('json').dumps(details))
+        )
+    purchase('LCA ANTIGA', '2026-12-31', {'titulo': 'LCA'})
+    purchase('LCA NOVA', '2027-01-02', {'titulo': 'LCA'})
+    purchase('LCI SECUNDARIA', '2027-01-10', {
+        'titulo': 'LCI', 'data_emissao': '2026-12-20', 'data_integralizacao': '2026-12-22'
+    })
+    purchase('CRI NOVO', '2027-01-15', {
+        'titulo': 'CRI', 'data_emissao': '2027-01-14', 'data_integralizacao': '2027-01-15'
+    })
+    con.commit()
+
+    assert wallet._irpf_is_exempt_fixed_income('LCA ANTIGA', 2027) is True
+    assert wallet._irpf_is_exempt_fixed_income('LCA NOVA', 2027) is False
+    assert wallet._irpf_is_exempt_fixed_income('LCI SECUNDARIA', 2027) is True
+    assert wallet._irpf_is_exempt_fixed_income('CRI NOVO', 2027) is False
+    assert wallet._irpf_classify_income('LCA ANTIGA', 'renda_fixa', 'RENDIMENTO', 2027)[:2] == ('isento', '12')
+    assert wallet._irpf_classify_income('LCA NOVA', 'renda_fixa', 'RENDIMENTO', 2027)[:2] == ('exclusiva', '06')
+    assert wallet._irpf_classify_asset('LCA NOVA', 'renda_fixa', 2027)['codigo'] == '02'
+
+
 def test_minimos_nas_fronteiras(wallet):
     fii = wallet._irpf_classify_asset('HGLG11', 'fii')
     share = wallet._irpf_classify_asset('PETR4', 'acao')
@@ -144,6 +171,17 @@ def test_day_trade_nao_entra_na_isencao_nem_mistura_o_custo(wallet):
     (2025, '2026-12-30', False), (2026, '2026-12-30', False),
     (2026, '2027-03-01', True), (2027, '2027-01-02', True),
 ])
+
+def test_regras_irpf_2027_informam_nova_tributacao_e_transicao_dos_titulos(wallet):
+    rules = wallet._irpf_rules(2027, date(2026, 12, 31))
+    text = ' '.join(rules['itens'])
+    assert '5%' in text
+    assert '01/01/2027' in text
+    assert '31/12/2026' in text
+    assert 'mercado secundário' in text
+    assert rules['desatualizada'] is False
+    assert rules['limites_provisorios'] is True
+
 def test_aviso_de_regras_desatualizadas(wallet, year, today, expected):
     rules = wallet._irpf_rules(year, wallet.date.fromisoformat(today))
     assert rules['desatualizada'] is expected and rules['itens']

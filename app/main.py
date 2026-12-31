@@ -10545,7 +10545,52 @@ def _fixed_income_ir_percent(days):
     return 15.0
 
 
-def _fixed_income_tax_profile(details, ticker=''):
+def _fixed_income_issuance_dates(details, operation_date=''):
+    """Retorna as datas de emissão e integralização usadas na regra de transição de 2027.
+
+    Para compras diretas, a data da operação é o fallback natural. Em snapshots
+    institucionais, a data da fotografia não prova quando o título foi emitido
+    ou integralizado, então a ausência dos campos permanece desconhecida.
+    """
+    details = details if isinstance(details, dict) else {}
+
+    def parse(value):
+        if not value:
+            return None
+        if isinstance(value, datetime):
+            return value.date()
+        if isinstance(value, date):
+            return value
+        try:
+            return date.fromisoformat(str(value).strip()[:10])
+        except (TypeError, ValueError):
+            return None
+
+    shared = next((details.get(key) for key in (
+        'data_emissao_integralizacao', 'emissao_integralizacao',
+        'issue_integralization_date', 'issueIntegralizationDate'
+    ) if details.get(key)), None)
+    emission = next((details.get(key) for key in (
+        'data_emissao', 'emission_date', 'emissionDate', 'issue_date', 'issueDate',
+        'issued_at', 'issuedAt'
+    ) if details.get(key)), None)
+    integralization = next((details.get(key) for key in (
+        'data_integralizacao', 'integralization_date', 'integralizationDate',
+        'subscription_date', 'subscriptionDate', 'invested_at', 'investedAt'
+    ) if details.get(key)), None)
+
+    fallback = None
+    is_snapshot = bool(details.get('pluggy_snapshot')) or str(details.get('origem') or '').strip().lower() == 'pluggy'
+    if not is_snapshot:
+        fallback = parse(operation_date)
+
+    return (
+        parse(emission) or parse(shared) or fallback,
+        parse(integralization) or parse(shared) or fallback,
+    )
+
+
+def _fixed_income_tax_profile(details, ticker='', operation_date=''):
     """Identifica a tributação de pessoa física pelo tipo legal do título.
 
     O emissor é usado como identificação contratual, não para inferir sozinho o
@@ -10595,6 +10640,23 @@ def _fixed_income_tax_profile(details, ticker=''):
         profile['ir'] = False
     if explicit_iof_exempt is True or str(explicit_iof_exempt or '').strip().lower() in ('sim', 'true', '1', 'isento'):
         profile['iof'] = False
+
+    # Lei 15.588/2026: títulos LCI, CRI, LCA, CRA e LIG emitidos e
+    # integralizados a partir de 01/01/2027 têm IRRF definitivo de 5%.
+    # Títulos que atendem às duas datas-limite até 31/12/2026 mantêm o regime antigo.
+    if profile['titulo'] in ('LCI', 'CRI', 'LCA', 'CRA', 'LIG'):
+        issued, integrated = _fixed_income_issuance_dates(details, operation_date)
+        cutoff = date(2026, 12, 31)
+        if issued and integrated and (issued > cutoff or integrated > cutoff):
+            profile['ir'] = True
+            profile['ir_percent'] = 5.0
+            profile['regime_unknown'] = False
+        elif issued and integrated and issued <= cutoff and integrated <= cutoff:
+            profile['ir'] = False
+            profile.pop('ir_percent', None)
+            profile['regime_unknown'] = False
+        else:
+            profile['regime_unknown'] = True
     return profile
 
 
@@ -10661,10 +10723,12 @@ def _fixed_income_tax_amounts_for_gain(gain, days, profile):
         iof = min(gain, gain * iof_percent / 100.0)
     ir = 0.0
     if profile.get('ir'):
-        ir_percent = _fixed_income_ir_percent(days)
+        ir_percent = profile.get('ir_percent')
+        if ir_percent is None:
+            ir_percent = _fixed_income_ir_percent(days)
         if ir_percent is None:
             return None
-        ir = max(0.0, gain - iof) * ir_percent / 100.0
+        ir = max(0.0, gain - iof) * float(ir_percent) / 100.0
     return {'iof': round(iof, 2), 'ir': round(ir, 2)}
 
 
@@ -10774,10 +10838,19 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
         return {'saldo': None, 'iof': None, 'ir': None, 'mensagem': 'Histórico dos aportes insuficiente para estimar os descontos.'}
 
     total_extra_discount = sum(max(0.0, float(lot.get('extra_discount') or 0)) for lot in lots)
-    profiles = [_fixed_income_tax_profile(lot.get('details') or {}, symbol) for lot in lots]
+    profiles = [
+        _fixed_income_tax_profile(lot.get('details') or {}, symbol, lot.get('date') or '')
+        for lot in lots
+    ]
     if any(profile is None for profile in profiles):
         return {'saldo': None, 'iof': None, 'ir': None, 'mensagem': 'Tipo de título não identificado; confira o título e o emissor.'}
-    profile_signatures = {(bool(profile.get('ir')), bool(profile.get('iof'))) for profile in profiles}
+    if any(profile.get('regime_unknown') for profile in profiles):
+        return {'saldo': None, 'iof': None, 'ir': None,
+                'mensagem': 'Data de emissão e integralização indisponível para confirmar a regra de transição fiscal; informe as datas do título.'}
+    profile_signatures = {
+        (bool(profile.get('ir')), bool(profile.get('iof')), profile.get('ir_percent'))
+        for profile in profiles
+    }
     if len(profile_signatures) > 1:
         return {'saldo': None, 'iof': None, 'ir': None, 'mensagem': 'A posição reúne títulos com tratamentos tributários diferentes; separe os investimentos.'}
 
@@ -21686,8 +21759,51 @@ def _irpf_quantity(value):
     return text.replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
-def _irpf_is_exempt_fixed_income(ticker):
-    return bool(re.search(r'(^|[^A-Z])(LCI|LCA|LCD|CRI|CRA|LIG)([^A-Z]|$)', str(ticker or '').upper()))
+def _irpf_is_exempt_fixed_income(ticker, year=None):
+    """Classifica títulos grandfathered sem presumir isenção para novas emissões.
+
+    Em anos-base até 2026, os títulos existentes seguem o regime anterior.
+    A partir de 2027, exige evidência de emissão e integralização até 31/12/2026.
+    """
+    symbol = str(ticker or '').upper()
+    if not re.search(r'(^|[^A-Z])(LCI|LCA|LCD|CRI|CRA|LIG)([^A-Z]|$)', symbol):
+        return False
+    try:
+        tax_year = int(year if year is not None else datetime.now(TZ).year)
+    except (TypeError, ValueError, OverflowError):
+        return False
+    cutoff = date(2026, 12, 31)
+    if tax_year <= 2026:
+        return True
+
+    year_end = date(tax_year, 12, 31).isoformat()
+    purchases = db().execute(
+        """SELECT data,detalhes FROM operacoes
+           WHERE UPPER(ticker)=? AND tipo='renda_fixa' AND status='executada'
+             AND lower(lado)='compra' AND data<=?
+           ORDER BY data,id""",
+        (symbol, year_end)
+    ).fetchall()
+    if purchases:
+        for purchase in purchases:
+            try:
+                details = json.loads(purchase['detalhes'] or '{}')
+            except (TypeError, ValueError):
+                details = {}
+            issued, integrated = _fixed_income_issuance_dates(
+                details if isinstance(details, dict) else {}, purchase['data']
+            )
+            if not issued or not integrated or issued > cutoff or integrated > cutoff:
+                return False
+        return True
+
+    # Um saldo-base anterior à mudança prova que o título já existia antes
+    # da vigência, desde que não haja compra nova registrada acima.
+    snapshot = db().execute(
+        'SELECT MIN(data_base) AS primeira FROM saldos_importados WHERE UPPER(ticker)=? AND data_base<=?',
+        (symbol, cutoff.isoformat())
+    ).fetchone()
+    return bool(snapshot and snapshot['primeira'])
 
 
 def _irpf_resolve_kind(ticker, kind, category='', fiis=()):
@@ -21719,7 +21835,7 @@ def _irpf_calendar_category(ticker, payment_date):
     return found.pop() if len(found) == 1 else ''
 
 
-def _irpf_classify_asset(ticker, kind):
+def _irpf_classify_asset(ticker, kind, year=None):
     # Ficha Bens e Direitos: grupo, código e regra de obrigatoriedade.
     funds = ('maior que R$ 140', IRPF_MINIMO_FUNDOS_E_TITULOS, True)
     market = ('a partir de R$ 1.000', IRPF_MINIMO_BOLSA_E_OUTROS, False)
@@ -21737,7 +21853,7 @@ def _irpf_classify_asset(ticker, kind):
     elif kind == 'bdr':
         group, code, label, rule = '04', '04', 'BDR', market
     elif kind in ('renda_fixa', 'tesouro'):
-        if kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker):
+        if kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker, year):
             group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA)', funds
         else:
             group, code, label, rule = '04', '02', 'Tesouro, CDB, RDB e outros títulos', funds
@@ -21760,7 +21876,7 @@ def _irpf_reaches_minimum(cost, info):
     return cost > info['minimo'] if info['estrito'] else cost >= info['minimo']
 
 
-def _irpf_classify_income(ticker, kind, category):
+def _irpf_classify_income(ticker, kind, category, year=None):
     # Retorna (grupo, código, natureza, estimado).
     unknown = category not in ('JCP', 'DIVIDENDO', 'RENDIMENTO')
     if kind in ('stocks', 'reit'):
@@ -21771,7 +21887,7 @@ def _irpf_classify_income(ticker, kind, category):
         return 'exclusiva', '10', 'Juros sobre capital próprio', False
     if kind == 'fii':
         return 'isento', '26', 'Outros (rendimentos de FII)', False
-    if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker):
+    if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker, year):
         return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA e poupança', False
     if kind in ('renda_fixa', 'tesouro', 'fundo', 'etf', 'internacional', 'cripto'):
         return 'exclusiva', '06', 'Rendimentos de aplicações financeiras', kind == 'cripto'
@@ -21819,20 +21935,24 @@ def _irpf_manual_income_code(group, nature):
     return '99'
 
 # Regras aplicadas pela página. Atualize a data e o ano sempre que conferir a legislação.
-IRPF_REGRAS_CONFERIDAS_EM = date(2026, 12, 30)
-IRPF_ULTIMO_ANO_CONFERIDO = 2026
+IRPF_REGRAS_CONFERIDAS_EM = date(2026, 12, 31)
+IRPF_ULTIMO_ANO_CONFERIDO = 2027
 # A Receita publica os limites da declaração seguinte por volta de março.
 IRPF_LIMITES_PUBLICADOS_ATE = 2025
 _IRPF_REGRAS_COMUNS = [
     'Ações: ganho isento quando as vendas do mês somam até R$ 20 mil (não vale para day trade).',
     'FIIs: ganho na venda tributado em 20%; rendimentos mensais isentos, conforme a lei.',
-    'LCI, LCA, CRI e CRA seguem isentos para pessoa física.',
+    'LCI, LCA, CRI, CRA e LIG emitidos e integralizados até 31/12/2026 preservam o tratamento tributário anterior.',
 ]
 _IRPF_REGRAS_POR_ANO = {
     2025: ['JCP com 15% retidos na fonte.', 'Dividendos de empresas brasileiras isentos.'],
     2026: ['JCP com 17,5% retidos na fonte (LC 224/2025); o valor creditado já é líquido.',
            'Dividendos acima de R$ 50 mil no mês, da mesma empresa, têm 10% retidos (Lei 15.270/2025).',
            'Renda total acima de R$ 600 mil no ano fica sujeita ao imposto mínimo (Lei 15.270/2025).'],
+    2027: ['JCP com 17,5% retidos na fonte; o valor creditado já é líquido.',
+           'Dividendos acima de R$ 50 mil no mês, da mesma empresa, têm 10% retidos.',
+           'Renda total acima de R$ 600 mil no ano fica sujeita ao imposto mínimo.',
+           'LCI, CRI, LCA, CRA e LIG emitidos e integralizados a partir de 01/01/2027 têm IRRF definitivo de 5% (Lei 15.588/2026). Títulos emitidos e integralizados até 31/12/2026 mantêm as regras anteriores, mesmo quando vendidos no mercado secundário.'],
 }
 
 
@@ -21858,7 +21978,7 @@ def build_irpf_declaration(year):
         now = now_map.get(ticker)
         before = before_map.get(ticker)
         kind = _irpf_resolve_kind(ticker, (now or before)['tipo'], fiis=fiis)
-        info = _irpf_classify_asset(ticker, kind)
+        info = _irpf_classify_asset(ticker, kind, year)
         cost = now['custo_total'] if now else 0.0
         previous_cost = before['custo_total'] if before else 0.0
         required = _irpf_reaches_minimum(cost, info) or _irpf_reaches_minimum(previous_cost, info)
@@ -21899,7 +22019,7 @@ def build_irpf_declaration(year):
         if not kind or kind == 'outros':
             kind = record.get('tipo_ativo')
         kind = _irpf_resolve_kind(ticker, kind, category, fiis)
-        group, code, label, guessed = _irpf_classify_income(ticker, kind, category)
+        group, code, label, guessed = _irpf_classify_income(ticker, kind, category, year)
         # Para FII, BDR, exterior e renda fixa o tipo do crédito não muda a ficha.
         estimated = guessed or (estimated and kind in ('acao', 'outros'))
         row = grouped.setdefault((group, code, ticker), {

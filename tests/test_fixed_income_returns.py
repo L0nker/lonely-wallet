@@ -152,6 +152,12 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertNotIn('data-hint', cell)
         self.assertNotIn('showVariationMoneyTooltip', cell)
 
+    def test_fixed_income_form_captures_issue_and_integralization_dates_for_2027_transition(self):
+        self.assertIn("field('data_emissao','Data de emissão (para LCI, LCA, CRI, CRA e LIG)','','date')", HTML)
+        self.assertIn("field('data_integralizacao','Data de integralização (para LCI, LCA, CRI, CRA e LIG)','','date')", HTML)
+        self.assertIn("details.get('data_emissao')", MAIN)
+        self.assertIn("details.get('data_integralizacao')", MAIN)
+
     def test_fixed_income_class_summary_uses_capital_weighted_returns(self):
         self.assertIn('fixedIncomeVariationComplete', HTML)
         self.assertIn('(fixedIncomeDiscountSummary.total-fixedIncomeInvested)/fixedIncomeInvested*100', HTML)

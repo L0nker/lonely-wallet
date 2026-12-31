@@ -17,6 +17,7 @@ WANTED = {
     '_fixed_income_ir_percent',
     '_fixed_income_tax_profile',
     '_fixed_income_application_date',
+    '_fixed_income_issuance_dates',
     '_fixed_income_tax_amounts_for_gain',
     '_fixed_income_net_balance_estimate',
     '_fixed_income_position_value',
@@ -113,9 +114,9 @@ class FinancialHelperTests(unittest.TestCase):
     def test_tax_profile_depends_on_title_not_bank_name(self):
         profile = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'CDB', 'emissor': 'Nubank'}, 'ATIVO1')
         self.assertEqual(profile, {'titulo': 'CDB', 'ir': True, 'iof': True})
-        lca = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'LCA', 'emissor': 'Banco Original'}, 'ATIVO2')
+        lca = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'LCA', 'emissor': 'Banco Original'}, 'ATIVO2', '2026-12-31')
         self.assertEqual(lca, {'titulo': 'LCA', 'ir': False, 'iof': False})
-        lci = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'LCI', 'emissor': 'Banco Original'}, 'ATIVO2B')
+        lci = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'LCI', 'emissor': 'Banco Original'}, 'ATIVO2B', '2026-12-31')
         self.assertEqual(lci, {'titulo': 'LCI', 'ir': False, 'iof': True})
         cra = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'CRA'}, 'ATIVO2C')
         self.assertEqual(cra, {'titulo': 'CRA', 'ir': False, 'iof': False})
@@ -123,6 +124,68 @@ class FinancialHelperTests(unittest.TestCase):
         self.assertEqual(lf, {'titulo': 'LF', 'ir': True, 'iof': False})
         self.assertIsNone(NAMESPACE['_fixed_income_tax_profile']({'titulo': 'Outro'}, 'ATIVO3'))
         self.assertIsNone(NAMESPACE['_fixed_income_tax_profile']({'emissor': 'Banco CDB S.A.'}, 'ATIVO4'))
+
+    def test_lci_lca_cri_cra_and_lig_follow_the_2027_issuance_transition(self):
+        profile = NAMESPACE['_fixed_income_tax_profile']
+        old_lca = profile({'titulo': 'LCA'}, 'LCA-ANTIGA', '2026-12-31')
+        self.assertFalse(old_lca['ir'])
+        self.assertIsNone(old_lca.get('ir_percent'))
+
+        new_lca = profile({'titulo': 'LCA'}, 'LCA-NOVA', '2027-01-01')
+        self.assertTrue(new_lca['ir'])
+        self.assertEqual(new_lca['ir_percent'], 5.0)
+
+        secondary_market_old = profile({
+            'titulo': 'LCI',
+            'data_emissao': '2026-12-20',
+            'data_integralizacao': '2026-12-22',
+        }, 'LCI-SECUNDARIA', '2027-01-10')
+        self.assertFalse(secondary_market_old['ir'])
+
+        secondary_market_new = profile({
+            'titulo': 'CRI',
+            'data_emissao': '2027-01-02',
+            'data_integralizacao': '2027-01-03',
+        }, 'CRI-SECUNDARIO', '2027-02-10')
+        self.assertTrue(secondary_market_new['ir'])
+        self.assertEqual(secondary_market_new['ir_percent'], 5.0)
+
+        unknown_snapshot = profile({'titulo': 'LCA', 'pluggy_snapshot': 'snapshot'}, 'LCA-SNAPSHOT')
+        self.assertTrue(unknown_snapshot['regime_unknown'])
+
+    def test_new_lca_uses_flat_five_percent_irrf_in_net_balance_estimate(self):
+        NAMESPACE['db'] = lambda: FakeDB([{
+            'ticker': 'LCA-NOVA', 'tipo': 'renda_fixa', 'status': 'executada', 'lado': 'compra',
+            'quantidade': 1, 'preco': 100, 'custos': 0, 'data': '2027-01-01',
+            'detalhes': json.dumps({'titulo': 'LCA', 'indexador': 'CDI', 'taxa': '100% do CDI'})
+        }])
+        NAMESPACE['_fixed_income_factor'] = lambda details, start, end: (1.1, None)
+        result = NAMESPACE['_fixed_income_net_balance_estimate']('LCA-NOVA', 110, '2027-02-01')
+        self.assertEqual(result['ir'], 0.5)
+        self.assertEqual(result['iof'], 0.0)
+        self.assertEqual(result['saldo'], 109.5)
+
+    def test_old_lca_remains_exempt_after_2027_and_new_issue_uses_its_original_dates(self):
+        NAMESPACE['db'] = lambda: FakeDB([{
+            'ticker': 'LCA-ANTIGA', 'tipo': 'renda_fixa', 'status': 'executada', 'lado': 'compra',
+            'quantidade': 1, 'preco': 100, 'custos': 0, 'data': '2026-12-31',
+            'detalhes': json.dumps({'titulo': 'LCA', 'indexador': 'CDI', 'taxa': '100% do CDI'})
+        }])
+        NAMESPACE['_fixed_income_factor'] = lambda details, start, end: (1.1, None)
+        old_result = NAMESPACE['_fixed_income_net_balance_estimate']('LCA-ANTIGA', 110, '2027-02-01')
+        self.assertEqual(old_result['ir'], 0.0)
+        self.assertEqual(old_result['saldo'], 110.0)
+
+        NAMESPACE['db'] = lambda: FakeDB([{
+            'ticker': 'LCA-SECUNDARIA', 'tipo': 'renda_fixa', 'status': 'executada', 'lado': 'compra',
+            'quantidade': 1, 'preco': 100, 'custos': 0, 'data': '2027-01-10',
+            'detalhes': json.dumps({'titulo': 'LCA', 'indexador': 'CDI', 'taxa': '100% do CDI',
+                                    'data_emissao': '2026-12-20', 'data_integralizacao': '2026-12-21'})
+        }])
+        secondary_result = NAMESPACE['_fixed_income_net_balance_estimate']('LCA-SECUNDARIA', 110, '2027-02-01')
+        self.assertEqual(secondary_result['ir'], 0.0)
+        self.assertEqual(secondary_result['saldo'], 110.0)
+
 
     def test_cdb_net_balance_applies_iof_before_ir(self):
         NAMESPACE['db'] = lambda: FakeDB([{
