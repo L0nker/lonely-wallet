@@ -108,6 +108,15 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertIsNone(finite_number("—"))
         self.assertIsNone(finite_number(None))
 
+
+    def test_finite_number_preserves_scientific_notation(self):
+        self.assertEqual(finite_number("1e3"), 1000.0)
+        self.assertEqual(finite_number("1.25e-3"), 0.00125)
+        self.assertEqual(finite_number("1,25e-3"), 0.00125)
+        self.assertEqual(finite_number("-2.5E+4"), -25000.0)
+        self.assertEqual(finite_number("1.234,5e2"), 123450.0)
+        self.assertIsNone(finite_number("1e999"))
+
     def test_payload_accepts_top_level_data_list_without_duplicating_series(self):
         normalized = normalize_stock_payload({
             "data": [{

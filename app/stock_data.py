@@ -19,24 +19,41 @@ def finite_number(value):
         return None
     if isinstance(value, str):
         text = value.strip().replace(" ", "")
-        text = re.sub(r"[^0-9,.+\\-]", "", text)
+        # Preserve scientific notation used by APIs for very small/large
+        # financial values before removing currency/formatting characters.
+        scientific = re.fullmatch(
+            r"([+-]?(?:[0-9][0-9.,]*|[.,][0-9]+))([eE][+-]?[0-9]+)",
+            text,
+        )
+        if scientific:
+            mantissa, exponent = scientific.groups()
+            comma, dot = mantissa.rfind(","), mantissa.rfind(".")
+            if comma >= 0 and dot >= 0:
+                if comma > dot:
+                    mantissa = mantissa.replace(".", "").replace(",", ".")
+                else:
+                    mantissa = mantissa.replace(",", "")
+            elif comma >= 0:
+                mantissa = mantissa.replace(",", ".")
+            text = mantissa + exponent
+        else:
+            text = re.sub(r"[^0-9,.+\\-]", "", text)
+            comma, dot = text.rfind(","), text.rfind(".")
+            if comma >= 0 and dot >= 0:
+                if comma > dot:
+                    text = text.replace(".", "").replace(",", ".")
+                else:
+                    text = text.replace(",", "")
+            elif comma >= 0:
+                text = text.replace(",", ".")
         if not text:
             return None
-        comma, dot = text.rfind(","), text.rfind(".")
-        if comma >= 0 and dot >= 0:
-            if comma > dot:
-                text = text.replace(".", "").replace(",", ".")
-            else:
-                text = text.replace(",", "")
-        elif comma >= 0:
-            text = text.replace(",", ".")
         value = text
     try:
         number = float(value)
         return number if math.isfinite(number) else None
     except (TypeError, ValueError, OverflowError):
         return None
-
 
 def normalize_stock_date(value):
     if value in (None, ""):
