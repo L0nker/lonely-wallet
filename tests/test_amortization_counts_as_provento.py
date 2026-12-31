@@ -257,6 +257,32 @@ def test_official_amortization_only_counts_paid_events_with_recoverable_quantity
     con.close()
 
 
+
+def test_different_amortizations_for_same_fii_with_nearby_payment_dates_are_both_counted(monkeypatch):
+    con = _amortization_db()
+    con.executemany(
+        """INSERT INTO proventos_api
+           VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+        [
+            ('rbrr-amort-1','RBRR11','fii','AMORTIZACAO',
+             '2026-12-02','2026-12-10',2.20,10,22.00,'Investidor10','A receber'),
+            ('rbrr-amort-2','RBRR11','fii','AMORTIZACAO',
+             '2026-12-04','2026-12-12',1.50,10,15.00,'Investidor10','A receber'),
+        ]
+    )
+    con.commit()
+    monkeypatch.setattr(main, 'db', lambda: con)
+
+    added = main._with_official_amortizations([], as_of=date(2026, 12, 27))
+
+    assert len(added) == 2
+    assert [(row['data_com'], row['data_pagamento'], row['valor_total']) for row in added] == [
+        ('2026-12-02', '2026-12-10', 22.00),
+        ('2026-12-04', '2026-12-12', 15.00),
+    ]
+    con.close()
+
+
 def test_investidor10_amortization_does_not_duplicate_multiple_source_rows(monkeypatch):
     con = _amortization_db()
     con.execute("INSERT INTO pluggy_items VALUES('item-1',1)")

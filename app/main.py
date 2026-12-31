@@ -15895,13 +15895,46 @@ def _with_official_amortizations(receipts, as_of=None, active_tickers=None):
         else:
             total = round(total, 2)
 
-        already_counted = any(
-            str(row.get('ticker') or '').upper() == ticker
-            and abs((date.fromisoformat(str(row.get('data_pagamento'))[:10]) - paid_on).days) <= 3
-            and (str(row.get('tipo_evento') or '').upper().startswith('AMORTIZA')
-                 or abs(float(row.get('valor_total') or 0) - total) <= 0.10)
-            for row in result
-        )
+        def is_same_amortization(row):
+            if str(row.get('ticker') or '').upper() != ticker:
+                return False
+            row_payment = _api_date(row.get('data_pagamento'))
+            if not row_payment:
+                return False
+            try:
+                payment_distance = abs((date.fromisoformat(row_payment) - paid_on).days)
+            except (TypeError, ValueError):
+                return False
+            if payment_distance > 3:
+                return False
+
+            try:
+                row_total = float(row.get('valor_total') or 0)
+            except (TypeError, ValueError):
+                row_total = 0.0
+            if not math.isfinite(row_total):
+                row_total = 0.0
+            same_amount = abs(row_total - total) <= 0.10
+
+            # Uma amortização próxima só é a mesma quando a data-com e o
+            # valor por cota também identificam o evento. Não descarte uma
+            # segunda amortização legítima do mesmo ticker apenas pela data.
+            row_is_amortization = str(row.get('tipo_evento') or '').upper().startswith('AMORTIZA')
+            row_record_date = _api_date(row.get('data_com'))
+            try:
+                row_rate = float(row.get('valor_por_ativo') or 0)
+            except (TypeError, ValueError):
+                row_rate = 0.0
+            same_event_identity = (
+                row_is_amortization
+                and bool(record_text)
+                and row_record_date == record_text
+                and math.isfinite(row_rate)
+                and abs(row_rate - rate) <= 0.000001
+            )
+            return same_amount or same_event_identity
+
+        already_counted = any(is_same_amortization(row) for row in result)
         if already_counted:
             continue
         result.append({
