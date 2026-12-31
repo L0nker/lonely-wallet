@@ -15,6 +15,7 @@ WANTED = {
     '_rolling_monthly_arithmetic_average',
     '_fixed_income_iof_percent',
     '_fixed_income_ir_percent',
+    '_debenture_is_exempt_for_individuals',
     '_fixed_income_tax_profile',
     '_fixed_income_application_date',
     '_fixed_income_issuance_dates',
@@ -134,6 +135,25 @@ class FinancialHelperTests(unittest.TestCase):
                     profile({'titulo': title}, title),
                     {'titulo': expected, 'ir': False, 'iof': False}
                 )
+
+
+    def test_debenture_tax_profile_distinguishes_law_12431_from_law_14801(self):
+        profile = NAMESPACE['_fixed_income_tax_profile']
+        self.assertEqual(
+            profile({'titulo': 'Debênture Incentivada'}, 'DEBENTURE INCENTIVADA'),
+            {'titulo': 'Debênture', 'ir': False, 'iof': False}
+        )
+        for details in (
+            {'titulo': 'Debênture de Infraestrutura'},
+            {'titulo': 'Debênture Incentivada', 'lei': 'Lei 14.801/2024'},
+        ):
+            with self.subTest(details=details):
+                self.assertEqual(
+                    profile(details, 'DEBENTURE INFRAESTRUTURA'),
+                    {'titulo': 'Debênture', 'ir': True, 'iof': False}
+                )
+        self.assertFalse(NAMESPACE['_debenture_is_exempt_for_individuals']('Debênture de Infraestrutura'))
+        self.assertTrue(NAMESPACE['_debenture_is_exempt_for_individuals']('Debênture Incentivada - Lei 12.431'))
 
     def test_lci_lca_cri_cra_and_lig_follow_the_2027_issuance_transition(self):
         profile = NAMESPACE['_fixed_income_tax_profile']

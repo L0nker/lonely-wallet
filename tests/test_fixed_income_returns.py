@@ -298,6 +298,22 @@ class FixedIncomeReturnTests(unittest.TestCase):
         self.assertEqual(namespace['_fixed_income_rate_periodicity']('CDI + 1% a.m.'), 'monthly')
         self.assertEqual(namespace['_fixed_income_rate_terms']('CDI', 'Pós-fixado', '120% do CDI'), (120.0, 0.0, False))
 
+
+    def test_debenture_tax_profile_requires_the_individual_investor_exemption(self):
+        tree = ast.parse(MAIN)
+        nodes = [item for item in tree.body if isinstance(item, ast.FunctionDef)
+                 and item.name in ('_debenture_is_exempt_for_individuals',
+                                   '_fixed_income_tax_profile')]
+        namespace = {
+            'unicodedata': __import__('unicodedata'), 're': __import__('re'),
+            'date': date, 'datetime': __import__('datetime').datetime,
+        }
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        profile = namespace['_fixed_income_tax_profile']
+        self.assertFalse(profile({'titulo': 'Debênture Incentivada'}, 'DEBENTURE INCENTIVADA')['ir'])
+        self.assertTrue(profile({'titulo': 'Debênture de Infraestrutura'}, 'DEBENTURE INFRAESTRUTURA')['ir'])
+        self.assertTrue(profile({'titulo': 'Debênture Incentivada', 'lei': '14.801'}, 'DEBENTURE')['ir'])
+
     def test_lca_tax_profile_remains_exempt(self):
         tree = ast.parse(MAIN)
         nodes = [item for item in tree.body if isinstance(item, ast.FunctionDef)

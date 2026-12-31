@@ -134,13 +134,22 @@ def test_rendimentos_manuais_de_titulos_isentos_usam_codigo_12(wallet):
 
 
 @pytest.mark.parametrize('ticker', [
-    'DEBENTURE INCENTIVADA', 'DEBENTURE INFRAESTRUTURA', 'DEBENTURE LEI 12431'
+    'DEBENTURE INCENTIVADA', 'DEBENTURE LEI 12431'
 ])
 def test_debenture_incentivada_permanece_isenta_no_irpf(ticker, wallet):
     assert wallet._irpf_resolve_kind(ticker, 'outros') == 'renda_fixa'
     assert wallet._irpf_is_exempt_fixed_income(ticker, 2027) is True
     assert wallet._irpf_classify_income(ticker, 'renda_fixa', 'RENDIMENTO', 2027)[:2] == ('isento', '12')
     assert wallet._irpf_classify_asset(ticker, 'renda_fixa', 2027)['codigo'] == '03'
+
+
+
+def test_debenture_infraestrutura_lei_14801_e_tributavel(wallet):
+    ticker = 'DEBENTURE INFRAESTRUTURA LEI 14801'
+    assert wallet._irpf_resolve_kind(ticker, 'outros') == 'renda_fixa'
+    assert wallet._irpf_is_exempt_fixed_income(ticker, 2027) is False
+    assert wallet._irpf_classify_income(ticker, 'renda_fixa', 'RENDIMENTO', 2027)[:2] == ('exclusiva', '06')
+    assert wallet._irpf_classify_asset(ticker, 'renda_fixa', 2027)['codigo'] == '02'
 
 
 def test_debenture_comum_continua_tributavel(wallet):

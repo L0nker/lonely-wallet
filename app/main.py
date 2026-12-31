@@ -10592,6 +10592,26 @@ def _fixed_income_issuance_dates(details, operation_date=''):
     )
 
 
+
+def _debenture_is_exempt_for_individuals(value):
+    """Only Lei 12.431 incentivized debentures are IR-exempt for individuals.
+
+    Lei 14.801/2024 infrastructure debentures are taxed at standard
+    fixed-income withholding rates. An explicit law number overrides
+    marketing labels such as "incentivada" or "infraestrutura".
+    """
+    normalized = unicodedata.normalize('NFKD', str(value or '')).encode('ascii', 'ignore').decode('ascii').upper()
+    normalized = re.sub(r'[^A-Z0-9]+', ' ', normalized).strip()
+    if 'DEBENTURE' not in normalized:
+        return False
+    if re.search(r'\b14\s*801\b|\b14801\b', normalized):
+        return False
+    return bool(
+        re.search(r'\bINCENTIVADA\b', normalized)
+        or re.search(r'\b12\s*431\b|\b12431\b', normalized)
+    )
+
+
 def _fixed_income_tax_profile(details, ticker='', operation_date=''):
     """Identifica a tributação de pessoa física pelo tipo legal do título.
 
@@ -10607,9 +10627,18 @@ def _fixed_income_tax_profile(details, ticker='', operation_date=''):
     # não foi preenchido. O nome do emissor/banco nunca determina a classificação.
     if normalized_explicit and re.search(r'\bOUTRO\b', normalized_explicit):
         return None
-    raw = explicit_title if normalized_explicit else ' '.join(
-        str(details.get(key) or '') for key in ('nome', 'name', 'ticker')
+    legal_context = ' '.join(
+        str(details.get(key) or '') for key in (
+            'lei', 'legislacao', 'legislation', 'base_legal', 'legal_basis',
+            'regime_tributario', 'tributacao'
+        )
     )
+    raw = ' '.join((
+        explicit_title if normalized_explicit else ' '.join(
+            str(details.get(key) or '') for key in ('nome', 'name', 'ticker')
+        ),
+        legal_context,
+    ))
     normalized = unicodedata.normalize('NFKD', raw).encode('ascii', 'ignore').decode('ascii').upper()
     normalized = re.sub(r'[^A-Z0-9]+', ' ', normalized)
 
@@ -10621,8 +10650,11 @@ def _fixed_income_tax_profile(details, ticker='', operation_date=''):
         title = next(token for token in ('LCI', 'LH', 'LIG') if re.search(rf'\b{token}\b', normalized))
         profile = {'titulo': title, 'ir': False, 'iof': True}
     elif 'DEBENTURE' in normalized:
-        incentivada = any(token in normalized for token in ('INCENTIVADA', 'INFRAESTRUTURA', 'LEI 12431'))
-        profile = {'titulo': 'Debênture', 'ir': not incentivada, 'iof': False}
+        profile = {
+            'titulo': 'Debênture',
+            'ir': not _debenture_is_exempt_for_individuals(normalized),
+            'iof': False,
+        }
     elif re.search(r'\bLF\b', normalized):
         profile = {'titulo': 'LF', 'ir': True, 'iof': False}
     elif re.search(r'\b(CDB|RDB|LC|CCB|DPGE|COE)\b', normalized):
@@ -21824,9 +21856,7 @@ def _irpf_is_exempt_fixed_income(ticker, year=None):
     # A transição de 2027 alcança somente LCI, LCA, CRI, CRA e LIG.
     if re.search(r'(^|[^A-Z])(LCD|CDCA|LH|CDA|WA|POUPANCA)([^A-Z]|$)', normalized_symbol):
         return True
-    if re.search(r'\bDEBENTURE\b', normalized_symbol) and any(
-        token in normalized_symbol for token in ('INCENTIVADA', 'INFRAESTRUTURA', 'LEI 12431')
-    ):
+    if _debenture_is_exempt_for_individuals(normalized_symbol):
         return True
     if not re.search(r'(^|[^A-Z])(LCI|LCA|CRI|CRA|LIG)([^A-Z]|$)', normalized_symbol):
         return False
@@ -21920,7 +21950,7 @@ def _irpf_classify_asset(ticker, kind, year=None):
         if kind == 'renda_fixa' and re.search(r'\bPOUPANCA\b', normalized_ticker):
             group, code, label, rule = '04', '01', 'Depósito em conta poupança', funds
         elif kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker, year):
-            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA, LIG, debêntures de infraestrutura, LH, CDCA, CDA, WA e LCD)', funds
+            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA, LIG, debêntures incentivadas da Lei 12.431, LH, CDCA, CDA, WA e LCD)', funds
         else:
             group, code, label, rule = '04', '02', 'Tesouro, CDB, RDB e outros títulos', funds
     elif kind == 'cripto':
@@ -21954,7 +21984,7 @@ def _irpf_classify_income(ticker, kind, category, year=None):
     if kind == 'fii':
         return 'isento', '26', 'Outros (rendimentos de FII)', False
     if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker, year):
-        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA, LIG, debêntures de infraestrutura, LH, CDCA, CDA, WA, LCD e poupança', False
+        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA, LIG, debêntures incentivadas da Lei 12.431, LH, CDCA, CDA, WA, LCD e poupança', False
     if kind in ('renda_fixa', 'tesouro', 'fundo', 'etf', 'internacional', 'cripto'):
         return 'exclusiva', '06', 'Rendimentos de aplicações financeiras', kind == 'cripto'
     if category == 'RENDIMENTO':
@@ -21975,14 +22005,13 @@ def _irpf_manual_income_code(group, nature):
     compact = re.sub(r'[^a-z0-9]+', ' ', normalized).strip()
     words = set(compact.split())
 
+    if 'debenture' in words or 'debentures' in words:
+        return '12' if _debenture_is_exempt_for_individuals(compact) else '06'
+
     if str(group or '').strip().lower() == 'isento':
         if words.intersection({'fii', 'fiagro'}):
             return '26'
-        incentivized_debenture = 'debenture' in words and (
-            'incentivada' in words or 'infraestrutura' in words
-            or 'lei 12 431' in compact or 'sociedade de proposito especifico' in compact
-        )
-        if any(label in compact for label in ('letra hipotecaria', 'certificado de deposito agropecuario', 'warrant agropecuario')) or incentivized_debenture or words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lh', 'lcd', 'cdca', 'cda', 'wa'}):
+        if any(label in compact for label in ('letra hipotecaria', 'certificado de deposito agropecuario', 'warrant agropecuario')) or words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lh', 'lcd', 'cdca', 'cda', 'wa'}):
             return '12'
         if 'dividendo' in compact or 'lucro e dividendo' in compact:
             return '09'
