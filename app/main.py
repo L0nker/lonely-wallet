@@ -21768,9 +21768,13 @@ def _irpf_is_exempt_fixed_income(ticker, year=None):
     symbol = str(ticker or '').upper()
     normalized_symbol = unicodedata.normalize('NFKD', symbol).encode('ascii', 'ignore').decode('ascii')
     # LCD não foi incluída na lista de títulos alcançados pela Lei 15.588/2026.
-    # LCD, CDCA e letras hipotecárias permanecem isentos; a transição de 2027
-    # alcança somente LCI, LCA, CRI, CRA e LIG.
+    # LCD, CDCA, CDA, WA, LH, poupança e debêntures incentivadas seguem isentos.
+    # A transição de 2027 alcança somente LCI, LCA, CRI, CRA e LIG.
     if re.search(r'(^|[^A-Z])(LCD|CDCA|LH|CDA|WA|POUPANCA)([^A-Z]|$)', normalized_symbol):
+        return True
+    if re.search(r'\bDEBENTURE\b', normalized_symbol) and any(
+        token in normalized_symbol for token in ('INCENTIVADA', 'INFRAESTRUTURA', 'LEI 12431')
+    ):
         return True
     if not re.search(r'(^|[^A-Z])(LCI|LCA|CRI|CRA|LIG)([^A-Z]|$)', normalized_symbol):
         return False
@@ -21826,7 +21830,7 @@ def _irpf_resolve_kind(ticker, kind, category='', fiis=()):
         if symbol in fiis or category == 'RENDIMENTO':
             return 'fii'
         return 'acao' if category in ('DIVIDENDO', 'JCP') else 'etf'
-    if re.search(r'\b(CDB|RDB|LCI|LCA|CRI|CRA|LIG|LCD|CDCA|LH|CDA|WA|POUPANCA|TESOURO|DEB)', normalized_symbol):
+    if re.search(r'\b(CDB|RDB|LC|LCI|LCA|LF|LH|LIG|CRI|CRA|LCD|CDCA|CDA|WA|POUPANCA|CCB|DPGE|COE|TESOURO|DEBENTURE|DEB)', normalized_symbol):
         return 'renda_fixa'
     return 'outros'
 
@@ -21864,7 +21868,7 @@ def _irpf_classify_asset(ticker, kind, year=None):
         if kind == 'renda_fixa' and re.search(r'\bPOUPANCA\b', normalized_ticker):
             group, code, label, rule = '04', '01', 'Depósito em conta poupança', funds
         elif kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker, year):
-            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA, LIG, LH, CDCA, CDA, WA e LCD)', funds
+            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA, LIG, debêntures de infraestrutura, LH, CDCA, CDA, WA e LCD)', funds
         else:
             group, code, label, rule = '04', '02', 'Tesouro, CDB, RDB e outros títulos', funds
     elif kind == 'cripto':
@@ -21898,7 +21902,7 @@ def _irpf_classify_income(ticker, kind, category, year=None):
     if kind == 'fii':
         return 'isento', '26', 'Outros (rendimentos de FII)', False
     if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker, year):
-        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA, LIG, LH, CDCA, CDA, WA, LCD e poupança', False
+        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA, LIG, debêntures de infraestrutura, LH, CDCA, CDA, WA, LCD e poupança', False
     if kind in ('renda_fixa', 'tesouro', 'fundo', 'etf', 'internacional', 'cripto'):
         return 'exclusiva', '06', 'Rendimentos de aplicações financeiras', kind == 'cripto'
     if category == 'RENDIMENTO':
@@ -21922,7 +21926,7 @@ def _irpf_manual_income_code(group, nature):
     if str(group or '').strip().lower() == 'isento':
         if words.intersection({'fii', 'fiagro'}):
             return '26'
-        if any(label in compact for label in ('letra hipotecaria', 'certificado de deposito agropecuario', 'warrant agropecuario')) or words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lh', 'lcd', 'cdca', 'cda', 'wa'}):
+        if any(label in compact for label in ('letra hipotecaria', 'certificado de deposito agropecuario', 'warrant agropecuario')) or words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lh', 'lcd', 'cdca', 'cda', 'wa', 'debenture', 'debentures'}):
             return '12'
         if 'dividendo' in compact or 'lucro e dividendo' in compact:
             return '09'
