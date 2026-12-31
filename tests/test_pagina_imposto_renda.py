@@ -131,6 +131,19 @@ def test_rendimentos_manuais_de_titulos_isentos_usam_codigo_12(wallet):
         assert wallet._irpf_manual_income_code('isento', nature) == '12'
 
 
+
+@pytest.mark.parametrize('ticker', ['POUPANÇA BANCO', 'POUPANCA BANCO'])
+def test_poupanca_usa_codigo_de_bem_04_01_e_rendimento_isento_12(ticker, wallet):
+    assert wallet._irpf_resolve_kind(ticker, 'outros') == 'renda_fixa'
+    assert wallet._irpf_is_exempt_fixed_income(ticker, 2027) is True
+    group, code, _label, estimated = wallet._irpf_classify_income(
+        ticker, 'renda_fixa', 'RENDIMENTO', 2027
+    )
+    assert (group, code, estimated) == ('isento', '12', False)
+    asset = wallet._irpf_classify_asset(ticker, 'renda_fixa', 2027)
+    assert (asset['grupo'], asset['codigo']) == ('04', '01')
+
+
 def test_minimos_nas_fronteiras(wallet):
     fii = wallet._irpf_classify_asset('HGLG11', 'fii')
     share = wallet._irpf_classify_asset('PETR4', 'acao')
