@@ -21811,7 +21811,7 @@ def _irpf_manual_income_code(group, nature):
         return '01'
     if words.intersection({
         'cdb', 'rdb', 'tesouro', 'debenture', 'debentures', 'coe',
-        'fundo', 'fundos', 'etf', 'aplicacao', 'aplicacoes', 'renda', 'fixa',
+        'fundo', 'fundos', 'etf', 'aplicacao', 'aplicacoes', 'renda', 'fixa', 'juros',
         'investimento', 'investimentos', 'resgate', 'rendimento',
     }):
         return '06'

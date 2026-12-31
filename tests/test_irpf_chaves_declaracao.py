@@ -68,3 +68,4 @@ def test_irpf_manual_code_classifier_normalizes_accents_and_case(wallet):
     assert classify('isento', 'Rendimento de Poupança') == '12'
     assert classify('exclusiva', 'Juros sobre Capital Próprio') == '10'
     assert classify('exclusiva', 'Décimo Terceiro Salário') == '01'
+    assert classify('exclusiva', 'Outros juros') == '06'
