@@ -177,3 +177,17 @@ def test_marcacao_de_declarado_e_salva_por_ano(wallet):
     for bad in ({**mark, 'ano': '2025'}, {**mark, 'chave': 'x'}, {**mark, 'declarado': 'sim'},
                 {**mark, 'valor': 'abc'}, [1]):
         assert put(bad) == 400
+
+
+def test_pagina_nao_exibe_obrigatoriedade_ou_regras_e_cuidados():
+    # Os dois tópicos foram removidos da navegação, do resumo e dos painéis da página.
+    assert 'value="obrigado"' not in HTML
+    assert 'value="regras"' not in HTML
+    assert 'data-ir-view="obrigado"' not in HTML
+    assert 'data-ir-view="regras"' not in HTML
+    assert "Sou obrigado a declarar?" not in HTML
+    assert "Regras e cuidados" not in HTML
+    assert 'id="irCriteria"' not in HTML
+    assert 'id="irRules"' not in HTML
+    assert "document.getElementById('irCriteria')" not in HTML
+    assert "document.getElementById('irRules')" not in HTML

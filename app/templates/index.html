@@ -4779,14 +4779,14 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <section id="page-imposto" class="page hidden">
 <div class="pagehead"><div><h1>Imposto de Renda</h1><div class="sub" id="irSubtitle">Ativos e rendimentos para informar na declaração.</div></div></div>
 <div class="panel section ir-head"><div class="ir-warning">A conferência dos dados é de sua responsabilidade. Esta página não substitui a consulta a um profissional qualificado.</div>
-<div class="ir-filters"><select id="irYear" aria-label="Ano-base" onchange="loadIRDeclaration(this.value)"></select><select id="irView" aria-label="Ficha da declaração" onchange="showIRView(this.value)"><option value="resumo">Resumo</option><option value="bens">Bens e Direitos</option><option value="isentos">Rendimentos Isentos e Não tributáveis</option><option value="exclusiva">Rendimentos sujeitos à tributação exclusiva</option><option value="exterior">Rendimentos do exterior</option><option value="comuns">Operações Comuns / Day Trade</option><option value="fiis">Operações em FII ou Fiagro</option><option value="obrigado">Sou obrigado a declarar?</option><option value="regras">Regras e cuidados</option></select><button class="ghost" type="button" onclick="exportIRDeclaration()">Exportar CSV</button></div></div>
+<div class="ir-filters"><select id="irYear" aria-label="Ano-base" onchange="loadIRDeclaration(this.value)"></select><select id="irView" aria-label="Ficha da declaração" onchange="showIRView(this.value)"><option value="resumo">Resumo</option><option value="bens">Bens e Direitos</option><option value="isentos">Rendimentos Isentos e Não tributáveis</option><option value="exclusiva">Rendimentos sujeitos à tributação exclusiva</option><option value="exterior">Rendimentos do exterior</option><option value="comuns">Operações Comuns / Day Trade</option><option value="fiis">Operações em FII ou Fiagro</option></select><button class="ghost" type="button" onclick="exportIRDeclaration()">Exportar CSV</button></div></div>
 <div id="irStatus" class="mini" role="status" aria-live="polite"></div>
 <div id="irMissing" class="panel section hidden"></div>
 <div class="panel section ir-view" data-ir-view="resumo"><h2 id="irQuestion">Como fazer sua declaração</h2>
 <div class="ir-layout">
 <div class="ir-box"><div class="ir-box-head"><h3>Declaração Copia e Cola</h3><span class="mini" id="irBase"></span></div><div id="irProgress" class="ir-progress" role="status" aria-live="polite"></div><div id="irSectionList" class="ir-rows"></div></div>
 <div class="ir-side">
-<div class="ir-box"><div class="ir-box-head"><h3>Como declarar investimentos</h3></div><ol class="ir-steps"><li><b>Passo 1:</b> baixe o programa do Imposto de Renda no site da Receita Federal.<br><a class="ir-link" href="https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/download/pgd/dirpf" target="_blank" rel="noopener noreferrer">Download do IRPF</a></li><li><b>Passo 2:</b> abra cada ficha aqui, revise os valores e copie para o programa da Receita.</li><li><b>Passo 3:</b> no programa da Receita, faça a conferência final e envie a declaração.</li></ol><div class="ir-actions"><button class="ghost" type="button" onclick="showIRView('regras')">Consultar regras e cuidados</button><button class="ghost" type="button" onclick="showIRView('obrigado')">Sou obrigado a declarar?</button></div></div>
+<div class="ir-box"><div class="ir-box-head"><h3>Como declarar investimentos</h3></div><ol class="ir-steps"><li><b>Passo 1:</b> baixe o programa do Imposto de Renda no site da Receita Federal.<br><a class="ir-link" href="https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/download/pgd/dirpf" target="_blank" rel="noopener noreferrer">Download do IRPF</a></li><li><b>Passo 2:</b> abra cada ficha aqui, revise os valores e copie para o programa da Receita.</li><li><b>Passo 3:</b> no programa da Receita, faça a conferência final e envie a declaração.</li></ol></div>
 <div class="ir-box"><div class="ir-box-head"><h3>Integração com a Pluggy</h3></div><p class="mini">A Pluggy importa seus investimentos e proventos, reduzindo erros e lançamentos esquecidos na declaração.</p><button class="ghost" type="button" onclick="showPage('seguranca')">Saiba mais</button></div>
 </div></div></div>
 <div class="panel section ir-view hidden" data-ir-view="bens"><div class="panelhead"><div><h2>Bens e Direitos</h2><span class="mini">Valores pelo custo de aquisição, não pelo preço de mercado</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irAssets"></div></div>
@@ -4795,11 +4795,7 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="panel section ir-view hidden" data-ir-view="exterior"><div class="panelhead"><div><h2>Rendimentos do exterior</h2><span class="mini">Carnê-leão e Bens e Direitos</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irAbroad"></div></div>
 <div class="panel section ir-view hidden" data-ir-view="comuns"><div class="panelhead"><div><h2>Operações Comuns / Day Trade</h2><span class="mini">Ficha Renda Variável</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irSales"></div></div>
 <div class="panel section ir-view hidden" data-ir-view="fiis"><div class="panelhead"><div><h2>Operações em FII ou Fiagro</h2><span class="mini">Ficha Fundos de Investimento Imobiliário</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irFundSales"></div></div>
-<div class="panel section ir-view hidden" data-ir-view="obrigado"><div class="panelhead"><div><h2>Sou obrigado a declarar?</h2><span class="mini">Critérios que a carteira consegue verificar</span></div><button class="ghost" type="button" onclick="showIRView('resumo')">← Resumo</button></div><div id="irCriteria"></div></div>
-<div class="ir-view hidden" data-ir-view="regras"><button class="ghost section" type="button" onclick="showIRView('resumo')">← Resumo</button>
-<div class="panel section ir-notes"><div class="panelhead"><h2>Regras aplicadas</h2><span class="mini" id="irRulesDate"></span></div><div id="irRules"></div></div>
-<div class="panel section ir-notes"><div class="panelhead"><h2>Antes de enviar</h2></div><ul><li>Confira cada valor com os informes de rendimentos do banco e da corretora, incluindo CNPJ e saldos.</li><li>A posição é montada com os lançamentos e saldos importados até 31/12. Operações que faltarem mudam o resultado.</li><li>"Estimado" indica que a Pluggy não informou o tipo do pagamento e ele foi classificado pelo calendário de proventos ou pela classe do ativo.</li><li>Os códigos seguem o programa da Receita e foram reunidos em parte de fontes não oficiais: confirme ao preencher.</li><li>Rendimentos de CDB, Tesouro e contas não aparecem como proventos: use o informe. Amortizações de FII não reduzem o custo aqui.</li><li>Outras regras também obrigam a declarar (salário, atividade rural, ganho de capital). Este painel não substitui um contador.</li></ul></div>
-</div>
+
 </section>
 <section id="page-lancamentos" class="page hidden">
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos</button></div></div>
@@ -9443,9 +9439,6 @@ function irAssetCards(d){
 }
 function renderIRDeclaration(){
  const d=irDeclaration;if(!d)return;
- const rules=d.regras;
- document.getElementById('irRulesDate').textContent=`Conferidas em ${rules.conferidas_em}`;
- document.getElementById('irRules').innerHTML=(rules.desatualizada?'<p class="red"><b>Estas regras podem estar desatualizadas para este ano.</b> Confira as publicações da Receita antes de declarar.</p>':rules.limites_provisorios?'<p>Os limites de obrigatoriedade deste ano ainda não foram publicados pela Receita.</p>':'')+`<ul>${rules.itens.map(item=>`<li>${escapeHTML(item)}</li>`).join('')}</ul>`;
  const select=document.getElementById('irYear');
  select.innerHTML=d.anos.map(y=>`<option value="${y}"${y===d.ano?' selected':''}>Ano-base: ${y}</option>`).join('');
  document.getElementById('irQuestion').textContent=`Como fazer sua declaração de ${d.exercicio}?`;
@@ -9464,7 +9457,6 @@ function renderIRDeclaration(){
  document.getElementById('irAbroad').innerHTML=incomeTable(rowsOf('exterior'));
  document.getElementById('irSales').innerHTML=salesTable(rowsOf('comuns'));
  document.getElementById('irFundSales').innerHTML=salesTable(rowsOf('fiis'));
- document.getElementById('irCriteria').innerHTML=irTable(['Critério','Na carteira','Situação'],d.criterios.map(c=>`<tr><td class="ir-text">${escapeHTML(c.titulo)}</td><td>${brl(c.valor)}</td><td><span class="ir-badge ${c.atingido?'yes':'no'}">${c.atingido?'Atingido':'Não atingido'}</span></td></tr>`),'');
 }
 async function copyIRText(index,button){
  const item=irDeclaration?.bens[index];if(!item)return;
