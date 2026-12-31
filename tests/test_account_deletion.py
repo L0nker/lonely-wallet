@@ -252,7 +252,7 @@ class AccountDeletionFilesystemTests(unittest.TestCase):
 
             linked_secret = Path(tmp) / "external-secret"
             linked_secret.write_bytes(b"secret")
-            secret_alias = root / "api-key-link"
+            secret_alias = Path(tmp) / "external-secret-link"
             secret_alias.symlink_to(linked_secret)
 
             scope = load(
