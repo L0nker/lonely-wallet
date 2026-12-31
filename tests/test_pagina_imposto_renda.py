@@ -194,3 +194,9 @@ def test_pagina_mantem_topicos_de_obrigatoriedade_e_regras_fora_do_filtro():
     assert 'id="irRules"' in HTML
     assert "document.getElementById('irCriteria')" in HTML
     assert "document.getElementById('irRules')" in HTML
+
+
+def test_cards_de_progresso_do_irpf_mantem_conteudo_centralizado():
+    assert '.ir-row{display:flex;align-items:center;justify-content:center;text-align:center;' in HTML
+    assert '.ir-row>div{display:flex;flex-direction:column;align-items:center;text-align:center;' in HTML
+    assert '.ir-row>.ir-switch,.ir-row>button{flex:0 0 auto}' in HTML
