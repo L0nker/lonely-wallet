@@ -21896,6 +21896,8 @@ def _irpf_is_exempt_fixed_income(ticker, year=None, details=None):
     for key in metadata_keys:
         values = [str(row.get(key) or '').strip() for row in detail_rows
                   if isinstance(row, dict) and row.get(key) not in (None, '')]
+        # Compras com o mesmo contrato não podem virar "sim sim", que não seria reconhecido.
+        values = list(dict.fromkeys(values))
         if values:
             merged_details[key] = ' '.join(values)
 
