@@ -167,11 +167,6 @@ def test_day_trade_nao_entra_na_isencao_nem_mistura_o_custo(wallet):
     assert data['bens'][0]['valor_atual'] == 1000
 
 
-@pytest.mark.parametrize('year,today,expected', [
-    (2025, '2026-12-30', False), (2026, '2026-12-30', False),
-    (2026, '2027-03-01', True), (2027, '2027-01-02', True),
-])
-
 def test_regras_irpf_2027_informam_nova_tributacao_e_transicao_dos_titulos(wallet):
     rules = wallet._irpf_rules(2027, date(2026, 12, 31))
     text = ' '.join(rules['itens'])
@@ -181,6 +176,11 @@ def test_regras_irpf_2027_informam_nova_tributacao_e_transicao_dos_titulos(walle
     assert 'mercado secundário' in text
     assert rules['desatualizada'] is False
     assert rules['limites_provisorios'] is True
+
+@pytest.mark.parametrize('year,today,expected', [
+    (2025, '2026-12-30', False), (2026, '2026-12-30', False),
+    (2026, '2027-03-01', True), (2027, '2027-01-02', True),
+])
 
 def test_aviso_de_regras_desatualizadas(wallet, year, today, expected):
     rules = wallet._irpf_rules(year, wallet.date.fromisoformat(today))

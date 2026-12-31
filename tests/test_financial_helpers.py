@@ -118,7 +118,7 @@ class FinancialHelperTests(unittest.TestCase):
         self.assertEqual(lca, {'titulo': 'LCA', 'ir': False, 'iof': False})
         lci = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'LCI', 'emissor': 'Banco Original'}, 'ATIVO2B', '2026-12-31')
         self.assertEqual(lci, {'titulo': 'LCI', 'ir': False, 'iof': True})
-        cra = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'CRA'}, 'ATIVO2C')
+        cra = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'CRA'}, 'ATIVO2C', '2026-12-31')
         self.assertEqual(cra, {'titulo': 'CRA', 'ir': False, 'iof': False})
         lf = NAMESPACE['_fixed_income_tax_profile']({'titulo': 'LF'}, 'ATIVO2D')
         self.assertEqual(lf, {'titulo': 'LF', 'ir': True, 'iof': False})

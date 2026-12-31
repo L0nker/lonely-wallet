@@ -21766,7 +21766,10 @@ def _irpf_is_exempt_fixed_income(ticker, year=None):
     A partir de 2027, exige evidência de emissão e integralização até 31/12/2026.
     """
     symbol = str(ticker or '').upper()
-    if not re.search(r'(^|[^A-Z])(LCI|LCA|LCD|CRI|CRA|LIG)([^A-Z]|$)', symbol):
+    # LCD não foi incluída na lista de títulos alcançados pela Lei 15.588/2026.
+    if re.search(r'(^|[^A-Z])LCD([^A-Z]|$)', symbol):
+        return True
+    if not re.search(r'(^|[^A-Z])(LCI|LCA|CRI|CRA|LIG)([^A-Z]|$)', symbol):
         return False
     try:
         tax_year = int(year if year is not None else datetime.now(TZ).year)
@@ -21854,7 +21857,7 @@ def _irpf_classify_asset(ticker, kind, year=None):
         group, code, label, rule = '04', '04', 'BDR', market
     elif kind in ('renda_fixa', 'tesouro'):
         if kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker, year):
-            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA)', funds
+            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA, LIG e LCD)', funds
         else:
             group, code, label, rule = '04', '02', 'Tesouro, CDB, RDB e outros títulos', funds
     elif kind == 'cripto':
