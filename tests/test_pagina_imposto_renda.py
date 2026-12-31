@@ -113,6 +113,23 @@ def test_regime_de_lci_lca_em_2027_respeita_emissao_e_integralizacao(wallet):
     assert wallet._irpf_classify_asset('LCA NOVA', 'renda_fixa', 2027)['codigo'] == '02'
 
 
+
+@pytest.mark.parametrize('ticker', ['CDCA BANCO', 'LH BANCO', 'LCD BANCO'])
+def test_cdca_lh_e_lcd_permanecem_isentos_no_irpf(ticker, wallet):
+    assert wallet._irpf_resolve_kind(ticker, 'outros') == 'renda_fixa'
+    assert wallet._irpf_is_exempt_fixed_income(ticker, 2027) is True
+    group, code, _label, estimated = wallet._irpf_classify_income(
+        ticker, 'renda_fixa', 'RENDIMENTO', 2027
+    )
+    assert (group, code, estimated) == ('isento', '12', False)
+    asset = wallet._irpf_classify_asset(ticker, 'renda_fixa', 2027)
+    assert (asset['grupo'], asset['codigo']) == ('04', '03')
+
+
+def test_rendimento_manual_de_letra_hipotecaria_usa_codigo_isento(wallet):
+    assert wallet._irpf_manual_income_code('isento', 'Letra Hipotecária') == '12'
+
+
 def test_minimos_nas_fronteiras(wallet):
     fii = wallet._irpf_classify_asset('HGLG11', 'fii')
     share = wallet._irpf_classify_asset('PETR4', 'acao')
