@@ -21915,7 +21915,7 @@ def _irpf_manual_income_code(group, nature):
     if str(group or '').strip().lower() == 'isento':
         if words.intersection({'fii', 'fiagro'}):
             return '26'
-        if words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lcd', 'cdca', 'cda'}):
+        if 'letra hipotecaria' in compact or words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lh', 'lcd', 'cdca', 'cda', 'wa'}):
             return '12'
         if 'dividendo' in compact or 'lucro e dividendo' in compact:
             return '09'
