@@ -198,5 +198,5 @@ def test_pagina_mantem_topicos_de_obrigatoriedade_e_regras_fora_do_filtro():
 
 def test_linhas_do_irpf_tem_titulo_a_esquerda_e_acoes_a_direita():
     assert '.ir-row{display:flex;align-items:center;flex-wrap:wrap;' in HTML
-    assert '.ir-row>b{flex:1 1 220px;' in HTML
-    assert '.ir-row>.ir-switch,.ir-row>button{flex:0 0 auto}' in HTML
+    assert '.ir-row>b{flex:999 1 220px;' in HTML
+    assert '.ir-row-actions{display:flex;flex:1 0 auto;' in HTML
