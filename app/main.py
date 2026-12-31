@@ -3553,6 +3553,18 @@ def _remove_external_install_files():
             pass
         for candidate in (path, Path(str(path) + '-wal'), Path(str(path) + '-shm'), Path(str(path) + '-journal')):
             try:
+                # A leaf symlink is safe to unlink, but a symlinked ancestor
+                # would redirect deletion into a different external directory.
+                parent_chain = [candidate.parent, *candidate.parent.parents]
+                symlink_parent = next(
+                    (part for part in reversed(parent_chain) if part.is_symlink()),
+                    None
+                )
+                if symlink_parent is not None:
+                    errors.append(
+                        f'{candidate}: diretório pai contém link simbólico: {symlink_parent}'
+                    )
+                    continue
                 if candidate.is_symlink():
                     candidate.unlink(missing_ok=True)
                 elif candidate.is_file():

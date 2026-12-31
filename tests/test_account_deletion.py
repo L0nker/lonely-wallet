@@ -238,6 +238,44 @@ class AccountDeletionFilesystemTests(unittest.TestCase):
             self.assertEqual((victim / "ativos.db").read_bytes(), b"do not delete")
 
 
+    def test_external_cleanup_does_not_follow_symlinked_parent_but_unlinks_leaf_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "data"
+            root.mkdir()
+            outside = Path(tmp) / "outside"
+            outside.mkdir()
+            protected = outside / "ativos.db"
+            protected.write_bytes(b"external portfolio must survive")
+
+            linked_parent = root / "external-link"
+            linked_parent.symlink_to(outside, target_is_directory=True)
+
+            linked_secret = Path(tmp) / "external-secret"
+            linked_secret.write_bytes(b"secret")
+            secret_alias = root / "api-key-link"
+            secret_alias.symlink_to(linked_secret)
+
+            scope = load(
+                "_remove_external_install_files",
+                DATA_ROOT=root,
+                USER_DB_PATH=str(root / "users.db"),
+                DB_PATH=str(linked_parent / "ativos.db"),
+                LEGACY_DB_PATH=str(root / "carteira.db"),
+                TOKEN_DB_PATH=str(root / "tokens.db"),
+                API_KEY_FILE=str(secret_alias),
+                DASHBOARD_CACHE_PATH=str(root / "dashboard_cache.json"),
+                QUOTE_HISTORY_PATH=str(root / "quotes_last_valid.json"),
+                SGS_CACHE_PATH=str(root / "sgs_cache.json"),
+            )
+
+            errors = scope["_remove_external_install_files"]()
+
+            self.assertEqual(protected.read_bytes(), b"external portfolio must survive")
+            self.assertTrue(any("diretório pai contém link simbólico" in error for error in errors))
+            self.assertFalse(secret_alias.exists())
+            self.assertTrue(linked_secret.is_file())
+
+
 class MasterSuccessionTests(unittest.TestCase):
     def test_master_delete_promotes_oldest_remaining_account_and_invalidates_session(self):
         scope = load("_delete_master_and_promote_successor", sqlite3=__import__("sqlite3"))
