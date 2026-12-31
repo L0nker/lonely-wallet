@@ -22084,7 +22084,7 @@ def irpf_lancamento_item(item_id):
 def darfs():
     if request.method == 'GET':
         year = str(request.args.get('ano', datetime.now(TZ).year))
-        if not year.isdigit() or not 2000 <= int(year) <= 2100:
+        if len(year) != 4 or not year.isascii() or not year.isdigit() or not 2000 <= int(year) <= 2100:
             return json_error('Informe um ano válido.')
         rows = db().execute(
             "SELECT * FROM darfs WHERE substr(competencia,1,4)=? ORDER BY competencia DESC,vencimento DESC,id DESC",
