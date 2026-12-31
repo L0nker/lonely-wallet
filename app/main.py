@@ -11,6 +11,7 @@ from cryptography.fernet import Fernet, InvalidToken
 from openpyxl import Workbook
 from flask import Flask, g, has_app_context, jsonify, render_template, request, send_file, session
 from werkzeug.exceptions import RequestEntityTooLarge
+from werkzeug.routing import IntegerConverter
 from app.stock_performance import calculate_asset_performance
 from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_favorite_asset_quote, parse_investidor10_asset_rankings, parse_investidor10_patrimony_classification
 from app.stock_data import (
@@ -28,6 +29,17 @@ from app.quote_engine import (
 from app.quote_worker import QuoteWorker
 
 app = Flask(__name__)
+
+
+class _SQLiteIdConverter(IntegerConverter):
+    """Ids acima do que o SQLite guarda respondem 404 em vez de erro interno."""
+
+    def __init__(self, map, *args, **kwargs):
+        kwargs.setdefault('max', 2 ** 63 - 1)
+        super().__init__(map, *args, **kwargs)
+
+
+app.url_map.converters['int'] = _SQLiteIdConverter
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax', SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', '0').lower() in ('1', 'true', 'yes'), PERMANENT_SESSION_LIFETIME=timedelta(minutes=30), MAX_CONTENT_LENGTH=(16 * 1024 * 1024) + (256 * 1024), MAX_FORM_MEMORY_SIZE=500_000, MAX_FORM_PARTS=100)
 # Dados da carteira ficam em um banco próprio; segredos de APIs ficam em tokens.db.
 DB_PATH = os.environ.get('ASSETS_DB_PATH', '/data/ativos.db')
@@ -18408,9 +18420,11 @@ def manage_asset_favorites():
         return jsonify(ok=False, erro=error), 400
 
     if request.method == 'POST':
-        nome = str(payload.get('nome') or ticker).strip()[:140] or ticker
-        provider = str(payload.get('provider') or '').strip()[:60]
-        raw_logo = str(payload.get('logo') or '').strip()
+        # Caracteres UTF-16 soltos não podem ser gravados no banco.
+        text = lambda key: str(payload.get(key) or '').encode('utf-8', 'ignore').decode('utf-8').strip()
+        nome = text('nome')[:140] or ticker
+        provider = text('provider')[:60]
+        raw_logo = text('logo')
         logo = ''
         if raw_logo.startswith('/static/') and '..' not in raw_logo.split('/'):
             logo = raw_logo[:500]
@@ -19828,7 +19842,7 @@ def calculator_automatic_data():
 def favorite_asset_quotes():
     """Atualiza cotações e indicadores em pequenos lotes, sem alterar posições ou operações."""
     try:
-        offset = max(0, int(request.args.get('offset', 0)))
+        offset = min(max(0, int(request.args.get('offset', 0))), 1_000_000)
     except (TypeError, ValueError):
         offset = 0
     try:
