@@ -62,6 +62,14 @@ def test_lancamentos_manuais_recebem_codigo_conforme_a_natureza(wallet):
     }
 
 
+
+def test_debenture_manual_so_recebe_codigo_12_quando_incentivada(wallet):
+    classify = app_wallet._irpf_manual_income_code
+    assert classify('isento', 'Debênture Incentivada') == '12'
+    assert classify('isento', 'Debênture de Infraestrutura') == '12'
+    assert classify('isento', 'Debênture comum') != '12'
+
+
 def test_irpf_manual_code_classifier_normalizes_accents_and_case(wallet):
     classify = wallet._irpf_manual_income_code
     assert classify('isento', 'LUCROS E DIVIDENDOS') == '09'

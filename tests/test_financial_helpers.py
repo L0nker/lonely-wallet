@@ -125,6 +125,16 @@ class FinancialHelperTests(unittest.TestCase):
         self.assertIsNone(NAMESPACE['_fixed_income_tax_profile']({'titulo': 'Outro'}, 'ATIVO3'))
         self.assertIsNone(NAMESPACE['_fixed_income_tax_profile']({'emissor': 'Banco CDB S.A.'}, 'ATIVO4'))
 
+
+    def test_agro_titles_and_lcd_are_tax_exempt_in_fixed_income_profile(self):
+        profile = NAMESPACE['_fixed_income_tax_profile']
+        for title, expected in (('CDA', 'CDA'), ('Warrant Agropecuário (WA)', 'WA'), ('LCD', 'LCD')):
+            with self.subTest(title=title):
+                self.assertEqual(
+                    profile({'titulo': title}, title),
+                    {'titulo': expected, 'ir': False, 'iof': False}
+                )
+
     def test_lci_lca_cri_cra_and_lig_follow_the_2027_issuance_transition(self):
         profile = NAMESPACE['_fixed_income_tax_profile']
         old_lca = profile({'titulo': 'LCA'}, 'LCA-ANTIGA', '2026-12-31')

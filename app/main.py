@@ -10341,7 +10341,7 @@ def _fixed_income_enrich_contract_details(details, ticker=''):
 
     if missing('titulo'):
         title_match = re.search(
-            r'\b(CDB|RDB|LCI|LCA|LC|LF|LH|LIG|CRA|CRI|CDCA|CCB|DPGE|COE)\b',
+            r'\b(CDB|RDB|LCI|LCA|LC|LF|LH|LIG|CRA|CRI|CDCA|CDA|WA|LCD|CCB|DPGE|COE)\b',
             parts[0], re.IGNORECASE
         )
         if title_match:
@@ -10612,8 +10612,8 @@ def _fixed_income_tax_profile(details, ticker='', operation_date=''):
     normalized = re.sub(r'[^A-Z0-9]+', ' ', normalized)
 
     profile = None
-    if re.search(r'\b(LCA|CRA|CRI|CDCA)\b', normalized):
-        title = next(token for token in ('LCA', 'CRA', 'CRI', 'CDCA') if re.search(rf'\b{token}\b', normalized))
+    if re.search(r'\b(LCA|CRA|CRI|CDCA|CDA|WA|LCD)\b', normalized):
+        title = next(token for token in ('LCA', 'CRA', 'CRI', 'CDCA', 'CDA', 'WA', 'LCD') if re.search(rf'\b{token}\b', normalized))
         profile = {'titulo': title, 'ir': False, 'iof': False}
     elif re.search(r'\b(LCI|LH|LIG)\b', normalized):
         title = next(token for token in ('LCI', 'LH', 'LIG') if re.search(rf'\b{token}\b', normalized))
@@ -21926,7 +21926,11 @@ def _irpf_manual_income_code(group, nature):
     if str(group or '').strip().lower() == 'isento':
         if words.intersection({'fii', 'fiagro'}):
             return '26'
-        if any(label in compact for label in ('letra hipotecaria', 'certificado de deposito agropecuario', 'warrant agropecuario')) or words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lh', 'lcd', 'cdca', 'cda', 'wa', 'debenture', 'debentures'}):
+        incentivized_debenture = 'debenture' in words and (
+            'incentivada' in words or 'infraestrutura' in words
+            or 'lei 12 431' in compact or 'sociedade de proposito especifico' in compact
+        )
+        if any(label in compact for label in ('letra hipotecaria', 'certificado de deposito agropecuario', 'warrant agropecuario')) or incentivized_debenture or words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lh', 'lcd', 'cdca', 'cda', 'wa'}):
             return '12'
         if 'dividendo' in compact or 'lucro e dividendo' in compact:
             return '09'

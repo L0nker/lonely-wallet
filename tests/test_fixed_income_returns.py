@@ -313,7 +313,7 @@ class FixedIncomeReturnTests(unittest.TestCase):
     def test_fixed_income_catalog_includes_major_free_indexers_and_titles(self):
         self.assertIn("'IPCA-15','IGP-M','IGP-DI','INPC','TR','IPC-Fipe','INCC'", HTML)
         self.assertIn("'CDB','RDB','LC','LCI','LCA','LF','LH','LIG'", HTML)
-        self.assertIn("'Debênture Incentivada','CRI','CRA','CDCA','CCB','DPGE','COE'", HTML)
+        self.assertIn("'Debênture Incentivada','CRI','CRA','CDCA','CDA','Warrant Agropecuário (WA)','LCD','CCB','DPGE','COE'", HTML)
         self.assertIn("'Tesouro Selic (LFT)','Tesouro Prefixado (LTN)'", HTML)
         self.assertIn("'Tesouro IPCA+ (NTN-B Principal)'", HTML)
 
