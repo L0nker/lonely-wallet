@@ -3561,9 +3561,11 @@ def _remove_external_install_files():
                     None
                 )
                 if symlink_parent is not None:
-                    errors.append(
-                        f'{candidate}: diretório pai contém link simbólico: {symlink_parent}'
-                    )
+                    # Só há pendência se existir algo que deixou de ser apagado.
+                    if os.path.lexists(candidate):
+                        errors.append(
+                            f'{candidate}: diretório pai contém link simbólico: {symlink_parent}'
+                        )
                     continue
                 if candidate.is_symlink():
                     candidate.unlink(missing_ok=True)
