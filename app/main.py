@@ -10650,11 +10650,11 @@ def _fixed_income_tax_profile(details, ticker='', operation_date=''):
         if issued and integrated and (issued > cutoff or integrated > cutoff):
             profile['ir'] = True
             profile['ir_percent'] = 5.0
-            profile['regime_unknown'] = False
+            profile.pop('regime_unknown', None)
         elif issued and integrated and issued <= cutoff and integrated <= cutoff:
             profile['ir'] = False
             profile.pop('ir_percent', None)
-            profile['regime_unknown'] = False
+            profile.pop('regime_unknown', None)
         else:
             profile['regime_unknown'] = True
     return profile
@@ -21939,7 +21939,7 @@ def _irpf_manual_income_code(group, nature):
 
 # Regras aplicadas pela página. Atualize a data e o ano sempre que conferir a legislação.
 IRPF_REGRAS_CONFERIDAS_EM = date(2026, 12, 31)
-IRPF_ULTIMO_ANO_CONFERIDO = 2027
+IRPF_ULTIMO_ANO_CONFERIDO = 2026
 # A Receita publica os limites da declaração seguinte por volta de março.
 IRPF_LIMITES_PUBLICADOS_ATE = 2025
 _IRPF_REGRAS_COMUNS = [

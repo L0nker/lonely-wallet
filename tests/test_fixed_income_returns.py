@@ -155,8 +155,9 @@ class FixedIncomeReturnTests(unittest.TestCase):
     def test_fixed_income_form_captures_issue_and_integralization_dates_for_2027_transition(self):
         self.assertIn("field('data_emissao','Data de emissão (para LCI, LCA, CRI, CRA e LIG)','','date')", HTML)
         self.assertIn("field('data_integralizacao','Data de integralização (para LCI, LCA, CRI, CRA e LIG)','','date')", HTML)
-        self.assertIn("details.get('data_emissao')", MAIN)
-        self.assertIn("details.get('data_integralizacao')", MAIN)
+        assert_dates = MAIN[MAIN.index('def _fixed_income_issuance_dates'):MAIN.index('def _fixed_income_tax_profile')]
+        self.assertIn("'data_emissao'", assert_dates)
+        self.assertIn("'data_integralizacao'", assert_dates)
 
     def test_fixed_income_class_summary_uses_capital_weighted_returns(self):
         self.assertIn('fixedIncomeVariationComplete', HTML)
@@ -299,11 +300,14 @@ class FixedIncomeReturnTests(unittest.TestCase):
 
     def test_lca_tax_profile_remains_exempt(self):
         tree = ast.parse(MAIN)
-        node = next(item for item in tree.body if isinstance(item, ast.FunctionDef)
-                    and item.name == '_fixed_income_tax_profile')
-        namespace = {'unicodedata': __import__('unicodedata'), 're': __import__('re')}
-        exec(compile(ast.Module(body=[node], type_ignores=[]), 'app/main.py', 'exec'), namespace)
-        self.assertEqual(namespace[node.name]({'titulo': 'LCA'}, 'LCA'),
+        nodes = [item for item in tree.body if isinstance(item, ast.FunctionDef)
+                 and item.name in ('_fixed_income_issuance_dates', '_fixed_income_tax_profile')]
+        namespace = {
+            'unicodedata': __import__('unicodedata'), 're': __import__('re'),
+            'date': date, 'datetime': __import__('datetime').datetime,
+        }
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), 'app/main.py', 'exec'), namespace)
+        self.assertEqual(namespace['_fixed_income_tax_profile']({'titulo': 'LCA'}, 'LCA', '2026-12-31'),
                          {'titulo': 'LCA', 'ir': False, 'iof': False})
 
     def test_fixed_income_catalog_includes_major_free_indexers_and_titles(self):

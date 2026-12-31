@@ -174,7 +174,7 @@ def test_regras_irpf_2027_informam_nova_tributacao_e_transicao_dos_titulos(walle
     assert '01/01/2027' in text
     assert '31/12/2026' in text
     assert 'mercado secundário' in text
-    assert rules['desatualizada'] is False
+    assert rules['desatualizada'] is True
     assert rules['limites_provisorios'] is True
 
 @pytest.mark.parametrize('year,today,expected', [
