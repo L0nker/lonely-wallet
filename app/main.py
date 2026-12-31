@@ -21927,7 +21927,7 @@ def _irpf_resolve_kind(ticker, kind, category='', fiis=()):
     fixed_income_symbol = (
         r'(?<![A-Z0-9])(?:'
         r'(?:CDB|RDB|LCI|LCA|LIG|CRI|CRA|LCD)[0-9]*(?![A-Z0-9])'
-        r'|(?:LFT|LTN|NTN)[0-9]*(?![A-Z0-9])' 
+        r'|(?:LFT|LTN|NTN[BCF]?)[0-9]*(?![A-Z0-9])'
         r'|TESOURO(?![A-Z0-9])'
         r'|DEB(?:ENTURES?)?(?![A-Z0-9])'
         r'|(?:LC|LF|LH|CDCA|CDA|WA|POUPANCA|CCB|DPGE|COE)(?![A-Z0-9])'
