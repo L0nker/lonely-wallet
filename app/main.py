@@ -21922,8 +21922,17 @@ def _irpf_resolve_kind(ticker, kind, category='', fiis=()):
         if symbol in fiis or category == 'RENDIMENTO':
             return 'fii'
         return 'acao' if category in ('DIVIDENDO', 'JCP') else 'etf'
-    # Siglas curtas exigem a palavra inteira: WAB, LHX e LCID são ações do exterior, não títulos.
-    if re.search(r'\b(?:(?:CDB|RDB|LCI|LCA|LIG|CRI|CRA|LCD)(?![A-Z])|(?:TESOURO|DEB)|(?:LC|LF|LH|CDCA|CDA|WA|POUPANCA|CCB|DPGE|COE)(?![A-Z0-9]))', normalized_symbol):
+    # Reconhece siglas completas, sem confundir tickers que apenas começam com elas.
+    # CDB1/CDB2 são aceitos; DEB precisa ser isolado ou formar DEBENTURE(S).
+    fixed_income_symbol = (
+        r'(?<![A-Z0-9])(?:'
+        r'(?:CDB|RDB|LCI|LCA|LIG|CRI|CRA|LCD)[0-9]*(?![A-Z0-9])'
+        r'|TESOURO(?![A-Z0-9])'
+        r'|DEB(?:ENTURES?)?(?![A-Z0-9])'
+        r'|(?:LC|LF|LH|CDCA|CDA|WA|POUPANCA|CCB|DPGE|COE)(?![A-Z0-9])'
+        r')'
+    )
+    if re.search(fixed_income_symbol, normalized_symbol):
         return 'renda_fixa'
     return 'outros'
 
