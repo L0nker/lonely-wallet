@@ -65,6 +65,11 @@
     delete instances[this.id];
   };
 
+  // O Chart.js tem resize(); aqui redesenhar já usa o tamanho atual do canvas.
+  Chart.prototype.resize = function () {
+    this.update();
+  };
+
   Chart.prototype.update = function () {
     if (!this.canvas || !this.canvas.getContext) return;
     const canvas = this.canvas;
