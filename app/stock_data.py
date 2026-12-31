@@ -41,7 +41,7 @@ def finite_number(value):
         else:
             # A malformed exponent must not be silently stripped (e.g. "1e3"
             # must never degrade to "13").
-            if re.search(r"[eE]", text):
+            if re.search(r"[0-9][0-9.,]*[eE]", text):
                 return None
             text = re.sub(r"[^0-9,.+\\-]", "", text)
             comma, dot = text.rfind(","), text.rfind(".")

@@ -119,6 +119,7 @@ class StockDataNormalizationTests(unittest.TestCase):
         self.assertEqual(finite_number("R$ 1,25e-3"), 0.00125)
         self.assertEqual(finite_number("1.25e-3 BRL"), 0.00125)
         self.assertEqual(finite_number({"fmt": "US$ 2.5E+4"}), 25000.0)
+        self.assertEqual(finite_number("EUR 1.234,56"), 1234.56)
         self.assertIsNone(finite_number("1e999"))
         self.assertIsNone(finite_number("1e"))
 
