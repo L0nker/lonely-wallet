@@ -114,7 +114,7 @@ def test_regime_de_lci_lca_em_2027_respeita_emissao_e_integralizacao(wallet):
 
 
 
-@pytest.mark.parametrize('ticker', ['CDCA BANCO', 'LH BANCO', 'LCD BANCO'])
+@pytest.mark.parametrize('ticker', ['CDCA BANCO', 'LH BANCO', 'CDA ARMAZEM', 'WA ARMAZEM', 'LCD BANCO'])
 def test_cdca_lh_e_lcd_permanecem_isentos_no_irpf(ticker, wallet):
     assert wallet._irpf_resolve_kind(ticker, 'outros') == 'renda_fixa'
     assert wallet._irpf_is_exempt_fixed_income(ticker, 2027) is True

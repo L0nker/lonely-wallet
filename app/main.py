@@ -21769,7 +21769,7 @@ def _irpf_is_exempt_fixed_income(ticker, year=None):
     # LCD não foi incluída na lista de títulos alcançados pela Lei 15.588/2026.
     # LCD, CDCA e letras hipotecárias permanecem isentos; a transição de 2027
     # alcança somente LCI, LCA, CRI, CRA e LIG.
-    if re.search(r'(^|[^A-Z])(LCD|CDCA|LH)([^A-Z]|$)', symbol):
+    if re.search(r'(^|[^A-Z])(LCD|CDCA|LH|CDA|WA)([^A-Z]|$)', symbol):
         return True
     if not re.search(r'(^|[^A-Z])(LCI|LCA|CRI|CRA|LIG)([^A-Z]|$)', symbol):
         return False
@@ -21824,7 +21824,7 @@ def _irpf_resolve_kind(ticker, kind, category='', fiis=()):
         if symbol in fiis or category == 'RENDIMENTO':
             return 'fii'
         return 'acao' if category in ('DIVIDENDO', 'JCP') else 'etf'
-    if re.search(r'\b(CDB|RDB|LCI|LCA|CRI|CRA|LIG|LCD|CDCA|LH|TESOURO|DEB)', symbol):
+    if re.search(r'\b(CDB|RDB|LCI|LCA|CRI|CRA|LIG|LCD|CDCA|LH|CDA|WA|TESOURO|DEB)', symbol):
         return 'renda_fixa'
     return 'outros'
 
@@ -21859,7 +21859,7 @@ def _irpf_classify_asset(ticker, kind, year=None):
         group, code, label, rule = '04', '04', 'BDR', market
     elif kind in ('renda_fixa', 'tesouro'):
         if kind == 'renda_fixa' and _irpf_is_exempt_fixed_income(ticker, year):
-            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA, LIG, LH, CDCA e LCD)', funds
+            group, code, label, rule = '04', '03', 'Títulos isentos (LCI, LCA, CRI, CRA, LIG, LH, CDCA, CDA, WA e LCD)', funds
         else:
             group, code, label, rule = '04', '02', 'Tesouro, CDB, RDB e outros títulos', funds
     elif kind == 'cripto':
@@ -21893,7 +21893,7 @@ def _irpf_classify_income(ticker, kind, category, year=None):
     if kind == 'fii':
         return 'isento', '26', 'Outros (rendimentos de FII)', False
     if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker, year):
-        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA, LIG, LH, CDCA, LCD e poupança', False
+        return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA, LIG, LH, CDCA, CDA, WA, LCD e poupança', False
     if kind in ('renda_fixa', 'tesouro', 'fundo', 'etf', 'internacional', 'cripto'):
         return 'exclusiva', '06', 'Rendimentos de aplicações financeiras', kind == 'cripto'
     if category == 'RENDIMENTO':
