@@ -37,3 +37,34 @@ def test_fonte_pagadora_longa_pode_ser_marcada_como_declarada(wallet):
     with wallet.app.test_request_context(method='PUT', json={'ano': 2025, 'chave': chave, 'valor': 1, 'declarado': True}):
         response = wallet.irpf_declarados()
     assert getattr(response, 'status_code', None) == 200
+
+
+def test_lancamentos_manuais_recebem_codigo_conforme_a_natureza(wallet):
+    _lancar(wallet, 'Companhia A', 100.00, 'Dividendos', 'isento')
+    _lancar(wallet, 'Banco B', 80.00, 'Rendimentos de LCI', 'isento')
+    _lancar(wallet, 'Fundo C', 60.00, 'Rendimentos de FII', 'isento')
+    _lancar(wallet, 'Companhia D', 40.00, 'JCP', 'exclusiva')
+    _lancar(wallet, 'Banco E', 30.00, 'Rendimentos de CDB', 'exclusiva')
+    _lancar(wallet, 'Empresa F', 20.00, 'Participação nos lucros (PLR)', 'exclusiva')
+    _lancar(wallet, 'Instituição G', 10.00, 'Prêmio de capitalização', 'exclusiva')
+
+    declaration = wallet.build_irpf_declaration(2025)
+    by_source = {row['fonte']: row['codigo'] for row in declaration['rendimentos']}
+
+    assert by_source == {
+        'Companhia A': '09',
+        'Banco B': '12',
+        'Fundo C': '26',
+        'Companhia D': '10',
+        'Banco E': '06',
+        'Empresa F': '11',
+        'Instituição G': '99',
+    }
+
+
+def test_irpf_manual_code_classifier_normalizes_accents_and_case(wallet):
+    classify = wallet._irpf_manual_income_code
+    assert classify('isento', 'LUCROS E DIVIDENDOS') == '09'
+    assert classify('isento', 'Rendimento de Poupança') == '12'
+    assert classify('exclusiva', 'Juros sobre Capital Próprio') == '10'
+    assert classify('exclusiva', 'Décimo Terceiro Salário') == '01'

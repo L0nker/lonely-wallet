@@ -21781,6 +21781,43 @@ def _irpf_classify_income(ticker, kind, category):
     return 'isento', '09', 'Lucros e dividendos recebidos', unknown or kind == 'outros'
 
 
+def _irpf_manual_income_code(group, nature):
+    """Map a manually entered income to the closest matching declaration code.
+
+    The manual form stores a free-text nature and a broad tax group. Reusing
+    one generic code for every row in a group misclassified dividends, JCP,
+    fixed-income yields and exempt fixed-income yields.
+    """
+    normalized = unicodedata.normalize('NFKD', str(nature or ''))
+    normalized = ''.join(char for char in normalized if not unicodedata.combining(char)).casefold()
+    compact = re.sub(r'[^a-z0-9]+', ' ', normalized).strip()
+    words = set(compact.split())
+
+    if str(group or '').strip().lower() == 'isento':
+        if words.intersection({'fii', 'fiagro'}):
+            return '26'
+        if words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lcd', 'cdca', 'cda'}):
+            return '12'
+        if 'dividendo' in compact or 'lucro e dividendo' in compact:
+            return '09'
+        # Código residual de outros rendimentos isentos.
+        return '26'
+
+    if 'jcp' in words or 'juros sobre capital proprio' in compact:
+        return '10'
+    if 'plr' in words or 'participacao nos lucros' in compact:
+        return '11'
+    if '13o' in compact or 'decimo terceiro' in compact:
+        return '01'
+    if words.intersection({
+        'cdb', 'rdb', 'tesouro', 'debenture', 'debentures', 'coe',
+        'fundo', 'fundos', 'etf', 'aplicacao', 'aplicacoes', 'renda', 'fixa',
+        'investimento', 'investimentos', 'resgate', 'rendimento',
+    }):
+        return '06'
+    # Código residual de rendimentos sujeitos à tributação exclusiva.
+    return '99'
+
 # Regras aplicadas pela página. Atualize a data e o ano sempre que conferir a legislação.
 IRPF_REGRAS_CONFERIDAS_EM = date(2026, 12, 30)
 IRPF_ULTIMO_ANO_CONFERIDO = 2026
@@ -21902,7 +21939,7 @@ def build_irpf_declaration(year):
     # Uma linha por ficha, código e fonte: é assim que se declara, e é a chave da marcação "Declarado".
     manual_labels = {}
     for manual in current['rendimentos']:
-        code = '26' if manual['grupo'] == 'isento' else '12'
+        code = _irpf_manual_income_code(manual['grupo'], manual['natureza'])
         key = (manual['grupo'], code, manual['fonte_pagadora'])
         row = grouped.setdefault(key, {
             'grupo': manual['grupo'], 'codigo': code, 'ficha': '', 'fonte': manual['fonte_pagadora'],
