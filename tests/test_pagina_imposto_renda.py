@@ -196,7 +196,7 @@ def test_pagina_mantem_topicos_de_obrigatoriedade_e_regras_fora_do_filtro():
     assert "document.getElementById('irRules')" in HTML
 
 
-def test_cards_de_progresso_do_irpf_mantem_conteudo_centralizado():
-    assert '.ir-row{display:flex;align-items:center;justify-content:center;text-align:center;' in HTML
-    assert '.ir-row>div{display:flex;flex-direction:column;align-items:center;text-align:center;' in HTML
+def test_linhas_do_irpf_tem_titulo_a_esquerda_e_acoes_a_direita():
+    assert '.ir-row{display:flex;align-items:center;flex-wrap:wrap;' in HTML
+    assert '.ir-row>b{flex:1 1 220px;' in HTML
     assert '.ir-row>.ir-switch,.ir-row>button{flex:0 0 auto}' in HTML

@@ -33,7 +33,7 @@
 .ir-check{display:inline-flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;font-weight:600;min-height:32px}#page-imposto table.data td .ir-check{display:flex;margin-top:4px}.ir-changed{display:block;font-size:11px;color:#d29b2a}.ir-card.ir-done{border-color:var(--blue);border-style:solid;opacity:1}#page-imposto table.data tr.ir-done td b{color:var(--blue)}.ir-progress{margin:14px 0 0}.ir-progress:empty{display:none}
 .ir-badge{display:inline-block;padding:3px 9px;border-radius:999px;border:1px solid var(--line);font-size:11px;font-weight:700;white-space:nowrap}.ir-badge.yes{color:var(--green);border-color:var(--green)}.ir-badge.no{color:var(--muted)}#page-imposto .toolbar .lw-select-wrap,#irYear{min-width:190px}#page-imposto table.data td.ir-text{white-space:normal}.ir-notes li{margin:6px 0;color:var(--muted)}
 .ir-warning{border:1px solid var(--line);border-radius:10px;background:var(--panel2);padding:12px 14px;font-size:13px}.ir-filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px}.ir-filters>button{margin-left:auto}#page-imposto .ir-filters>*,#page-imposto .ir-filters select{margin:0}#page-imposto .ir-filters>.lw-select-wrap,#page-imposto .ir-filters>button{height:38px!important}#page-imposto .ir-filters .lw-select-button{height:38px;margin:0}#page-imposto .ir-filters>.lw-select-wrap:has(#irYear){flex:0 0 190px}.ir-actions{display:flex;flex-wrap:wrap;gap:8px}#page-imposto .ir-filters #irView,#page-imposto .ir-filters .lw-select-wrap:has(#irView){flex:1 1 260px;max-width:620px}
-.ir-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}.ir-side{display:flex;flex-direction:column;gap:16px;min-width:0}.ir-box{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.ir-box-head{display:flex;flex-direction:column;gap:3px;margin-bottom:12px}.ir-box-head h3{margin:0;font-size:16px}.ir-rows{display:flex;flex-direction:column;gap:10px;margin-top:12px}.ir-row{display:flex;align-items:center;justify-content:center;text-align:center;gap:16px;flex-wrap:wrap;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px}.ir-row>div{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;flex:1 1 100%;min-width:0}.ir-row>.ir-switch,.ir-row>button{flex:0 0 auto}.ir-row.ir-done{border-color:var(--blue)}
+.ir-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:14px;align-items:start}.ir-side{display:flex;flex-direction:column;gap:16px;min-width:0}.ir-box{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.ir-box-head{display:flex;flex-direction:column;gap:3px;margin-bottom:12px}.ir-box-head h3{margin:0;font-size:16px}.ir-rows{display:flex;flex-direction:column;gap:10px;margin-top:12px}.ir-row{display:flex;align-items:center;flex-wrap:wrap;gap:12px 40px;background:var(--panel2);border:1px solid transparent;border-radius:12px}.ir-row>b{flex:1 1 220px;min-width:0;font-size:15px}.ir-row>.ir-switch,.ir-row>button{flex:0 0 auto}.ir-row>button{min-width:114px;background:transparent}.ir-row.ir-done{border-color:var(--blue)}
 .ir-switch{display:inline-flex;align-items:center;gap:9px;font-size:12px;cursor:pointer}
 .ir-steps{margin:0 0 14px;padding-left:18px;font-size:13px}.ir-steps li{margin:0 0 14px}.ir-link{display:inline-block;margin-top:8px;border:1px solid var(--line);border-radius:8px;padding:7px 12px;color:var(--text);text-decoration:none;font-weight:600}
 @media(max-width:900px){.ir-layout{grid-template-columns:minmax(0,1fr)}.ir-filters>button{margin-left:0;flex:1 1 100%}#page-imposto .ir-filters>button{flex-basis:100%}#page-imposto .ir-filters>.lw-select-wrap{flex:1 1 100%!important;max-width:none!important}}
@@ -4601,12 +4601,28 @@ window.addEventListener('resize',()=>{if(lwChartFloatingTooltip)lwChartFloatingT
 
 <style id="interruptores">
 /* Toda caixa de marcação do projeto tem o visual de interruptor. */
-html body input[type="checkbox"]{appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box!important;display:inline-block!important;position:relative!important;flex:none!important;width:34px!important;min-width:34px!important;height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:#64748b!important;box-shadow:none!important;vertical-align:middle;cursor:pointer}
-html body input[type="checkbox"]::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:left .15s}
+html body input[type="checkbox"]{appearance:none!important;-webkit-appearance:none!important;box-sizing:border-box!important;display:inline-block!important;position:relative!important;flex:none!important;width:34px!important;min-width:34px!important;height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;border:0!important;border-radius:999px!important;background:#748091!important;box-shadow:none!important;vertical-align:middle;cursor:pointer}
+html body input[type="checkbox"]::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--panel);transition:left .15s}
 html body input[type="checkbox"]:checked{background:var(--blue)!important}
-html body input[type="checkbox"]:checked::after{left:18px}
+html body input[type="checkbox"]:checked::after{left:18px;background:#fff}
 html body input[type="checkbox"]:disabled{opacity:.45;cursor:default}
 html body input[type="checkbox"]:focus-visible{outline:2px solid var(--blue)!important;outline-offset:2px!important}
+</style>
+<style id="ir-margens">
+/* Imposto de Renda: a mesma distância em todas as bordas dos cards. */
+#page-imposto{--ir-gap:16px}
+#page-imposto .panel{padding:var(--ir-gap)!important}
+#page-imposto .panel>h2:first-child,#page-imposto .ir-box h3:first-child{margin-top:0}
+#page-imposto #irQuestion{margin:0 0 var(--ir-gap)}
+#page-imposto .ir-layout{margin-top:0;gap:var(--ir-gap)}
+#page-imposto .ir-side{gap:var(--ir-gap)}
+#page-imposto .ir-box,#page-imposto .ir-row{padding:var(--ir-gap)}
+#page-imposto .ir-box ol,#page-imposto .ir-box>:last-child{margin-bottom:0}
+@media(max-width:900px){
+ #page-imposto{--ir-gap:12px}
+ #page-imposto .ir-row>b{flex-basis:100%}
+ #page-imposto .ir-switch{margin-right:auto}
+}
 </style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
@@ -9378,12 +9394,12 @@ const IR_INCOME_NAMES={isento:'Isentos',exclusiva:'Tributação exclusiva',carne
 function irSections(d){
  const incomes=(groups)=>d.rendimentos.filter(r=>groups.includes(r.grupo));
  const sales=(fiis)=>d.vendas.filter(v=>(v.grupo==='fiis')===fiis);
- const incomeSection=(view,title,list)=>({view,title,detail:list.length?`${list.length} rendimento(s) · ${brl(list.reduce((t,r)=>t+r.valor,0))}`:'Nada a informar neste ano',rows:list,items:list.map(r=>[irIncomeKey(r),r.valor])});
- const salesSection=(view,title,list)=>({view,title,detail:list.length?`${list.length} mês(es) com venda · resultado ${brl(list.reduce((t,v)=>t+v.resultado,0))}`:'Nenhuma venda neste ano',rows:list,items:list.map(v=>[irSaleKey(v),v.resultado])});
+ const incomeSection=(view,title,list)=>({view,title,rows:list,items:list.map(r=>[irIncomeKey(r),r.valor])});
+ const salesSection=(view,title,list)=>({view,title,rows:list,items:list.map(v=>[irSaleKey(v),v.resultado])});
  const assets=d.bens.filter(a=>a.declarar);
  const abroad=incomeSection('exterior','Rendimentos do exterior',incomes(['carne_leao','exterior']));
  return [
-  {view:'bens',title:'Bens e Direitos',detail:assets.length?`${assets.length} ativo(s) · ${brl(d.resumo.custo_declarar)}`:'Nenhum ativo acima do mínimo',items:assets.map(a=>[irAssetKey(a),a.valor_atual])},
+  {view:'bens',title:'Bens e Direitos',items:assets.map(a=>[irAssetKey(a),a.valor_atual])},
   incomeSection('isentos','Rendimentos Isentos e Não tributáveis',incomes(['isento'])),
   incomeSection('exclusiva','Rendimentos sujeitos à tributação exclusiva',incomes(['exclusiva'])),
   ...(abroad.rows.length?[abroad]:[]),
@@ -9400,7 +9416,7 @@ function renderIRProgress(){
  document.getElementById('irProgress').innerHTML=items.length?`<div class="pluggy-connection-progress"><div class="pluggy-connection-progress-meta"><span>${done} de ${items.length} itens declarados${done===items.length?' · tudo pronto':''}</span><strong>${percent}%</strong></div><div class="pluggy-connection-progress-track" role="progressbar" aria-label="Progresso da declaração" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}"><span class="pluggy-connection-progress-fill" style="width:${percent}%"></span></div></div>`:'';
  document.getElementById('irSectionList').innerHTML=sections.map(section=>{
   const filled=section.items.length>0&&section.items.every(([key,value])=>irIsDone(key,value));
-  return `<div class="ir-row${filled?' ir-done':''}"><div><b>${section.title}</b><span class="mini">${section.detail}</span></div><label class="ir-switch"><span>Preenchida</span><input type="checkbox" role="switch" aria-label="Marcar ${section.title} como preenchida" data-section="${section.view}" ${filled?'checked':''} ${section.items.length?'':'disabled'} onchange="toggleIRSection(this)"></label><button class="ghost" type="button" onclick="showIRView('${section.view}')">Visualizar</button></div>`;
+  return `<div class="ir-row${filled?' ir-done':''}"><b>${section.title}</b><label class="ir-switch"><span>Preenchida</span><input type="checkbox" role="switch" aria-label="Marcar ${section.title} como preenchida" data-section="${section.view}" ${filled?'checked':''} ${section.items.length?'':'disabled'} onchange="toggleIRSection(this)"></label><button class="ghost" type="button" onclick="showIRView('${section.view}')">Visualizar</button></div>`;
  }).join('');
 }
 function showIRView(view){
