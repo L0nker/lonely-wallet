@@ -10579,10 +10579,12 @@ def _fixed_income_issuance_dates(details, operation_date=''):
         'subscription_date', 'subscriptionDate', 'invested_at', 'investedAt'
     ) if details.get(key)), None)
 
-    fallback = None
     is_snapshot = bool(details.get('pluggy_snapshot')) or str(details.get('origem') or '').strip().lower() == 'pluggy'
-    if not is_snapshot:
-        fallback = parse(operation_date)
+    fallback = parse(operation_date)
+    # A data da fotografia não diz quando o título nasceu, mas se ele já estava
+    # na carteira até 31/12/2026, foi emitido e integralizado antes da mudança.
+    if is_snapshot and fallback and fallback > date(2026, 12, 31):
+        fallback = None
 
     return (
         parse(emission) or parse(shared) or fallback,
@@ -10824,8 +10826,16 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
                     'desconto_resgate': imported.get('desconto_resgate') or 0
                 }
                 legacy_details = _fixed_income_enrich_contract_details(legacy_details, symbol)
+                # Prova de que o saldo já existia antes de 2027, sem aporte maior depois.
+                before_2027 = db().execute(
+                    'SELECT data_base,quantidade FROM saldos_importados WHERE UPPER(ticker)=? AND data_base<=? '
+                    'ORDER BY data_base DESC LIMIT 1', (symbol, min(base_date, '2026-12-31'))
+                ).fetchone()
+                held_since = None
+                if before_2027 and imported_qty <= float(before_2027['quantidade'] or 0) + tolerance:
+                    held_since = before_2027['data_base']
                 lots.append({'quantity': imported_qty, 'principal': imported_principal,
-                             'details': legacy_details,
+                             'details': legacy_details, 'held_since': held_since,
                              'extra_discount': _fixed_income_currency_number(legacy_details.get('desconto_resgate')),
                              'date': None})
         apply_operations(post_rows, lots)
@@ -10839,7 +10849,7 @@ def _fixed_income_net_balance_estimate(ticker, gross_balance, as_of=None):
 
     total_extra_discount = sum(max(0.0, float(lot.get('extra_discount') or 0)) for lot in lots)
     profiles = [
-        _fixed_income_tax_profile(lot.get('details') or {}, symbol, lot.get('date') or '')
+        _fixed_income_tax_profile(lot.get('details') or {}, symbol, lot.get('date') or lot.get('held_since') or '')
         for lot in lots
     ]
     if any(profile is None for profile in profiles):
