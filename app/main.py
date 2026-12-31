@@ -21913,9 +21913,6 @@ def _irpf_is_exempt_fixed_income(ticker, year=None, details=None):
         legal_context = ' '.join(str(merged_details.get(key) or '') for key in
                                  ('lei', 'legislacao', 'legislation', 'base_legal', 'legal_basis',
                                   'regime_tributario', 'tributacao'))
-        if re.search(r'\\b14\\s*801\\b|\\b14801\\b',
-                     unicodedata.normalize('NFKD', legal_context).encode('ascii', 'ignore').decode('ascii').upper()):
-            return False
         return _debenture_is_exempt_for_individuals(' '.join((symbol, legal_context)))
 
     # LCD não foi incluída na lista de títulos alcançados pela Lei 15.588/2026.
