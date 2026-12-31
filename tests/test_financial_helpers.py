@@ -146,6 +146,7 @@ class FinancialHelperTests(unittest.TestCase):
         for details in (
             {'titulo': 'Debênture de Infraestrutura'},
             {'titulo': 'Debênture Incentivada', 'lei': 'Lei 14.801/2024'},
+            {'titulo': 'Debênture Incentivada', 'lei': 'Lei 14.801/2024', 'ir_isento': True},
         ):
             with self.subTest(details=details):
                 self.assertEqual(

@@ -10675,6 +10675,16 @@ def _fixed_income_tax_profile(details, ticker='', operation_date=''):
     if explicit_iof_exempt is True or str(explicit_iof_exempt or '').strip().lower() in ('sim', 'true', '1', 'isento'):
         profile['iof'] = False
 
+    # A Lei 14.801/2024 determina tributação definitiva para pessoa física.
+    # Essa regra prevalece sobre flags genéricas de isenção vindas do cadastro.
+    is_law_14801_debenture = (
+        'DEBENTURE' in normalized
+        and bool(re.search(r'\\b14\\s*801\\b|\\b14801\\b', normalized))
+    )
+    if is_law_14801_debenture:
+        profile['ir'] = True
+        profile.pop('ir_percent', None)
+
     # Lei 15.588/2026: títulos LCI, CRI, LCA, CRA e LIG emitidos e
     # integralizados a partir de 01/01/2027 têm IRRF definitivo de 5%.
     # Títulos que atendem às duas datas-limite até 31/12/2026 mantêm o regime antigo.
