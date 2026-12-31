@@ -9342,7 +9342,12 @@ async function loadIRDeclaration(year){
   const data=await api('/api/irpf/declaracao'+(year?'?ano='+encodeURIComponent(year):''));
   if(request!==irRequest)return;
   irDeclaration=data;status.textContent='';renderIRDeclaration();
- }catch(error){if(request===irRequest)status.textContent=error.message||'Não foi possível carregar os dados.';}
+ }catch(error){
+  if(request!==irRequest)return;
+  status.textContent=error.message||'Não foi possível carregar os dados.';
+  // O seletor volta ao ano que continua na tela.
+  if(irDeclaration)document.getElementById('irYear').value=irDeclaration.ano;
+ }
 }
 function irTable(head,rows,empty){
  if(!rows.length)return `<div class="mini">${empty}</div>`;

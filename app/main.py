@@ -21885,12 +21885,20 @@ def build_irpf_declaration(year):
                 'fonte': 'Vendas de ações', 'valor': 0.0, 'estimado': False})
             row['valor'] += exempt
 
-    incomes = list(grouped.values())
+    # Uma linha por ficha, código e fonte: é assim que se declara, e é a chave da marcação "Declarado".
+    manual_labels = {}
     for manual in current['rendimentos']:
-        incomes.append({'grupo': manual['grupo'], 'codigo': '26' if manual['grupo'] == 'isento' else '12',
-                        'estimado': False,
-                        'ficha': f"{manual['natureza']} (lançado manualmente)",
-                        'fonte': manual['fonte_pagadora'], 'valor': float(manual['valor'])})
+        code = '26' if manual['grupo'] == 'isento' else '12'
+        key = (manual['grupo'], code, manual['fonte_pagadora'])
+        row = grouped.setdefault(key, {
+            'grupo': manual['grupo'], 'codigo': code, 'ficha': '', 'fonte': manual['fonte_pagadora'],
+            'valor': 0.0, 'estimado': False})
+        row['valor'] += float(manual['valor'])
+        manual_labels.setdefault(key, {})[manual['natureza']] = None
+    for key, labels in manual_labels.items():
+        manual_text = f"{', '.join(sorted(labels))} (lançado manualmente)"
+        grouped[key]['ficha'] = '; '.join(filter(None, (grouped[key]['ficha'], manual_text)))
+    incomes = list(grouped.values())
     for row in incomes:
         row['valor'] = round(row['valor'], 2)
     order = {'isento': 0, 'exclusiva': 1, 'carne_leao': 2, 'exterior': 3}
@@ -21966,7 +21974,7 @@ def irpf_declarados():
     except (TypeError, ValueError, OverflowError):
         return json_error('Valor inválido.')
     if (not isinstance(year, int) or isinstance(year, bool) or not 2000 <= year <= 2100
-            or not isinstance(key, str) or not re.fullmatch(r'(bem|rend|venda)\|[^\x00-\x1f]{1,150}', key)
+            or not isinstance(key, str) or not re.fullmatch(r'(bem|rend|venda)\|[^\x00-\x1f]{1,220}', key)
             or not isinstance(checked, bool) or not math.isfinite(value)):
         return json_error('Dados inválidos.')
     con = db()
