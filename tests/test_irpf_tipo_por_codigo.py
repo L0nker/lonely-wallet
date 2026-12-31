@@ -17,6 +17,6 @@ def test_prefixos_de_siglas_nao_transformam_tickers_em_renda_fixa(ticker):
     assert app_wallet._irpf_resolve_kind(ticker, 'outros') == 'outros'
 
 
-@pytest.mark.parametrize('nome', ['DEB', 'DEBENTURE X', 'DEBENTURES INCENTIVADAS', 'CDB1'])
+@pytest.mark.parametrize('nome', ['DEB', 'DEBENTURE X', 'DEBENTURES INCENTIVADAS', 'CDB1', 'LFT', 'LTN', 'NTN-B', 'LFT2029'])
 def test_siglas_e_nomes_completos_de_titulos_sao_reconhecidos(nome):
     assert app_wallet._irpf_resolve_kind(nome, '') == 'renda_fixa'
