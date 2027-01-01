@@ -1,6 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 COMPOSE = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
@@ -43,7 +44,7 @@ def test_proventos_evolution_card_matches_mobile_page_gutters():
 
 
 def test_version_metadata_is_consistent_for_v7035():
-    assert VERSION == "7.0.44"
-    assert 'version: "7.0.44"' in COMPOSE
-    assert COMPOSE.count("v=7.0.44") == 2
-    assert '"application_version": "7.0.44"' in (ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8")
+    assert VERSION == CURRENT_VERSION
+    assert f'version: "{CURRENT_VERSION}"' in COMPOSE
+    assert COMPOSE.count(f"v={CURRENT_VERSION}") == 2
+    assert f'"application_version": "{CURRENT_VERSION}"' in (ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8")

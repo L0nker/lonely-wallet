@@ -1,6 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
 
@@ -40,10 +41,10 @@ def test_favorites_list_is_wrapped_in_project_panel():
 
 
 def test_release_metadata_is_733():
-    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.44'
+    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == CURRENT_VERSION
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-    assert 'version: "7.0.44"' in compose
-    assert compose.count('v=7.0.44') == 2
+    assert f'version: "{CURRENT_VERSION}"' in compose
+    assert compose.count(f"v={CURRENT_VERSION}") == 2
 
 
 

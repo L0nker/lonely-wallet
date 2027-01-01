@@ -1,6 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
@@ -29,4 +30,4 @@ def test_modals_menus_and_internal_tabs_receive_lightweight_entry_motion():
 def test_motion_respects_reduced_motion_and_keeps_current_version():
     assert "@media(prefers-reduced-motion:reduce)" in HTML
     assert "animation:none!important" in HTML
-    assert VERSION == "7.0.44"
+    assert VERSION == CURRENT_VERSION

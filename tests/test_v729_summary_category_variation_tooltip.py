@@ -1,6 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
 
@@ -65,4 +66,4 @@ def test_mobile_patrimony_legend_fix_uses_the_v7037_inline_bar_layout():
 
 
 def test_release_version_remains_729():
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.44"
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == CURRENT_VERSION

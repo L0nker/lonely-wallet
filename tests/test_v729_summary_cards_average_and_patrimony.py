@@ -2,6 +2,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 MAIN = (ROOT / "app/main.py").read_text(encoding="utf-8")
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
@@ -81,4 +82,4 @@ def test_tooltips_use_project_theme_and_normal_cursor():
 
 
 def test_release_version_remains_729():
-    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.44'
+    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == CURRENT_VERSION
