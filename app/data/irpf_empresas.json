@@ -1,0 +1,118 @@
+{
+ "acoes": {
+  "PETR": {
+   "empresa": "Petrobras",
+   "cnpj": "33.000.167/0001-01"
+  },
+  "VALE": {
+   "empresa": "Vale",
+   "cnpj": "33.592.510/0001-54"
+  },
+  "BBAS": {
+   "empresa": "Banco do Brasil",
+   "cnpj": "00.000.000/0001-91"
+  },
+  "BBSE": {
+   "empresa": "BB Seguridade",
+   "cnpj": "17.344.597/0001-94"
+  },
+  "WEGE": {
+   "empresa": "WEG",
+   "cnpj": "84.429.695/0001-11"
+  },
+  "BBDC": {
+   "empresa": "Banco Bradesco",
+   "cnpj": "60.746.948/0001-12"
+  },
+  "SANB": {
+   "empresa": "Banco Santander",
+   "cnpj": "90.400.888/0001-42"
+  },
+  "EGIE": {
+   "empresa": "Engie Brasil",
+   "cnpj": "02.474.103/0001-19"
+  },
+  "ITSA": {
+   "empresa": "Itaúsa",
+   "cnpj": "61.532.644/0001-15"
+  },
+  "TAEE": {
+   "empresa": "Taesa",
+   "cnpj": "07.859.971/0001-30"
+  },
+  "ITUB": {
+   "empresa": "Itaú Unibanco",
+   "cnpj": "60.872.504/0001-23"
+  },
+  "ABEV": {
+   "empresa": "Ambev",
+   "cnpj": "07.526.557/0001-00"
+  },
+  "B3SA": {
+   "empresa": "B3",
+   "cnpj": "09.346.601/0001-25"
+  },
+  "CMIG": {
+   "empresa": "Cemig",
+   "cnpj": "17.155.730/0001-64"
+  },
+  "CPLE": {
+   "empresa": "Copel",
+   "cnpj": "76.483.817/0001-20"
+  },
+  "SAPR": {
+   "empresa": "Sanepar",
+   "cnpj": "76.484.013/0001-45"
+  },
+  "KLBN": {
+   "empresa": "Klabin",
+   "cnpj": "89.637.490/0001-45"
+  },
+  "RADL": {
+   "empresa": "Raia Drogasil",
+   "cnpj": "61.585.865/0001-51"
+  }
+ },
+ "fundos": {
+  "CPTS11": {
+   "empresa": "Capitânia Securities II",
+   "cnpj": "18.979.895/0001-13"
+  },
+  "MXRF11": {
+   "empresa": "Maxi Renda",
+   "cnpj": "97.521.225/0001-25"
+  },
+  "VGIR11": {
+   "empresa": "Valora RE III",
+   "cnpj": "29.852.732/0001-91"
+  },
+  "XPML11": {
+   "empresa": "XP Malls",
+   "cnpj": "28.757.546/0001-00"
+  },
+  "HGLG11": {
+   "empresa": "Pátria Log",
+   "cnpj": "11.728.688/0001-47"
+  },
+  "KNRI11": {
+   "empresa": "Kinea Renda Imobiliária",
+   "cnpj": "12.005.956/0001-65"
+  },
+  "KNSC11": {
+   "empresa": "Kinea Securities",
+   "cnpj": "35.864.448/0001-38"
+  },
+  "BTLG11": {
+   "empresa": "BTG Pactual Logística",
+   "cnpj": "11.839.593/0001-09"
+  },
+  "VISC11": {
+   "empresa": "Vinci Shopping Centers",
+   "cnpj": "17.554.274/0001-25"
+  },
+  "HGRU11": {
+   "empresa": "Pátria Renda Urbana",
+   "cnpj": "29.641.226/0001-53"
+  }
+ }
+}

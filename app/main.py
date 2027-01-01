@@ -2830,6 +2830,11 @@ def init_db():
       data TEXT NOT NULL,
       observacoes TEXT DEFAULT ''
     );
+    CREATE TABLE IF NOT EXISTS irpf_empresas (
+      ticker TEXT PRIMARY KEY,
+      empresa TEXT NOT NULL DEFAULT '',
+      cnpj TEXT NOT NULL DEFAULT ''
+    );
     CREATE TABLE IF NOT EXISTS irpf_declarados (
       ano INTEGER NOT NULL,
       chave TEXT NOT NULL,
@@ -21753,6 +21758,7 @@ def build_irpf_summary(year):
         (ops_start, year_end)
     ).fetchall()
     sales = {}
+    other_sales = {}
     snapshot_set = set(in_year_snapshots)
     # Agrupa por data para aplicar a fotografia somente após todas as operações do dia.
     by_date = {}
@@ -21819,6 +21825,12 @@ def build_irpf_summary(year):
                         bucket['vendas_acoes'] = bucket.get('vendas_acoes', 0.0) + (qty - day_trade) * price
                         bucket['resultado_acoes'] = bucket.get('resultado_acoes', 0.0) + (
                             common * (price - rest_average) - costs * common / sold if common > 1e-8 else 0.0)
+                if qty > 0 and year_start <= op_date <= year_end and not converted and kind in ('cripto', 'stocks', 'reit'):
+                    group = 'cripto' if kind == 'cripto' else 'exterior'
+                    other = other_sales.setdefault((group, op_date[:7]), {'grupo': group, 'mes': op_date[:7],
+                        'vendas': 0.0, 'resultado': 0.0})
+                    other['vendas'] += max(0.0, qty * price - costs)
+                    other['resultado'] += proceeds - basis if sold > 0 else 0.0
                 item['quantidade'] -= sold
                 item['custo_total'] = max(0.0, item['custo_total'] - basis)
         if op_date in snapshot_set:
@@ -21846,6 +21858,8 @@ def build_irpf_summary(year):
                          ativos_sem_compra=sorted(v.get('ativos_sem_compra', ())))
                      for _, v in sorted(sales.items(), key=lambda pair: pair[0][1])]
     return {'ano': year, 'posicoes': positions, 'rendimentos': incomes, 'operacoes': monthly_sales,
+        'outras_vendas': [dict(v, vendas=round(v['vendas'], 2), resultado=round(v['resultado'], 2))
+                          for _, v in sorted(other_sales.items(), key=lambda pair: pair[0][1])],
         'resumo': {'bens': round(sum(x['custo_total'] for x in positions), 2), 'isentos': round(exempt, 2),
                    'exclusivos': round(exclusive, 2), 'resultado_vendas': round(sum(x['resultado'] for x in monthly_sales), 2)}}
 
@@ -22071,7 +22085,7 @@ def _irpf_classify_income(ticker, kind, category, year=None, details=None):
     if category == 'JCP':
         return 'exclusiva', '10', 'Juros sobre capital próprio', False
     if kind == 'fii':
-        return 'isento', '26', 'Outros (rendimentos de FII)', False
+        return 'isento', '99', 'Outros (rendimentos de FII)', False
     if kind in ('renda_fixa', 'tesouro') and _irpf_is_exempt_fixed_income(ticker, year, details):
         return 'isento', '12', 'Rendimentos de LCI, LCA, CRI, CRA, LIG, debêntures incentivadas da Lei 12.431, LH, CDCA, CDA, WA, LCD e poupança', False
     if kind in ('renda_fixa', 'tesouro', 'fundo', 'etf', 'internacional', 'cripto'):
@@ -22099,13 +22113,13 @@ def _irpf_manual_income_code(group, nature):
 
     if str(group or '').strip().lower() == 'isento':
         if words.intersection({'fii', 'fiagro'}):
-            return '26'
+            return '99'
         if any(label in compact for label in ('letra hipotecaria', 'certificado de deposito agropecuario', 'warrant agropecuario')) or words.intersection({'poupanca', 'lci', 'lca', 'cri', 'cra', 'lig', 'lh', 'lcd', 'cdca', 'cda', 'wa'}):
             return '12'
         if 'dividendo' in compact or 'lucro e dividendo' in compact:
             return '09'
         # Código residual de outros rendimentos isentos.
-        return '26'
+        return '99'
 
     if 'jcp' in words or 'juros sobre capital proprio' in compact:
         return '10'
@@ -22153,6 +22167,155 @@ def _irpf_rules(year, today):
             'limites_provisorios': year > IRPF_LIMITES_PUBLICADOS_ATE, 'desatualizada': outdated}
 
 
+def _irpf_format_cnpj(value):
+    """CNPJ formatado, ou vazio quando os dígitos verificadores não conferem."""
+    digits = re.sub(r'[^0-9]', '', str(value or ''))
+    if len(digits) != 14 or len(set(digits)) == 1:
+        return ''
+    for size in (12, 13):
+        weights = ([5, 4, 3, 2] if size == 12 else [6, 5, 4, 3, 2]) + [9, 8, 7, 6, 5, 4, 3, 2]
+        rest = sum(int(d) * w for d, w in zip(digits[:size], weights)) % 11
+        if int(digits[size]) != (0 if rest < 2 else 11 - rest):
+            return ''
+    return f'{digits[:2]}.{digits[2:5]}.{digits[5:8]}/{digits[8:12]}-{digits[12:]}'
+
+
+def _irpf_companies():
+    """Retorna uma função ticker -> (empresa, CNPJ). O que o usuário informar prevalece."""
+    try:
+        seed = json.loads((Path(app.root_path) / 'data' / 'irpf_empresas.json').read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        seed = {}
+    imported = {}
+    for row in db().execute("SELECT ticker,nome FROM saldos_importados WHERE nome<>'' ORDER BY data_base").fetchall():
+        imported[str(row['ticker']).upper()] = str(row['nome'])
+    for row in db().execute(
+            'SELECT s.ticker,i.name,i.raw_json FROM pluggy_position_snapshots s '
+            'JOIN pluggy_investments i ON i.investment_id=s.investment_id').fetchall():
+        try:
+            raw = json.loads(row['raw_json'] or '{}')
+        except (TypeError, ValueError):
+            raw = {}
+        symbol = str(row['ticker'] or '').upper()
+        if row['name'] and str(row['name']).upper() != symbol:
+            imported.setdefault(symbol, str(row['name']))
+        issuer = _irpf_format_cnpj(raw.get('issuerCNPJ')) if isinstance(raw, dict) else ''
+        if issuer:
+            imported[symbol + '|cnpj'] = issuer
+    manual = {str(r['ticker']).upper(): dict(r) for r in db().execute('SELECT * FROM irpf_empresas').fetchall()}
+
+    def lookup(ticker):
+        symbol = str(ticker or '').upper()
+        known = seed.get('fundos', {}).get(symbol)
+        if not known and re.fullmatch(r'[A-Z][A-Z0-9]{3}([3-8]|11)F?', symbol):
+            known = seed.get('acoes', {}).get(symbol[:4])
+        known = known or {}
+        own = manual.get(symbol, {})
+        name = own.get('empresa') or known.get('empresa') or imported.get(symbol) or symbol
+        cnpj = own.get('cnpj') or imported.get(symbol + '|cnpj') or known.get('cnpj') or ''
+        return name, cnpj
+    return lookup
+
+
+def _irpf_fixed_income_type(ticker):
+    match = re.search(r'(?<![A-Z])(CDB|RDB|LCI|LCA|LCD|LIG|CRI|CRA|LH|LF|LC|TESOURO|DEB[A-Z]*|POUPAN[CÇ]A)(?![A-Z])',
+                      str(ticker or '').upper())
+    return match.group(1) if match else 'Renda Fixa'
+
+
+def _irpf_asset_description(asset, year):
+    cost = _irpf_money(asset['valor_atual'])
+    quantity = asset['quantidade']
+    held = _irpf_quantity(quantity)
+    kind, name = asset['tipo'], asset['empresa']
+    document = f" (CNPJ: {asset['cnpj']})" if asset['cnpj'] else ''
+    average = _irpf_money(asset['preco_medio'])
+    if kind in ('renda_fixa', 'tesouro'):
+        return f"Em 31/12/{year}, possuía {held} título de {asset['ticker']}, adquirido a custo médio de {average}."
+    if kind == 'acao':
+        unit, acquired = ('ação' if quantity == 1 else 'ações'), 'adquiridas'
+    elif kind == 'fii':
+        unit, acquired = ('título' if quantity == 1 else 'títulos'), 'adquiridos'
+    elif kind in ('etf', 'internacional', 'fundo'):
+        unit, acquired = ('cota' if quantity == 1 else 'cotas'), 'adquiridas'
+    else:
+        unit, acquired = ('unidade' if quantity == 1 else 'unidades'), 'adquiridas'
+    return (f"Em 31/12/{year}, possuía {held} {unit} de {asset['ticker']}{document}, {acquired} a custo médio de "
+            f"{average}, totalizando {cost}.")
+
+
+def _irpf_jcp_receivable(year):
+    """JCP com data-com até 31/12 e pagamento depois: ticker -> valor líquido estimado."""
+    end = date(year, 12, 31).isoformat()
+    if end < '1996-01-01':
+        return {}
+    rows = db().execute(
+        'SELECT ticker,tipo_evento,data_com,data_pagamento,valor_por_ativo FROM proventos_api '
+        'WHERE date(data_com)<=? AND date(data_pagamento)>? AND valor_por_ativo>0', (end, end)).fetchall()
+    totals, seen = {}, set()
+    for row in rows:
+        ticker = str(row['ticker']).upper()
+        key = (ticker, row['data_com'], row['data_pagamento'], round(float(row['valor_por_ativo']), 8))
+        if key in seen or _normalize_provento_category(row['tipo_evento'], ticker) != 'JCP':
+            continue
+        seen.add(key)
+        # Retenção de 17,5% desde 2026 (15% antes).
+        rate = 0.175 if str(row['data_com'])[:4] >= '2026' else 0.15
+        value = position_quantity_on_date(ticker, row['data_com']) * float(row['valor_por_ativo']) * (1 - rate)
+        if value > 0:
+            totals[ticker] = totals.get(ticker, 0.0) + value
+    return {ticker: round(value, 2) for ticker, value in totals.items()}
+
+
+def _irpf_month_exempt(month):
+    stock_result = month.get('resultado_acoes', 0.0)
+    return (stock_result if stock_result > 0
+            and month.get('vendas_acoes', 0.0) <= IRPF_ISENCAO_VENDAS_ACOES else 0.0)
+
+
+def _irpf_monthly_table(year, current):
+    """Quadro mensal de Renda Variável, trazendo os prejuízos dos anos anteriores."""
+    row = db().execute('SELECT MIN(data) AS first FROM operacoes').fetchone()
+    first = int(str(row['first'])[:4]) if row and row['first'] else year
+    tables = {}
+    losses = {'comuns': 0.0, 'fiis': 0.0}
+    pending = {'comuns': 0.0, 'fiis': 0.0}
+    for base_year in range(max(2000, min(first, year)), year + 1):
+        summary = current if base_year == year else build_irpf_summary(base_year)
+        by_month = {(m['grupo'], m['mes']): m for m in summary['operacoes']}
+        for group, rate in (('comuns', 0.15), ('fiis', 0.20)):
+            lines = []
+            for number in range(1, 13):
+                key = f'{base_year}-{number:02d}'
+                month = by_month.get((group, key))
+                carried = losses[group]
+                line = {'mes': key, 'resultado': None, 'acumulado': round(carried, 2), 'base': 0.0,
+                        'aliquota': int(rate * 100), 'imposto': 0.0, 'darf': 0.0, 'day_trade': False,
+                        'incompleto': False}
+                if month:
+                    taxable = round(month['resultado'] - _irpf_month_exempt(month), 2)
+                    line['resultado'] = taxable
+                    line['incompleto'] = bool(month.get('ativos_sem_compra'))
+                    if month.get('day_trade'):
+                        # Day trade tem alíquota e prejuízo próprios: apuração à parte.
+                        line['day_trade'] = True
+                        line['base'] = line['imposto'] = line['aliquota'] = None
+                    else:
+                        balance = round(taxable + carried, 2)
+                        losses[group] = min(0.0, balance)
+                        line['base'] = max(0.0, balance)
+                        line['imposto'] = round(line['base'] * rate, 2)
+                        pending[group] = round(pending[group] + line['imposto'], 2)
+                        # DARF só a partir de R$ 10; valores menores acumulam.
+                        if pending[group] >= 10:
+                            line['darf'], pending[group] = pending[group], 0.0
+                line['compensar'] = round(losses[group], 2)
+                lines.append(line)
+            if base_year == year:
+                tables[group] = lines
+    return tables
+
+
 def build_irpf_declaration(year):
     today = datetime.now(TZ).date()
     current = build_irpf_summary(year)
@@ -22162,6 +22325,7 @@ def build_irpf_declaration(year):
 
     fiis = _historical_fii_tickers()
     fixed_income_details = _irpf_fixed_income_details_by_ticker(year)
+    company = _irpf_companies()
     assets = []
     for ticker in sorted(set(now_map) | set(before_map)):
         now = now_map.get(ticker)
@@ -22172,23 +22336,30 @@ def build_irpf_declaration(year):
         cost = now['custo_total'] if now else 0.0
         previous_cost = before['custo_total'] if before else 0.0
         required = _irpf_reaches_minimum(cost, info) or _irpf_reaches_minimum(previous_cost, info)
-        if now:
-            unit = {'acao': 'ação(ões)', 'fii': 'cota(s)', 'etf': 'cota(s)', 'internacional': 'cota(s)',
-                    'fundo': 'cota(s)'}.get(kind, 'unidade(s)')
-            if kind in ('renda_fixa', 'tesouro'):
-                description = f'{ticker}. Valor aplicado em 31/12/{year}: {_irpf_money(cost)}.'
-            else:
-                description = (f"{_irpf_quantity(now['quantidade'])} {unit} de {ticker}, custo médio de "
-                               f"{_irpf_money(now['preco_medio'])}, custo total de {_irpf_money(cost)} "
-                               f"em 31/12/{year}.")
-        else:
-            description = f'{ticker}: posição encerrada em {year}.'
-        assets.append({
-            'ticker': ticker, 'tipo': kind, 'quantidade': now['quantidade'] if now else 0,
+        name, cnpj = company(ticker)
+        asset = {
+            'ticker': ticker, 'chave': ticker, 'tipo': kind, 'quantidade': now['quantidade'] if now else 0,
+            'preco_medio': now['preco_medio'] if now else 0, 'empresa': name, 'cnpj': cnpj,
+            'pede_cnpj': kind in ('acao', 'fii', 'etf', 'internacional', 'fundo', 'bdr'),
+            'rotulo': _irpf_fixed_income_type(ticker) if kind in ('renda_fixa', 'tesouro') else '',
             'valor_anterior': previous_cost, 'valor_atual': cost, 'declarar': required,
-            'discriminacao': description,
             **{key: info[key] for key in ('grupo', 'codigo', 'classe', 'regra', 'observacao')}
-        })
+        }
+        asset['discriminacao'] = (_irpf_asset_description(asset, year) if now
+                                  else f'{ticker}: posição encerrada em {year}.')
+        assets.append(asset)
+    receivable, receivable_before = _irpf_jcp_receivable(year), _irpf_jcp_receivable(year - 1)
+    for ticker in sorted(set(receivable) | set(receivable_before)):
+        name, cnpj = company(ticker)
+        document = f' (CNPJ: {cnpj})' if cnpj else ''
+        assets.append({
+            'ticker': ticker, 'chave': f'JCP:{ticker}', 'tipo': 'jcp', 'quantidade': 1, 'preco_medio': 0,
+            'empresa': name, 'cnpj': cnpj, 'pede_cnpj': True, 'rotulo': 'JCP a receber',
+            'valor_anterior': receivable_before.get(ticker, 0.0), 'valor_atual': receivable.get(ticker, 0.0),
+            'declarar': True, 'grupo': '99', 'codigo': '07', 'classe': 'Juros sobre Capital Próprio a receber',
+            'regra': 'qualquer valor', 'observacao': 'Valor líquido estimado pelo calendário de proventos: confira no informe.',
+            'discriminacao': (f'JCP creditados e ainda não pagos em {year} pela empresa {name}{document}.'
+                              if receivable.get(ticker) else f'JCP de {ticker} pagos em {year}.')})
     assets.sort(key=lambda a: (not a['declarar'], a['grupo'], a['codigo'], a['ticker']))
 
     kinds = {ticker: item['tipo'] for ticker, item in {**before_map, **now_map}.items()}
@@ -22222,9 +22393,7 @@ def build_irpf_declaration(year):
     sales = []
     for month in current['operacoes']:
         result = month['resultado']
-        stock_result = month.get('resultado_acoes', 0.0)
-        stock_sales = month.get('vendas_acoes', 0.0)
-        exempt = stock_result if stock_result > 0 and stock_sales <= IRPF_ISENCAO_VENDAS_ACOES else 0.0
+        exempt = _irpf_month_exempt(month)
         taxable = round(result - exempt, 2)
         missing_purchase = month.get('ativos_sem_compra') or []
         if taxable > 0:
@@ -22261,9 +22430,30 @@ def build_irpf_declaration(year):
     for key, labels in manual_labels.items():
         manual_text = f"{', '.join(sorted(labels))} (lançado manualmente)"
         grouped[key]['ficha'] = '; '.join(filter(None, (grouped[key]['ficha'], manual_text)))
+    documents = {r['fonte_pagadora']: _irpf_format_cnpj(r['documento']) for r in current['rendimentos']}
     incomes = list(grouped.values())
     for row in incomes:
         row['valor'] = round(row['valor'], 2)
+        source = row['fonte']
+        if source == 'Vendas de ações':
+            name, cnpj, kind = source, '', ''
+        else:
+            name, cnpj = company(source)
+            cnpj = documents.get(source) or cnpj
+            kind = _irpf_resolve_kind(source, kinds.get(source), fiis=fiis)
+        document = f' (CNPJ: {cnpj})' if cnpj else ''
+        row['empresa'], row['cnpj'] = name, cnpj
+        row['tipo'] = ('JSCP' if (row['grupo'], row['codigo']) == ('exclusiva', '10')
+                       else {'fii': 'FII', 'acao': 'Ação', 'renda_fixa': _irpf_fixed_income_type(source)}.get(kind, ''))
+        if source == 'Vendas de ações':
+            text = f'Ganhos líquidos isentos em vendas de ações no ano-calendário de {year}.'
+        elif row['tipo'] == 'JSCP' or row['grupo'] == 'exclusiva':
+            text = f'Rendimentos pagos por {name}{document}, com imposto retido na fonte, no ano-calendário de {year}.'
+        elif row['codigo'] in ('09', '99') and row['grupo'] == 'isento':
+            text = f'Rendimentos recebidos a título de Dividendos, pagos por {name}{document}, no ano-calendário de {year}.'
+        else:
+            text = f'Rendimentos pagos por {name}{document}, no ano-calendário de {year}.'
+        row['descricao'] = text
     order = {'isento': 0, 'exclusiva': 1, 'carne_leao': 2, 'exterior': 3}
     incomes.sort(key=lambda r: (order.get(r['grupo'], 3), r['codigo'], r['fonte']))
 
@@ -22302,8 +22492,11 @@ def build_irpf_declaration(year):
 
     declared = {r['chave']: r['valor'] for r in db().execute(
         'SELECT chave,valor FROM irpf_declarados WHERE ano=?', (year,)).fetchall()}
+    for key in [k for k in declared if k.startswith('rend|isento|26|')]:
+        declared.setdefault('rend|isento|99|' + key.split('|', 3)[3], declared[key])
     return {'declarados': declared, 'regras': _irpf_rules(year, today), 'ano': year, 'exercicio': year + 1, 'parcial': year >= today.year, 'anos': years,
             'bens': assets, 'rendimentos': incomes, 'vendas': sales, 'criterios': criteria,
+            'mensal': _irpf_monthly_table(year, current), 'outras_vendas': current['outras_vendas'],
             'vendas_sem_compra': sorted({t for m in current['operacoes'] for t in m['ativos_sem_compra']}),
             'sem_historico': sorted(held - set(now_map) - set(before_map)),
             'resumo': {'declarar': sum(1 for a in assets if a['declarar']),
@@ -22324,6 +22517,30 @@ def irpf_declaracao():
     except ValueError as exc:
         return json_error(str(exc))
     return jsonify(build_irpf_declaration(year))
+
+
+@app.route('/api/irpf/empresas', methods=['PUT'])
+def irpf_empresas():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return json_error('Dados inválidos.')
+    ticker = str(payload.get('ticker') or '').strip().upper()
+    name = str(payload.get('empresa') or '').strip()
+    raw_cnpj = str(payload.get('cnpj') or '').strip()
+    cnpj = _irpf_format_cnpj(raw_cnpj)
+    if not 0 < len(ticker) <= 160 or len(name) > 160 or not (ticker + name).isprintable():
+        return json_error('Dados inválidos.')
+    if raw_cnpj and not cnpj:
+        return json_error('CNPJ inválido: confira os 14 dígitos.')
+    con = db()
+    if name or cnpj:
+        con.execute('INSERT INTO irpf_empresas(ticker,empresa,cnpj) VALUES(?,?,?) '
+                    'ON CONFLICT(ticker) DO UPDATE SET empresa=excluded.empresa,cnpj=excluded.cnpj',
+                    (ticker, name, cnpj))
+    else:
+        con.execute('DELETE FROM irpf_empresas WHERE ticker=?', (ticker,))
+    con.commit()
+    return jsonify(ok=True, cnpj=cnpj)
 
 
 @app.route('/api/irpf/declarados', methods=['PUT'])

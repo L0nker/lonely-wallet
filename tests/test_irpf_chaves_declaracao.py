@@ -54,7 +54,7 @@ def test_lancamentos_manuais_recebem_codigo_conforme_a_natureza(wallet):
     assert by_source == {
         'Companhia A': '09',
         'Banco B': '12',
-        'Fundo C': '26',
+        'Fundo C': '99',
         'Companhia D': '10',
         'Banco E': '06',
         'Empresa F': '11',

@@ -52,7 +52,7 @@ def test_declaracao_separa_minimos_fichas_e_isencao(wallet):
     ('acao', 'JCP', ('exclusiva', '10', False)),
     ('acao', 'RENDIMENTO', ('exclusiva', '06', False)),
     ('acao', 'PROVENTO', ('isento', '09', True)),
-    ('fii', 'PROVENTO', ('isento', '26', False)),
+    ('fii', 'PROVENTO', ('isento', '99', False)),
     ('etf', 'PROVENTO', ('exclusiva', '06', False)),
     ('bdr', 'DIVIDENDO', ('carne_leao', 'Carnê-Leão', False)),
     ('reit', 'PROVENTO', ('exterior', 'Lei 14.754', False)),
