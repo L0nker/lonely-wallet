@@ -5602,6 +5602,13 @@ function analysisReturnRowsMarkup(entries){
   return '<div class="analysis-ranking-row"><span class="analysis-ticker">'+escapeHTML(entry.item.ticker||'Ativo')+'</span><strong class="'+tone+'">'+pct(value)+'</strong></div>';
  }).join('');
 }
+function analysisMoney(value,item){
+ const numeric=Number(value);
+ if(!Number.isFinite(numeric))return '—';
+ const currency=String(item&&item.currency||'BRL').trim().toUpperCase()||'BRL';
+ try{return new Intl.NumberFormat('pt-BR',{style:'currency',currency}).format(numeric);}
+ catch(error){return brl(numeric);}
+}
 function renderPortfolioAnalysis(){
  const host=document.getElementById('analysisContent');
  if(!host)return;
@@ -5628,13 +5635,13 @@ function renderPortfolioAnalysis(){
  const ranking='<div class="analysis-ranking-list"><div class="analysis-ranking-column"><div class="analysis-ranking-title">Melhores posições</div>'+analysisReturnRowsMarkup(model.best)+'</div><div class="analysis-ranking-column"><div class="analysis-ranking-title">Piores posições</div>'+analysisReturnRowsMarkup(model.worst)+'</div></div>';
  const opportunityTable=model.opportunities.length?
   '<div class="tablewrap"><table class="analysis-opportunity-table"><thead><tr><th>Ativo</th><th>Preço atual</th><th>Preço-teto Bazin</th><th>Upside</th></tr></thead><tbody>'+
-  model.opportunities.map(entry=>'<tr><td class="ticker">'+escapeHTML(entry.item.ticker)+'</td><td>'+brl(entry.current)+'</td><td>'+brl(entry.target)+'</td><td class="analysis-positive">'+pct(entry.upside)+'</td></tr>').join('')+
+  model.opportunities.map(entry=>'<tr><td class="ticker">'+escapeHTML(entry.item.ticker)+'</td><td>'+analysisMoney(entry.current,entry.item)+'</td><td>'+analysisMoney(entry.target,entry.item)+'</td><td class="analysis-positive">'+pct(entry.upside)+'</td></tr>').join('')+
   '</tbody></table></div>':'<div class="analysis-muted">Sem oportunidades com preço atual e preço-teto Bazin válidos. O preço-teto usa o DY mínimo configurado de 6%, não representa valor justo garantido.</div>';
  const attentionMarkup=model.attention.length?
   '<div class="analysis-attention-list">'+model.attention.map(item=>'<div class="analysis-attention-item '+(item.critical?'critical':'')+'"><span class="analysis-attention-dot"></span><span>'+escapeHTML(item.text)+'</span></div>').join('')+'</div>':
   '<div class="analysis-muted">Nenhum ponto de atenção identificado nos dados disponíveis.</div>';
  host.innerHTML=
-  '<div class="analysis-hero"><div><h2>Saúde financeira da carteira</h2><p>Visão consolidada de diversificação, qualidade fundamentalista, proventos e rentabilidade. O índice é calculado pelo Lonely Wallet e usa somente indicadores disponíveis no seu painel.</p><div class="analysis-muted" style="margin-top:9px">'+escapeHTML(scoreNote)+' · '+escapeHTML(valueNote)+'</div></div><div class="analysis-score"><div class="analysis-score-ring" style="'+ringBackground+'"><strong>'+score+'</strong></div><small>Índice informativo · 0 a 100</small></div></div>'+
+  '<div class="analysis-hero"><div><h2>Saúde financeira da carteira</h2><p>Visão de diversificação, qualidade fundamentalista, proventos e rentabilidade por posição. O índice informativo considera apenas diversificação, qualidade e proventos quando há dados disponíveis; a rentabilidade é apresentada separadamente, sem estimativas.</p><div class="analysis-muted" style="margin-top:9px">'+escapeHTML(scoreNote)+' · '+escapeHTML(valueNote)+'</div></div><div class="analysis-score"><div class="analysis-score-ring" style="'+ringBackground+'"><strong>'+score+'</strong></div><small>Índice informativo · 0 a 100</small></div></div>'+
   '<div class="analysis-metrics">'+
    '<div class="analysis-metric"><div class="analysis-metric-label">Diversificação</div><div class="analysis-metric-value">'+diversityValue+'</div><div class="analysis-metric-note">'+model.classCount+' classe(s) · objetivo de 4 ou mais</div></div>'+
    '<div class="analysis-metric"><div class="analysis-metric-label">Qualidade dos ativos</div><div class="analysis-metric-value">'+qualityValue+'</div><div class="analysis-metric-note">'+escapeHTML(qualityNote)+'</div></div>'+

@@ -24,6 +24,7 @@ def test_analysis_page_exists_before_launches_and_is_not_paywall_blurred():
 def test_analysis_uses_only_existing_dashboard_metrics_and_explains_limitations():
     for token in (
         "buildPortfolioAnalysisModel",
+        "analysisMoney",
         "rentabilidade_parcial",
         "avaliacao",
         "total_12m",
@@ -33,5 +34,6 @@ def test_analysis_uses_only_existing_dashboard_metrics_and_explains_limitations(
         "não será estimada",
         "DY caixa",
         "não substitui",
+        "índice informativo considera apenas diversificação",
     ):
         assert token in HTML

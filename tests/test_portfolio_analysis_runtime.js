@@ -73,4 +73,16 @@ assert.ok(partial.groups.some(group=>group.items.some(item=>item.title==='Supera
 const empty = build({itens:[]});
 assert.equal(empty.healthScore,null);
 assert.equal(empty.classCount,0);
+
+const moneyStart = source.indexOf('function analysisMoney(');
+const moneyEnd = source.indexOf('\nfunction renderPortfolioAnalysis(', moneyStart);
+assert.notEqual(moneyStart, -1, 'analysis currency formatter must exist');
+assert.notEqual(moneyEnd, -1, 'analysis currency formatter must precede renderer');
+const moneySource = source.slice(moneyStart, moneyEnd);
+const moneySandbox = {Intl, Number, String, brl: value => 'R$ ' + Number(value).toFixed(2)};
+vm.runInNewContext(moneySource + '\nthis.format = analysisMoney;', moneySandbox);
+assert.equal(moneySandbox.format(123.45, {currency:'USD'}), new Intl.NumberFormat('pt-BR',{style:'currency',currency:'USD'}).format(123.45));
+assert.equal(moneySandbox.format(123.45, {currency:'BRL'}), new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(123.45));
+assert.equal(moneySandbox.format(123.45, {}), new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(123.45));
+
 console.log('Portfolio analysis runtime checks passed.');
