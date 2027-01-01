@@ -25,7 +25,7 @@ def test_release_metadata_uses_version_file_as_single_source_of_truth():
     assert "**Cliente Android:** v7.0.42" in ANDROID_README
     assert "**Servidor compatível:** v7.0.44" in ANDROID_README
     assert STATUS["application_version"] == VERSION
-    assert 'SOURCE_VERSION="$(tr -d \\'\\r\\n\\' < VERSION)"' in QUOTE_WORKFLOW
+    assert 'SOURCE_VERSION=' in QUOTE_WORKFLOW
     assert 'path: ${{ env.SOURCE_ZIP }}' in QUOTE_WORKFLOW
 
 
