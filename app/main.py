@@ -13,7 +13,7 @@ from flask import Flask, g, has_app_context, jsonify, render_template, request, 
 from werkzeug.exceptions import RequestEntityTooLarge
 from werkzeug.routing import IntegerConverter
 from app.stock_performance import calculate_asset_performance
-from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_favorite_asset_quote, parse_investidor10_asset_rankings, parse_investidor10_patrimony_classification
+from app.market_overview import parse_overview_cards, parse_currency_cards, parse_favorite_asset_metrics, parse_favorite_asset_calculator_data, parse_favorite_asset_quote, parse_investidor10_asset_rankings, parse_investidor10_patrimony_classification, parse_investidor10_company
 from app.stock_data import (
     normalize_stock_payload, normalize_fii_indicators, normalize_fii_properties,
     normalize_fii_reports, normalize_fii_dividends, normalize_fii_portfolio,
@@ -2834,6 +2834,12 @@ def init_db():
       ticker TEXT PRIMARY KEY,
       empresa TEXT NOT NULL DEFAULT '',
       cnpj TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE IF NOT EXISTS irpf_empresas_web (
+      ticker TEXT PRIMARY KEY,
+      empresa TEXT NOT NULL DEFAULT '',
+      cnpj TEXT NOT NULL DEFAULT '',
+      buscado_em TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS irpf_declarados (
       ano INTEGER NOT NULL,
@@ -22203,6 +22209,7 @@ def _irpf_companies():
         if issuer:
             imported[symbol + '|cnpj'] = issuer
     manual = {str(r['ticker']).upper(): dict(r) for r in db().execute('SELECT * FROM irpf_empresas').fetchall()}
+    web = {str(r['ticker']).upper(): dict(r) for r in db().execute('SELECT * FROM irpf_empresas_web').fetchall()}
 
     def lookup(ticker):
         symbol = str(ticker or '').upper()
@@ -22211,10 +22218,37 @@ def _irpf_companies():
             known = seed.get('acoes', {}).get(symbol[:4])
         known = known or {}
         own = manual.get(symbol, {})
-        name = own.get('empresa') or known.get('empresa') or imported.get(symbol) or symbol
-        cnpj = own.get('cnpj') or imported.get(symbol + '|cnpj') or known.get('cnpj') or ''
+        found = web.get(symbol, {})
+        name = own.get('empresa') or known.get('empresa') or imported.get(symbol) or found.get('empresa') or symbol
+        cnpj = (own.get('cnpj') or imported.get(symbol + '|cnpj') or known.get('cnpj')
+                or found.get('cnpj') or '')
         return name, cnpj
     return lookup
+
+
+_IRPF_ROTAS_INVESTIDOR10 = {'acao': 'acoes', 'fii': 'fiis', 'etf': 'etfs', 'internacional': 'etfs', 'bdr': 'bdrs'}
+
+
+def _irpf_search_company(symbol, kind):
+    """Lê empresa e CNPJ na página pública do Investidor10. None = não deu para consultar."""
+    route = _IRPF_ROTAS_INVESTIDOR10[kind]
+    try:
+        response = _provider_get(
+            'investidor10', f'https://investidor10.com.br/{route}/{symbol.lower()}/',
+            headers={'User-Agent': USER_AGENT, 'Accept': 'text/html,application/xhtml+xml',
+                     'Accept-Language': 'pt-BR,pt;q=0.9', 'Referer': f'https://investidor10.com.br/{route}/'},
+            timeout=10, cache_ttl=30 * 86400, stale_ttl=90 * 86400)
+    except Exception as exc:
+        app.logger.debug('CNPJ de %s indisponível no Investidor10: %s', symbol, safe_error_text(exc, 120))
+        return None
+    status = int(getattr(response, 'status_code', 0) or 0)
+    if status == 404:
+        return '', ''
+    if not 200 <= status < 300:
+        return None
+    name, cnpj = parse_investidor10_company(getattr(response, 'text', ''), symbol)
+    cnpj = _irpf_format_cnpj(cnpj)
+    return (name[:160] if name.isprintable() else ''), cnpj
 
 
 def _irpf_fixed_income_type(ticker):
@@ -22443,6 +22477,7 @@ def build_irpf_declaration(year):
             kind = _irpf_resolve_kind(source, kinds.get(source), fiis=fiis)
         document = f' (CNPJ: {cnpj})' if cnpj else ''
         row['empresa'], row['cnpj'] = name, cnpj
+        row['classe_ativo'] = kind
         row['tipo'] = ('JSCP' if (row['grupo'], row['codigo']) == ('exclusiva', '10')
                        else {'fii': 'FII', 'acao': 'Ação', 'renda_fixa': _irpf_fixed_income_type(source)}.get(kind, ''))
         if source == 'Vendas de ações':
@@ -22541,6 +22576,38 @@ def irpf_empresas():
         con.execute('DELETE FROM irpf_empresas WHERE ticker=?', (ticker,))
     con.commit()
     return jsonify(ok=True, cnpj=cnpj)
+
+
+@app.route('/api/irpf/empresas/buscar', methods=['POST'])
+def irpf_empresas_buscar():
+    payload = request.get_json(silent=True)
+    items = payload.get('ativos') if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        return json_error('Dados inválidos.')
+    con = db()
+    today = datetime.now(TZ).date()
+    found = 0
+    for item in items[:30]:
+        if not isinstance(item, dict):
+            continue
+        symbol = str(item.get('ticker') or '').strip().upper()
+        kind = str(item.get('tipo') or '')
+        # O código entra na URL: só o formato da B3 é aceito.
+        if kind not in _IRPF_ROTAS_INVESTIDOR10 or not re.fullmatch(r'[A-Z][A-Z0-9]{3}[0-9]{1,2}', symbol):
+            continue
+        previous = con.execute('SELECT cnpj,buscado_em FROM irpf_empresas_web WHERE ticker=?', (symbol,)).fetchone()
+        # Quem não foi encontrado só é procurado de novo no dia seguinte.
+        if previous and (previous['cnpj'] or previous['buscado_em'] == today.isoformat()):
+            continue
+        result = _irpf_search_company(symbol, kind)
+        if result is None:
+            break
+        con.execute('INSERT INTO irpf_empresas_web(ticker,empresa,cnpj,buscado_em) VALUES(?,?,?,?) '
+                    'ON CONFLICT(ticker) DO UPDATE SET empresa=excluded.empresa,cnpj=excluded.cnpj,'
+                    'buscado_em=excluded.buscado_em', (symbol, result[0], result[1], today.isoformat()))
+        con.commit()
+        found += bool(result[1])
+    return jsonify(ok=True, encontrados=found)
 
 
 @app.route('/api/irpf/declarados', methods=['PUT'])

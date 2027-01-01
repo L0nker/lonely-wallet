@@ -835,3 +835,28 @@ def parse_investidor10_patrimony_classification(html, kind, ticker=''):
     if result:
         result['fonte'] = 'Investidor10'
     return result
+
+
+def parse_investidor10_company(html, ticker):
+    """Retorna (empresa, CNPJ como aparece) da página pública de um ativo.
+
+    O CNPJ só é aceito quando vem rotulado e a página é a do próprio código;
+    os dígitos verificadores são conferidos por quem chama.
+    """
+    import html as html_lib
+    import re
+
+    source = re.sub(r'(?is)<(script|style)\b.*?</\1>', ' ', str(html or ''))
+    title_match = re.search(r'(?is)<title[^>]*>(.*?)</title>', source)
+    title = html_lib.unescape(title_match.group(1)).strip() if title_match else ''
+    symbol = str(ticker or '').strip().upper()
+    if not symbol or not re.search(rf'(?<![A-Z0-9]){re.escape(symbol)}(?![A-Z0-9])', title.upper()):
+        return '', ''
+    text = re.sub(r'\s+', ' ', html_lib.unescape(re.sub(r'<[^>]+>', ' ', source)))
+    found = re.search(r'\bCNPJ\b\s*:?\s*(\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2})', text)
+    if not found:
+        return '', ''
+    # Título das ações: "ITSA4 - Itaúsa - Resultados, ... - Investidor10".
+    parts = [part.strip() for part in title.split(' - ')]
+    name = parts[1] if len(parts) >= 4 and parts[0].upper() == symbol else ''
+    return name, found.group(1)

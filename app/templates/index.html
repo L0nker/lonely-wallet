@@ -9370,7 +9370,7 @@ async function loadIRDeclaration(year){
  try{
   const data=await api('/api/irpf/declaracao'+(year?'?ano='+encodeURIComponent(year):''));
   if(request!==irRequest)return;
-  irDeclaration=data;status.textContent='';renderIRDeclaration();
+  irDeclaration=data;status.textContent='';renderIRDeclaration();searchIRCompanies(data);
  }catch(error){
   if(request!==irRequest)return;
   status.textContent=error.message||'Não foi possível carregar os dados.';
@@ -9496,6 +9496,21 @@ function irMonthlyTable(d,group,sheet){
   const note=m.day_trade?'<span class="mini ir-changed">Day trade: apure à parte</span>':m.incompleto?'<span class="mini ir-changed">Falta lançar uma compra</span>':'';
   return `<tr class="${sale&&irIsDone(irSaleKey(sale),sale.resultado)?'ir-done':''}"><td><b>${IR_MONTHS[i]}</b>${sale?irCheck(irSaleKey(sale),sale.resultado):''}${note}</td><td class="ir-private">${money(m.resultado)}</td><td class="ir-private">${money(m.acumulado)}</td><td class="ir-private">${money(m.base)}</td><td class="ir-private">${money(m.compensar)}</td><td>${m.aliquota===null?'-':m.aliquota+'%'}</td><td class="ir-private">${money(m.imposto)}</td><td class="ir-private">${m.darf?brl(m.darf):'-'}</td></tr>`;});
  return irPath(['Renda Variável',sheet,'Renda variável tributada'])+irTable(['Mês','Resultado Líquido (mês)','Prejuízo acumulado','Base de cálculo','Prejuízo a compensar','Alíquota','Imposto','DARF'],body,'')+'<p class="mini">Resultado já sem os ganhos isentos. DARF (código 6015) vence no último dia útil do mês seguinte; o IR retido na fonte não está descontado.</p>';
+}
+const irSearched=new Set();
+// CNPJ que a carteira não tem é procurado no Investidor10, sem travar a página.
+async function searchIRCompanies(d){
+ const missing=new Map();
+ d.bens.filter(a=>a.pede_cnpj&&!a.cnpj).forEach(a=>missing.set(a.ticker,a.tipo));
+ d.rendimentos.filter(r=>!r.cnpj&&r.classe_ativo).forEach(r=>missing.set(r.fonte,r.classe_ativo));
+ const list=[...missing].filter(([ticker,kind])=>['acao','fii','etf','internacional','bdr'].includes(kind)&&!irSearched.has(ticker)).slice(0,30);
+ if(!list.length)return;
+ list.forEach(([ticker])=>irSearched.add(ticker));
+ try{
+  const result=await api('/api/irpf/empresas/buscar',{method:'POST',body:JSON.stringify({ativos:list.map(([ticker,tipo])=>({ticker,tipo}))})});
+  // Não redesenha por cima de quem está digitando.
+  if(result.encontrados&&irDeclaration.ano===d.ano&&!document.activeElement?.closest('.ir-company'))await loadIRDeclaration(d.ano);
+ }catch(error){list.forEach(([ticker])=>irSearched.delete(ticker));}
 }
 async function saveIRCompany(index,button){
  const item=irDeclaration?.bens[index];if(!item)return;
