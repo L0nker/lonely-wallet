@@ -36,7 +36,7 @@ def test_analysis_uses_only_existing_dashboard_metrics_and_explains_limitations(
         "não será estimada",
         "Número de Graham",
         "LPA e VPA",
-        "O Número de Graham combina LPA e VPA",
+        "O preço-teto Graham usa a fórmula",
         "não substitui",
         "índice informativo considera apenas diversificação",
     ):
