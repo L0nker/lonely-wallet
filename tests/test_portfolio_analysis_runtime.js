@@ -32,8 +32,8 @@ function build(payload) {
 }
 const sample = {
   itens: [
-    {ticker:'AAA3',tipo:'acao',valor_atual:300,investido:250,preco_atual:15,preco_teto_bazin:18,cotacao_disponivel:true,cotacao_referencia_disponivel:true,lucro_pct:10,avaliacao:{score:8,details:['ROE 8.4%']}},
-    {ticker:'BBB11',tipo:'fii',valor_atual:200,investido:150,preco_atual:20,preco_teto_bazin:19,cotacao_disponivel:true,cotacao_referencia_disponivel:true,lucro_pct:-3,avaliacao:{score:7,details:[]}},
+    {ticker:'AAA3',tipo:'acao',valor_atual:300,investido:250,preco_atual:15,pl:10,pvp:2,cotacao_disponivel:true,cotacao_referencia_disponivel:true,lucro_pct:10,avaliacao:{score:8,details:['ROE 8.4%']}},
+    {ticker:'BBB11',tipo:'fii',valor_atual:200,investido:150,preco_atual:20,pl:5,pvp:1,cotacao_disponivel:true,cotacao_referencia_disponivel:true,lucro_pct:-3,avaliacao:{score:7,details:[]}},
     {ticker:'CDB-A',tipo:'renda_fixa',valor_atual:300,investido:280,calculo_indexador:true,rentabilidade_parcial:false},
     {ticker:'NTNB',tipo:'tesouro',valor_atual:200,investido:190,calculo_indexador:true,rentabilidade_parcial:false}
   ],
@@ -48,8 +48,21 @@ assert.equal(model.fixedShare,50);
 assert.equal(model.riskProfile,'Equilibrado');
 assert.equal(model.opportunities.length,1);
 assert.equal(model.opportunities[0].item.ticker,'AAA3');
-assert.equal(model.opportunities[0].upside,20);
-assert.equal(build({itens:[{ticker:'ROUND',tipo:'acao',valor_atual:100,preco_atual:3,preco_teto_bazin:4}]}).opportunities[0].upside,33.33);
+assert.equal(model.opportunities[0].lpa,1.5);
+assert.equal(model.opportunities[0].vpa,7.5);
+assert.equal(model.opportunities[0].target,15.91);
+assert.equal(model.opportunities[0].upside,6.07);
+assert.equal(model.grahamActionCount,1);
+assert.equal(model.grahamInputsCount,1);
+const directGraham=build({itens:[{ticker:'GRAH3',tipo:'acao',valor_atual:200,preco_atual:20,lpa:2,vpa:10}]});
+assert.equal(directGraham.opportunities[0].target,21.21);
+assert.equal(directGraham.opportunities[0].upside,6.05);
+const invalidGraham=build({itens:[{ticker:'LOSS3',tipo:'acao',valor_atual:100,preco_atual:10,pl:-8,pvp:1.2}]});
+assert.equal(invalidGraham.grahamInputsCount,0);
+assert.equal(invalidGraham.opportunities.length,0);
+const nonStockGraham=build({itens:[{ticker:'FII11',tipo:'fii',valor_atual:100,preco_atual:10,lpa:2,vpa:10}]});
+assert.equal(nonStockGraham.grahamActionCount,0);
+assert.equal(nonStockGraham.opportunities.length,0);
 assert.equal(model.qualityAverage,7.6);
 assert.equal(model.qualityScore,76);
 assert.equal(model.roeAlerts[0].roe,8.4);
