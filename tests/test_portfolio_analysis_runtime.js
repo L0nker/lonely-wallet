@@ -51,6 +51,8 @@ assert.equal(model.opportunities[0].item.ticker,'AAA3');
 assert.equal(model.opportunities[0].upside,20);
 assert.equal(build({itens:[{ticker:'ROUND',tipo:'acao',valor_atual:100,preco_atual:3,preco_teto_bazin:4}]}).opportunities[0].upside,33.33);
 assert.equal(model.qualityAverage,7.6);
+assert.equal(model.qualityScore,76);
+assert.equal(model.roeAlerts[0].roe,8.4);
 assert.equal(model.fundamentalCoverage,50);
 assert.equal(model.roeAlerts.length,1);
 assert.equal(model.roeAlerts[0].ticker,'AAA3');

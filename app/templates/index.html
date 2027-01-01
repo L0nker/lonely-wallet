@@ -5494,9 +5494,9 @@ function buildPortfolioAnalysisModel(payload, referenceDate){
  const classConcentrationScore=largestCategory?Math.max(0,100-largestCategory.share*1.5):null;
  const diversificationScore=classCoverageScore===null?null:Math.round(classCoverageScore*.55+(positionConcentrationScore??0)*.25+(classConcentrationScore??0)*.2);
  const rated=valued.map(item=>({item,score:number(item.avaliacao&&item.avaliacao.score)})).filter(entry=>entry.score!==null&&entry.score>0);
- const ratedValue=rated.reduce((sum,entry)=>sum+entry.item._analysisValue,0);
+ const ratedValue=rated.reduce((sum,entry)=>sum+valueOf(entry.item),0);
  const fundamentalCoverage=totalValue>0?Math.min(100,ratedValue/totalValue*100):null;
- const qualityAverage=ratedValue>0?rated.reduce((sum,entry)=>sum+entry.score*entry.item._analysisValue,0)/ratedValue:null;
+ const qualityAverage=ratedValue>0?rated.reduce((sum,entry)=>sum+entry.score*valueOf(entry.item),0)/ratedValue:null;
  const qualityScore=qualityAverage===null?null:Math.round(qualityAverage*10);
  const dividendData=data.proventos_dashboard&&typeof data.proventos_dashboard==='object'?data.proventos_dashboard:{};
  const paid12m=number(dividendData.total_12m);
@@ -5579,7 +5579,7 @@ function buildPortfolioAnalysisModel(payload, referenceDate){
   items:valued,totalValue,categories,positions,largestPosition,largestCategory,classCount,
   diversificationScore,qualityAverage,qualityScore,fundamentalCoverage,dividendData,paid12m,cashYield,dividendScore,
   weightedPositionReturn,historyReturn,best,worst,opportunities,fixedValue,variableValue,fixedShare,riskProfile,
-  healthScore,scoreLabel,groups,attention,incompleteCost,staleQuotes,returnCoverage:returns.length,
+  healthScore,scoreLabel,groups,attention,roeAlerts,incompleteCost,staleQuotes,returnCoverage:returns.length,
   fixedShareValue:fixedShare===null?0:fixedShare
  };
 }
