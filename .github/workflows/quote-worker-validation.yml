@@ -96,9 +96,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
       - name: Criar ZIP completo do projeto
-        run: git archive --format=zip --prefix=lonely-wallet-v7.0.44/ HEAD -o lonely-wallet-v7.0.44-source.zip
+        shell: bash
+        run: |
+          SOURCE_VERSION="$(tr -d '\r\n' < VERSION)"
+          SOURCE_ZIP="lonely-wallet-v${SOURCE_VERSION}-source.zip"
+          git archive --format=zip --prefix="lonely-wallet-v${SOURCE_VERSION}/" HEAD -o "$SOURCE_ZIP"
+          echo "SOURCE_VERSION=${SOURCE_VERSION}" >> "$GITHUB_ENV"
+          echo "SOURCE_ZIP=${SOURCE_ZIP}" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: lonely-wallet-v7.0.44-source
-          path: lonely-wallet-v7.0.44-source.zip
+          name: lonely-wallet-v${{ env.SOURCE_VERSION }}-source
+          path: ${{ env.SOURCE_ZIP }}
           retention-days: 7
