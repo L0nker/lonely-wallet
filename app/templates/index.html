@@ -5521,7 +5521,7 @@ function buildPortfolioAnalysisModel(payload, referenceDate){
  const riskProfile=fixedShare===null?'Sem dados suficientes':fixedShare>=70?'Mais conservador':fixedShare>=35?'Equilibrado':'Mais exposto à renda variável';
  const opportunities=valued.map(item=>{
   const current=number(item.preco_atual),target=number(item.preco_teto_bazin);
-  return current!==null&&current>0&&target!==null&&target>current?{item,current,target,upside:(target/current-1)*100}:null;
+  return current!==null&&current>0&&target!==null&&target>current?{item,current,target,upside:Number(((target/current-1)*100).toFixed(2))}:null;
  }).filter(Boolean).sort((a,b)=>b.upside-a.upside).slice(0,5);
  const best=returns.slice().sort((a,b)=>b.value-a.value).slice(0,5);
  const worst=returns.slice().sort((a,b)=>a.value-b.value).slice(0,5);
