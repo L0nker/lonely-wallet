@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
 MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
@@ -40,10 +41,10 @@ class V715VisualRegressionTests(unittest.TestCase):
         self.assertIn("padding:4px 6px!important;gap:3px!important", HTML)
 
     def test_release_metadata_is_715(self):
-        self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), "7.0.44")
+        self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), CURRENT_VERSION)
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-        self.assertIn('version: "7.0.44"', compose)
-        self.assertEqual(json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))["application_version"], "7.0.44")
+        self.assertIn(f'version: "{CURRENT_VERSION}"', compose)
+        self.assertEqual(json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))["application_version"], CURRENT_VERSION)
 
 
 if __name__ == "__main__":

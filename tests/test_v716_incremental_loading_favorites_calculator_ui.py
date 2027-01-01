@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
 MAIN = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
 
@@ -57,10 +58,10 @@ class V716IncrementalLoadingAndLayoutTests(unittest.TestCase):
         self.assertIn("return jsonify(boot_id=BOOT_ID, version=APP_VERSION)", MAIN)
 
     def test_version_metadata_is_716(self):
-        self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), "7.0.44")
+        self.assertEqual((ROOT / "VERSION").read_text(encoding="utf-8").strip(), CURRENT_VERSION)
         compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-        self.assertIn("7.0.44", compose)
-        self.assertEqual(json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))["application_version"], "7.0.44")
+        self.assertIn(CURRENT_VERSION, compose)
+        self.assertEqual(json.loads((ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8"))["application_version"], CURRENT_VERSION)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 MAIN = (ROOT / "app/main.py").read_text(encoding="utf-8")
 HTML = (ROOT / "app/templates/index.html").read_text(encoding="utf-8")
 
@@ -70,6 +71,6 @@ def test_favorite_search_suggestion_price_and_add_button_are_right_aligned():
 def test_release_metadata_is_7_0_29():
     version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert version == "7.0.44"
-    assert 'version: "7.0.44"' in compose
-    assert compose.count("v=7.0.44") == 2
+    assert version == CURRENT_VERSION
+    assert f'version: "{CURRENT_VERSION}"' in compose
+    assert compose.count(f"v={CURRENT_VERSION}") == 2

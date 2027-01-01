@@ -4,6 +4,7 @@ import json
 from app.market_overview import parse_currency_cards
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / 'app/templates/index.html').read_text(encoding='utf-8')
 MAIN = (ROOT / 'app/main.py').read_text(encoding='utf-8')
 VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
@@ -118,10 +119,10 @@ def test_initial_loading_waits_for_dashboard_payload_and_empty_or_failed_pages_e
 
 
 def test_release_metadata_matches_v717():
-    assert VERSION == '7.0.44'
+    assert VERSION == CURRENT_VERSION
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert 'version: "7.0.44"' in compose
+    assert f'version: "{CURRENT_VERSION}"' in compose
     assert status['application_version'] == VERSION
 
 

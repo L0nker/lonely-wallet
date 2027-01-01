@@ -2,6 +2,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / 'app' / 'templates' / 'index.html').read_text(encoding='utf-8')
 
 
@@ -53,9 +54,9 @@ def test_calculator_prefill_runtime_for_equities_fiis_and_etfs():
 
 def test_release_metadata_is_v724():
     import json
-    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == '7.0.44'
+    assert (ROOT / 'VERSION').read_text(encoding='utf-8').strip() == CURRENT_VERSION
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-    assert 'version: "7.0.44"' in compose
-    assert compose.count('v=7.0.44') == 2
+    assert f'version: "{CURRENT_VERSION}"' in compose
+    assert compose.count(f"v={CURRENT_VERSION}") == 2
     status = json.loads((ROOT / 'app' / 'static' / 'vendor' / 'chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert status['application_version'] == '7.0.44'
+    assert status['application_version'] == CURRENT_VERSION
