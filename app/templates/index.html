@@ -4623,6 +4623,73 @@ html body input[type="checkbox"]:focus-visible{outline:2px solid var(--blue)!imp
  #page-imposto .ir-row>b{flex-basis:100%}
 }
 </style>
+
+<style id="v7-0-45-portfolio-analysis">
+.analysis-page .analysis-hero{display:grid;grid-template-columns:minmax(0,1fr) 142px;align-items:center;gap:20px;padding:20px;background:linear-gradient(115deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:12px}
+.analysis-page .analysis-hero h2{font-size:18px;margin:0 0 7px}
+.analysis-page .analysis-hero p{font-size:12px;line-height:1.55;color:var(--muted);max-width:900px;margin:0}
+.analysis-page .analysis-score{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:5px}
+.analysis-page .analysis-score-ring{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--green) 0%,var(--line) 0);position:relative}
+.analysis-page .analysis-score-ring:before{content:"";position:absolute;inset:8px;background:var(--panel);border-radius:50%}
+.analysis-page .analysis-score-ring strong{z-index:1;font-size:25px;line-height:1;font-variant-numeric:tabular-nums}
+.analysis-page .analysis-score small{font-size:10px;color:var(--muted);text-align:center}
+.analysis-page .analysis-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:14px}
+.analysis-page .analysis-metric{min-width:0;padding:15px 16px;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.analysis-page .analysis-metric-label{font-size:11px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.analysis-page .analysis-metric-value{font-size:21px;font-weight:750;margin:9px 0 5px;letter-spacing:-.35px;font-variant-numeric:tabular-nums}
+.analysis-page .analysis-metric-note{font-size:10px;color:var(--muted);line-height:1.4}
+.analysis-page .analysis-main-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:stretch}
+.analysis-page .analysis-panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.analysis-page .analysis-panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:13px}
+.analysis-page .analysis-panel-head h2{font-size:14px;margin:0}
+.analysis-page .analysis-muted{color:var(--muted);font-size:11px;line-height:1.45}
+.analysis-page .analysis-risk-track{height:12px;border-radius:999px;overflow:hidden;background:var(--line);margin:14px 0 8px}
+.analysis-page .analysis-risk-track>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--blue),var(--green))}
+.analysis-page .analysis-risk-legend{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px}
+.analysis-page .analysis-risk-profile{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:5px 9px;font-size:11px;font-weight:700}
+.analysis-page .analysis-ranking-list{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.analysis-page .analysis-ranking-column{min-width:0}
+.analysis-page .analysis-ranking-title{font-size:11px;color:var(--muted);margin-bottom:7px}
+.analysis-page .analysis-ranking-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:11px}
+.analysis-page .analysis-ranking-row:last-child{border-bottom:0}
+.analysis-page .analysis-ranking-row strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+.analysis-page .analysis-ticker{font-weight:750;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.analysis-page .analysis-opportunity-table{width:100%;border-collapse:collapse;font-size:11px;white-space:nowrap}
+.analysis-page .analysis-opportunity-table th,.analysis-page .analysis-opportunity-table td{padding:9px 7px;border-bottom:1px solid var(--line);text-align:right}
+.analysis-page .analysis-opportunity-table th{color:var(--muted);font-weight:550;background:var(--panel2)}
+.analysis-page .analysis-opportunity-table th:first-child,.analysis-page .analysis-opportunity-table td:first-child{text-align:left}
+.analysis-page .analysis-opportunity-table tr:last-child td{border-bottom:0}
+.analysis-page .analysis-insights{margin-top:18px}
+.analysis-page .analysis-insights-title{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 12px}
+.analysis-page .analysis-insights-title h2{font-size:17px;margin:0}
+.analysis-page .analysis-insights-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.analysis-page .analysis-insight-group{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px;min-width:0}
+.analysis-page .analysis-insight-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:3px}
+.analysis-page .analysis-insight-group-head h3{font-size:13px;margin:0}
+.analysis-page .analysis-insight-counts{font-size:10px;color:var(--muted);white-space:nowrap}
+.analysis-page .analysis-insight-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+.analysis-page .analysis-insight-row:last-child{border-bottom:0}
+.analysis-page .analysis-insight-row b{font-size:11px;display:block;margin-bottom:4px}
+.analysis-page .analysis-insight-row p{font-size:10px;line-height:1.45;color:var(--muted);margin:0}
+.analysis-page .analysis-badge{display:inline-flex;align-items:center;justify-content:center;border-radius:999px;border:1px solid var(--line);padding:4px 8px;font-size:10px;font-weight:700;white-space:nowrap}
+.analysis-page .analysis-badge.complete{color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,var(--line))}
+.analysis-page .analysis-badge.pending{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,var(--line))}
+.analysis-page .analysis-badge.attention{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,var(--line))}
+.analysis-page .analysis-attention{margin-top:14px}
+.analysis-page .analysis-attention-list{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.analysis-page .analysis-attention-item{display:flex;gap:9px;align-items:flex-start;padding:10px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);font-size:11px;line-height:1.45}
+.analysis-page .analysis-attention-dot{width:7px;height:7px;flex:0 0 7px;margin-top:4px;border-radius:50%;background:var(--gold)}
+.analysis-page .analysis-attention-item.critical .analysis-attention-dot{background:var(--red)}
+.analysis-page .analysis-note{margin-top:14px;padding:11px 13px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:10px;line-height:1.55;background:var(--panel2)}
+.analysis-page .analysis-progress{height:6px;background:var(--line);border-radius:99px;overflow:hidden;margin-top:7px}
+.analysis-page .analysis-progress>span{display:block;height:100%;background:var(--blue);border-radius:99px}
+.analysis-page .analysis-positive{color:var(--green)}
+.analysis-page .analysis-negative{color:var(--red)}
+.analysis-page .analysis-neutral{color:var(--muted)}
+@media(max-width:1000px){.analysis-page .analysis-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.analysis-page .analysis-main-grid{grid-template-columns:1fr}.analysis-page .analysis-insights-grid{grid-template-columns:1fr}}
+@media(max-width:620px){.analysis-page .analysis-hero{grid-template-columns:minmax(0,1fr);gap:14px}.analysis-page .analysis-score{flex-direction:row;justify-content:flex-start}.analysis-page .analysis-score-ring{width:78px;height:78px}.analysis-page .analysis-score-ring strong{font-size:20px}.analysis-page .analysis-metrics{grid-template-columns:1fr 1fr;gap:8px}.analysis-page .analysis-metric{padding:12px}.analysis-page .analysis-metric-value{font-size:17px}.analysis-page .analysis-ranking-list{gap:10px}.analysis-page .analysis-insight-row{grid-template-columns:minmax(0,1fr)}.analysis-page .analysis-badge{justify-self:start}.analysis-page .analysis-attention-list{grid-template-columns:1fr}.analysis-page .analysis-panel{padding:13px}}
+@media(prefers-reduced-motion:reduce){.analysis-page *{scroll-behavior:auto!important;transition:none!important}}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -4634,7 +4701,7 @@ html body input[type="checkbox"]:focus-visible{outline:2px solid var(--blue)!imp
 <button class="utility-btn" id="themeToggle" type="button" aria-label="Ativar tema claro" data-app-tooltip="Tema claro / escuro" onclick="toggleTheme()"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l-1.42 1.42m11.3-11.3-1.42 1.42"/></svg></button>
 <button class="utility-btn page-shortcut-btn favorites-calculator-shortcut" id="favoritesShortcut" type="button" aria-label="Abrir Favoritos e Calculadora" title="Favoritos e Calculadora" onclick="showPage('favoritos')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 14.62 8.8l5.86.85-4.24 4.13 1 5.84L12 16.86l-5.24 2.76 1-5.84L3.52 9.65l5.86-.85L12 3.5Z"/></svg></button>
 <button class="utility-btn page-shortcut-btn settings-shortcut-btn" id="settingsShortcut" type="button" aria-label="Configurações" data-app-tooltip="Configurações" onclick="showPage('seguranca')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M 8.881,4.470 L 9.852,3.983 L 10.056,2.446 L 10.675,1.937 L 13.325,1.937 L 13.944,2.446 L 14.148,3.983 L 15.119,4.470 L 16.150,4.812 L 17.381,3.870 L 18.179,3.947 L 20.053,5.821 L 20.130,6.619 L 19.188,7.850 L 19.530,8.881 L 20.017,9.852 L 21.554,10.056 L 22.063,10.675 L 22.063,13.325 L 21.554,13.944 L 20.017,14.148 L 19.530,15.119 L 19.188,16.150 L 20.130,17.381 L 20.053,18.179 L 18.179,20.053 L 17.381,20.130 L 16.150,19.188 L 15.119,19.530 L 14.148,20.017 L 13.944,21.554 L 13.325,22.063 L 10.675,22.063 L 10.056,21.554 L 9.852,20.017 L 8.881,19.530 L 7.850,19.188 L 6.619,20.130 L 5.821,20.053 L 3.947,18.179 L 3.870,17.381 L 4.812,16.150 L 4.470,15.119 L 3.983,14.148 L 2.446,13.944 L 1.937,13.325 L 1.937,10.675 L 2.446,10.056 L 3.983,9.852 L 4.470,8.881 L 4.812,7.850 L 3.870,6.619 L 3.947,5.821 L 5.821,3.947 L 6.619,3.870 L 7.850,4.812 Z"/><circle cx="12" cy="12" r="5.25"/><circle cx="12" cy="12" r="3.85"/></svg></button><button class="primary" type="button" onclick="openModal('op')">＋ Adicionar lançamento</button><button class="ghost logout-top-btn" type="button" onclick="securityLogout()" aria-label="Sair"><svg class="lw-mobile-arrow logout-arrow" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2.5 8h11m-3.5-3.5L13.5 8 10 11.5"/></svg> Sair</button></div></header>
-<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=imposto" data-page="imposto"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.8h6L12.5 5v9.2h-9V1.8ZM9.3 2v3.2h3M5.8 8h4.4M5.8 11h4.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Imposto de Renda</a></nav>
+<nav class="nav" id="nav" aria-label="Navegação principal"><a class="active" href="/?page=resumo" data-page="resumo" aria-current="page">◉ Resumo</a><a href="/?page=proventos" data-page="proventos">▤ Proventos</a><a href="/?page=patrimonio" data-page="patrimonio">◒ Patrimônio</a><a href="/?page=analise" data-page="analise">✧ Análise</a><a href="/?page=lancamentos" data-page="lancamentos">☷ Lançamentos</a><a href="/?page=distribuicao" data-page="distribuicao">◔ Distribuição</a><a href="/?page=rankings" data-page="rankings"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2.5h6v3.2a3 3 0 0 1-6 0V2.5ZM5 4H2.5v1a2.5 2.5 0 0 0 3.1 2.4M11 4h2.5v1a2.5 2.5 0 0 1-3.1 2.4M8 8.7v2.1M5.5 13.5h5M6.5 10.8h3l.6 2.7H5.9l.6-2.7Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Rankings</a><a href="/?page=imposto" data-page="imposto"><svg class="nav-page-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.8h6L12.5 5v9.2h-9V1.8ZM9.3 2v3.2h3M5.8 8h4.4M5.8 11h4.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg> Imposto de Renda</a></nav>
 <script>
 const MOBILE_HEADER_MENU_STORAGE_KEY='lonelyWalletMobileHeaderMenuOpenV1';
 let mobileHeaderMenuOpenPreference=(()=>{
@@ -4816,6 +4883,16 @@ window.addEventListener('resize',syncMobileHeaderMenuState,{passive:true});
 <div class="panel section ir-notes"><div class="panelhead"><h2>Antes de enviar</h2></div><ul><li>Confira cada valor com os informes de rendimentos do banco e da corretora, incluindo CNPJ e saldos.</li><li>A posição é montada com os lançamentos e saldos importados até 31/12. Operações que faltarem mudam o resultado.</li><li>"Estimado" indica que a Pluggy não informou o tipo do pagamento e ele foi classificado pelo calendário de proventos ou pela classe do ativo.</li><li>Os códigos seguem o programa da Receita e foram reunidos em parte de fontes não oficiais: confirme ao preencher.</li><li>Rendimentos de CDB, Tesouro e contas não aparecem como proventos: use o informe. Amortizações de FII não reduzem o custo aqui.</li><li>Outras regras também obrigam a declarar (salário, atividade rural, ganho de capital). Este painel não substitui um contador.</li></ul></div>
 </div>
 
+</section>
+
+<section id="page-analise" class="page hidden analysis-page">
+ <div class="pagehead">
+  <div><h1>Análise</h1><div class="sub">Diagnóstico da carteira com base nos seus ativos, fundamentos, proventos e rentabilidade disponíveis.</div></div>
+  <span class="tag">Análise automática</span>
+ </div>
+ <div id="analysisContent">
+  <div class="panel empty">A análise será exibida assim que os dados da carteira forem carregados.</div>
+ </div>
 </section>
 <section id="page-lancamentos" class="page hidden">
 <div class="pagehead"><div><h1>Lançamentos</h1><div class="sub">Consolidação de compras, vendas e histórico das operações cadastradas.</div></div><div class="toolbar"><button class="ghost" type="button" onclick="exportOperations()">⇩ Exportar lançamentos</button><button class="ghost" type="button" onclick="openOperationManager()">☷ Editar lançamentos</button></div></div>
@@ -5380,6 +5457,206 @@ function verifiedPositionCurrentValue(item){
  const value=Number(item.valor_atual);
  return Number.isFinite(value)&&value>=0?value:null;
 }
+
+function buildPortfolioAnalysisModel(payload, referenceDate){
+ const data=payload&&typeof payload==='object'?payload:{};
+ const rawItems=Array.isArray(data.itens)?data.itens:[];
+ const number=value=>{
+  if(value===null||value===undefined||value==='')return null;
+  const parsed=Number(value);
+  return Number.isFinite(parsed)?parsed:null;
+ };
+ const valueOf=item=>Math.max(0,number(item&&item.valor_atual)??0);
+ const investedOf=item=>Math.max(0,number(item&&item.investido)??0);
+ const items=rawItems.filter(item=>item&&typeof item==='object'&&String(item.ticker||'').trim());
+ const valued=items.filter(item=>valueOf(item)>0);
+ const totalValue=valued.reduce((sum,item)=>sum+valueOf(item),0);
+ const categoryLabelMap={acao:'Ações',fii:'FIIs',bdr:'BDRs',etf:'ETFs',internacional:'ETFs internacionais',stocks:'Stocks',reit:'REITs',cripto:'Criptomoedas',renda_fixa:'Renda fixa',tesouro:'Tesouro Direto',fundo:'Fundos',outros:'Outros'};
+ const categoryOf=item=>{
+  const raw=String(item.tipo||item.classe||'outros');
+  return typeof categoryKeyFromName==='function'?(categoryKeyFromName(raw)||'outros'):raw.toLowerCase();
+ };
+ const byCategory=new Map();
+ valued.forEach(item=>{
+  const key=categoryOf(item);
+  const current=byCategory.get(key)||{key,label:categoryLabelMap[key]||key,amount:0,count:0};
+  current.amount+=valueOf(item);
+  current.count+=1;
+  byCategory.set(key,current);
+ });
+ const categories=Array.from(byCategory.values()).map(group=>({...group,share:totalValue>0?group.amount/totalValue*100:0})).sort((a,b)=>b.amount-a.amount);
+ const positions=valued.map(item=>({...item,_analysisValue:valueOf(item),_analysisShare:totalValue>0?valueOf(item)/totalValue*100:0,_analysisCategory:categoryOf(item)})).sort((a,b)=>b._analysisValue-a._analysisValue);
+ const largestPosition=positions[0]||null;
+ const largestCategory=categories[0]||null;
+ const classCount=categories.length;
+ const classCoverageScore=classCount>0?Math.min(100,classCount/4*100):null;
+ const positionConcentrationScore=largestPosition?Math.max(0,100-largestPosition._analysisShare*2.5):null;
+ const classConcentrationScore=largestCategory?Math.max(0,100-largestCategory.share*1.5):null;
+ const diversificationScore=classCoverageScore===null?null:Math.round(classCoverageScore*.55+(positionConcentrationScore??0)*.25+(classConcentrationScore??0)*.2);
+ const rated=valued.map(item=>({item,score:number(item.avaliacao&&item.avaliacao.score)})).filter(entry=>entry.score!==null&&entry.score>0);
+ const ratedValue=rated.reduce((sum,entry)=>sum+entry.item._analysisValue,0);
+ const fundamentalCoverage=totalValue>0?Math.min(100,ratedValue/totalValue*100):null;
+ const qualityAverage=ratedValue>0?rated.reduce((sum,entry)=>sum+entry.score*entry.item._analysisValue,0)/ratedValue:null;
+ const qualityScore=qualityAverage===null?null:Math.round(qualityAverage*10);
+ const dividendData=data.proventos_dashboard&&typeof data.proventos_dashboard==='object'?data.proventos_dashboard:{};
+ const paid12m=number(dividendData.total_12m);
+ const cashYield=paid12m!==null&&totalValue>0?paid12m/totalValue*100:null;
+ const dividendScore=cashYield===null?null:Math.round(Math.min(100,cashYield/5*100));
+ const returnFor=item=>{
+  if(typeof positionReturnPercentage==='function')return number(positionReturnPercentage(item));
+  if(item.rentabilidade_parcial===true)return null;
+  const pluggy=number(item.pluggy_retorno_pct);
+  if(pluggy!==null)return pluggy;
+  const reported=number(item.lucro_pct);
+  const verified=Boolean(item.cotacao_referencia_disponivel||item.cotacao_disponivel||item.pluggy_snapshot);
+  return verified?reported:null;
+ };
+ const returns=valued.map(item=>({item,value:returnFor(item)})).filter(entry=>entry.value!==null&&investedOf(entry.item)>0);
+ const returnWeight=returns.reduce((sum,entry)=>sum+investedOf(entry.item),0);
+ const weightedPositionReturn=returnWeight>0?returns.reduce((sum,entry)=>sum+entry.value*investedOf(entry.item),0)/returnWeight:null;
+ const historyReturn=number(data.rentabilidade_historica&&data.rentabilidade_historica.rentabilidade_12m);
+ const fixedValue=valued.filter(item=>['renda_fixa','tesouro'].includes(categoryOf(item))).reduce((sum,item)=>sum+valueOf(item),0);
+ const variableValue=Math.max(0,totalValue-fixedValue);
+ const fixedShare=totalValue>0?fixedValue/totalValue*100:null;
+ const riskProfile=fixedShare===null?'Sem dados suficientes':fixedShare>=70?'Mais conservador':fixedShare>=35?'Equilibrado':'Mais exposto à renda variável';
+ const opportunities=valued.map(item=>{
+  const current=number(item.preco_atual),target=number(item.preco_teto_bazin);
+  return current!==null&&current>0&&target!==null&&target>current?{item,current,target,upside:(target/current-1)*100}:null;
+ }).filter(Boolean).sort((a,b)=>b.upside-a.upside).slice(0,5);
+ const best=returns.slice().sort((a,b)=>b.value-a.value).slice(0,5);
+ const worst=returns.slice().sort((a,b)=>a.value-b.value).slice(0,5);
+ const roeAlerts=[];
+ valued.forEach(item=>{
+  const details=Array.isArray(item.avaliacao&&item.avaliacao.details)?item.avaliacao.details:[];
+  details.forEach(detail=>{
+   const match=String(detail||'').match(/\bROE\s+(-?[\d.,]+)\s*%/i);
+   if(!match)return;
+   const roe=Number(match[1].replace(',','.'));
+   if(Number.isFinite(roe)&&roe<10)roeAlerts.push({ticker:String(item.ticker||''),roe});
+  });
+ });
+ const incompleteCost=valued.filter(item=>item.custo_base_incompleto===true).length;
+ const staleQuotes=valued.filter(item=>item.cotacao_desatualizada===true).length;
+ const metrics=[diversificationScore,qualityScore,dividendScore].filter(value=>value!==null);
+ const healthScore=metrics.length?Math.round(metrics.reduce((sum,value)=>sum+value,0)/metrics.length):null;
+ const rows=[];
+ const makeRow=(title,description,status)=>({title,description,status});
+ const diversificationRows=[
+  makeRow('Possuir pelo menos 4 classes de ativos','A carteira tem '+classCount+' classe(s) identificada(s). A referência visual do Investidor10 usa 4 classes como mínimo.',classCount>=4?'complete':'pending'),
+  makeRow('Evitar concentração acima de 20% em um único ativo',largestPosition?largestPosition.ticker+' representa '+largestPosition._analysisShare.toFixed(1).replace('.',',')+'% do patrimônio analisado.': 'Não há posição com valor atual disponível.',largestPosition?(largestPosition._analysisShare<=20?'complete':largestPosition._analysisShare>35?'attention':'pending'):'pending'),
+  makeRow('Manter a maior classe abaixo de 40%',largestCategory?largestCategory.label+' representa '+largestCategory.share.toFixed(1).replace('.',',')+'% do patrimônio.':'Não há alocação suficiente para calcular.',largestCategory?(largestCategory.share<=40?'complete':largestCategory.share>60?'attention':'pending'):'pending')
+ ];
+ const qualityRows=[
+  makeRow('Nota fundamentalista média de pelo menos 7/10',qualityAverage===null?'A API não forneceu fundamentos suficientes para calcular uma nota.':'Nota média ponderada de '+qualityAverage.toFixed(1).replace('.',',')+'/10, considerando somente ativos com avaliação disponível.',qualityAverage===null?'pending':qualityAverage>=7?'complete':qualityAverage<5?'attention':'pending'),
+  makeRow('Cobertura de fundamentos em pelo menos 80% do patrimônio',fundamentalCoverage===null?'Não foi possível medir a cobertura.':fundamentalCoverage.toFixed(1).replace('.',',')+'% do valor da carteira possui nota fundamentalista disponível.',fundamentalCoverage===null?'pending':fundamentalCoverage>=80?'complete':fundamentalCoverage<50?'attention':'pending')
+ ];
+ if(roeAlerts.length){
+  roeAlerts.forEach(alert=>qualityRows.push(makeRow(alert.ticker+' apresenta ROE abaixo de 10%', 'ROE informado: '+alert.roe.toFixed(1).replace('.',',')+'%. Verifique os resultados e a série histórica da empresa.','attention')));
+ }else{
+  qualityRows.push(makeRow('Verificação de ROE','A análise só sinaliza ROE quando o indicador numérico vem da fonte. Não há ROE abaixo de 10% identificado nos dados atuais.','pending'));
+ }
+ const dividendRows=[
+  makeRow('Proventos pagos equivalentes a pelo menos 5% ao ano',cashYield===null?'Não há patrimônio e recebimentos de 12 meses suficientes para estimar esse indicador.':'Os pagamentos registrados nos últimos 12 meses equivalem a '+cashYield.toFixed(2).replace('.',',')+'% do valor atual da carteira.',cashYield===null?'pending':cashYield>=5?'complete':cashYield<3?'attention':'pending')
+ ];
+ const returnRows=[
+  makeRow('Rentabilidade positiva nas posições com dados verificáveis',weightedPositionReturn===null?'Não há rentabilidade verificável suficiente para calcular a média.':'Média ponderada pelo custo conhecido: '+weightedPositionReturn.toFixed(2).replace('.',',')+'%. Esse número reflete as posições desde o custo registrado, não um retorno consolidado de 12 meses.',weightedPositionReturn===null?'pending':weightedPositionReturn>0?'complete':'attention'),
+  makeRow('Superar o CDI em 12 meses',historyReturn===null?'A série consolidada de rentabilidade de 12 meses ainda não está disponível nesta resposta. A comparação com CDI não será estimada.':'Rentabilidade histórica da carteira em 12 meses: '+historyReturn.toFixed(2).replace('.',',')+'%. A comparação depende de uma série CDI compatível.', 'pending')
+ ];
+ const groups=[
+  {key:'diversification',title:'Diversificação',items:diversificationRows},
+  {key:'quality',title:'Qualidade dos ativos',items:qualityRows},
+  {key:'dividends',title:'Performance de dividendos',items:dividendRows},
+  {key:'return',title:'Rentabilidade',items:returnRows}
+ ];
+ groups.forEach(group=>group.items.forEach(item=>rows.push(item)));
+ const attention=[];
+ rows.filter(item=>item.status==='attention').forEach(item=>attention.push({text:item.title+' '+item.description,critical:true}));
+ if(incompleteCost)attention.push({text:incompleteCost+' ativo(s) têm custo-base incompleto. A rentabilidade dessas posições pode estar parcial.',critical:false});
+ if(staleQuotes)attention.push({text:staleQuotes+' ativo(s) estão com cotação desatualizada. Confira a data da última cotação antes de interpretar o resultado.',critical:false});
+ if(!opportunities.length)attention.push({text:'Não há oportunidades com preço-teto Bazin acima da cotação atual e dados válidos neste momento.',critical:false});
+ const scoreLabel=healthScore===null?'Sem dados suficientes':healthScore>=80?'Boa':healthScore>=60?'Intermediária':'Requer atenção';
+ return {
+  items:valued,totalValue,categories,positions,largestPosition,largestCategory,classCount,
+  diversificationScore,qualityAverage,qualityScore,fundamentalCoverage,dividendData,paid12m,cashYield,dividendScore,
+  weightedPositionReturn,historyReturn,best,worst,opportunities,fixedValue,variableValue,fixedShare,riskProfile,
+  healthScore,scoreLabel,groups,attention,incompleteCost,staleQuotes,returnCoverage:returns.length,
+  fixedShareValue:fixedShare===null?0:fixedShare
+ };
+}
+function analysisStatusLabel(status){
+ return status==='complete'?'Completo':status==='attention'?'Atenção':'Pendente';
+}
+function analysisInsightGroupMarkup(group){
+ const complete=group.items.filter(item=>item.status==='complete').length;
+ const pending=group.items.filter(item=>item.status==='pending').length;
+ const attention=group.items.filter(item=>item.status==='attention').length;
+ return '<section class="analysis-insight-group"><div class="analysis-insight-group-head"><h3>'+escapeHTML(group.title)+'</h3><span class="analysis-insight-counts">'+complete+' completo(s) · '+pending+' pendente(s) · '+attention+' atenção</span></div>'+
+ group.items.map(item=>'<div class="analysis-insight-row"><div><b>'+escapeHTML(item.title)+'</b><p>'+escapeHTML(item.description)+'</p></div><span class="analysis-badge '+item.status+'">'+analysisStatusLabel(item.status)+'</span></div>').join('')+
+ '</section>';
+}
+function analysisReturnRowsMarkup(entries){
+ if(!entries.length)return '<div class="analysis-muted">Sem rentabilidade verificável disponível para classificar os ativos.</div>';
+ return entries.map(entry=>{
+  const value=entry.value;
+  const tone=value>0?'analysis-positive':value<0?'analysis-negative':'analysis-neutral';
+  return '<div class="analysis-ranking-row"><span class="analysis-ticker">'+escapeHTML(entry.item.ticker||'Ativo')+'</span><strong class="'+tone+'">'+pct(value)+'</strong></div>';
+ }).join('');
+}
+function renderPortfolioAnalysis(){
+ const host=document.getElementById('analysisContent');
+ if(!host)return;
+ const model=buildPortfolioAnalysisModel(state,new Date());
+ if(!model.items.length){
+  host.innerHTML='<div class="panel empty">Ainda não há posições com valor disponível para analisar. Cadastre operações ou sincronize uma conexão Pluggy para começar.</div>';
+  return;
+ }
+ const score=model.healthScore===null?'—':String(model.healthScore);
+ const ringBackground=model.healthScore===null?'background:var(--line)':'background:conic-gradient(var(--green) '+model.healthScore+'%,var(--line) 0)';
+ const scoreNote=model.healthScore===null?'Aguardando dados suficientes':model.scoreLabel+' · média dos indicadores com dados';
+ const valueNote='Patrimônio usado na análise: '+brl(model.totalValue);
+ const qualityValue=model.qualityAverage===null?'—':model.qualityAverage.toFixed(1).replace('.',',')+'/10';
+ const qualityNote=model.fundamentalCoverage===null?'Fundamentos indisponíveis':model.fundamentalCoverage.toFixed(0)+'% do patrimônio com nota disponível';
+ const diversityValue=model.diversificationScore===null?'—':String(model.diversificationScore)+'/100';
+ const dividendValue=model.cashYield===null?'—':model.cashYield.toFixed(2).replace('.',',')+'%';
+ const dividendNote=model.paid12m===null?'Sem histórico de 12 meses':brl(model.paid12m)+' recebidos nos últimos 12 meses';
+ const returnValue=model.weightedPositionReturn===null?'—':pct(model.weightedPositionReturn);
+ const returnNote=model.historyReturn===null?'Rentabilidade por posição desde o custo conhecido':'Rentabilidade histórica 12M: '+pct(model.historyReturn);
+ const fixedPct=model.fixedShare===null?0:model.fixedShare;
+ const riskText=model.fixedShare===null?'Distribuição indisponível':model.riskProfile;
+ const topPosition=model.largestPosition?escapeHTML(model.largestPosition.ticker)+' · '+model.largestPosition._analysisShare.toFixed(1).replace('.',',')+'%':'Sem posição';
+ const topCategory=model.largestCategory?escapeHTML(model.largestCategory.label)+' · '+model.largestCategory.share.toFixed(1).replace('.',',')+'%':'Sem classe';
+ const ranking='<div class="analysis-ranking-list"><div class="analysis-ranking-column"><div class="analysis-ranking-title">Melhores posições</div>'+analysisReturnRowsMarkup(model.best)+'</div><div class="analysis-ranking-column"><div class="analysis-ranking-title">Piores posições</div>'+analysisReturnRowsMarkup(model.worst)+'</div></div>';
+ const opportunityTable=model.opportunities.length?
+  '<div class="tablewrap"><table class="analysis-opportunity-table"><thead><tr><th>Ativo</th><th>Preço atual</th><th>Preço-teto Bazin</th><th>Upside</th></tr></thead><tbody>'+
+  model.opportunities.map(entry=>'<tr><td class="ticker">'+escapeHTML(entry.item.ticker)+'</td><td>'+brl(entry.current)+'</td><td>'+brl(entry.target)+'</td><td class="analysis-positive">'+pct(entry.upside)+'</td></tr>').join('')+
+  '</tbody></table></div>':'<div class="analysis-muted">Sem oportunidades com preço atual e preço-teto Bazin válidos. O preço-teto usa o DY mínimo configurado de 6%, não representa valor justo garantido.</div>';
+ const attentionMarkup=model.attention.length?
+  '<div class="analysis-attention-list">'+model.attention.map(item=>'<div class="analysis-attention-item '+(item.critical?'critical':'')+'"><span class="analysis-attention-dot"></span><span>'+escapeHTML(item.text)+'</span></div>').join('')+'</div>':
+  '<div class="analysis-muted">Nenhum ponto de atenção identificado nos dados disponíveis.</div>';
+ host.innerHTML=
+  '<div class="analysis-hero"><div><h2>Saúde financeira da carteira</h2><p>Visão consolidada de diversificação, qualidade fundamentalista, proventos e rentabilidade. O índice é calculado pelo Lonely Wallet e usa somente indicadores disponíveis no seu painel.</p><div class="analysis-muted" style="margin-top:9px">'+escapeHTML(scoreNote)+' · '+escapeHTML(valueNote)+'</div></div><div class="analysis-score"><div class="analysis-score-ring" style="'+ringBackground+'"><strong>'+score+'</strong></div><small>Índice informativo · 0 a 100</small></div></div>'+
+  '<div class="analysis-metrics">'+
+   '<div class="analysis-metric"><div class="analysis-metric-label">Diversificação</div><div class="analysis-metric-value">'+diversityValue+'</div><div class="analysis-metric-note">'+model.classCount+' classe(s) · objetivo de 4 ou mais</div></div>'+
+   '<div class="analysis-metric"><div class="analysis-metric-label">Qualidade dos ativos</div><div class="analysis-metric-value">'+qualityValue+'</div><div class="analysis-metric-note">'+escapeHTML(qualityNote)+'</div></div>'+
+   '<div class="analysis-metric"><div class="analysis-metric-label">Proventos 12M</div><div class="analysis-metric-value">'+dividendValue+'</div><div class="analysis-metric-note">'+escapeHTML(dividendNote)+'</div></div>'+
+   '<div class="analysis-metric"><div class="analysis-metric-label">Rentabilidade por posição</div><div class="analysis-metric-value">'+returnValue+'</div><div class="analysis-metric-note">'+escapeHTML(returnNote)+'</div></div>'+
+  '</div>'+
+  '<div class="analysis-main-grid">'+
+   '<section class="analysis-panel"><div class="analysis-panel-head"><h2>Análise de risco da carteira</h2><span class="analysis-risk-profile">'+escapeHTML(riskText)+'</span></div><div class="analysis-muted">Composição entre renda fixa e demais classes. É uma leitura da alocação atual, não um questionário de perfil do investidor.</div><div class="analysis-risk-track"><span style="width:'+fixedPct.toFixed(1)+'%"></span></div><div class="analysis-risk-legend"><span>Renda fixa <b>'+ (model.fixedShare===null?'—':model.fixedShare.toFixed(1).replace('.',',')+'%')+'</b></span><span>Renda variável e demais <b>'+ (model.fixedShare===null?'—':(100-model.fixedShare).toFixed(1).replace('.',',')+'%')+'</b></span></div><div class="analysis-muted" style="margin-top:14px">Maior posição: <b>'+topPosition+'</b><br>Maior classe: <b>'+topCategory+'</b></div></section>'+
+   '<section class="analysis-panel"><div class="analysis-panel-head"><h2>Destaques de rentabilidade</h2><span class="analysis-muted">Por ativo</span></div>'+ranking+'<div class="analysis-muted" style="margin-top:9px">Os percentuais são os retornos disponíveis por posição, desde o custo conhecido. Não devem ser interpretados como rentabilidade consolidada dos últimos 12 meses.</div></section>'+
+  '</div>'+
+  '<div class="analysis-main-grid">'+
+   '<section class="analysis-panel"><div class="analysis-panel-head"><h2>Top oportunidades</h2><span class="analysis-muted">Preço-teto Bazin</span></div>'+opportunityTable+'</section>'+
+   '<section class="analysis-panel"><div class="analysis-panel-head"><h2>Cobertura dos dados</h2><span class="analysis-muted">'+model.items.length+' ativo(s) analisado(s)</span></div><div class="analysis-insight-row"><div><b>Fundamentos disponíveis</b><p>Ativos com avaliação fundamentalista.</p></div><strong>'+ratedCoverageLabel(model)+'</strong></div><div class="analysis-insight-row"><div><b>Custos de aquisição incompletos</b><p>Posições com custo-base ainda parcial.</p></div><strong>'+model.incompleteCost+'</strong></div><div class="analysis-insight-row"><div><b>Cotações desatualizadas</b><p>Ativos que podem exigir conferência da cotação.</p></div><strong>'+model.staleQuotes+'</strong></div><div class="analysis-insight-row"><div><b>Retornos verificáveis</b><p>Posições com retorno calculável.</p></div><strong>'+model.returnCoverage+'</strong></div></section>'+
+  '</div>'+
+  '<section class="analysis-insights"><div class="analysis-insights-title"><h2>Insights da carteira</h2><span class="analysis-muted">'+model.attention.length+' ponto(s) para revisar</span></div><div class="analysis-insights-grid">'+model.groups.map(analysisInsightGroupMarkup).join('')+'</div></section>'+
+  '<section class="analysis-panel analysis-attention"><div class="analysis-panel-head"><h2>Pontos de atenção</h2><span class="analysis-muted">'+model.attention.length+' item(ns)</span></div>'+attentionMarkup+'</section>'+
+  '<div class="analysis-note">Metodologia: diversificação considera número de classes e concentração; qualidade usa as notas fundamentalistas que já existem no Lonely Wallet; proventos usam o total pago nos últimos 12 meses dividido pelo valor atual da carteira; rentabilidade por posição usa somente custos e cotações verificáveis. O DY caixa não substitui o DY médio por ativo. Dívida Líquida/EBITDA e comparação consolidada com CDI não são presumidos quando a fonte não fornece os dados. Preço-teto Bazin é uma referência calculada com o DY mínimo configurado de 6%, não recomendação de compra ou venda.</div>';
+}
+function ratedCoverageLabel(model){
+ return model.fundamentalCoverage===null?'Indisponível':model.fundamentalCoverage.toFixed(0)+'%';
+}
+
 function positionReturnPercentage(item){
  if(!item)return null;
  const pluggy=Number(item.pluggy_retorno_pct);
@@ -8241,7 +8518,7 @@ function calculateTotalProfit(capitalGain, receivedDividends){
  return Number((safeGain+safeDividends).toFixed(2));
 }
 
-function render(){renderCorporateEventNotice();const r=state.resumo||{},provDash=state.proventos_dashboard||{};
+function render(){if(document.getElementById('page-analise')&&!document.getElementById('page-analise').classList.contains('hidden'))renderPortfolioAnalysis();renderCorporateEventNotice();const r=state.resumo||{},provDash=state.proventos_dashboard||{};
 const allTypesHistory=getAllTypesPortfolioHistory().rows;
 const latestEvolution=allTypesHistory.length?allTypesHistory[allTypesHistory.length-1]:null;
 const summaryApplied=Number(r.investido||0);
@@ -9500,7 +9777,7 @@ function exportIRDeclaration(){
   ...d.rendimentos.map(r=>['Rendimentos',r.fonte,r.codigo,'',money(r.valor),r.grupo,r.ficha+(r.estimado?' (estimado)':'')]),
   ...d.vendas.map(v=>['Vendas',v.grupo,v.mes,'',money(v.resultado),v.situacao,''])]);
 }
-function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',distribuicao:'Distribuição',rankings:'Rankings',imposto:'Imposto de Renda',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
+function updateDocumentIdentity(name){const titles={resumo:'Resumo',proventos:'Proventos',patrimonio:'Patrimônio',analise:'Análise',distribuicao:'Distribuição',rankings:'Rankings',imposto:'Imposto de Renda',lancamentos:'Lançamentos',favoritos:'Favoritos',seguranca:'Configurações'};document.title='Lonely Wallet | '+(titles[name]||'Investimentos');setThemeBrandAssets(document.body.classList.contains('light-theme')||document.documentElement.classList.contains('light-theme'));}
 
 const legacyMarketPageTabs={commodities:'commodities',moedas:'moedas',indices:'indices'};
 function playLwEntryMotion(element,className,duration=260){
@@ -9591,6 +9868,7 @@ function showPage(name,historyMode='push',requestedMarketTab=null){
  updateDocumentIdentity(name);clearMarketOverviewRefreshTimer();
  if(name==='resumo'&&previousPage&&previousPage!==targetPage)refresh();
  if(name==='patrimonio')renderPatrimonyDashboard();
+ if(name==='analise')renderPortfolioAnalysis();
  if(name==='distribuicao')loadDistribution();
  if(name==='rankings')selectMarketHubTab(requestedMarketTab||'rankings','none');
  if(name==='imposto')loadIRDeclaration();
