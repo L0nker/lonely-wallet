@@ -22,7 +22,7 @@ def test_analysis_page_exists_before_launches_and_is_not_paywall_blurred():
 
 def test_analysis_opportunities_use_graham_only_for_supported_share_data():
     model_start = HTML.index("function buildPortfolioAnalysisModel(")
-    model_end = HTML.index("\\nfunction analysisStatusLabel(", model_start)
+    model_end = HTML.index("\nfunction analysisStatusLabel(", model_start)
     model = HTML[model_start:model_end]
     assert "Math.sqrt(22.5*lpa*vpa)" in model
     assert "categoryOf(item)==='acao'" in model
@@ -33,7 +33,7 @@ def test_analysis_opportunities_use_graham_only_for_supported_share_data():
 
 def test_analysis_layout_exposes_graham_opportunities_and_portfolio_panels():
     renderer_start = HTML.index("function analysisStatusLabel(")
-    renderer_end = HTML.index("\\nfunction positionReturnPercentage(", renderer_start)
+    renderer_end = HTML.index("\nfunction positionReturnPercentage(", renderer_start)
     renderer = HTML[renderer_start:renderer_end]
     for component in (
         "Análise inteligente de carteira",
