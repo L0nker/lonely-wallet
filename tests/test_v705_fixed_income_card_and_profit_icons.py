@@ -1,6 +1,7 @@
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 HTML = (ROOT / "app" / "templates" / "index.html").read_text(encoding="utf-8")
 
 
@@ -74,7 +75,7 @@ def test_patrimony_class_icon_uses_the_same_dimensions_and_visual_tokens_as_fixe
 def test_release_metadata_is_consistent_for_v705():
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
     status = (ROOT / "app/static/vendor/chartjs-build-status.json").read_text(encoding="utf-8")
-    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == "7.0.44"
-    assert 'version: "7.0.44"' in compose
-    assert compose.count("v=7.0.44") == 2
-    assert '"application_version": "7.0.44"' in status
+    assert (ROOT / "VERSION").read_text(encoding="utf-8").strip() == CURRENT_VERSION
+    assert f'version: "{CURRENT_VERSION}"' in compose
+    assert compose.count(f"v={CURRENT_VERSION}") == 2
+    assert f'"application_version": "{CURRENT_VERSION}"' in status

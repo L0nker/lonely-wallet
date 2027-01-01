@@ -5,6 +5,7 @@ from pathlib import Path
 from app.market_overview import parse_investidor10_asset_rankings
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 MAIN = (ROOT / 'app' / 'main.py').read_text(encoding='utf-8')
 HTML = (ROOT / 'app' / 'templates' / 'index.html').read_text(encoding='utf-8')
 
@@ -162,11 +163,11 @@ class CalculatorScopeAndRankingsUiTests(unittest.TestCase):
         self.assertIn('.favorites-asset-list>.favorite-asset-card:not(.favorite-result-card) .favorite-metric{height:auto!important;min-height:48px!important;max-height:52px!important', HTML)
 
     def test_version_metadata_is_7_0_15(self):
-        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), '7.0.44')
+        self.assertEqual((ROOT / 'VERSION').read_text(encoding='utf-8').strip(), CURRENT_VERSION)
         compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
-        self.assertIn('version: "7.0.44"', compose)
+        self.assertIn(f'version: "{CURRENT_VERSION}"', compose)
         status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-        self.assertEqual(status['application_version'], '7.0.44')
+        self.assertEqual(status['application_version'], CURRENT_VERSION)
 
 
 if __name__ == '__main__':

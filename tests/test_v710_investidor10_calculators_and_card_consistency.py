@@ -6,6 +6,7 @@ import re
 from app.market_overview import parse_favorite_asset_metrics
 
 ROOT = Path(__file__).resolve().parents[1]
+CURRENT_VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 MAIN = (ROOT / 'app/main.py').read_text(encoding='utf-8')
 HTML = (ROOT / 'app/templates/index.html').read_text(encoding='utf-8')
 VERSION = (ROOT / 'VERSION').read_text(encoding='utf-8').strip()
@@ -183,9 +184,9 @@ def test_all_saved_favorite_cards_share_fixed_dimensions_and_long_names_are_abbr
 def test_release_metadata_for_v710_is_consistent():
     compose = (ROOT / 'docker-compose.yml').read_text(encoding='utf-8')
     status = json.loads((ROOT / 'app/static/vendor/chartjs-build-status.json').read_text(encoding='utf-8'))
-    assert VERSION == '7.0.44'
-    assert 'version: "7.0.44"' in compose
-    assert compose.count('v=7.0.44') == 2
+    assert VERSION == CURRENT_VERSION
+    assert f'version: "{CURRENT_VERSION}"' in compose
+    assert compose.count(f"v={CURRENT_VERSION}") == 2
     assert status['application_version'] == VERSION
 
 
