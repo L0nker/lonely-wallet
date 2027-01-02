@@ -558,7 +558,7 @@ def _write_dashboard_snapshot(payload):
         'calculated-totals': {key: saved_payload.get(key) for key in ('resumo', 'proventos_dashboard', 'aportes_mensais', 'proventos_mensais') if key in saved_payload},
         'proventos-dashboard': saved_payload.get('proventos_dashboard') or {},
         'operations-history': {key: saved_payload.get(key) for key in ('operacoes', 'agendadas', 'proventos', 'saldos_importados', 'data_base_snapshot') if key in saved_payload},
-        'historical-data': {key: saved_payload.get(key) for key in ('rentabilidade_historica', 'rentabilidade_por_tipo', 'performance_history_signature') if key in saved_payload}
+        'historical-data': {key: saved_payload.get(key) for key in ('rentabilidade_historica', 'rentabilidade_por_tipo', 'variacao_ativos_12m', 'performance_history_signature') if key in saved_payload}
     }
     for key, value in sidecars.items():
         if isinstance(value, dict) and value:
@@ -1396,7 +1396,7 @@ def _wallet_snapshot_store(cache_key, payload, source=''):
             # A newly computed summary remains authoritative when it is complete.
             # Empty history objects during asynchronous reconstruction are not.
             if payload.get('performance_history_pending'):
-                for field in ('rentabilidade_historica', 'rentabilidade_por_tipo'):
+                for field in ('rentabilidade_historica', 'rentabilidade_por_tipo', 'variacao_ativos_12m'):
                     if not payload.get(field) and old.get(field):
                         merged[field] = old[field]
             # Sidecars keep the variable datasets addressable by domain as well.
@@ -17622,10 +17622,26 @@ def api_benchmarks():
                     'series_pendentes': codes, 'atualizacao_automatica': True},
     )
 
+def _asset_price_variation_12m(history, today=None):
+    """Variação de preço em 12 meses por ativo; sem série recente ou longa o bastante, o ativo fica de fora."""
+    today = today or datetime.now(TZ).date()
+    result = {}
+    for symbol, points in (history or {}).items():
+        days = [normalize_stock_date(point.get('date') or point.get('datetime') or point.get('timestamp'))
+                for point in points or [] if isinstance(point, dict)]
+        latest = max((day for day in days if day), default='')
+        if not latest or (today - date.fromisoformat(latest)).days > 15:
+            continue
+        variation = _favorite_history_variation(points, 365, tolerance_days=20)
+        if variation is not None:
+            result[str(symbol).upper()] = variation
+    return result
+
+
 def _performance_history_signature(inputs):
     raw = json.dumps(inputs, ensure_ascii=False, sort_keys=True, separators=(',', ':'), default=str)
     # O prefixo muda quando o cálculo muda, para não reaproveitar resultado salvo antigo.
-    return hashlib.sha256(('v2:' + raw).encode('utf-8')).hexdigest()
+    return hashlib.sha256(('v3:' + raw).encode('utf-8')).hexdigest()
 
 
 def _compute_performance_history(inputs):
@@ -17660,6 +17676,7 @@ def _compute_performance_history(inputs):
     return {
         'rentabilidade_historica': performance,
         'rentabilidade_por_tipo': performance_by_type,
+        'variacao_ativos_12m': _asset_price_variation_12m(history),
     }
 
 
@@ -18184,7 +18201,7 @@ def dashboard():
     dashboard_response = jsonify(**portfolio, operacoes=ops, agendadas=scheduled, proventos=manual_rows,
         saldos_importados=imported_rows, data_base_snapshot=base_date,
         aportes_mensais=monthly, proventos_mensais=received_by_month,
-        rentabilidade_historica=performance, rentabilidade_por_tipo=performance_by_type,
+        rentabilidade_historica=performance, rentabilidade_por_tipo=performance_by_type, variacao_ativos_12m={},
         performance_history_pending=performance_pending, performance_history_signature=performance_signature,
         integridade_dados={
             'cotacoes': {item['ticker']: {'fonte': item.get('cotacao_origem'), 'disponivel': bool(item.get('cotacao_disponivel'))} for item in portfolio.get('itens', [])},
