@@ -73,7 +73,7 @@ def test_all_irpf_tables_share_the_same_full_width_table_renderer():
 
 def test_irpf_declared_switch_has_no_visible_label_and_remains_accessible():
     start = HTML.index("function irCheck(key,value,showChanged=true){")
-    end = HTML.index("\\nconst IR_INCOME_NAMES", start)
+    end = HTML.index("\nconst IR_INCOME_NAMES", start)
     helper = HTML[start:end]
 
     assert '<span>Declarado</span>' not in helper
@@ -84,7 +84,7 @@ def test_irpf_declared_switch_has_no_visible_label_and_remains_accessible():
 
 def test_irpf_month_switch_sits_to_the_right_of_the_month():
     start = HTML.index("function irMonthlyTable(d,group,sheet){")
-    end = HTML.index("\\nconst irSearched", start)
+    end = HTML.index("\nconst irSearched", start)
     renderer = HTML[start:end]
 
     assert 'class="ir-month-cell"' in renderer
