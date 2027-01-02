@@ -69,3 +69,42 @@ def test_all_irpf_tables_share_the_same_full_width_table_renderer():
     assert "'monthly')" in HTML
     assert ",'','summary')" in HTML
     assert ",'','criteria')" in HTML
+
+
+def test_irpf_declared_switch_has_no_visible_label_and_remains_accessible():
+    start = HTML.index("function irCheck(key,value,showChanged=true){")
+    end = HTML.index("\\nconst IR_INCOME_NAMES", start)
+    helper = HTML[start:end]
+
+    assert '<span>Declarado</span>' not in helper
+    assert 'aria-label="${label}"' in helper
+    assert 'title="${label}"' in helper
+    assert "toggleIRDeclared(this)" in helper
+
+
+def test_irpf_month_switch_sits_to_the_right_of_the_month():
+    start = HTML.index("function irMonthlyTable(d,group,sheet){")
+    end = HTML.index("\\nconst irSearched", start)
+    renderer = HTML[start:end]
+
+    assert 'class="ir-month-cell"' in renderer
+    assert "irCheck(saleKey,sale.resultado,false)" in renderer
+    assert "O valor mudou: confira de novo" in renderer
+    assert "monthly:[9,11,13,12,13,8,14,20]" in HTML
+
+    style_start = HTML.index('<style id="irpf-table-lancamentos-parity">')
+    style_end = HTML.index("</style>", style_start)
+    style = HTML[style_start:style_end]
+    assert "#page-imposto table.data td .ir-month-cell{" in style
+    assert "justify-content:space-between!important" in style
+    assert "#page-imposto table.data td .ir-month-cell>.ir-check{" in style
+
+
+def test_irpf_mobile_table_margins_match_launch_asset_group_tables():
+    style_start = HTML.index('<style id="irpf-table-lancamentos-parity">')
+    style_end = HTML.index("</style>", style_start)
+    style = HTML[style_start:style_end]
+
+    assert "width:calc(100% - 32px)!important" in style
+    assert "max-width:calc(100% - 32px)!important" in style
+    assert "margin:0 16px 16px!important" in style
