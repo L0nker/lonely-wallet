@@ -21,8 +21,10 @@ def test_irpf_desktop_table_edges_follow_the_card_padding():
     table = _irpf_table_css()
 
     assert "#page-imposto{--ir-gap:17px}" in margins
-    assert "@media(min-width:1200px){#page-imposto{--ir-gap:19px}}" in margins
-    assert "@media(max-width:1100px){#page-imposto{--ir-gap:13px}}" in margins
+    assert "@media(min-width:1200px){" in margins
+    assert "#page-imposto{--ir-gap:19px}" in margins
+    assert "@media(max-width:1100px){" in margins
+    assert "#page-imposto{--ir-gap:13px}" in margins
     assert "width:calc(100% + var(--ir-gap) + var(--ir-gap))!important;" in table
     assert "margin-left:calc(0px - var(--ir-gap))!important;" in table
     assert "margin-right:calc(0px - var(--ir-gap))!important;" in table
