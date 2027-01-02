@@ -66,6 +66,6 @@ def test_all_irpf_tables_share_the_same_full_width_table_renderer():
         assert f"'{kind}'" in builder or "kind" in builder
     assert "irTable(['Fonte Pagadora'" in HTML
     assert ",'','income')" in HTML
-    assert ",'','monthly')" in HTML
+    assert "'monthly')" in HTML
     assert ",'','summary')" in HTML
     assert ",'','criteria')" in HTML

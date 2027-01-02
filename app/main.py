@@ -22497,9 +22497,9 @@ def build_irpf_declaration(year):
         else:
             status = 'Sem ganho no mês'
         if day_trade_result > 0.005:
-            status += f'. Day trade separado: resultado {brl(day_trade_result)}, base após compensação {brl(taxable_day_trade)} (20%)'
+            status += f'. Day trade separado: resultado {_irpf_money(day_trade_result)}, base após compensação {_irpf_money(taxable_day_trade)} (20%)'
         elif day_trade_result < -0.005:
-            status += f'. Prejuízo de day trade separado: {brl(day_trade_result)}; compensação exclusiva com day trade futuro'
+            status += f'. Prejuízo de day trade separado: {_irpf_money(day_trade_result)}; compensação exclusiva com day trade futuro'
         if missing_purchase:
             status += f". Resultado incompleto: falta a compra de {', '.join(missing_purchase)}"
         sales.append({'mes': month['mes'], 'grupo': month['grupo'],
