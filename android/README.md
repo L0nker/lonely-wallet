@@ -5,8 +5,8 @@
 ## Versão publicada
 
 - **Cliente Android:** v7.0.42
-- **Servidor compatível:** v7.0.44  
-- **Release do servidor que contém o APK:** v7.0.44
+- **Servidor compatível:** v7.0.45  
+- **Release do servidor que contém o APK:** v7.0.45
 - **Application ID:** com.lonelywallet.mobile
 - **Android mínimo:** API 26
 - **Arquiteturas:** arm64-v8a e x86_64
@@ -15,7 +15,7 @@
 
 O nome correto do asset publicado é **LonelyWallet.apk**. O link acima usa o atalho de download da última Release do GitHub para acompanhar futuras versões que publiquem esse mesmo nome de arquivo.
 
-**SHA-256 do APK da Release v7.0.44:**
+**SHA-256 do APK distribuído na Release do servidor v7.0.45 (cliente Android v7.0.42):**
 
 9d099cc853b89f4380c8fe3de6dd17ac6e2c16adff7a3bcb61fa9214d0a93225
 
