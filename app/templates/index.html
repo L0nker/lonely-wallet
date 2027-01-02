@@ -4683,6 +4683,22 @@ html body input[type="checkbox"]:focus-visible{outline:2px solid var(--blue)!imp
 #page-imposto .ir-tablewrap>table.data.ir-table-income td:nth-child(7){text-align:right}
 #page-imposto .ir-tablewrap>table.data td.ir-text{min-width:0;text-align:left}
 #page-imposto .ir-tablewrap>table.data td.ir-text>span{white-space:normal;overflow-wrap:anywhere;min-width:0}
+#page-imposto table.data td .ir-month-cell{
+ display:flex!important;
+ align-items:center!important;
+ justify-content:space-between!important;
+ gap:6px!important;
+ min-width:0!important;
+}
+#page-imposto table.data td .ir-month-cell>b{flex:0 0 auto!important}
+#page-imposto table.data td .ir-month-cell>.ir-check{
+ display:inline-flex!important;
+ flex:0 0 34px!important;
+ align-items:center!important;
+ justify-content:flex-end!important;
+ min-height:26px!important;
+ margin:0!important;
+}
 @media(min-width:1200px){
  #page-imposto .ir-tablewrap{
   width:calc(100% + 38px)!important;
@@ -4692,11 +4708,10 @@ html body input[type="checkbox"]:focus-visible{outline:2px solid var(--blue)!imp
 }
 @media(max-width:760px){
  #page-imposto .ir-tablewrap{
-  width:100%!important;
-  max-width:100%!important;
+  width:calc(100% - 32px)!important;
+  max-width:calc(100% - 32px)!important;
   min-width:0!important;
-  margin-left:0!important;
-  margin-right:0!important;
+  margin:0 16px 16px!important;
   border-radius:8px!important;
  }
  #page-imposto .ir-tablewrap>table.data.ir-table-income{width:100%!important;min-width:980px!important;max-width:none!important}
@@ -9461,7 +9476,7 @@ async function loadIRDeclaration(year){
 function irTable(head,rows,empty,kind='summary'){
  if(!rows.length)return `<div class="mini">${empty}</div>`;
  const label=(row)=>{let column=0;return row.replace(/<td/g,()=>`<td data-label="${head[column++]}"`);};
- const widths={income:[18,14,8,9,9,34,8],monthly:[7,12,14,13,14,8,14,18],summary:[28,36,36],criteria:[60,23,17]};
+ const widths={income:[18,14,8,9,9,34,8],monthly:[9,11,13,12,13,8,14,20],summary:[28,36,36],criteria:[60,23,17]};
  const columns=(widths[kind]||[]).map(width=>`<col style="width:${width}%">`).join('');
  const body=Array.isArray(rows)?rows.map(label).join(''):String(rows||'');
  // Reutiliza a tabela .data de Lançamentos. Só o contêiner e a largura mínima mobile são específicos do IRPF.
@@ -9472,9 +9487,10 @@ function irIncomeKey(r){return ['rend',r.grupo,r.codigo,r.fonte].join('|');}
 function irSaleKey(v){return ['venda',v.mes,v.grupo].join('|');}
 // A marcação guarda o valor conferido; se ele mudar, o item volta a ficar pendente.
 function irIsDone(key,value){const saved=irDeclaration?.declarados?.[key];return saved!==undefined&&Math.abs(saved-value)<0.005;}
-function irCheck(key,value){
+function irCheck(key,value,showChanged=true){
  const done=irIsDone(key,value),changed=!done&&irDeclaration.declarados[key]!==undefined;
- return `<label class="ir-check"><input type="checkbox" role="switch" data-key="${escapeHTML(key)}" data-value="${value}" ${done?'checked':''} onchange="toggleIRDeclared(this)"><span>Declarado</span></label>${changed?'<span class="ir-changed">O valor mudou: confira de novo</span>':''}`;
+ const label=done?'Desmarcar como declarado':'Marcar como declarado';
+ return `<label class="ir-check" title="${label}"><input type="checkbox" role="switch" aria-label="${label}" data-key="${escapeHTML(key)}" data-value="${value}" ${done?'checked':''} onchange="toggleIRDeclared(this)"></label>${changed&&showChanged?'<span class="ir-changed">O valor mudou: confira de novo</span>':''}`;
 }
 const IR_INCOME_NAMES={isento:'Isentos',exclusiva:'Tributação exclusiva',carne_leao:'Tributáveis do exterior',exterior:'Bens e Direitos'};
 // Cada ficha reúne os itens que podem ser marcados como declarados: [chave, valor].
@@ -9579,7 +9595,10 @@ function irMonthlyTable(d,group,sheet){
   const sale=d.vendas.find(v=>v.mes===m.mes&&(v.grupo==='fiis')===(group==='fiis'));
   const note=m.incompleto?'<span class="mini ir-changed">Falta lançar uma compra</span>':'';
   const rate=m.day_trade&&group==='comuns'?'15% + 20% DT':m.aliquota+'%';
-  const mainRow=`<tr class="${sale&&irIsDone(irSaleKey(sale),sale.resultado)?'ir-done':''}"><td><b>${IR_MONTHS[i]}</b>${sale?irCheck(irSaleKey(sale),sale.resultado):''}${note}</td><td class="ir-private">${money(m.resultado)}</td><td class="ir-private">${money(m.acumulado)}</td><td class="ir-private">${money(m.base)}</td><td class="ir-private">${money(m.compensar)}</td><td>${rate}</td><td class="ir-private">${money(m.imposto)}</td><td class="ir-private">${m.darf?brl(m.darf):'-'}</td></tr>`;
+  const saleKey=sale?irSaleKey(sale):'';
+  const check=sale?irCheck(saleKey,sale.resultado,false):'';
+  const changedNote=sale&&!irIsDone(saleKey,sale.resultado)&&irDeclaration.declarados[saleKey]!==undefined?'<span class="mini ir-changed">O valor mudou: confira de novo</span>':'';
+  const mainRow=`<tr class="${sale&&irIsDone(saleKey,sale.resultado)?'ir-done':''}"><td><div class="ir-month-cell"><b>${IR_MONTHS[i]}</b>${check}</div>${changedNote}${note}</td><td class="ir-private">${money(m.resultado)}</td><td class="ir-private">${money(m.acumulado)}</td><td class="ir-private">${money(m.base)}</td><td class="ir-private">${money(m.compensar)}</td><td>${rate}</td><td class="ir-private">${money(m.imposto)}</td><td class="ir-private">${m.darf?brl(m.darf):'-'}</td></tr>`;
   const dayTradeRow=group==='comuns'&&m.day_trade?`<tr class="ir-day-trade-details"><td colspan="8"><span class="mini">Day trade · Resultado: <b>${money(m.resultado_day_trade)}</b> · Prejuízo anterior: <b>${money(m.day_trade_acumulado)}</b> · Base após compensação: <b>${money(m.day_trade_base)}</b> · Imposto (20%): <b>${money(m.day_trade_imposto)}</b> · Prejuízo a compensar: <b>${money(m.day_trade_compensar)}</b></span></td></tr>`:'';
   return mainRow+dayTradeRow;
  }).join('');
