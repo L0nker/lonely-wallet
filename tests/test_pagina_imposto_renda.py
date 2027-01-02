@@ -429,3 +429,46 @@ def test_situacao_so_com_day_trade_nao_diz_que_nao_houve_ganho(wallet):
         ('PETR4', 'acao', 'venda', 100, 21, '2025-03-10'),
     ])
     assert situacao['2025-03'].startswith('Day trade separado')
+
+
+def test_situacao_nao_afirma_nada_a_pagar_quando_day_trade_gera_darf(wallet):
+    con = wallet.db()
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
+            ('PETR4', 'acao', 'compra', 100, 20, '2024-03-10'),
+            ('PETR4', 'acao', 'venda', 100, 18, '2025-03-10'),  # prejuízo comum de 200
+            ('VALE3', 'acao', 'compra', 100, 20, '2026-01-10'),
+            ('VALE3', 'acao', 'venda', 100, 21, '2026-02-10'),  # ganho comum de 100, compensado
+            ('PETR4', 'acao', 'compra', 100, 20, '2026-02-10'),
+            ('PETR4', 'acao', 'venda', 100, 22, '2026-02-10'),  # day trade tributável de 200
+        ]
+    )
+    con.commit()
+    declaration = wallet.build_irpf_declaration(2026)
+    sale = next(row for row in declaration['vendas'] if row['mes'] == '2026-02' and row['grupo'] == 'comuns')
+
+    assert sale['tributavel'] == 100
+    assert sale['base_day_trade'] == 200
+    assert sale['imposto_day_trade'] == 40
+    assert 'Ganho das operações comuns compensado por prejuízo anterior' in sale['situacao']
+    assert 'IR calculado R$ 40,00' in sale['situacao']
+    assert 'DARF devido pela apuração total do mês' in sale['situacao']
+    assert 'nada a pagar' not in sale['situacao']
+
+
+def test_situacao_day_trade_informa_acumulo_quando_imposto_fica_abaixo_de_dez(wallet):
+    con = wallet.db()
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
+            ('PETR4', 'acao', 'compra', 100, 10, '2025-03-10'),
+            ('PETR4', 'acao', 'venda', 100, 10.4, '2025-03-10'),
+        ]
+    )
+    con.commit()
+    declaration = wallet.build_irpf_declaration(2025)
+    sale = next(row for row in declaration['vendas'] if row['mes'] == '2025-03' and row['grupo'] == 'comuns')
+
+    assert sale['imposto_day_trade'] == 8
+    assert 'IR calculado R$ 8,00' in sale['situacao']
+    assert 'imposto do mês abaixo de R$ 10, acumula para o próximo DARF' in sale['situacao']
+

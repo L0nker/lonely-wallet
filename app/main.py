@@ -22486,9 +22486,12 @@ def build_irpf_declaration(year):
         taxable = round(common_result - exempt, 2)
         taxable_day_trade = round(float(monthly_line.get('day_trade_base') or 0.0), 2)
         missing_purchase = month.get('ativos_sem_compra') or []
+        common_base = float(monthly_line.get('base') or 0.0)
         if taxable > 0:
-            if float(monthly_line.get('base') or 0.0) <= 0:
-                status = 'Ganho compensado por prejuízo anterior: nada a pagar'
+            if common_base <= 0:
+                # Este texto trata apenas das operações comuns. Day trade é apurado
+                # separadamente e ainda pode gerar imposto/DARF no mesmo mês.
+                status = 'Ganho das operações comuns compensado por prejuízo anterior'
             elif monthly_line.get('darf'):
                 status = 'Ganho tributável: DARF devido'
             else:
@@ -22501,7 +22504,16 @@ def build_irpf_declaration(year):
             status = '' if abs(day_trade_result) > 0.005 else 'Sem ganho no mês'
         day_trade_status = ''
         if day_trade_result > 0.005:
-            day_trade_status = f'Day trade separado: resultado {_irpf_money(day_trade_result)}, base após compensação {_irpf_money(taxable_day_trade)} (20%)'
+            day_trade_tax = round(float(monthly_line.get('day_trade_imposto') or 0.0), 2)
+            day_trade_status = (
+                f'Day trade: resultado {_irpf_money(day_trade_result)}, '
+                f'base após compensação {_irpf_money(taxable_day_trade)}, '
+                f'IR calculado {_irpf_money(day_trade_tax)} (20%)'
+            )
+            if monthly_line.get('darf') and (taxable <= 0 or common_base <= 0):
+                day_trade_status += '; DARF devido pela apuração total do mês'
+            elif float(monthly_line.get('imposto') or 0.0) > 0 and not monthly_line.get('darf'):
+                day_trade_status += '; imposto do mês abaixo de R$ 10, acumula para o próximo DARF'
         elif day_trade_result < -0.005:
             day_trade_status = f'Prejuízo de day trade separado: {_irpf_money(day_trade_result)}; compensação exclusiva com day trade futuro'
         status = '. '.join(part for part in (status, day_trade_status) if part)
