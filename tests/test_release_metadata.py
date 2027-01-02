@@ -4,6 +4,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+ANDROID_VERSION = (ROOT / "android" / "VERSION").read_text(encoding="utf-8").strip()
 README = (ROOT / "README.md").read_text(encoding="utf-8")
 COMPOSE = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
 DOCKERFILE = (ROOT / "Dockerfile").read_text(encoding="utf-8")
@@ -22,8 +23,10 @@ def test_release_metadata_uses_version_file_as_single_source_of_truth():
     assert COMPOSE.count(f"v={VERSION}") == 2
     assert f'ARG APP_VERSION={VERSION}' in DOCKERFILE
     assert 'org.opencontainers.image.version="${APP_VERSION}"' in DOCKERFILE
-    assert "**Cliente Android:** v7.0.42" in ANDROID_README
-    assert "**Servidor compatível:** v7.0.44" in ANDROID_README
+    assert re.fullmatch(r"\d+\.\d+\.\d+", ANDROID_VERSION)
+    assert f"**Cliente Android:** v{ANDROID_VERSION}" in ANDROID_README
+    assert f"**Servidor compatível:** v{VERSION}" in ANDROID_README
+    assert f"**Release do servidor que contém o APK:** v{VERSION}" in ANDROID_README
     assert STATUS["application_version"] == VERSION
     assert 'SOURCE_VERSION=' in QUOTE_WORKFLOW
     assert 'path: ${{ env.SOURCE_ZIP }}' in QUOTE_WORKFLOW
