@@ -162,9 +162,19 @@ class FinancialHelperTests(unittest.TestCase):
         self.assertFalse(old_lca['ir'])
         self.assertIsNone(old_lca.get('ir_percent'))
 
-        new_lca = profile({'titulo': 'LCA'}, 'LCA-NOVA', '2027-01-01')
+        new_lca = profile({
+            'titulo': 'LCA',
+            'data_emissao': '2027-01-01',
+            'data_integralizacao': '2027-01-01',
+        }, 'LCA-NOVA', '2027-01-01')
         self.assertTrue(new_lca['ir'])
         self.assertEqual(new_lca['ir_percent'], 5.0)
+
+        unknown_secondary = profile(
+            {'titulo': 'LCA'}, 'LCA-SECUNDARIA-SEM-DATAS', '2027-01-10'
+        )
+        self.assertTrue(unknown_secondary['regime_unknown'])
+        self.assertNotIn('ir_percent', unknown_secondary)
 
         secondary_market_old = profile({
             'titulo': 'LCI',
@@ -188,13 +198,31 @@ class FinancialHelperTests(unittest.TestCase):
         NAMESPACE['db'] = lambda: FakeDB([{
             'ticker': 'LCA-NOVA', 'tipo': 'renda_fixa', 'status': 'executada', 'lado': 'compra',
             'quantidade': 1, 'preco': 100, 'custos': 0, 'data': '2027-01-01',
-            'detalhes': json.dumps({'titulo': 'LCA', 'indexador': 'CDI', 'taxa': '100% do CDI'})
+            'detalhes': json.dumps({'titulo': 'LCA', 'indexador': 'CDI', 'taxa': '100% do CDI',
+                                    'data_emissao': '2027-01-01', 'data_integralizacao': '2027-01-01'})
         }])
         NAMESPACE['_fixed_income_factor'] = lambda details, start, end: (1.1, None)
         result = NAMESPACE['_fixed_income_net_balance_estimate']('LCA-NOVA', 110, '2027-02-01')
         self.assertEqual(result['ir'], 0.5)
         self.assertEqual(result['iof'], 0.0)
         self.assertEqual(result['saldo'], 109.5)
+
+
+    def test_secondary_market_lca_without_original_dates_is_not_assumed_new_issue(self):
+        NAMESPACE['db'] = lambda: FakeDB([{
+            'ticker': 'LCA-SECUNDARIA-SEM-DATAS', 'tipo': 'renda_fixa',
+            'status': 'executada', 'lado': 'compra',
+            'quantidade': 1, 'preco': 100, 'custos': 0, 'data': '2027-01-10',
+            'detalhes': json.dumps({
+                'titulo': 'LCA', 'indexador': 'CDI', 'taxa': '100% do CDI'
+            })
+        }])
+        result = NAMESPACE['_fixed_income_net_balance_estimate'](
+            'LCA-SECUNDARIA-SEM-DATAS', 110, '2027-02-01'
+        )
+        self.assertIsNone(result['saldo'])
+        self.assertIsNone(result['ir'])
+        self.assertIn('Data de emissão e integralização indisponível', result['mensagem'])
 
     def test_old_lca_remains_exempt_after_2027_and_new_issue_uses_its_original_dates(self):
         NAMESPACE['db'] = lambda: FakeDB([{

@@ -10571,11 +10571,11 @@ def _fixed_income_ir_percent(days):
 
 
 def _fixed_income_issuance_dates(details, operation_date=''):
-    """Retorna as datas de emissão e integralização usadas na regra de transição de 2027.
+    """Retorna as datas originais usadas na regra de transição de 2027.
 
-    Para compras diretas, a data da operação é o fallback natural. Em snapshots
-    institucionais, a data da fotografia não prova quando o título foi emitido
-    ou integralizado, então a ausência dos campos permanece desconhecida.
+    Uma compra até 31/12/2026 prova que o título já existia antes da mudança.
+    Uma compra posterior pode ser subscrição ou revenda no mercado secundário;
+    por isso, sua data não substitui emissão/integralização do título.
     """
     details = details if isinstance(details, dict) else {}
 
@@ -10604,18 +10604,16 @@ def _fixed_income_issuance_dates(details, operation_date=''):
         'subscription_date', 'subscriptionDate', 'invested_at', 'investedAt'
     ) if details.get(key)), None)
 
-    is_snapshot = bool(details.get('pluggy_snapshot')) or str(details.get('origem') or '').strip().lower() == 'pluggy'
     fallback = parse(operation_date)
-    # A data da fotografia não diz quando o título nasceu, mas se ele já estava
-    # na carteira até 31/12/2026, foi emitido e integralizado antes da mudança.
-    if is_snapshot and fallback and fallback > date(2026, 12, 31):
+    # Após o corte, a data da compra não distingue uma emissão nova de uma
+    # aquisição secundária. Só as datas originais comprovam a regra de transição.
+    if fallback and fallback > date(2026, 12, 31):
         fallback = None
 
     return (
         parse(emission) or parse(shared) or fallback,
         parse(integralization) or parse(shared) or fallback,
     )
-
 
 
 def _debenture_is_exempt_for_individuals(value):

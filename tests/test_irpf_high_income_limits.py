@@ -19,3 +19,11 @@ def test_irpf_preview_warns_that_high_income_minimum_tax_is_not_calculated():
     assert "R$ 600.000" in section
     assert "não calcula esse imposto mínimo" in section
     assert "não reúne todas as fontes de renda" in section
+
+
+def test_irpf_preview_warns_that_post_cutoff_purchase_date_does_not_prove_new_issue():
+    section = HTML[HTML.index('<h2>Antes de enviar</h2>'):HTML.index('</ul></div>', HTML.index('<h2>Antes de enviar</h2>'))]
+    assert "data da compra não comprova" in section
+    assert "datas originais de emissão e integralização" in section
+    assert "mercado secundário" in section
+    assert "sem essa documentação, o saldo líquido fica sem estimativa" in section.lower()
