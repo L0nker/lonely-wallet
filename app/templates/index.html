@@ -4639,11 +4639,14 @@ html body input[type="checkbox"]:focus-visible{outline:2px solid var(--blue)!imp
 #page-imposto .ir-tablewrap{
  box-sizing:border-box!important;
  display:block!important;
- width:calc(100% + var(--ir-gap) + var(--ir-gap))!important;
- max-width:none!important;
+ /* A tabela começa e termina na mesma distância dos títulos, nos dois lados. */
+ width:100%!important;
+ max-width:100%!important;
  min-width:0!important;
- margin-left:calc(0px - var(--ir-gap))!important;
- margin-right:calc(0px - var(--ir-gap))!important;
+ margin-left:0!important;
+ margin-right:0!important;
+ border:1px solid var(--line)!important;
+ border-radius:8px!important;
  overflow-x:auto!important;
  overflow-y:hidden!important;
  overscroll-behavior-x:contain;
@@ -4709,11 +4712,7 @@ html body input[type="checkbox"]:focus-visible{outline:2px solid var(--blue)!imp
 }
 @media(max-width:760px){
  #page-imposto .ir-tablewrap{
-  width:calc(100% + var(--ir-gap) + var(--ir-gap) - 32px)!important;
-  max-width:calc(100% + var(--ir-gap) + var(--ir-gap) - 32px)!important;
-  min-width:0!important;
-  margin:0 calc(16px - var(--ir-gap)) 16px!important;
-  border-radius:8px!important;
+  margin:0 0 16px!important;
  }
  #page-imposto .ir-tablewrap>table.data.ir-table-income{width:100%!important;min-width:980px!important;max-width:none!important}
  #page-imposto .ir-tablewrap>table.data.ir-table-monthly{width:100%!important;min-width:1000px!important;max-width:none!important}

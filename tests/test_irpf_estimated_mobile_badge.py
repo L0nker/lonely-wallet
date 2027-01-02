@@ -105,6 +105,4 @@ def test_irpf_mobile_table_margins_match_launch_asset_group_tables():
     style_end = HTML.index("</style>", style_start)
     style = HTML[style_start:style_end]
 
-    assert "width:calc(100% + var(--ir-gap) + var(--ir-gap) - 32px)!important" in style
-    assert "max-width:calc(100% + var(--ir-gap) + var(--ir-gap) - 32px)!important" in style
-    assert "margin:0 calc(16px - var(--ir-gap)) 16px!important" in style
+    assert "margin:0 0 16px!important" in style
