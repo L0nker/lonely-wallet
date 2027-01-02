@@ -40,3 +40,23 @@ def test_all_irpf_tables_share_the_same_full_width_table_renderer():
     assert ",'','monthly')" in HTML
     assert ",'','summary')" in HTML
     assert ",'','criteria')" in HTML
+
+
+def test_irpf_header_row_is_one_continuous_full_width_band_after_global_mobile_rules():
+    global_mobile = HTML.index(".tablewrap table.data {", HTML.index("/* Tabelas mantêm colunas"))
+    final_style = HTML.index('<style id="irpf-full-width-table-headers">')
+    head_row = HTML.index('<thead><tr class="ir-table-header-row">')
+    assert final_style > global_mobile
+    assert head_row > 0
+    assert "background:var(--panel2)!important" in HTML[final_style:HTML.index("</style>", final_style)]
+    assert "#page-imposto table.ir-data>thead>tr.ir-table-header-row{\\n display:table-row!important;" in HTML[final_style:HTML.index("</style>", final_style)]
+    assert "#page-imposto .ir-tablewrap>table.ir-data{\\n display:table!important;" in HTML[final_style:HTML.index("</style>", final_style)]
+
+
+def test_irpf_mobile_specific_table_widths_override_global_max_content_rules():
+    final_style = HTML.index('<style id="irpf-full-width-table-headers">')
+    style = HTML[final_style:HTML.index("</style>", final_style)]
+    assert "min-width:980px!important" in style
+    assert "min-width:1000px!important" in style
+    assert "width:100%!important" in style
+    assert "table-layout:fixed!important" in style

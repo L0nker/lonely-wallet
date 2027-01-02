@@ -4642,6 +4642,70 @@ html body input[type="checkbox"]:focus-visible{outline:2px solid var(--blue)!imp
 </style>
 
 
+
+<style id="irpf-full-width-table-headers">
+/* IRPF: neutraliza as regras responsivas globais que transformam tabelas em max-content.
+   O cabeçalho inteiro recebe um único fundo e acompanha a largura real da tabela. */
+#page-imposto .ir-tablewrap{
+ display:block!important;
+ width:100%!important;
+ max-width:100%!important;
+ min-width:0!important;
+ overflow-x:auto!important;
+ overflow-y:hidden!important;
+ overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch;
+}
+#page-imposto .ir-tablewrap>table.ir-data{
+ display:table!important;
+ width:100%!important;
+ min-width:100%!important;
+ max-width:100%!important;
+ table-layout:fixed!important;
+ border-collapse:collapse!important;
+ border-spacing:0!important;
+ white-space:normal!important;
+}
+#page-imposto table.ir-data>colgroup{display:table-column-group!important}
+#page-imposto table.ir-data>colgroup>col{display:table-column!important}
+#page-imposto table.ir-data>thead{display:table-header-group!important;width:100%!important}
+#page-imposto table.ir-data>thead>tr.ir-table-header-row{
+ display:table-row!important;
+ width:100%!important;
+ background:var(--panel2)!important;
+}
+#page-imposto table.ir-data>thead>tr.ir-table-header-row>th{
+ display:table-cell!important;
+ box-sizing:border-box!important;
+ background:transparent!important;
+ color:var(--muted)!important;
+ border-bottom:1px solid var(--line)!important;
+ padding:12px 11px!important;
+ font-size:12px!important;
+ font-weight:650!important;
+ line-height:1.35!important;
+ white-space:normal!important;
+ overflow-wrap:anywhere!important;
+ word-break:normal!important;
+ vertical-align:middle!important;
+}
+#page-imposto table.ir-data>thead>tr.ir-table-header-row>th:first-child{text-align:left!important}
+#page-imposto table.ir-data>thead>tr.ir-table-header-row>th:last-child{text-align:right!important}
+@media(max-width:1100px){
+ #page-imposto .ir-tablewrap>table.ir-data.ir-data-income{
+  width:100%!important;min-width:980px!important;max-width:none!important;
+ }
+ #page-imposto .ir-tablewrap>table.ir-data.ir-data-monthly{
+  width:100%!important;min-width:1000px!important;max-width:none!important;
+ }
+ #page-imposto .ir-tablewrap>table.ir-data.ir-data-summary{
+  width:100%!important;min-width:560px!important;max-width:none!important;
+ }
+ #page-imposto .ir-tablewrap>table.ir-data.ir-data-criteria{
+  width:100%!important;min-width:620px!important;max-width:none!important;
+ }
+}
+</style>
 </head><body>
 <div class="modalback utility-modal-back" id="notesModalBack" onclick="if(event.target===this)closeUtilityModal('notesModalBack')"><div class="modal utility-modal"><div class="modalhead"><h2 id="notesModalTitle">Minhas observações</h2><button class="close" onclick="closeUtilityModal('notesModalBack')">×</button></div><div id="notesModalContent"></div></div></div>
 <div class="modalback utility-modal-back" id="transactionsModalBack" onclick="if(event.target===this)closeUtilityModal('transactionsModalBack')"><div class="modal utility-modal transactions-modal"><div class="modalhead"><h2 id="transactionsModalTitle">Lançamentos do ativo</h2><button class="close" onclick="closeUtilityModal('transactionsModalBack')">×</button></div><div id="transactionsModalContent"></div></div></div>
@@ -9400,7 +9464,7 @@ function irTable(head,rows,empty,kind='summary'){
  const label=(row)=>{let column=0;return row.replace(/<td/g,()=>`<td data-label="${head[column++]}"`);};
  const widths={income:[18,14,8,9,9,34,8],monthly:[7,12,14,13,14,8,14,18],summary:[28,36,36],criteria:[60,23,17]};
  const columns=(widths[kind]||[]).map(width=>`<col style="width:${width}%">`).join('');
- return `<div class="tablewrap ir-tablewrap"><table class="data ir-data ir-data-${kind}"><colgroup>${columns}</colgroup><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(label).join('')}</tbody></table></div>`;
+ return `<div class="tablewrap ir-tablewrap"><table class="data ir-data ir-data-${kind}"><colgroup>${columns}</colgroup><thead><tr class="ir-table-header-row">${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(label).join('')}</tbody></table></div>`;
 }
 function irAssetKey(a){return 'bem|'+(a.chave||a.ticker);}
 function irIncomeKey(r){return ['rend',r.grupo,r.codigo,r.fonte].join('|');}
