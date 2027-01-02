@@ -258,9 +258,9 @@ def test_prejuizo_day_trade_nao_compensa_operacao_comum_em_ano_seguinte(wallet):
             ('PETR4', 'acao', 'compra', 100, 20, '2025-03-10'),
             ('PETR4', 'acao', 'venda', 100, 18, '2025-03-10'),
             ('PETR4', 'acao', 'compra', 3000, 10, '2026-01-10'),
-            ('PETR4', 'acao', 'venda', 2000, 11.5, '2026-02-10'),
             ('PETR4', 'acao', 'compra', 100, 20, '2026-02-10'),
             ('PETR4', 'acao', 'venda', 100, 21, '2026-02-10'),
+            ('PETR4', 'acao', 'venda', 2000, 11.5, '2026-02-10'),
         ])
     con.commit()
     data = wallet.build_irpf_declaration(2026)
@@ -367,3 +367,39 @@ def test_irpf_debenture_classification_uses_contract_law_metadata(wallet, monkey
 
     assert asset['grupo'] == '04' and asset['codigo'] == '02'
     assert income['grupo'] == 'exclusiva' and income['codigo'] == '06'
+
+
+
+def test_prejuizo_comum_nao_compensa_ganho_de_day_trade(wallet):
+    con = wallet.db()
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
+            ('PETR4', 'acao', 'compra', 100, 20, '2024-03-10'),
+            ('PETR4', 'acao', 'venda', 100, 18, '2025-03-10'),
+            ('PETR4', 'acao', 'compra', 100, 20, '2026-02-10'),
+            ('PETR4', 'acao', 'venda', 100, 21, '2026-02-10'),
+        ])
+    con.commit()
+    data = wallet.build_irpf_declaration(2026)
+    monthly = next(line for line in data['mensal']['comuns'] if line['mes'] == '2026-02')
+    assert monthly['acumulado'] == -200
+    assert monthly['base'] == 0 and monthly['imposto_comum'] == 0
+    assert monthly['resultado_day_trade'] == 100
+    assert monthly['day_trade_base'] == 100 and monthly['day_trade_imposto'] == 20
+    assert monthly['imposto'] == 20
+
+
+def test_day_trade_de_fii_permanece_no_unico_regime_de_20_por_cento(wallet):
+    con = wallet.db()
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
+            ('HGLG11', 'fii', 'compra', 100, 10, '2025-03-10'),
+            ('HGLG11', 'fii', 'venda', 100, 11, '2025-03-10'),
+        ])
+    con.commit()
+    data = wallet.build_irpf_declaration(2025)
+    month = next(line for line in data['mensal']['fiis'] if line['mes'] == '2025-03')
+    assert month['resultado'] == 100
+    assert month['resultado_day_trade'] == 0
+    assert month['base'] == 100 and month['aliquota'] == 20
+    assert month['imposto'] == 20 and month['day_trade'] is False
