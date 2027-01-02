@@ -403,3 +403,29 @@ def test_day_trade_de_fii_permanece_no_unico_regime_de_20_por_cento(wallet):
     assert month['resultado_day_trade'] == 0
     assert month['base'] == 100 and month['aliquota'] == 20
     assert month['imposto'] == 20 and month['day_trade'] is False
+
+
+def _situacoes(wallet, operacoes):
+    con = wallet.db()
+    con.executemany('INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', operacoes)
+    con.commit()
+    return {venda['mes']: venda['situacao'] for venda in wallet.build_irpf_declaration(2025)['vendas']}
+
+
+def test_situacao_da_venda_considera_prejuizo_anterior_e_darf_minimo(wallet):
+    situacao = _situacoes(wallet, [
+        ('HGLG11', 'fii', 'compra', 100, 100, '2025-01-10'),
+        ('HGLG11', 'fii', 'venda', 10, 50, '2025-02-10'),   # prejuízo de 500
+        ('HGLG11', 'fii', 'venda', 10, 130, '2025-03-10'),  # ganho de 300, todo compensado
+        ('HGLG11', 'fii', 'venda', 10, 124, '2025-04-10'),  # ganho de 240: base 40, imposto 8
+    ])
+    assert situacao['2025-03'] == 'Ganho compensado por prejuízo anterior: nada a pagar'
+    assert situacao['2025-04'] == 'Ganho tributável: imposto abaixo de R$ 10, acumula para o próximo DARF'
+
+
+def test_situacao_so_com_day_trade_nao_diz_que_nao_houve_ganho(wallet):
+    situacao = _situacoes(wallet, [
+        ('PETR4', 'acao', 'compra', 100, 20, '2025-03-10'),
+        ('PETR4', 'acao', 'venda', 100, 21, '2025-03-10'),
+    ])
+    assert situacao['2025-03'].startswith('Day trade separado')

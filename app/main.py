@@ -22487,17 +22487,24 @@ def build_irpf_declaration(year):
         taxable_day_trade = round(float(monthly_line.get('day_trade_base') or 0.0), 2)
         missing_purchase = month.get('ativos_sem_compra') or []
         if taxable > 0:
-            status = 'Ganho tributável: DARF devido'
+            if float(monthly_line.get('base') or 0.0) <= 0:
+                status = 'Ganho compensado por prejuízo anterior: nada a pagar'
+            elif monthly_line.get('darf'):
+                status = 'Ganho tributável: DARF devido'
+            else:
+                status = 'Ganho tributável: imposto abaixo de R$ 10, acumula para o próximo DARF'
         elif taxable < 0:
             status = 'Prejuízo: informe para compensar depois'
         elif exempt > 0:
             status = 'Isento: vendas de ações até R$ 20 mil no mês'
         else:
-            status = 'Sem ganho no mês'
+            status = '' if abs(day_trade_result) > 0.005 else 'Sem ganho no mês'
+        day_trade_status = ''
         if day_trade_result > 0.005:
-            status += f'. Day trade separado: resultado {_irpf_money(day_trade_result)}, base após compensação {_irpf_money(taxable_day_trade)} (20%)'
+            day_trade_status = f'Day trade separado: resultado {_irpf_money(day_trade_result)}, base após compensação {_irpf_money(taxable_day_trade)} (20%)'
         elif day_trade_result < -0.005:
-            status += f'. Prejuízo de day trade separado: {_irpf_money(day_trade_result)}; compensação exclusiva com day trade futuro'
+            day_trade_status = f'Prejuízo de day trade separado: {_irpf_money(day_trade_result)}; compensação exclusiva com day trade futuro'
+        status = '. '.join(part for part in (status, day_trade_status) if part)
         if missing_purchase:
             status += f". Resultado incompleto: falta a compra de {', '.join(missing_purchase)}"
         sales.append({'mes': month['mes'], 'grupo': month['grupo'],
