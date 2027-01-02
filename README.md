@@ -7,6 +7,29 @@
   </p>
 </div>
 
+
+## Downloads por plataforma
+
+**[⬇️ Abrir a Release mais recente](https://github.com/L0nker/lonely-wallet/releases/latest)** · [Ver todas as versões](https://github.com/L0nker/lonely-wallet/releases)
+
+| Sistema | Como usar / baixar | Situação |
+|---|---|---|
+| **Windows 10/11** | [Acessar a versão web](#instalação-no-zimaoscasaos) pelo Edge, Chrome ou Firefox, conectando ao endereço do seu servidor. | Interface web, sem instalador `.exe`. |
+| **macOS** | Acessar pelo Safari, Chrome ou Firefox usando o endereço do servidor. | Interface web, sem instalador `.dmg`. |
+| **Linux desktop** | Acessar pelo Firefox ou Chromium usando o endereço do servidor. | Interface web, sem pacote `.deb`, AppImage ou Flatpak. |
+| **Android** | [Baixar LonelyWallet.apk](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWallet.apk). | APK nativo incluído na Release. |
+| **iPhone / iPad** | Acessar pelo Safari usando o endereço do servidor. | Interface web; não há aplicativo iOS nativo. |
+| **Servidor Docker** | [Baixar Docker Compose](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWallet-Docker-Compose.yml) ou [código-fonte completo](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWallet-Source.zip). | Instalação recomendada em Linux, ZimaOS ou CasaOS. |
+
+### Qual arquivo devo baixar?
+
+- **Quero usar no computador:** não existe um programa desktop separado. Primeiro instale o servidor em um host Docker e depois abra o endereço do servidor no navegador do Windows, macOS ou Linux.
+- **Quero usar no celular Android:** instale o APK. O aplicativo se conecta ao mesmo servidor e não mantém uma carteira financeira independente.
+- **Quero instalar o servidor:** baixe o pacote de código-fonte completo e siga as instruções de Docker Compose abaixo. O arquivo Compose isolado é útil para consulta e implantação junto aos arquivos do projeto, mas não contém sozinho o backend.
+- **Quero conferir os arquivos:** cada Release inclui `SHA256SUMS.txt` para verificação de integridade.
+
+**Versões incluídas na Release atual:** servidor v7.0.45 e cliente Android v7.0.42. As versões são independentes. O APK disponível é um build debug para instalação e testes, não um pacote assinado para publicação em loja.
+
 ---
 
 ## Índice
@@ -93,7 +116,7 @@ Na edição com servidor, a interface mobile é a mesma aplicação web, ligada 
 
 **[⬇️ Baixar o APK Android (v7.0.42)](https://github.com/L0nker/lonely-wallet/releases/latest/download/LonelyWallet.apk)** · [Ver a última Release e seus detalhes](https://github.com/L0nker/lonely-wallet/releases/latest)
 
-O APK é publicado como asset **LonelyWallet.apk** nas Releases do GitHub. Na Release atual do servidor (**v7.0.44**), o cliente Android incluído é **v7.0.42**. As versões do servidor e do aplicativo Android são independentes.
+O APK é publicado como asset **LonelyWallet.apk** nas Releases do GitHub. Na Release atual do servidor (**v7.0.45**), o cliente Android incluído é **v7.0.42**. As versões do servidor e do aplicativo Android são independentes.
 
 - **Guia de instalação e configuração:** [android/README.md](android/README.md).
 - O aplicativo é um cliente nativo complementar que abre a mesma instalação do servidor no ZimaOS/CasaOS. Não cria banco financeiro separado.
