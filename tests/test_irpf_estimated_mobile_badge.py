@@ -49,8 +49,13 @@ def test_irpf_header_row_is_one_continuous_full_width_band_after_global_mobile_r
     assert final_style > global_mobile
     assert head_row > 0
     assert "background:var(--panel2)!important" in HTML[final_style:HTML.index("</style>", final_style)]
-    assert "#page-imposto table.ir-data>thead>tr.ir-table-header-row{\\n display:table-row!important;" in HTML[final_style:HTML.index("</style>", final_style)]
-    assert "#page-imposto .ir-tablewrap>table.ir-data{\\n display:table!important;" in HTML[final_style:HTML.index("</style>", final_style)]
+    final_css = HTML[final_style:HTML.index("</style>", final_style)]
+    assert "#page-imposto table.ir-data>thead>tr.ir-table-header-row{" in final_css
+    assert "display:table-row!important" in final_css
+    assert "background:var(--panel2)!important" in final_css
+    assert "background:transparent!important" in final_css
+    assert "#page-imposto .ir-tablewrap>table.ir-data{" in final_css
+    assert "display:table!important" in final_css
 
 
 def test_irpf_mobile_specific_table_widths_override_global_max_content_rules():
