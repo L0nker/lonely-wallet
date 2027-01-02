@@ -12599,7 +12599,9 @@ def valid_operation(data):
         if lado not in ('compra','venda') or qtd<=0 or preco<0 or custos<0: raise ValueError()
         if lado=='venda':
             existing_type=asset_type_for_ticker(ticker, dt)
-            if not existing_type or existing_type!=tipo:
+            if not existing_type:
+                return None,'Não há compra nem saldo desse ativo na carteira. Registre a compra antes da venda.'
+            if existing_type!=tipo:
                 return None,'O ativo selecionado não pertence à categoria informada. Escolha o ativo dentro da categoria correta.'
         requested=_operation_datetime_in_sao_paulo(data.get('data_hora'), dt)
         now=datetime.now(TZ); now_minute=now.replace(second=0,microsecond=0)
@@ -13135,7 +13137,9 @@ def delete_operacao(op_id):
             if not ticker or len(ticker)>80 or tipo not in allowed_types or lado not in ('compra','venda') or qtd<=0 or preco<0 or custos<0: raise ValueError()
             if lado=='venda':
                 existing_type=asset_type_for_ticker(ticker, dt)
-                if not existing_type or existing_type!=tipo:
+                if not existing_type:
+                    return json_error('Não há compra nem saldo desse ativo na carteira. Registre a compra antes da venda.')
+                if existing_type!=tipo:
                     return json_error('O ativo selecionado não pertence à categoria informada. Escolha o ativo dentro da categoria correta.')
             requested=_operation_datetime_in_sao_paulo(j.get('data_hora'), dt)
             now=datetime.now(TZ); now_minute=now.replace(second=0,microsecond=0)

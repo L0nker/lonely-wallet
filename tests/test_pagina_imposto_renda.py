@@ -419,7 +419,7 @@ def test_situacao_da_venda_considera_prejuizo_anterior_e_darf_minimo(wallet):
         ('HGLG11', 'fii', 'venda', 10, 130, '2025-03-10'),  # ganho de 300, todo compensado
         ('HGLG11', 'fii', 'venda', 10, 124, '2025-04-10'),  # ganho de 240: base 40, imposto 8
     ])
-    assert situacao['2025-03'] == 'Ganho compensado por prejuízo anterior: nada a pagar'
+    assert situacao['2025-03'] == 'Ganho das operações comuns compensado por prejuízo anterior'
     assert situacao['2025-04'] == 'Ganho tributável: imposto abaixo de R$ 10, acumula para o próximo DARF'
 
 
@@ -437,8 +437,8 @@ def test_situacao_nao_afirma_nada_a_pagar_quando_day_trade_gera_darf(wallet):
         'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
             ('PETR4', 'acao', 'compra', 100, 20, '2024-03-10'),
             ('PETR4', 'acao', 'venda', 100, 18, '2025-03-10'),  # prejuízo comum de 200
-            ('VALE3', 'acao', 'compra', 100, 20, '2026-01-10'),
-            ('VALE3', 'acao', 'venda', 100, 21, '2026-02-10'),  # ganho comum de 100, compensado
+            ('BOVA11', 'etf', 'compra', 100, 20, '2026-01-10'),  # ETF: sem a isenção de R$ 20 mil
+            ('BOVA11', 'etf', 'venda', 100, 21, '2026-02-10'),  # ganho comum de 100, compensado
             ('PETR4', 'acao', 'compra', 100, 20, '2026-02-10'),
             ('PETR4', 'acao', 'venda', 100, 22, '2026-02-10'),  # day trade tributável de 200
         ]
