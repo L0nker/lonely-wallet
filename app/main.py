@@ -22506,7 +22506,7 @@ def build_irpf_declaration(year):
         if day_trade_result > 0.005:
             day_trade_tax = round(float(monthly_line.get('day_trade_imposto') or 0.0), 2)
             day_trade_status = (
-                f'Day trade: resultado {_irpf_money(day_trade_result)}, '
+                f'Day trade separado: resultado {_irpf_money(day_trade_result)}, '
                 f'base após compensação {_irpf_money(taxable_day_trade)}, '
                 f'IR calculado {_irpf_money(day_trade_tax)} (20%)'
             )
