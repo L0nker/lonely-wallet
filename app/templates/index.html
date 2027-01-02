@@ -9489,7 +9489,7 @@ function irSaleKey(v){return ['venda',v.mes,v.grupo].join('|');}
 function irIsDone(key,value){const saved=irDeclaration?.declarados?.[key];return saved!==undefined&&Math.abs(saved-value)<0.005;}
 function irCheck(key,value,showChanged=true){
  const done=irIsDone(key,value),changed=!done&&irDeclaration.declarados[key]!==undefined;
- const label=done?'Desmarcar como declarado':'Marcar como declarado';
+ const label=done?'Desmarcar conferência':'Marcar como conferido';
  return `<label class="ir-check" title="${label}"><input type="checkbox" role="switch" aria-label="${label}" data-key="${escapeHTML(key)}" data-value="${value}" ${done?'checked':''} onchange="toggleIRDeclared(this)"></label>${changed&&showChanged?'<span class="ir-changed">O valor mudou: confira de novo</span>':''}`;
 }
 const IR_INCOME_NAMES={isento:'Isentos',exclusiva:'Tributação exclusiva',carne_leao:'Tributáveis do exterior',exterior:'Bens e Direitos'};

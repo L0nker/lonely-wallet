@@ -62,3 +62,5 @@ def test_release_workflow_uses_versioned_notes_and_can_edit_existing_release():
     assert 'gh release edit "$TAG"' in RELEASE_WORKFLOW
     assert 'gh release create "$TAG"' in RELEASE_WORKFLOW
     assert "preservar os downloads imutáveis" in RELEASE_WORKFLOW
+    assert 'gh release upload "$TAG" dist/RELEASE-NOTES.md --clobber' in RELEASE_WORKFLOW
+    assert "dist/RELEASE-NOTES.md \\" in RELEASE_WORKFLOW

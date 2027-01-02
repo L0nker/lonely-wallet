@@ -86,12 +86,14 @@ jobs:
             gh release edit "$TAG" \
               --title "Lonely Wallet $TAG" \
               --notes-file dist/RELEASE-NOTES.md
+            gh release upload "$TAG" dist/RELEASE-NOTES.md --clobber
           else
             gh release create "$TAG" \
               dist/LonelyWallet.apk \
               dist/LonelyWallet-Docker-Compose.yml \
               dist/LonelyWallet-Source.zip \
               dist/SHA256SUMS.txt \
+              dist/RELEASE-NOTES.md \
               --title "Lonely Wallet $TAG" \
               --notes-file dist/RELEASE-NOTES.md \
               --target "$GITHUB_SHA" \

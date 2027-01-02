@@ -76,7 +76,7 @@ def test_irpf_declared_switch_has_no_visible_label_and_remains_accessible():
     end = HTML.index("\nconst IR_INCOME_NAMES", start)
     helper = HTML[start:end]
 
-    assert '<span>Declarado</span>' not in helper
+    assert 'Declarado' not in helper
     assert 'aria-label="${label}"' in helper
     assert 'title="${label}"' in helper
     assert "toggleIRDeclared(this)" in helper
