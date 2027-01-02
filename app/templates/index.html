@@ -9463,8 +9463,9 @@ function irTable(head,rows,empty,kind='summary'){
  const label=(row)=>{let column=0;return row.replace(/<td/g,()=>`<td data-label="${head[column++]}"`);};
  const widths={income:[18,14,8,9,9,34,8],monthly:[7,12,14,13,14,8,14,18],summary:[28,36,36],criteria:[60,23,17]};
  const columns=(widths[kind]||[]).map(width=>`<col style="width:${width}%">`).join('');
+ const body=Array.isArray(rows)?rows.map(label).join(''):String(rows||'');
  // Reutiliza a tabela .data de Lançamentos. Só o contêiner e a largura mínima mobile são específicos do IRPF.
- return `<div class="tablewrap ir-tablewrap"><table class="data ir-table-${kind}"><colgroup>${columns}</colgroup><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${rows.map(label).join('')}</tbody></table></div>`;
+ return `<div class="tablewrap ir-tablewrap"><table class="data ir-table-${kind}"><colgroup>${columns}</colgroup><thead><tr>${head.map(h=>`<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function irAssetKey(a){return 'bem|'+(a.chave||a.ticker);}
 function irIncomeKey(r){return ['rend',r.grupo,r.codigo,r.fonte].join('|');}
@@ -9576,9 +9577,14 @@ function irMonthlyTable(d,group,sheet){
  const money=v=>v===null?'-':Math.abs(v)<0.005?'-':brl(v);
  const body=d.mensal[group].map((m,i)=>{
   const sale=d.vendas.find(v=>v.mes===m.mes&&(v.grupo==='fiis')===(group==='fiis'));
-  const note=m.day_trade?'<span class="mini ir-changed">Day trade: apure à parte</span>':m.incompleto?'<span class="mini ir-changed">Falta lançar uma compra</span>':'';
-  return `<tr class="${sale&&irIsDone(irSaleKey(sale),sale.resultado)?'ir-done':''}"><td><b>${IR_MONTHS[i]}</b>${sale?irCheck(irSaleKey(sale),sale.resultado):''}${note}</td><td class="ir-private">${money(m.resultado)}</td><td class="ir-private">${money(m.acumulado)}</td><td class="ir-private">${money(m.base)}</td><td class="ir-private">${money(m.compensar)}</td><td>${m.aliquota===null?'-':m.aliquota+'%'}</td><td class="ir-private">${money(m.imposto)}</td><td class="ir-private">${m.darf?brl(m.darf):'-'}</td></tr>`;});
- return irPath(['Renda Variável',sheet,'Renda variável tributada'])+irTable(['Mês','Resultado Líquido (mês)','Prejuízo acumulado','Base de cálculo','Prejuízo a compensar','Alíquota','Imposto','DARF'],body,'','monthly')+'<p class="mini">Resultado já sem os ganhos isentos. DARF (código 6015) vence no último dia útil do mês seguinte; o IR retido na fonte não está descontado.</p>';
+  const note=m.incompleto?'<span class="mini ir-changed">Falta lançar uma compra</span>':'';
+  const rate=m.day_trade&&group==='comuns'?'15% + 20% DT':m.aliquota+'%';
+  const mainRow=`<tr class="${sale&&irIsDone(irSaleKey(sale),sale.resultado)?'ir-done':''}"><td><b>${IR_MONTHS[i]}</b>${sale?irCheck(irSaleKey(sale),sale.resultado):''}${note}</td><td class="ir-private">${money(m.resultado)}</td><td class="ir-private">${money(m.acumulado)}</td><td class="ir-private">${money(m.base)}</td><td class="ir-private">${money(m.compensar)}</td><td>${rate}</td><td class="ir-private">${money(m.imposto)}</td><td class="ir-private">${m.darf?brl(m.darf):'-'}</td></tr>`;
+  const dayTradeRow=group==='comuns'&&m.day_trade?`<tr class="ir-day-trade-details"><td colspan="8"><span class="mini">Day trade · Resultado: <b>${money(m.resultado_day_trade)}</b> · Prejuízo anterior: <b>${money(m.day_trade_acumulado)}</b> · Base após compensação: <b>${money(m.day_trade_base)}</b> · Imposto (20%): <b>${money(m.day_trade_imposto)}</b> · Prejuízo a compensar: <b>${money(m.day_trade_compensar)}</b></span></td></tr>`:'';
+  return mainRow+dayTradeRow;
+ }).join('');
+ const commonHelp=group==='comuns'?' Resultado e compensação de operações comuns são separados do day trade; os resultados day trade aparecem logo abaixo do mês.':'';
+ return irPath(['Renda Variável',sheet,'Renda variável tributada'])+irTable(['Mês','Resultado Líquido (mês)','Prejuízo acumulado','Base de cálculo','Prejuízo a compensar','Alíquota','Imposto','DARF'],body?body.split('</tr>').filter(Boolean).join('</tr>')+'</tr>':'','', 'monthly')+'<p class="mini">Resultado comum já sem os ganhos isentos. DARF (código 6015) vence no último dia útil do mês seguinte; o IR retido na fonte não está descontado.'+commonHelp+'</p>';
 }
 const irSearched=new Set();
 // CNPJ que a carteira não tem é procurado no Investidor10, sem travar a página.

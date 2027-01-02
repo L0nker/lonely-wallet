@@ -21794,7 +21794,7 @@ def build_irpf_summary(year):
                 average = item['custo_total'] / available if available > 0 else 0.0
                 basis = average * sold
                 # Day trade: a venda casa primeiro com a compra do mesmo dia, pelo preço dela.
-                day_trade, rest_average = 0.0, average
+                day_trade, rest_average, day_average = 0.0, average, 0.0
                 converted = _irpf_is_conversion(op)
                 lot = None if converted else bought_today.get(ticker)
                 if lot and lot[0] > 0 and sold > 0 and kind in ('acao', 'fii', 'etf', 'bdr', 'internacional'):
@@ -21815,22 +21815,36 @@ def build_irpf_summary(year):
                     month = op_date[:7]
                     group = 'fiis' if kind == 'fii' else 'comuns'
                     bucket = sales.setdefault((group, month), {'grupo': group, 'mes': month, 'vendas': 0.0,
-                        'custo': 0.0, 'resultado': 0.0, 'operacoes': 0})
+                        'custo': 0.0, 'resultado': 0.0, 'resultado_comum': 0.0,
+                        'resultado_day_trade': 0.0, 'operacoes': 0})
                     bucket['vendas'] += proceeds
                     bucket['custo'] += basis
                     bucket['resultado'] += proceeds - basis if sold > 0 else 0.0
                     bucket['operacoes'] += 1
+                    common = max(0.0, sold - day_trade)
+                    if sold > 0:
+                        day_trade_costs = costs * day_trade / sold
+                        common_costs = costs * common / sold
+                        day_trade_result = day_trade * price - day_trade_costs - day_trade * day_average
+                        common_result = common * price - common_costs - common * rest_average
+                    else:
+                        day_trade_result = common_result = 0.0
+                    if group == 'fiis':
+                        # FII/FIAGRO mantêm uma única apuração a 20%, inclusive operações
+                        # iniciadas e encerradas no mesmo pregão.
+                        bucket['resultado_comum'] += day_trade_result + common_result
+                    else:
+                        bucket['resultado_comum'] += common_result
+                        bucket['resultado_day_trade'] += day_trade_result
+                        if day_trade:
+                            bucket['day_trade'] = True
                     if uncovered:
                         bucket['vendas_sem_compra'] = bucket.get('vendas_sem_compra', 0.0) + uncovered * price
                         bucket.setdefault('ativos_sem_compra', set()).add(ticker)
-                    if day_trade:
-                        bucket['day_trade'] = True
                     if kind == 'acao':
                         # A isenção mensal vale só para ações comuns (sem day trade), pelo valor bruto.
-                        common = sold - day_trade
                         bucket['vendas_acoes'] = bucket.get('vendas_acoes', 0.0) + (qty - day_trade) * price
-                        bucket['resultado_acoes'] = bucket.get('resultado_acoes', 0.0) + (
-                            common * (price - rest_average) - costs * common / sold if common > 1e-8 else 0.0)
+                        bucket['resultado_acoes'] = bucket.get('resultado_acoes', 0.0) + common_result
                 if qty > 0 and year_start <= op_date <= year_end and not converted and kind in ('cripto', 'stocks', 'reit'):
                     group = 'cripto' if kind == 'cripto' else 'exterior'
                     other = other_sales.setdefault((group, op_date[:7]), {'grupo': group, 'mes': op_date[:7],
@@ -21860,7 +21874,10 @@ def build_irpf_summary(year):
         "SELECT * FROM irpf_lancamentos WHERE substr(data,1,4)=? ORDER BY data DESC,id DESC", (str(year),)).fetchall()]
     exempt = sum(float(x['valor']) for x in incomes if x['grupo'] == 'isento')
     exclusive = sum(float(x['valor']) for x in incomes if x['grupo'] == 'exclusiva')
-    monthly_sales = [dict(v, vendas=round(v['vendas'], 2), custo=round(v['custo'], 2), resultado=round(v['resultado'], 2),
+    monthly_sales = [dict(v, vendas=round(v['vendas'], 2), custo=round(v['custo'], 2),
+                         resultado=round(v['resultado'], 2),
+                         resultado_comum=round(v.get('resultado_comum', v['resultado'] - v.get('resultado_day_trade', 0.0)), 2),
+                         resultado_day_trade=round(v.get('resultado_day_trade', 0.0), 2),
                          ativos_sem_compra=sorted(v.get('ativos_sem_compra', ())))
                      for _, v in sorted(sales.items(), key=lambda pair: pair[0][1])]
     return {'ano': year, 'posicoes': positions, 'rendimentos': incomes, 'operacoes': monthly_sales,
@@ -22308,11 +22325,11 @@ def _irpf_month_exempt(month):
 
 
 def _irpf_monthly_table(year, current):
-    """Quadro mensal de Renda Variável, trazendo os prejuízos dos anos anteriores."""
+    """Apuração mensal com compensação separada de operações comuns e day trade."""
     row = db().execute('SELECT MIN(data) AS first FROM operacoes').fetchone()
     first = int(str(row['first'])[:4]) if row and row['first'] else year
     tables = {}
-    losses = {'comuns': 0.0, 'fiis': 0.0}
+    losses = {'comuns': 0.0, 'fiis': 0.0, 'day_trade': 0.0}
     pending = {'comuns': 0.0, 'fiis': 0.0}
     for base_year in range(max(2000, min(first, year)), year + 1):
         summary = current if base_year == year else build_irpf_summary(base_year)
@@ -22323,26 +22340,55 @@ def _irpf_monthly_table(year, current):
                 key = f'{base_year}-{number:02d}'
                 month = by_month.get((group, key))
                 carried = losses[group]
-                line = {'mes': key, 'resultado': None, 'acumulado': round(carried, 2), 'base': 0.0,
-                        'aliquota': int(rate * 100), 'imposto': 0.0, 'darf': 0.0, 'day_trade': False,
-                        'incompleto': False}
+                day_trade_carried = losses['day_trade'] if group == 'comuns' else 0.0
+                line = {
+                    'mes': key, 'resultado': None, 'resultado_day_trade': 0.0,
+                    'acumulado': round(carried, 2), 'base': 0.0, 'compensar': round(carried, 2),
+                    'aliquota': int(rate * 100), 'imposto': 0.0, 'imposto_comum': 0.0,
+                    'darf': 0.0, 'day_trade': False, 'day_trade_acumulado': round(day_trade_carried, 2),
+                    'day_trade_base': 0.0, 'day_trade_compensar': round(day_trade_carried, 2),
+                    'day_trade_aliquota': 20, 'day_trade_imposto': 0.0, 'incompleto': False,
+                }
                 if month:
-                    taxable = round(month['resultado'] - _irpf_month_exempt(month), 2)
-                    line['resultado'] = taxable
-                    line['incompleto'] = bool(month.get('ativos_sem_compra'))
-                    if month.get('day_trade'):
-                        # Day trade tem alíquota e prejuízo próprios: apuração à parte.
-                        line['day_trade'] = True
-                        line['base'] = line['imposto'] = line['aliquota'] = None
+                    if group == 'fiis':
+                        # FIIs/FIAGRO usam apuração única a 20%, sem separar day trade.
+                        common_result = float(month.get('resultado_comum', month['resultado']))
+                        day_trade_result = 0.0
                     else:
-                        balance = round(taxable + carried, 2)
-                        losses[group] = min(0.0, balance)
-                        line['base'] = max(0.0, balance)
-                        line['imposto'] = round(line['base'] * rate, 2)
-                        pending[group] = round(pending[group] + line['imposto'], 2)
-                        # DARF só a partir de R$ 10; valores menores acumulam.
-                        if pending[group] >= 10:
-                            line['darf'], pending[group] = pending[group], 0.0
+                        common_result = float(month.get(
+                            'resultado_comum',
+                            float(month['resultado']) - float(month.get('resultado_day_trade') or 0.0)
+                        ))
+                        day_trade_result = round(float(month.get('resultado_day_trade') or 0.0), 2)
+                    taxable = round(common_result - _irpf_month_exempt(month), 2)
+                    line['resultado'] = taxable
+                    line['resultado_day_trade'] = day_trade_result
+                    line['day_trade'] = bool(group == 'comuns' and (
+                        month.get('day_trade') or abs(day_trade_result) > 0.005
+                    ))
+                    line['incompleto'] = bool(month.get('ativos_sem_compra'))
+
+                    # Common/FII result is taxed normally even when the month also
+                    # contains day trades. Its losses never offset day-trade results.
+                    common_balance = round(taxable + carried, 2)
+                    losses[group] = min(0.0, common_balance)
+                    line['base'] = max(0.0, common_balance)
+                    line['imposto_comum'] = round(line['base'] * rate, 2)
+
+                    if group == 'comuns':
+                        day_trade_balance = round(day_trade_result + day_trade_carried, 2)
+                        losses['day_trade'] = min(0.0, day_trade_balance)
+                        line['day_trade_base'] = max(0.0, day_trade_balance)
+                        line['day_trade_imposto'] = round(line['day_trade_base'] * 0.20, 2)
+                        line['day_trade_compensar'] = round(losses['day_trade'], 2)
+                        line['day_trade_acumulado'] = round(day_trade_carried, 2)
+
+                    line['imposto'] = round(line['imposto_comum'] + line['day_trade_imposto'], 2)
+                    pending[group] = round(pending[group] + line['imposto'], 2)
+                    # DARF só a partir de R$ 10; valores menores acumulam.
+                    if pending[group] >= 10:
+                        line['darf'], pending[group] = pending[group], 0.0
+
                 line['compensar'] = round(losses[group], 2)
                 lines.append(line)
             if base_year == year:
@@ -22424,11 +22470,23 @@ def build_irpf_declaration(year):
         row['estimado'] = row['estimado'] or estimated
         row['valor'] += float(record['valor_total'])
 
+    monthly_table = _irpf_monthly_table(year, current)
     sales = []
     for month in current['operacoes']:
         result = month['resultado']
+        if month['grupo'] == 'fiis':
+            common_result = round(float(month.get('resultado_comum', result)), 2)
+            day_trade_result = 0.0
+            monthly_line = next((line for line in monthly_table['fiis'] if line['mes'] == month['mes']), {})
+        else:
+            common_result = round(float(month.get(
+                'resultado_comum', result - float(month.get('resultado_day_trade') or 0.0)
+            )), 2)
+            day_trade_result = round(float(month.get('resultado_day_trade') or 0.0), 2)
+            monthly_line = next((line for line in monthly_table['comuns'] if line['mes'] == month['mes']), {})
         exempt = _irpf_month_exempt(month)
-        taxable = round(result - exempt, 2)
+        taxable = round(common_result - exempt, 2)
+        taxable_day_trade = round(float(monthly_line.get('day_trade_base') or 0.0), 2)
         missing_purchase = month.get('ativos_sem_compra') or []
         if taxable > 0:
             status = 'Ganho tributável: DARF devido'
@@ -22438,13 +22496,19 @@ def build_irpf_declaration(year):
             status = 'Isento: vendas de ações até R$ 20 mil no mês'
         else:
             status = 'Sem ganho no mês'
-        if month.get('day_trade'):
-            status += '. Inclui day trade, sem isenção (20%)'
+        if day_trade_result > 0.005:
+            status += f'. Day trade separado: resultado {brl(day_trade_result)}, base após compensação {brl(taxable_day_trade)} (20%)'
+        elif day_trade_result < -0.005:
+            status += f'. Prejuízo de day trade separado: {brl(day_trade_result)}; compensação exclusiva com day trade futuro'
         if missing_purchase:
             status += f". Resultado incompleto: falta a compra de {', '.join(missing_purchase)}"
         sales.append({'mes': month['mes'], 'grupo': month['grupo'],
                       'vendas': round(month['vendas'] + month.get('vendas_sem_compra', 0.0), 2),
-                      'resultado': result, 'isento': round(exempt, 2), 'tributavel': taxable, 'situacao': status})
+                      'resultado': result, 'resultado_comum': common_result,
+                      'resultado_day_trade': day_trade_result,
+                      'isento': round(exempt, 2), 'tributavel': taxable,
+                      'base_day_trade': taxable_day_trade, 'imposto_day_trade': round(float(monthly_line.get('day_trade_imposto') or 0.0), 2),
+                      'situacao': status})
         if exempt > 0:
             row = grouped.setdefault(('isento', '20', 'Vendas de ações'), {
                 'grupo': 'isento', 'codigo': '20', 'ficha': 'Ganhos líquidos em vendas de ações até R$ 20 mil',
@@ -22496,6 +22560,10 @@ def build_irpf_declaration(year):
               for group in ('isento', 'exclusiva', 'carne_leao', 'exterior')}
     wealth = round(sum(a['valor_atual'] for a in assets), 2)
     total_sales = round(sum(s['vendas'] for s in sales), 2)
+    taxable_market_gain = round(sum(
+        line['base'] + line['day_trade_base']
+        for group_lines in monthly_table.values() for line in group_lines
+    ), 2)
     criteria = [
         {'titulo': 'Bens e direitos acima de R$ 800.000', 'valor': wealth, 'atingido': wealth > 800000},
         {'titulo': 'Rendimentos isentos e exclusivos acima de R$ 200.000',
@@ -22503,8 +22571,8 @@ def build_irpf_declaration(year):
          'atingido': totals['isento'] + totals['exclusiva'] > 200000},
         {'titulo': 'Vendas em bolsa acima de R$ 40.000 no ano', 'valor': total_sales, 'atingido': total_sales > 40000},
         {'titulo': 'Ganho tributável em vendas na bolsa',
-         'valor': round(sum(s['tributavel'] for s in sales if s['tributavel'] > 0), 2),
-         'atingido': any(s['tributavel'] > 0 for s in sales)},
+         'valor': taxable_market_gain,
+         'atingido': taxable_market_gain > 0},
         {'titulo': 'Rendimentos de aplicações no exterior',
          'valor': totals['exterior'], 'atingido': totals['exterior'] > 0},
     ]
@@ -22531,7 +22599,7 @@ def build_irpf_declaration(year):
         declared.setdefault('rend|isento|99|' + key.split('|', 3)[3], declared[key])
     return {'declarados': declared, 'regras': _irpf_rules(year, today), 'ano': year, 'exercicio': year + 1, 'parcial': year >= today.year, 'anos': years,
             'bens': assets, 'rendimentos': incomes, 'vendas': sales, 'criterios': criteria,
-            'mensal': _irpf_monthly_table(year, current), 'outras_vendas': current['outras_vendas'],
+            'mensal': monthly_table, 'outras_vendas': current['outras_vendas'],
             'vendas_sem_compra': sorted({t for m in current['operacoes'] for t in m['ativos_sem_compra']}),
             'sem_historico': sorted(held - set(now_map) - set(before_map)),
             'resumo': {'declarar': sum(1 for a in assets if a['declarar']),

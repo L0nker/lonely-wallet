@@ -219,9 +219,59 @@ def test_day_trade_nao_entra_na_isencao_nem_mistura_o_custo(wallet):
     con.commit()
     data = wallet.build_irpf_declaration(2025)
     month = data['vendas'][0]
-    assert (month['resultado'], month['isento'], month['tributavel']) == (100, 0, 100)
-    assert 'day trade' in month['situacao']
+    monthly = next(line for line in data['mensal']['comuns'] if line['mes'] == '2025-03')
+    assert (month['resultado'], month['isento'], month['tributavel']) == (100, 0, 0)
+    assert month['resultado_day_trade'] == 100
+    assert monthly['base'] == 0 and monthly['day_trade_base'] == 100
+    assert monthly['day_trade_imposto'] == 20 and monthly['imposto'] == 20
+    assert 'Day trade separado' in month['situacao']
     assert data['bens'][0]['valor_atual'] == 1000
+
+
+def test_mes_misto_mantem_base_comum_e_apura_day_trade_separadamente(wallet):
+    con = wallet.db()
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
+            ('PETR4', 'acao', 'compra', 3000, 10, '2025-01-10'),
+            ('PETR4', 'acao', 'compra', 100, 20, '2025-03-10'),
+            ('PETR4', 'acao', 'venda', 100, 21, '2025-03-10'),
+            ('PETR4', 'acao', 'venda', 2000, 11.5, '2025-03-10'),
+        ])
+    con.commit()
+    data = wallet.build_irpf_declaration(2025)
+    month = data['vendas'][0]
+    monthly = next(line for line in data['mensal']['comuns'] if line['mes'] == '2025-03')
+    assert month['resultado'] == 3100
+    assert month['resultado_comum'] == 3000
+    assert month['resultado_day_trade'] == 100
+    assert month['isento'] == 0 and month['tributavel'] == 3000
+    assert monthly['base'] == 3000 and monthly['imposto_comum'] == 450
+    assert monthly['day_trade_base'] == 100 and monthly['day_trade_imposto'] == 20
+    assert monthly['imposto'] == 470 and monthly['darf'] == 470
+    assert data['criterios'][3]['valor'] == 3100
+
+
+def test_prejuizo_day_trade_nao_compensa_operacao_comum_em_ano_seguinte(wallet):
+    con = wallet.db()
+    con.executemany(
+        'INSERT INTO operacoes(ticker,tipo,lado,quantidade,preco,data) VALUES(?,?,?,?,?,?)', [
+            ('PETR4', 'acao', 'compra', 100, 20, '2025-03-10'),
+            ('PETR4', 'acao', 'venda', 100, 18, '2025-03-10'),
+            ('PETR4', 'acao', 'compra', 3000, 10, '2026-01-10'),
+            ('PETR4', 'acao', 'venda', 2000, 11.5, '2026-02-10'),
+            ('PETR4', 'acao', 'compra', 100, 20, '2026-02-10'),
+            ('PETR4', 'acao', 'venda', 100, 21, '2026-02-10'),
+        ])
+    con.commit()
+    data = wallet.build_irpf_declaration(2026)
+    monthly = next(line for line in data['mensal']['comuns'] if line['mes'] == '2026-02')
+    assert monthly['resultado'] == 3000
+    assert monthly['base'] == 3000 and monthly['imposto_comum'] == 450
+    assert monthly['resultado_day_trade'] == 100
+    assert monthly['day_trade_acumulado'] == -200
+    assert monthly['day_trade_base'] == 0
+    assert monthly['day_trade_compensar'] == -100
+    assert monthly['day_trade_imposto'] == 0
 
 
 def test_regras_irpf_2027_informam_nova_tributacao_e_transicao_dos_titulos(wallet):
