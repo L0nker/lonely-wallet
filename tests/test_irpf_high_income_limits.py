@@ -10,7 +10,7 @@ def test_irpf_preview_warns_about_monthly_dividend_withholding_limits():
     assert "retenção de 10%" in section
     assert "valor total pago" in section
     assert "pagamentos por CNPJ/mês" in section
-    assert "não calcula o IRRF" in section
+    assert "nem calcula o IRRF" in section
     assert "Lei 15.270/2025" in section
 
 
