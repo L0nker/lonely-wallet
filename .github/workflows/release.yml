@@ -1,0 +1,92 @@
+name: Publicar release Lonely Wallet
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+concurrency:
+  group: lonely-wallet-release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: contains(github.event.head_commit.message, '[publish-release]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixar o código da versão publicada
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+
+      - name: Preparar downloads da release
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          SERVER_VERSION="$(tr -d '\r\n' < VERSION)"
+          ANDROID_VERSION="$(tr -d '\r\n' < android/VERSION)"
+          APK_SOURCE="android/LonelyWallet-Android-v${ANDROID_VERSION}-debug.apk"
+
+          test -s "$APK_SOURCE"
+          test -s docker-compose.yml
+          mkdir -p dist
+
+          cp "$APK_SOURCE" dist/LonelyWallet.apk
+          cp docker-compose.yml dist/LonelyWallet-Docker-Compose.yml
+          git archive --format=zip --prefix="Lonely-Wallet-v${SERVER_VERSION}/" HEAD -o dist/LonelyWallet-Source.zip
+
+          (
+            cd dist
+            sha256sum LonelyWallet.apk LonelyWallet-Docker-Compose.yml LonelyWallet-Source.zip > SHA256SUMS.txt
+          )
+
+          cat > dist/RELEASE-NOTES.md <<EOF
+          # Lonely Wallet v${SERVER_VERSION}
+
+          ## Downloads
+
+          - **Android:** APK do cliente v${ANDROID_VERSION} (debug).
+          - **Servidor Docker:** arquivo Docker Compose.
+          - **Código-fonte:** pacote ZIP completo do servidor v${SERVER_VERSION}.
+          - **Integridade:** SHA-256 dos arquivos desta release.
+
+          ## Plataformas
+
+          - **Windows, macOS e Linux desktop:** use a interface web no navegador conectado ao servidor Lonely Wallet. Não há instaladores desktop nativos (.exe, .dmg, .deb ou AppImage) nesta versão.
+          - **Android:** cliente nativo APK incluído.
+          - **iPhone e iPad:** use a interface web pelo Safari; não há aplicativo iOS nativo nesta versão.
+          - **Servidor:** Docker Compose, recomendado em Linux, ZimaOS ou CasaOS.
+
+          O cliente Android e o servidor têm versões independentes. Esta release contém o servidor v${SERVER_VERSION} e o APK Android v${ANDROID_VERSION}.
+          EOF
+
+          echo "server_version=$SERVER_VERSION" >> "$GITHUB_OUTPUT"
+          echo "android_version=$ANDROID_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Criar tag e publicar release com os downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="v${{ steps.package.outputs.server_version }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "A release $TAG já existe. Recusando sobrescrever downloads publicados."
+            exit 1
+          fi
+          gh release create "$TAG" \
+            dist/LonelyWallet.apk \
+            dist/LonelyWallet-Docker-Compose.yml \
+            dist/LonelyWallet-Source.zip \
+            dist/SHA256SUMS.txt \
+            dist/RELEASE-NOTES.md \
+            --title "Lonely Wallet $TAG" \
+            --notes-file dist/RELEASE-NOTES.md \
+            --target "$GITHUB_SHA" \
+            --latest
